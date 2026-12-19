@@ -1,7 +1,7 @@
 extends Node2D
 
 const BOUNDS := {
-	"city": Rect2(-850, -500, 1700, 1000),
+	"city": Rect2(-983, -553, 1966, 1106),
 	"island": Rect2(-850, -500, 1700, 1000),
 	"world": Rect2(-1250, -850, 2500, 1700),
 }
@@ -12,10 +12,15 @@ const BOUNDS := {
 @onready var ui_hud: Control = $UI/UiHud
 @onready var camera: Camera2D = $Camera2D
 
-var _camera_memory := {"city": Vector2.ZERO, "island": Vector2.ZERO, "world": Vector2.ZERO}
+var _camera_memory := {"city": Vector2(0, 0), "island": Vector2.ZERO, "world": Vector2.ZERO}
+## The city opens close enough to read the buildings on a phone.
+var _zoom_memory := {"city": 1.25, "island": 1.0, "world": 1.0}
 
 func _ready() -> void:
 	_center_island_camera()
+	camera.map_bounds = BOUNDS["city"]
+	camera.position = _camera_memory["city"]
+	camera._apply_zoom(_zoom_memory["city"])
 	city_map.active_slot_changed.connect(ui_hud.show_slot_info)
 	island_map.element_selected.connect(ui_hud.show_island_info)
 	world_map.island_selected.connect(ui_hud.show_island_info)
@@ -46,12 +51,14 @@ func show_view(view: String, keep_island := false) -> void:
 	if view == current_view():
 		return
 	_camera_memory[current_view()] = camera.position
+	_zoom_memory[current_view()] = camera.zoom.x
 	ui_hud.close_panel()
 	city_map.visible = view == "city"
 	island_map.visible = view == "island"
 	world_map.visible = view == "world"
 	camera.map_bounds = BOUNDS[view]
 	camera.position = _camera_memory[view]
+	camera._apply_zoom(_zoom_memory[view])
 	camera.force_update_scroll()
 	ui_hud.set_view(view)
 

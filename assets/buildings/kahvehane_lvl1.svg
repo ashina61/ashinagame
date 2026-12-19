@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<polygon points="76.0,382.0 256.0,472.0 256.0,462.0 76.0,372.0" fill="#867e6d" fill-opacity="1.0"/>
+<polygon points="436.0,382.0 256.0,472.0 256.0,462.0 436.0,372.0" fill="#a29984" fill-opacity="1.0"/>
+<polygon points="256.0,282.0 436.0,372.0 256.0,462.0 76.0,372.0" fill="#d9ccb0" fill-opacity="1.0" stroke="#978e7b" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="139.0,367.5 247.0,421.5 247.0,351.5 139.0,297.5" fill="#a4845f" fill-opacity="1.0" stroke="#786145" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="355.0,367.5 247.0,421.5 247.0,351.5 355.0,297.5" fill="#846a4c" fill-opacity="1.0" stroke="#64513a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="247.0,243.5 355.0,297.5 247.0,351.5 139.0,297.5" fill="#c9a274" fill-opacity="1.0" stroke="#8c7151" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="247.0,236.3 124.6,297.5 185.8,273.1 308.2,211.9" fill="#c86342" fill-opacity="1.0" stroke="#6d3624" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="308.2,211.9 185.8,273.1 247.0,358.7 369.4,297.5" fill="#8d462e" fill-opacity="1.0" stroke="#643121" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="124.6,297.5 247.0,358.7 185.8,273.1" fill="#a35136" fill-opacity="1.0" stroke="#643121" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="157.0,354.5 171.4,361.7 171.4,331.7 157.0,324.5" fill="#3b2f25" fill-opacity="1.0"/>
+<polygon points="188.5,370.2 202.9,377.4 202.9,347.4 188.5,340.2" fill="#3b2f25" fill-opacity="1.0"/>
+<polygon points="220.0,386.0 234.4,393.2 234.4,363.2 220.0,356.0" fill="#3b2f25" fill-opacity="1.0"/>
+<polygon points="328.0,381.0 305.5,392.2 305.5,348.2 328.0,337.0" fill="#5a3b24" fill-opacity="1.0"/>
+<polygon points="368.5,305.2 404.5,323.2 278.5,386.2 242.5,368.2" fill="#6f8a3c" fill-opacity="0.85" stroke="#4d6129" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="393.7,386.9 396.4,388.2 396.4,328.2 393.7,326.9" fill="#6b4a2e" fill-opacity="1.0"/>
+<polygon points="285.7,440.9 288.4,442.2 288.4,382.2 285.7,380.9" fill="#6b4a2e" fill-opacity="1.0"/>
+<ellipse cx="353" cy="384" rx="12" ry="6" fill="#8a5a34"/>
+<ellipse cx="317" cy="402" rx="12" ry="6" fill="#8a5a34"/>
+<ellipse cx="286" cy="417" rx="12" ry="6" fill="#8a5a34"/>
+</svg>

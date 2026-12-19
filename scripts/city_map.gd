@@ -26,6 +26,7 @@ func _spawn_slots() -> void:
 		var slot: Area2D = BUILDING_SLOT_SCENE.instantiate()
 		slot.slot_id = data["id"]
 		slot.position = data["pos"]
+		slot.size_scale = float(data.get("size", 1.0))
 		slot.show_empty_footprint = island_art.visible
 		if island_art.visible:
 			slot.position = data.get("art_pos", slot.position)

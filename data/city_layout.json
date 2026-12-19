@@ -1,29 +1,208 @@
 {
-	"version": 2,
+	"version": 3,
+	"ground": "res://assets/map/city_ground.svg",
+	"ground_size": [
+		1967,
+		1106
+	],
+	"ground_scale": 0.76818,
 	"plots": [
-		{"id": "slot_01", "kind": "land", "pos": [0, -40], "start": {"building": "divan", "level": 1}},
-		{"id": "slot_02", "kind": "land", "pos": [-180, -110]},
-		{"id": "slot_03", "kind": "land", "pos": [180, -110]},
-		{"id": "slot_04", "kind": "coast", "pos": [360, 140], "art_pos": [545, 303]},
-		{"id": "slot_05", "kind": "land", "pos": [-210, 70]},
-		{"id": "slot_06", "kind": "land", "pos": [190, 60]},
-		{"id": "slot_07", "kind": "land", "pos": [0, 120]},
-		{"id": "slot_08", "kind": "wall", "pos": [-380, -10], "art_pos": [-535, 226]},
-		{"id": "slot_09", "kind": "land", "pos": [-360, -180]},
-		{"id": "slot_10", "kind": "land", "pos": [-180, -260]},
-		{"id": "slot_11", "kind": "land", "pos": [0, -210]},
-		{"id": "slot_12", "kind": "land", "pos": [180, -260]},
-		{"id": "slot_13", "kind": "land", "pos": [360, -180]},
-		{"id": "slot_14", "kind": "land", "pos": [390, -20]},
-		{"id": "slot_15", "kind": "land", "pos": [-390, 160]},
-		{"id": "slot_16", "kind": "land", "pos": [-210, 230]},
-		{"id": "slot_17", "kind": "land", "pos": [0, 280]},
-		{"id": "slot_18", "kind": "land", "pos": [190, 230]},
-		{"id": "slot_19", "kind": "land", "pos": [-540, -100]},
-		{"id": "slot_20", "kind": "land", "pos": [-540, 80]},
-		{"id": "slot_21", "kind": "land", "pos": [540, -100]},
-		{"id": "slot_22", "kind": "land", "pos": [540, 80]},
-		{"id": "slot_23", "kind": "coast", "pos": [-110, -390]},
-		{"id": "slot_24", "kind": "coast", "pos": [110, -390]}
+		{
+			"id": "slot_01",
+			"kind": "land",
+			"pos": [
+				-23.0,
+				-61.5
+			],
+			"size": 1.5,
+			"start": {
+				"building": "divan",
+				"level": 1
+			}
+		},
+		{
+			"id": "slot_02",
+			"kind": "land",
+			"pos": [
+				315.0,
+				-46.1
+			]
+		},
+		{
+			"id": "slot_03",
+			"kind": "land",
+			"pos": [
+				-368.7,
+				-76.8
+			]
+		},
+		{
+			"id": "slot_04",
+			"kind": "coast",
+			"pos": [
+				15.4,
+				330.3
+			]
+		},
+		{
+			"id": "slot_05",
+			"kind": "land",
+			"pos": [
+				184.4,
+				107.5
+			]
+		},
+		{
+			"id": "slot_06",
+			"kind": "land",
+			"pos": [
+				-38.4,
+				138.3
+			]
+		},
+		{
+			"id": "slot_07",
+			"kind": "land",
+			"pos": [
+				-268.9,
+				107.5
+			]
+		},
+		{
+			"id": "slot_08",
+			"kind": "wall",
+			"pos": [
+				-791.2,
+				-122.9
+			]
+		},
+		{
+			"id": "slot_09",
+			"kind": "land",
+			"pos": [
+				122.9,
+				-261.2
+			]
+		},
+		{
+			"id": "slot_10",
+			"kind": "land",
+			"pos": [
+				-291.9,
+				-230.5
+			]
+		},
+		{
+			"id": "slot_11",
+			"kind": "land",
+			"pos": [
+				338.0,
+				-207.4
+			]
+		},
+		{
+			"id": "slot_12",
+			"kind": "land",
+			"pos": [
+				-92.2,
+				-299.6
+			]
+		},
+		{
+			"id": "slot_13",
+			"kind": "land",
+			"pos": [
+				514.7,
+				-15.4
+			]
+		},
+		{
+			"id": "slot_14",
+			"kind": "land",
+			"pos": [
+				399.5,
+				115.2
+			]
+		},
+		{
+			"id": "slot_15",
+			"kind": "land",
+			"pos": [
+				-491.6,
+				92.2
+			]
+		},
+		{
+			"id": "slot_16",
+			"kind": "land",
+			"pos": [
+				537.7,
+				-192.0
+			]
+		},
+		{
+			"id": "slot_17",
+			"kind": "land",
+			"pos": [
+				-653.0,
+				-53.8
+			]
+		},
+		{
+			"id": "slot_18",
+			"kind": "land",
+			"pos": [
+				-553.1,
+				-245.8
+			]
+		},
+		{
+			"id": "slot_19",
+			"kind": "land",
+			"pos": [
+				-169.0,
+				-407.1
+			]
+		},
+		{
+			"id": "slot_20",
+			"kind": "land",
+			"pos": [
+				-391.8,
+				-376.4
+			]
+		},
+		{
+			"id": "slot_21",
+			"kind": "land",
+			"pos": [
+				92.2,
+				-422.5
+			]
+		},
+		{
+			"id": "slot_22",
+			"kind": "pirate",
+			"pos": [
+				806.6,
+				261.2
+			]
+		},
+		{
+			"id": "slot_23",
+			"kind": "coast",
+			"pos": [
+				-215.1,
+				307.3
+			]
+		},
+		{
+			"id": "slot_24",
+			"kind": "coast",
+			"pos": [
+				245.8,
+				307.3
+			]
+		}
 	]
 }

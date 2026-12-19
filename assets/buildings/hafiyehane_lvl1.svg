@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<polygon points="76.0,382.0 256.0,472.0 256.0,462.0 76.0,372.0" fill="#7f7662" fill-opacity="1.0"/>
+<polygon points="436.0,382.0 256.0,472.0 256.0,462.0 436.0,372.0" fill="#998f77" fill-opacity="1.0"/>
+<polygon points="256.0,282.0 436.0,372.0 256.0,462.0 76.0,372.0" fill="#cdbf9f" fill-opacity="1.0" stroke="#8f856f" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="184.0,367.5 256.0,403.5 256.0,273.5 184.0,237.5" fill="#756a5f" fill-opacity="1.0" stroke="#554e45" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="328.0,367.5 256.0,403.5 256.0,273.5 328.0,237.5" fill="#5e554c" fill-opacity="1.0" stroke="#47413a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="256.0,201.5 328.0,237.5 256.0,273.5 184.0,237.5" fill="#8f8274" fill-opacity="1.0" stroke="#645b51" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="175.0,237.5 256.0,278.0 256.0,266.0 175.0,225.5" fill="#594f45" fill-opacity="1.0" stroke="#413a33" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="337.0,237.5 256.0,278.0 256.0,266.0 337.0,225.5" fill="#474038" fill-opacity="1.0" stroke="#36302a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="256.0,185.0 337.0,225.5 256.0,266.0 175.0,225.5" fill="#6d6155" fill-opacity="1.0" stroke="#4c433b" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="256.0,180.5 166.0,225.5 211.0,208.0 301.0,163.0" fill="#653f32" fill-opacity="1.0" stroke="#37221b" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="301.0,163.0 211.0,208.0 256.0,270.5 346.0,225.5" fill="#472d23" fill-opacity="1.0" stroke="#321f19" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="166.0,225.5 256.0,270.5 211.0,208.0" fill="#523429" fill-opacity="1.0" stroke="#321f19" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="197.5,349.2 213.7,357.4 213.7,329.4 197.5,321.2" fill="#3c2c20" fill-opacity="1.0"/>
+<polygon points="310.0,351.5 292.0,360.5 292.0,332.5 310.0,323.5" fill="#3c2c20" fill-opacity="1.0"/>
+<polygon points="197.5,294.2 213.7,302.4 213.7,274.4 197.5,266.2" fill="#3c2c20" fill-opacity="1.0"/>
+<polygon points="310.0,296.5 292.0,305.5 292.0,277.5 310.0,268.5" fill="#3c2c20" fill-opacity="1.0"/>
+<circle cx="268" cy="331" r="7" fill="#ffcf5a"/><circle cx="268" cy="331" r="16" fill="#ffcf5a" fill-opacity="0.25"/>
+</svg>

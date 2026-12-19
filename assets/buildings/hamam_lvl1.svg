@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<polygon points="76.0,382.0 256.0,472.0 256.0,462.0 76.0,372.0" fill="#867e6d" fill-opacity="1.0"/>
+<polygon points="436.0,382.0 256.0,472.0 256.0,462.0 436.0,372.0" fill="#a29984" fill-opacity="1.0"/>
+<polygon points="256.0,282.0 436.0,372.0 256.0,462.0 76.0,372.0" fill="#d9ccb0" fill-opacity="1.0" stroke="#978e7b" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="130.0,367.5 256.0,430.5 256.0,370.5 130.0,307.5" fill="#c3baa7" fill-opacity="1.0" stroke="#8f887a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="382.0,367.5 256.0,430.5 256.0,370.5 382.0,307.5" fill="#9d9686" fill-opacity="1.0" stroke="#777266" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="256.0,244.5 382.0,307.5 256.0,370.5 130.0,307.5" fill="#efe4cc" fill-opacity="1.0" stroke="#a79f8e" stroke-width="2" stroke-linejoin="round"/>
+<ellipse cx="256.0" cy="298.5" rx="70.0" ry="35.0" fill="#575d64"/>
+<path d="M 186.0 298.5 A 70.0 66.5 0 0 1 326.0 298.5 A 70.0 35.0 0 0 1 186.0 298.5 Z" fill="#7d8590" stroke="#4b4f56" stroke-width="2"/>
+<path d="M 217.5 260.0 A 42.0 42.0 0 0 1 252.5 235.5" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="175.0" cy="303.0" rx="34.0" ry="17.0" fill="#575d64"/>
+<path d="M 141.0 303.0 A 34.0 32.3 0 0 1 209.0 303.0 A 34.0 17.0 0 0 1 141.0 303.0 Z" fill="#7d8590" stroke="#4b4f56" stroke-width="2"/>
+<path d="M 156.3 284.3 A 20.4 20.4 0 0 1 173.3 272.4" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="337.0" cy="307.5" rx="34.0" ry="17.0" fill="#575d64"/>
+<path d="M 303.0 307.5 A 34.0 32.3 0 0 1 371.0 307.5 A 34.0 17.0 0 0 1 303.0 307.5 Z" fill="#7d8590" stroke="#4b4f56" stroke-width="2"/>
+<path d="M 318.3 288.8 A 20.4 20.4 0 0 1 335.3 276.9" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="260.5" cy="345.8" rx="34.0" ry="17.0" fill="#575d64"/>
+<path d="M 226.5 345.8 A 34.0 32.3 0 0 1 294.5 345.8 A 34.0 17.0 0 0 1 226.5 345.8 Z" fill="#7d8590" stroke="#4b4f56" stroke-width="2"/>
+<path d="M 241.8 327.1 A 20.4 20.4 0 0 1 258.8 315.1" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="251.5" cy="264.8" rx="30.0" ry="15.0" fill="#575d64"/>
+<path d="M 221.5 264.8 A 30.0 28.5 0 0 1 281.5 264.8 A 30.0 15.0 0 0 1 221.5 264.8 Z" fill="#7d8590" stroke="#4b4f56" stroke-width="2"/>
+<path d="M 235.0 248.2 A 18.0 18.0 0 0 1 250.0 237.8" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/>
+<polygon points="143.5,356.2 152.5,360.8 152.5,336.8 143.5,332.2" fill="#3b2f25" fill-opacity="1.0"/>
+<polygon points="179.5,374.2 188.5,378.8 188.5,354.8 179.5,350.2" fill="#3b2f25" fill-opacity="1.0"/>
+<polygon points="215.5,392.2 224.5,396.8 224.5,372.8 215.5,368.2" fill="#3b2f25" fill-opacity="1.0"/>
+<ellipse cx="256" cy="247" rx="22" ry="14" fill="#ffffff" fill-opacity="0.5"/>
+</svg>

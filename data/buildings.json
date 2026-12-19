@@ -231,7 +231,9 @@
 			"max_level": 20,
 			"base_seconds": 40,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/kahvehane_lvl1.svg"
+			],
 			"cost": {
 				"kereste": {
 					"base": 110,
@@ -259,7 +261,9 @@
 			"max_level": 20,
 			"base_seconds": 50,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/hamam_lvl1.svg"
+			],
 			"cost": {
 				"kereste": {
 					"base": 140,
@@ -287,7 +291,9 @@
 			"max_level": 20,
 			"base_seconds": 45,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/iskele_lvl1.svg"
+			],
 			"cost": {
 				"kereste": {
 					"base": 90,
@@ -314,7 +320,9 @@
 			"max_level": 20,
 			"base_seconds": 50,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/kervansaray_lvl1.svg"
+			],
 			"cost": {
 				"kereste": {
 					"base": 120,
@@ -341,7 +349,9 @@
 			"max_level": 20,
 			"base_seconds": 50,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/hafiyehane_lvl1.svg"
+			],
 			"requires": "hafiye_teskilati",
 			"cost": {
 				"kereste": {
@@ -361,6 +371,29 @@
 				]
 			},
 			"summary": "Hafiyelerin gizli ocağı. Komşu şehirlere hafiye gönderip gözetlersin."
+		},
+		"korsan_kalesi": {
+			"name": "Korsan Kalesi",
+			"category": "Deniz",
+			"plot": "pirate",
+			"max_level": 30,
+			"base_seconds": 120,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/korsan_kalesi_lvl1.svg"
+			],
+			"cost": {
+				"kereste": {
+					"base": 450,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 250,
+					"growth": 1.32
+				}
+			},
+			"effects": {},
+			"summary": "Burundaki korsan kalesi. Levent gemileriyle korsan baskınlarına çıkar, ganimet ve korsan puanı toplar."
 		}
 	}
 }

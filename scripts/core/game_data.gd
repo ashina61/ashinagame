@@ -9,7 +9,7 @@ const SPECIAL_SITE_IDS := {"mermer": "tas_ocagi", "kahve": "kahve_bahcesi", "cin
 const RESEARCH_PATH := "res://data/research.json"
 const UNITS_PATH := "res://data/units.json"
 const QUESTS_PATH := "res://data/quests.json"
-const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Kıyı arsası", "wall": "Sur hattı"}
+const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Liman arsası", "wall": "Sur kapısı", "pirate": "Korsan burnu"}
 
 var buildings: Dictionary = {}
 var plots: Array[Dictionary] = []
