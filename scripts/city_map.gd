@@ -6,6 +6,8 @@ const BUILDING_SLOT_SCENE: PackedScene = preload("res://scenes/building_slot.tsc
 
 # Artwork is selected by building type, never by the lot coordinate.
 const BUILDING_ART := {
+	"tersane": preload("res://assets/buildings/tersane_lvl1.png"),
+	"surlar": preload("res://assets/buildings/surlar_lvl1.png"),
 	"palace": preload("res://assets/buildings/palace_lvl1.png"),
 	"divan": preload("res://assets/buildings/divan_lvl1.png"),
 	"bedesten": preload("res://assets/buildings/bedesten_lvl1.png"),
@@ -22,11 +24,11 @@ const INITIAL_SLOTS: Array[Dictionary] = [
 	{"id": "slot_01", "name": "Payitaht Sarayı", "art": "palace", "level": 1, "cat": "Yönetim", "pos": Vector2(0, -40)},
 	{"id": "slot_02", "name": "Divan-ı Hümayun", "art": "divan", "level": 1, "cat": "Yönetim", "pos": Vector2(-180, -110)},
 	{"id": "slot_03", "name": "Bedesten", "art": "bedesten", "level": 1, "cat": "Ekonomi", "pos": Vector2(180, -110)},
-	{"id": "slot_04", "name": "Tersane", "level": 1, "cat": "Liman", "pos": Vector2(360, 140)},
+	{"id": "slot_04", "name": "Tersane", "art": "tersane", "art_position": Vector2(545, 303), "level": 1, "cat": "Liman", "pos": Vector2(360, 140)},
 	{"id": "slot_05", "name": "Kışla", "art": "kisla", "level": 1, "cat": "Askeri", "pos": Vector2(-210, 70)},
 	{"id": "slot_06", "name": "Medrese", "art": "medrese", "level": 1, "cat": "Bilim", "pos": Vector2(190, 60)},
 	{"id": "slot_07", "name": "Ambar", "art": "ambar", "level": 1, "cat": "Ekonomi", "pos": Vector2(0, 120)},
-	{"id": "slot_08", "name": "Surlar", "level": 1, "cat": "Savunma", "pos": Vector2(-380, -10)},
+	{"id": "slot_08", "name": "Surlar", "art": "surlar", "art_position": Vector2(-535, 226), "level": 1, "cat": "Savunma", "pos": Vector2(-380, -10)},
 	{"id": "slot_09", "name": "Boş Arsa", "level": 0, "cat": "Genel", "pos": Vector2(-360, -180)},
 	{"id": "slot_10", "name": "Boş Arsa", "level": 0, "cat": "Genel", "pos": Vector2(-180, -260)},
 	{"id": "slot_11", "name": "Boş Arsa", "level": 0, "cat": "Genel", "pos": Vector2(0, -210)},
@@ -61,6 +63,7 @@ func _spawn_slots() -> void:
 		slot.position = data["pos"]
 		slot.show_empty_footprint = island_art.visible
 		if island_art.visible:
+			slot.position = data.get("art_position", slot.position)
 			slot.art_texture = BUILDING_ART.get(data.get("art", ""))
 		slots_container.add_child(slot)
 

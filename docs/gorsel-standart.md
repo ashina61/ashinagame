@@ -1,8 +1,8 @@
 # Aşama 2 — Saray ve ada zemini provası
 
 Payitaht Sarayı ve ada zemini görsel referanstır. İlk seride Divan-ı Hümayun,
-Bedesten, Kışla, Medrese ve Ambar aynı temele oturtuldu. 24 konum,
-koordinatlar ve ekonomi değişmedi.
+Bedesten, Kışla, Medrese ve Ambar aynı temele oturtuldu. 24 slot ve ekonomi korunur. Tersane güneydoğu kıyısına, Surlar batı
+çeperine taşındı; diğer 22 koordinat değişmedi.
 Görseller Payitaht için üretildi; başka oyundan dosya alınmadı.
 
 | Kural | Referans |
@@ -17,11 +17,12 @@ Görseller Payitaht için üretildi; başka oyundan dosya alınmadı.
 | Ada zemini | `assets/map/island_ground.webp`, 1536 × 1024; nesne ve yollar zemine basılı değil |
 
 Yeni sahne tabanı önceki boyutun 1,30 katıdır. Boş arsalar yazı yerine
-ince bir elmas temel ve artı işareti gösterir. Tersane ve Surlar özel
-yerleşim tamamlanana kadar önceki kutularını korur. Gerçek binalarda
+ince bir elmas temel ve artı işareti gösterir. Tersanenin kara atölyesi ve suya uzanan iskelesi aynı sprite içindedir.
+Surlar bir kapı ve iki burç ile temsil edilir; ada çevresini kuşatmaz. Gerçek binalarda
 tıklama hem tabanda hem görünür çatıda çalışır. Diğer yuvaların tabanları
 çatıdan önceliklidir. Gelişimin sonraki aşamaları aynı zemin merkezini ve
 tabanı korumalıdır; yükseklik ve mimari detaylar değişebilir. Neon,
 aşırı doygun yeşil ve kalın siyah kontur kullanılmaz.
 
-`godot --path . -- --greybox` önceki gri sahneyi açar. Deniz yapıları ve surlar bu partinin dışındadır.
+`godot --path . -- --greybox` önceki gri sahneyi açar. Başlangıçtaki sekiz dolu yuva ve 16 boş arsa tamamlandı. Yollar, çevre
+detayları ve arayüz cilası ayrı aşamadır.

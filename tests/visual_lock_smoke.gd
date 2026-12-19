@@ -25,7 +25,7 @@ func _test() -> void:
 	check(not slots[0].get_node("Box").visible, "palace replaces cube")
 	var island: Sprite2D = map.get_node("IslandArt")
 	check(island.visible and island.texture.get_size() == Vector2(1536, 1024), "island art below slots")
-	var by_index := {0: "palace", 1: "divan", 2: "bedesten", 4: "kisla", 5: "medrese", 6: "ambar"}
+	var by_index := {0: "palace", 1: "divan", 2: "bedesten", 3: "tersane", 4: "kisla", 5: "medrese", 6: "ambar", 7: "surlar"}
 	for i in range(slots.size()):
 		var slot := slots[i]
 		var sprite: Sprite2D = slot.get_node("Art")
@@ -50,12 +50,20 @@ func _test() -> void:
 			check(not slot.hit_base(at * Vector2(80,35)), "outside diamond corner %d" % i)
 		else:
 			check(sprite.texture == null and box.visible, "special plots remain greyboxes %d" % i)
+	check(slots[3].position.x > 0.0 and slots[3].position.y > 0.0, "shipyard is southeast")
+	var map_image := island.texture.get_image()
+	var shipyard: Sprite2D = slots[3].get_node("Art")
+	var workshop := land_or_sea(map_image, island, shipyard.to_global(Vector2(112, 177)))
+	var dock_end := land_or_sea(map_image, island, shipyard.to_global(Vector2(192, 214)))
+	check(workshop.r > workshop.b + 0.10, "shipyard workshop is on dry ground")
+	check(dock_end.b > dock_end.r, "dock end projects over sea")
+	check(slots[7].position.x < -500, "gate stands near the western edge")
 	camera.zoom = Vector2.ONE * 0.65
 	camera.force_update_scroll()
 	await process_frame
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
-		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Ilk-Parti-Ada.png") == OK, "island capture")
+		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama2-Tamam.png") == OK, "island capture")
 	camera.zoom = Vector2.ONE * 1.10
 	camera.position = slots[0].position + Vector2(0,-25)
 	camera.force_update_scroll()
@@ -69,9 +77,24 @@ func _test() -> void:
 	check(panel.visible and slots[0].is_selected, "palace roof opens the panel and highlights")
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
-		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Ilk-Parti-Yakin.png") == OK, "palace capture")
+		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama2-Sehir.png") == OK, "palace capture")
+	if "--capture" in OS.get_cmdline_user_args():
+		camera.zoom = Vector2.ONE * 1.26
+		camera.position = slots[3].position + Vector2(25, -25)
+		camera.force_update_scroll()
+		await process_frame
+		var dock_click := shipyard.get_global_transform_with_canvas() * Vector2(190, 208)
+		click(dock_click, true)
+		click(dock_click, false)
+		await RenderingServer.frame_post_draw
+		check(panel.visible and slots[3].is_selected, "dock itself opens Tersane")
+		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama2-Tersane.png") == OK, "shipyard capture")
 	print("Visual lock smoke: ",errors," failures")
 	quit(1 if errors else 0)
+
+func land_or_sea(img: Image, ground: Sprite2D, point: Vector2) -> Color:
+	var image_point := Vector2i(ground.to_local(point) + Vector2(img.get_size()) * 0.5)
+	return img.get_pixelv(image_point)
 
 func click(p: Vector2, pressed: bool) -> void:
 	var e := InputEventMouseButton.new()
