@@ -111,7 +111,7 @@ func _test() -> void:
 	gs.cancel_treaty(owner)
 	gs.treaties.append(other)
 	var saved: Dictionary = gs.to_dict()
-	check(int(saved["version"]) == 7, "save version 7")
+	check(int(saved["version"]) == 8, "save version 8")
 	gs.new_game()
 	check(gs.quest_step == 0 and gs.treaties.is_empty(), "new game resets diplomacy")
 	check(gs.from_dict(JSON.parse_string(JSON.stringify(saved))), "v7 save loads")

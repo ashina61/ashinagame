@@ -384,16 +384,23 @@
 			],
 			"cost": {
 				"kereste": {
-					"base": 450,
+					"base": 260,
 					"growth": 1.32
 				},
 				"mermer": {
-					"base": 250,
-					"growth": 1.32
+					"base": 120,
+					"growth": 1.32,
+					"from_level": 2
 				}
 			},
-			"effects": {},
-			"summary": "Burundaki korsan kalesi. Levent gemileriyle korsan baskınlarına çıkar, ganimet ve korsan puanı toplar."
+			"effects": {
+				"crew_cap": [
+					40,
+					20
+				]
+			},
+			"summary": "Burundaki korsan kalesi. Korsan seferlerine çıkar, korsan puanı toplar, mürettebat besler ve rakip reislere baskın yapar.",
+			"requires": "korsan_ocagi"
 		}
 	}
 }

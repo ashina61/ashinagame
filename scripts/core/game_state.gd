@@ -18,8 +18,10 @@ signal reports_changed
 signal quest_changed
 signal treaties_changed
 signal attack_incoming(mission: Dictionary)
+signal pirate_changed
+signal cruise_finished(cruise: Dictionary)
 
-const SAVE_VERSION := 7
+const SAVE_VERSION := 8
 const Battle := preload("res://scripts/core/battle.gd")
 const MAX_REPORTS := 30
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
@@ -33,6 +35,7 @@ enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREAD
 enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
+enum Pirate { OK, UNKNOWN, NO_FORTRESS, LEVEL_LOW, BUSY, NOT_ENOUGH, BAD_COUNT, FULL, COOLDOWN, NO_CREW }
 
 var save_path := DEFAULT_SAVE_PATH
 ## Added to the system clock. Tests and debug tools move time with it.
@@ -67,6 +70,9 @@ var stats: Dictionary = {}
 var treaties: Array[String] = []
 ## Governor -> Unix time until which they refuse friendship.
 var grudges: Dictionary = {}
+## Korsanlık, shared by the empire: {"points", "crew", "cruise", "convert", "raid",
+## "season", "season_start", "captains": id -> {"stolen", "lost"}, "cooldowns", "next_attack", "attacker"}.
+var pirate: Dictionary = {}
 
 var city: Dictionary:
 	get: return cities[current] if current < cities.size() else {}
@@ -124,6 +130,7 @@ func new_game() -> void:
 	stats.clear()
 	treaties.clear()
 	grudges.clear()
+	pirate = {"points": 0.0, "crew": 0, "season": 1}
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -449,7 +456,7 @@ func _next_event_after(t: float) -> float:
 			next = minf(next, maxf(float(batch["finish"]), t))
 	for m in missions:
 		next = minf(next, maxf(float(m["arrive"] if m["phase"] == "out" else m["back"]), t))
-	return next
+	return minf(next, _pirate_next_event(t))
 
 func _handle_events(t: float) -> void:
 	var keep := current
@@ -474,6 +481,7 @@ func _handle_events(t: float) -> void:
 	if trained:
 		army_changed.emit()
 	_process_missions(t)
+	_process_piracy(t)
 
 func _simulate(seconds: float) -> void:
 	var keep := current
@@ -627,6 +635,7 @@ func to_dict() -> Dictionary:
 		"missions": missions.duplicate(true), "next_id": _next_id,
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
+		"pirate": pirate.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -690,6 +699,8 @@ func _load_empire(data: Dictionary) -> void:
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
 		grudges = data["grudges"].duplicate()
+	if typeof(data.get("pirate")) == TYPE_DICTIONARY:
+		pirate.merge(data["pirate"].duplicate(true), true)
 	current = clampi(int(data.get("current", 0)), 0, cities.size() - 1)
 
 func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
@@ -1439,6 +1450,372 @@ func cancel_treaty(owner: String) -> bool:
 	resources_changed.emit()
 	return true
 
+# --- Korsan Kalesi: cruises, crew, raids on rival captains, seasons ----------
+
+## Highest Korsan Kalesi level in the empire; crew cap and speed follow it.
+func pirate_level() -> int:
+	var best := 0
+	for i in range(cities.size()):
+		best = maxi(best, building_level("korsan_kalesi", i))
+	return best
+
+func _pirate_rule(key: String) -> Dictionary:
+	return GameData.piracy.get(key, {})
+
+func pirate_points() -> int:
+	return floori(float(pirate.get("points", 0.0)))
+
+## Crew at home, counting conversions finished by now.
+func pirate_crew() -> int:
+	var conv: Dictionary = pirate.get("convert", {})
+	return int(pirate.get("crew", 0)) + (_convert_done(conv, now()) if not conv.is_empty() else 0)
+
+func crew_cap() -> int:
+	return int(GameData.effect("korsan_kalesi", "crew_cap", pirate_level()))
+
+## Crew at home, at sea and still in training: what the cap counts.
+func crew_total() -> int:
+	return int(pirate.get("crew", 0)) + int(pirate.get("convert", {}).get("count", 0)) + int(pirate.get("raid", {}).get("crew", 0))
+
+func crew_seconds() -> float:
+	var rule := _pirate_rule("crew")
+	var faster := float(rule.get("faster_per_level_pct", 2)) / 100.0 * maxi(0, pirate_level() - 1)
+	return float(rule.get("seconds", 60)) * maxf(float(rule.get("fastest_pct", 30)) / 100.0, 1.0 - faster)
+
+func season_end() -> float:
+	return float(pirate.get("season_start", created_at)) + float(GameData.piracy.get("season_days", 7)) * 86400.0
+
+func _convert_done(conv: Dictionary, t: float) -> int:
+	return clampi(floori((t - float(conv["start"])) / float(conv["per"])), 0, int(conv["count"]))
+
+func check_cruise(cruise_id: String) -> Pirate:
+	var c := GameData.cruise(cruise_id)
+	if c.is_empty():
+		return Pirate.UNKNOWN
+	if building_level("korsan_kalesi") < 1:
+		return Pirate.NO_FORTRESS
+	if pirate_level() < int(c.get("level", 1)):
+		return Pirate.LEVEL_LOW
+	if not pirate.get("cruise", {}).is_empty():
+		return Pirate.BUSY
+	if not can_afford(c.get("cost", {})):
+		return Pirate.NOT_ENOUGH
+	return Pirate.OK
+
+func start_cruise(cruise_id: String) -> Pirate:
+	advance()
+	var result := check_cruise(cruise_id)
+	if result != Pirate.OK:
+		return result
+	var c := GameData.cruise(cruise_id)
+	for res in c.get("cost", {}):
+		resources[res] = float(resources.get(res, 0.0)) - float(c["cost"][res])
+	var t := now()
+	pirate["cruise"] = {"id": cruise_id, "city": city["id"], "start": t, "finish": t + float(c["seconds"])}
+	_pirate_touch()
+	resources_changed.emit()
+	return Pirate.OK
+
+func cruise_seconds_left() -> int:
+	var cr: Dictionary = pirate.get("cruise", {})
+	return 0 if cr.is_empty() else maxi(0, ceili(float(cr["finish"]) - now()))
+
+func check_convert(n: int) -> Pirate:
+	if building_level("korsan_kalesi") < 1:
+		return Pirate.NO_FORTRESS
+	if n < 1:
+		return Pirate.BAD_COUNT
+	if not pirate.get("convert", {}).is_empty():
+		return Pirate.BUSY
+	if crew_total() + n > crew_cap():
+		return Pirate.FULL
+	if pirate_points() < n * int(_pirate_rule("crew").get("point_cost", 6)):
+		return Pirate.NOT_ENOUGH
+	return Pirate.OK
+
+## Most crew the points and the cap allow right now.
+func max_convert() -> int:
+	var by_points := pirate_points() / maxi(1, int(_pirate_rule("crew").get("point_cost", 6)))
+	return maxi(0, mini(by_points, crew_cap() - crew_total()))
+
+## Turns korsan puanı into crew; one sailor joins every crew_seconds().
+func start_convert(n: int) -> Pirate:
+	advance()
+	var result := check_convert(n)
+	if result != Pirate.OK:
+		return result
+	pirate["points"] = float(pirate.get("points", 0.0)) - n * int(_pirate_rule("crew").get("point_cost", 6))
+	pirate["convert"] = {"count": n, "start": now(), "per": crew_seconds()}
+	_pirate_touch()
+	return Pirate.OK
+
+## Stops the batch: sailors already trained stay, the rest give their points back.
+func cancel_convert() -> bool:
+	advance()
+	if pirate.get("convert", {}).is_empty():
+		return false
+	_settle_convert(now())
+	var conv: Dictionary = pirate.get("convert", {})
+	if not conv.is_empty():
+		pirate["points"] = float(pirate.get("points", 0.0)) + int(conv["count"]) * int(_pirate_rule("crew").get("point_cost", 6))
+		pirate["convert"] = {}
+	_pirate_touch()
+	return true
+
+func _settle_convert(t: float) -> void:
+	var conv: Dictionary = pirate.get("convert", {})
+	if conv.is_empty():
+		return
+	var done := _convert_done(conv, t)
+	pirate["crew"] = int(pirate.get("crew", 0)) + done
+	conv["count"] = int(conv["count"]) - done
+	conv["start"] = float(conv["start"]) + done * float(conv["per"])
+	if int(conv["count"]) <= 0:
+		pirate["convert"] = {}
+
+## A rival captain as he stands at time t (default now).
+func captain_state(captain_id: String, t := -1.0) -> Dictionary:
+	var at := now() if t < 0.0 else t
+	var def := GameData.captain(captain_id)
+	if def.is_empty():
+		return {}
+	var hours := maxf(0.0, at - float(pirate.get("season_start", created_at))) / 3600.0
+	var hurt: Dictionary = pirate.get("captains", {}).get(captain_id, {})
+	return {
+		"id": captain_id, "name": def["name"],
+		"points": maxf(0.0, float(def["points"]) + float(def["per_hour"]) * hours - float(hurt.get("stolen", 0.0))),
+		"crew": maxf(3.0, float(def["crew"]) + float(def["crew_per_hour"]) * hours - float(hurt.get("lost", 0.0))),
+	}
+
+func _hurt_captain(captain_id: String, key: String, value: float) -> void:
+	var all: Dictionary = pirate.get("captains", {})
+	var hurt: Dictionary = all.get(captain_id, {})
+	hurt[key] = float(hurt.get(key, 0.0)) + value
+	all[captain_id] = hurt
+	pirate["captains"] = all
+
+## Season table, best first: [{"id", "name", "points", "player"}].
+func pirate_ranking(t := -1.0) -> Array:
+	var rows: Array = []
+	for def in GameData.piracy.get("captains", []):
+		var s := captain_state(def["id"], t)
+		rows.append({"id": def["id"], "name": def["name"], "points": floori(s["points"]), "player": false})
+	rows.append({"id": "", "name": city_name_for_rank(), "points": pirate_points(), "player": true})
+	rows.sort_custom(func(a, b): return a["points"] > b["points"] or (a["points"] == b["points"] and a["player"]))
+	return rows
+
+func city_name_for_rank() -> String:
+	return "%s (sen)" % (cities[0]["name"] if not cities.is_empty() else "Payitaht")
+
+func pirate_rank(t := -1.0) -> int:
+	var rows := pirate_ranking(t)
+	for i in range(rows.size()):
+		if rows[i]["player"]:
+			return i + 1
+	return rows.size()
+
+func raid_cooldown_left(captain_id: String) -> int:
+	return maxi(0, ceili(float(pirate.get("cooldowns", {}).get(captain_id, 0.0)) - now()))
+
+func check_pirate_raid(captain_id: String) -> Pirate:
+	if GameData.captain(captain_id).is_empty():
+		return Pirate.UNKNOWN
+	if building_level("korsan_kalesi") < 1:
+		return Pirate.NO_FORTRESS
+	if pirate_level() < int(_pirate_rule("raid").get("min_level", 3)):
+		return Pirate.LEVEL_LOW
+	if not pirate.get("raid", {}).is_empty():
+		return Pirate.BUSY
+	if raid_cooldown_left(captain_id) > 0:
+		return Pirate.COOLDOWN
+	if pirate_crew() < 1:
+		return Pirate.NO_CREW
+	return Pirate.OK
+
+## The whole crew at home sails against a rival captain to take his points.
+func send_pirate_raid(captain_id: String) -> Pirate:
+	advance()
+	var result := check_pirate_raid(captain_id)
+	if result != Pirate.OK:
+		return result
+	_settle_convert(now())
+	var t := now()
+	pirate["raid"] = {"captain": captain_id, "crew": int(pirate["crew"]), "start": t,
+		"arrive": t + float(_pirate_rule("raid").get("seconds", 900))}
+	pirate["crew"] = 0
+	_pirate_touch()
+	return Pirate.OK
+
+func pirate_raid_seconds_left() -> int:
+	var r: Dictionary = pirate.get("raid", {})
+	return 0 if r.is_empty() else maxi(0, ceili(float(r["arrive"]) - now()))
+
+func _pirate_rng(tag: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%s:%d" % [tag, created_at, _next_id])
+	return rng
+
+## Times of the next piracy events, for advance().
+func _pirate_next_event(t: float) -> float:
+	var next := INF
+	if not pirate.get("cruise", {}).is_empty():
+		next = minf(next, float(pirate["cruise"]["finish"]))
+	var conv: Dictionary = pirate.get("convert", {})
+	if not conv.is_empty():
+		next = minf(next, float(conv["start"]) + int(conv["count"]) * float(conv["per"]))
+	if not pirate.get("raid", {}).is_empty():
+		next = minf(next, float(pirate["raid"]["arrive"]))
+	if pirate_level() > 0:
+		if float(pirate.get("next_attack", 0.0)) > 0.0:
+			next = minf(next, float(pirate["next_attack"]))
+		next = minf(next, season_end())
+	return maxf(next, t)
+
+func _process_piracy(t: float) -> void:
+	var changed := false
+	if pirate_level() > 0 and float(pirate.get("season_start", 0.0)) <= 0.0:
+		pirate["season_start"] = t
+	while pirate_level() > 0 and t >= season_end():
+		_end_season(season_end())
+		changed = true
+	var cr: Dictionary = pirate.get("cruise", {})
+	if not cr.is_empty() and float(cr["finish"]) <= t:
+		_finish_cruise(cr)
+		changed = true
+	var conv: Dictionary = pirate.get("convert", {})
+	if not conv.is_empty() and float(conv["start"]) + int(conv["count"]) * float(conv["per"]) <= t:
+		_settle_convert(t)
+		changed = true
+	var raid: Dictionary = pirate.get("raid", {})
+	if not raid.is_empty() and float(raid["arrive"]) <= t:
+		_resolve_pirate_raid(raid)
+		changed = true
+	if pirate_level() > 0:
+		var at := float(pirate.get("next_attack", 0.0))
+		if at <= 0.0:
+			_schedule_pirate_attack(t)
+			changed = true
+		elif at <= t:
+			_resolve_pirate_attack(at)
+			_schedule_pirate_attack(at)
+			changed = true
+	if changed:
+		_pirate_touch()
+
+func _finish_cruise(cr: Dictionary) -> void:
+	var c := GameData.cruise(cr["id"])
+	pirate["cruise"] = {}
+	pirate["points"] = float(pirate.get("points", 0.0)) + float(c.get("points", 0))
+	var i := city_index(cr["city"])
+	if i < 0:
+		i = 0
+	var keep := current
+	current = i
+	var cap := storage_cap()
+	for res in c.get("loot", {}):
+		var value: float = float(resources.get(res, 0.0)) + float(c["loot"][res])
+		resources[res] = value if res == "akce" else minf(value, maxf(cap, float(resources.get(res, 0.0))))
+	current = keep
+	cruise_finished.emit(c)
+	resources_changed.emit()
+
+func _resolve_pirate_raid(raid: Dictionary) -> void:
+	var t := float(raid["arrive"])
+	var rule := _pirate_rule("raid")
+	var foe := captain_state(raid["captain"], t)
+	var rng := _pirate_rng("raid:" + String(raid["captain"]))
+	var luck := float(rule.get("luck", 0.2))
+	var mine := int(raid["crew"]) * (1.0 + luck * (rng.randf() * 2.0 - 1.0))
+	var theirs := float(foe["crew"]) * (1.0 + luck * (rng.randf() * 2.0 - 1.0))
+	var won := mine > theirs
+	var stolen := 0
+	var lost := 0
+	if won:
+		var pct := clampf(float(rule.get("steal_base", 0.08)) + float(rule.get("steal_per_ratio", 0.04)) * (mine / maxf(theirs, 1.0) - 1.0),
+			float(rule.get("steal_min", 0.05)), float(rule.get("steal_max", 0.2)))
+		stolen = floori(float(foe["points"]) * pct)
+		lost = ceili(int(raid["crew"]) * float(rule.get("win_loss", 0.1)))
+		_hurt_captain(raid["captain"], "stolen", stolen)
+		_hurt_captain(raid["captain"], "lost", float(foe["crew"]) * float(rule.get("target_loss", 0.2)))
+	else:
+		lost = ceili(int(raid["crew"]) * float(rule.get("lose_loss", 0.35)))
+		_hurt_captain(raid["captain"], "lost", float(foe["crew"]) * 0.05)
+	pirate["points"] = float(pirate.get("points", 0.0)) + stolen
+	pirate["crew"] = int(pirate.get("crew", 0)) + int(raid["crew"]) - lost
+	pirate["raid"] = {}
+	var cd: Dictionary = pirate.get("cooldowns", {})
+	cd[raid["captain"]] = t + float(rule.get("cooldown_hours", 2)) * 3600.0
+	pirate["cooldowns"] = cd
+	_add_report(_new_report("pirate_raid", t, {
+		"target": foe["name"], "from": "Korsan Kalesi", "won": won, "crew_sent": int(raid["crew"]),
+		"crew_lost": lost, "enemy_crew": roundi(float(foe["crew"])), "stolen": stolen,
+	}))
+
+func _schedule_pirate_attack(t: float) -> void:
+	var rule := _pirate_rule("attacks")
+	var rng := _pirate_rng("attack")
+	pirate["next_attack"] = t + rng.randf_range(float(rule.get("every_hours_min", 8)), float(rule.get("every_hours_max", 14))) * 3600.0
+	pirate["attacker"] = GameData.piracy.get("captains", [])[rng.randi() % maxi(1, GameData.piracy.get("captains", []).size())]["id"]
+
+## A rival captain comes for the player's points; the crew at home defends them.
+func _resolve_pirate_attack(t: float) -> void:
+	var rule := _pirate_rule("attacks")
+	if float(pirate.get("points", 0.0)) < float(rule.get("min_points", 30)):
+		return
+	_settle_convert(t)
+	var foe := captain_state(String(pirate.get("attacker", "")), t)
+	if foe.is_empty():
+		return
+	var rng := _pirate_rng("defend")
+	var luck := float(_pirate_rule("raid").get("luck", 0.2))
+	var crew := int(pirate.get("crew", 0))
+	# The attacker sends a part of his crew, so a strong home crew can hold.
+	var theirs := float(foe["crew"]) * rng.randf_range(0.3, 0.7)
+	var mine := crew * (1.0 + luck * (rng.randf() * 2.0 - 1.0))
+	var won := mine >= theirs
+	var stolen := 0
+	var lost := 0
+	if won:
+		lost = ceili(crew * float(rule.get("win_loss", 0.08)))
+		_hurt_captain(foe["id"], "lost", theirs * 0.5)
+	else:
+		stolen = floori(float(pirate["points"]) * float(rule.get("steal", 0.1)))
+		lost = ceili(crew * float(rule.get("lose_loss", 0.2)))
+		_hurt_captain(foe["id"], "stolen", -stolen)
+	pirate["points"] = float(pirate["points"]) - stolen
+	pirate["crew"] = crew - lost
+	_add_report(_new_report("pirate_defense", t, {
+		"target": foe["name"], "from": "Korsan Kalesi", "won": won, "crew_home": crew,
+		"crew_lost": lost, "enemy_crew": roundi(theirs), "stolen": stolen,
+	}))
+
+## Pays the season reward to the capital and starts a new season.
+func _end_season(t: float) -> void:
+	var rank := pirate_rank(t)
+	var points := pirate_points()
+	var reward := {}
+	if points > 0:
+		for r in GameData.piracy.get("rewards", []):
+			if rank <= int(r["rank"]):
+				reward = r["reward"]
+				break
+	for res in reward:
+		cities[0]["resources"][res] = float(cities[0]["resources"].get(res, 0.0)) + float(reward[res])
+	var season := int(pirate.get("season", 1))
+	var text := "Korsanlık sezonu %d bitti. %d korsan puanıyla %d. sıradasın." % [season, points, rank]
+	text += (" Ödülün %s hazinesine kondu." % cities[0]["name"]) if not reward.is_empty() else " Bu sezon ödül çıkmadı."
+	_add_report(_new_report("letter", t, {"from": "Kaptan-ı Derya", "title": "Korsanlık sezonu %d sonucu" % season,
+		"text": text, "won": not reward.is_empty(), "reward": reward}))
+	pirate["points"] = 0.0
+	pirate["captains"] = {}
+	pirate["cooldowns"] = {}
+	pirate["season"] = season + 1
+	pirate["season_start"] = t
+
+func _pirate_touch() -> void:
+	_dirty = true
+	pirate_changed.emit()
+
 # --- Reports and letters -------------------------------------------------------
 
 func _new_report(kind: String, t: float, fields: Dictionary) -> Dictionary:
@@ -1604,6 +1981,7 @@ func delete_save() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
 func _emit_all() -> void:
+	pirate_changed.emit()
 	queue_changed.emit()
 	resources_changed.emit()
 	for plot_id in plots:

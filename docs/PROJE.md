@@ -80,8 +80,11 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Maliyet düşüren binalar (ör. Neccar, Mimarbaşı, Mahzen...)
 - [ ] Sancakbeyi Konağı (sancaklarda Saray yerine), Tophane (birlik güçlendirme), Cami (abide bereketi)
 - [ ] Ada abidelerinin gücü (her abidenin süreli bir kerameti)
-- [ ] Korsanlık / Levent Kalesi, deniz haritası
-- [ ] Şehirde süslü görünüm: yollar, ağaçlar, insanlar, gemiler
+- [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü
+- [ ] Deniz haritası
+- [ ] Korsanlığın gerçek oyuncularla oynanması (sunucu gelince)
+- [x] Şehir düzeni: Divan ortada, eşit arsalar, sur kapısı, 3 liman yeri, korsan burnu (şimdilik SVG çizimler)
+- [ ] Şehirde canlı görünüm: insanlar, gemiler
 - [ ] Ses ve müzik
 
 ### 5. Yayın

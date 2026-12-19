@@ -91,8 +91,9 @@ func _ready() -> void:
 	GameState.treaties_changed.connect(func():
 		if _mode in ["treaties", "diplomacy"]:
 			_rebuild())
+	GameState.pirate_changed.connect(_refresh_pirate)
 	GameState.city_changed.connect(func():
-		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid", "diplomacy"]:
+		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid", "diplomacy", "pirate"]:
 			close())
 
 func _process(_delta: float) -> void:
@@ -807,6 +808,9 @@ func _fill_report() -> void:
 	if r.get("kind") == "defense":
 		_fill_defense_report(r)
 		return
+	if r.get("kind") in ["pirate_raid", "pirate_defense"]:
+		_fill_pirate_report(r)
+		return
 	_back_row("Yağma seferi · Çıkış: %s · Hedef: %s (%s, seviye %d)" % [r.get("from", ""), r["target"], r.get("owner", ""), int(r.get("level", 1))])
 	if not r["sea"].is_empty():
 		body.add_child(UiTheme.label("Deniz savaşı · %d tur" % r["sea"]["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
@@ -838,6 +842,10 @@ static func report_title(r: Dictionary) -> String:
 			return ("Hafiye raporu · %s" if r["won"] else "Hafiye yakalandı · %s") % r["target"]
 		"defense":
 			return ("Savunma zaferi · %s" if r["won"] else "Şehir yağmalandı · %s") % r["target"]
+		"pirate_raid":
+			return ("Korsan baskını kazanıldı · %s" if r["won"] else "Korsan baskını kaybedildi · %s") % r["target"]
+		"pirate_defense":
+			return ("Kale savunuldu · %s" if r["won"] else "Kale yağmalandı · %s") % r["target"]
 	return "%s · %s" % ["Zafer" if r["won"] else "Yenilgi", r["target"]]
 
 func _back_row(text: String) -> void:
@@ -1169,6 +1177,184 @@ static func diplo_text(result: int) -> String:
 		GameState.Diplo.GRUDGE: "Vali sana küs; teklif reddedilir",
 	}.get(result, "Yapılamıyor")
 
+# --- Korsan Kalesi -------------------------------------------------------------
+
+func open_pirate() -> void:
+	_open("pirate")
+
+func _section(text: String) -> void:
+	body.add_child(HSeparator.new())
+	body.add_child(UiTheme.label(text, 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+
+func _fill_pirate() -> void:
+	title_label.text = "Korsan Kalesi · Seviye %d" % GameState.building_level("korsan_kalesi")
+	var stats := _label("", 21, C_TEXT)
+	stats.name = "PirateStats"
+	_live_labels["p_stats"] = stats
+	body.add_child(stats)
+
+	_section("Korsan seferleri")
+	var running := _label("", 20, UiTheme.C_ACCENT)
+	_live_labels["p_cruise"] = running
+	body.add_child(running)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 14)
+	_live_labels["p_cruise_bar"] = bar
+	body.add_child(bar)
+	for c in GameData.piracy.get("cruises", []):
+		var row := HBoxContainer.new()
+		row.name = "Cruise_" + c["id"]
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		v.add_child(UiTheme.label("%s  ·  +%d puan" % [c["name"], int(c["points"])], 22, C_TEXT, UiTheme.bold_font()))
+		v.add_child(_label("%s  ·  bedel %s  ·  ganimet %s" % [GameState.format_duration(int(c["seconds"])), cost_text(c.get("cost", {})), cost_text(c.get("loot", {}))], 17, C_MUTED))
+		var go := _button("Yola çık", true)
+		go.name = "Go"
+		go.custom_minimum_size = Vector2(190, 58)
+		var id: String = c["id"]
+		go.pressed.connect(func():
+			var r := GameState.start_cruise(id)
+			notice.emit("Korsanlar yola çıktı" if r == GameState.Pirate.OK else pirate_text(r), r != GameState.Pirate.OK))
+		row.add_child(go)
+		_live_labels["p_go_" + id] = go
+
+	_section("Mürettebat")
+	body.add_child(_label("Bir tayfa %d korsan puanına yetişir. Tayfa, baskınlarda ve kaleyi savunurken savaşır." % int(GameData.piracy.get("crew", {}).get("point_cost", 6)), 18, C_MUTED))
+	var crew_state := _label("", 20, C_TEXT)
+	_live_labels["p_crew"] = crew_state
+	body.add_child(crew_state)
+	var crew_row := HBoxContainer.new()
+	crew_row.add_theme_constant_override("separation", 12)
+	body.add_child(crew_row)
+	for n in [5, 20, -1]:
+		var b := _button("En çok" if n < 0 else "+%d tayfa" % n, false)
+		b.name = "Crew_%s" % ("max" if n < 0 else str(n))
+		b.custom_minimum_size = Vector2(170, 58)
+		var count: int = n
+		b.pressed.connect(func():
+			var want: int = GameState.max_convert() if count < 0 else count
+			var r := GameState.start_convert(want)
+			notice.emit("%d tayfa yetişiyor" % want if r == GameState.Pirate.OK else pirate_text(r), r != GameState.Pirate.OK))
+		crew_row.add_child(b)
+		_live_labels["p_crew_%d" % n] = b
+	var stop := _button("Durdur", false)
+	stop.name = "CrewStop"
+	stop.custom_minimum_size = Vector2(150, 58)
+	stop.pressed.connect(func(): GameState.cancel_convert())
+	crew_row.add_child(stop)
+	_live_labels["p_crew_stop"] = stop
+
+	_section("Reisler · sezon sıralaması")
+	var raid_state := _label("", 20, C_TEXT)
+	_live_labels["p_raid"] = raid_state
+	body.add_child(raid_state)
+	for i in range(GameData.piracy.get("captains", []).size() + 1):
+		var row := HBoxContainer.new()
+		row.name = "Rank_%d" % i
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var l := _label("", 21, C_TEXT)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var hit := _button("Baskın", false)
+		hit.name = "Raid"
+		hit.custom_minimum_size = Vector2(170, 54)
+		hit.pressed.connect(func():
+			var cid: String = hit.get_meta("captain", "")
+			var r := GameState.send_pirate_raid(cid)
+			notice.emit("Tayfa baskına çıktı" if r == GameState.Pirate.OK else pirate_text(r), r != GameState.Pirate.OK))
+		row.add_child(hit)
+		_live_labels["p_rank_%d" % i] = {"label": l, "button": hit}
+
+func _refresh_pirate() -> void:
+	if _mode != "pirate" or not _live_labels.has("p_stats"):
+		return
+	var conv: Dictionary = GameState.pirate.get("convert", {})
+	_live_labels["p_stats"].text = "Korsan puanı %s  ·  Tayfa %d / %d  ·  Sezon %d, bitimine %s  ·  Sıran %d." % [
+		GameState.format_amount(GameState.pirate_points()), GameState.crew_total(), GameState.crew_cap(),
+		int(GameState.pirate.get("season", 1)), GameState.format_duration(maxi(0, int(GameState.season_end() - GameState.now()))), GameState.pirate_rank()]
+	var cr: Dictionary = GameState.pirate.get("cruise", {})
+	var bar: ProgressBar = _live_labels["p_cruise_bar"]
+	bar.visible = not cr.is_empty()
+	if cr.is_empty():
+		_live_labels["p_cruise"].text = "Liman boş; bir sefer seç."
+	else:
+		_live_labels["p_cruise"].text = "%s sürüyor · %s kaldı" % [GameData.cruise(cr["id"]).get("name", ""), GameState.format_duration(GameState.cruise_seconds_left())]
+		bar.max_value = float(cr["finish"]) - float(cr["start"])
+		bar.value = GameState.now() - float(cr["start"])
+	for c in GameData.piracy.get("cruises", []):
+		var go: Button = _live_labels["p_go_" + c["id"]]
+		var r := GameState.check_cruise(c["id"])
+		go.disabled = r != GameState.Pirate.OK
+		go.text = {GameState.Pirate.LEVEL_LOW: "Seviye %d" % int(c["level"]), GameState.Pirate.BUSY: "Sefer var",
+			GameState.Pirate.NOT_ENOUGH: "Akçe yok"}.get(r, "Yola çık")
+	_live_labels["p_crew"].text = ("Yetişen tayfa: %d kaldı, sıradaki %s içinde" % [
+		int(conv["count"]) - (GameState.pirate_crew() - int(GameState.pirate.get("crew", 0))),
+		GameState.format_duration(maxi(1, ceili(float(conv["per"]) - fmod(GameState.now() - float(conv["start"]), float(conv["per"])))))]) \
+		if not conv.is_empty() else "Kalede %d tayfa hazır · tayfa başı %s" % [GameState.pirate_crew(), GameState.format_duration(roundi(GameState.crew_seconds()))]
+	for n in [5, 20, -1]:
+		var want: int = GameState.max_convert() if n < 0 else n
+		_live_labels["p_crew_%d" % n].disabled = GameState.check_convert(want) != GameState.Pirate.OK
+	_live_labels["p_crew_stop"].visible = not conv.is_empty()
+	var raid: Dictionary = GameState.pirate.get("raid", {})
+	if not raid.is_empty():
+		_live_labels["p_raid"].text = "%d tayfa %s üstüne gidiyor · %s" % [int(raid["crew"]), GameData.captain(raid["captain"]).get("name", ""), GameState.format_duration(GameState.pirate_raid_seconds_left())]
+	elif GameState.pirate_level() < int(GameData.piracy.get("raid", {}).get("min_level", 3)):
+		_live_labels["p_raid"].text = "Reislere baskın Korsan Kalesi seviye %d ile açılır." % int(GameData.piracy.get("raid", {}).get("min_level", 3))
+	else:
+		_live_labels["p_raid"].text = "Baskında kaledeki bütün tayfa gider; kazanırsan reisin puanından pay alırsın."
+	var rows := GameState.pirate_ranking()
+	for i in range(rows.size()):
+		var entry: Dictionary = _live_labels.get("p_rank_%d" % i, {})
+		if entry.is_empty():
+			continue
+		var row: Dictionary = rows[i]
+		var l: Label = entry["label"]
+		var hit: Button = entry["button"]
+		if row["player"]:
+			l.text = "%d. %s · %s puan" % [i + 1, row["name"], GameState.format_amount(row["points"])]
+			l.add_theme_color_override("font_color", UiTheme.C_ACCENT)
+			hit.visible = false
+			continue
+		var s := GameState.captain_state(row["id"])
+		l.text = "%d. %s · %s puan · ~%d tayfa" % [i + 1, row["name"], GameState.format_amount(row["points"]), roundi(float(s["crew"]) / 5.0) * 5]
+		l.add_theme_color_override("font_color", C_TEXT)
+		hit.visible = true
+		hit.set_meta("captain", row["id"])
+		var r := GameState.check_pirate_raid(row["id"])
+		hit.disabled = r != GameState.Pirate.OK
+		hit.text = GameState.format_duration(GameState.raid_cooldown_left(row["id"])) if r == GameState.Pirate.COOLDOWN else "Baskın"
+
+static func pirate_text(result: int) -> String:
+	return {
+		GameState.Pirate.NO_FORTRESS: "Bu şehirde Korsan Kalesi yok",
+		GameState.Pirate.LEVEL_LOW: "Korsan Kalesi seviyesi yetmiyor",
+		GameState.Pirate.BUSY: "Önce süren işi bitir",
+		GameState.Pirate.NOT_ENOUGH: "Yetersiz",
+		GameState.Pirate.BAD_COUNT: "Geçersiz sayı",
+		GameState.Pirate.FULL: "Tayfa yeri dolu; kaleyi yükselt",
+		GameState.Pirate.COOLDOWN: "Bu reis tetikte; biraz bekle",
+		GameState.Pirate.NO_CREW: "Kalede tayfa yok",
+	}.get(result, "Yapılamıyor")
+
+func _fill_pirate_report(r: Dictionary) -> void:
+	var raid: bool = r["kind"] == "pirate_raid"
+	_back_row("Korsan Kalesi · %s" % r["target"])
+	var lines: Array[String] = []
+	if raid:
+		lines.append("%d tayfa %s üstüne yürüdü; karşılarında ~%d tayfa vardı." % [r["crew_sent"], r["target"], r["enemy_crew"]])
+		lines.append(("Baskın başarılı: %d korsan puanı alındı." % r["stolen"]) if r["won"] else "Baskın püskürtüldü.")
+	else:
+		lines.append("%s %d tayfayla kaleye saldırdı; kalede %d tayfan vardı." % [r["target"], r["enemy_crew"], r["crew_home"]])
+		lines.append("Saldırı püskürtüldü." if r["won"] else "Kale düştü: %d korsan puanı kaptırdın." % r["stolen"])
+	lines.append("Kaybedilen tayfa: %d" % r["crew_lost"])
+	for line in lines:
+		body.add_child(_label(line, 21, C_TEXT if r["won"] else C_WARN))
+
 # --- Shared ----------------------------------------------------------------
 
 func _rebuild() -> void:
@@ -1213,6 +1399,8 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
+	elif _mode == "pirate":
+		_fill_pirate()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)
@@ -1266,6 +1454,7 @@ func _refresh_live() -> void:
 	_refresh_sea()
 	_refresh_army()
 	_refresh_diplomacy()
+	_refresh_pirate()
 	for res in _worker_rows:
 		var entry: Dictionary = _worker_rows[res]
 		entry["title"].text = "%s %s: %d  (en çok %d)  ·  %s %s / saat" % [

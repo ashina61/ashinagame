@@ -9,6 +9,7 @@ const SPECIAL_SITE_IDS := {"mermer": "tas_ocagi", "kahve": "kahve_bahcesi", "cin
 const RESEARCH_PATH := "res://data/research.json"
 const UNITS_PATH := "res://data/units.json"
 const QUESTS_PATH := "res://data/quests.json"
+const PIRACY_PATH := "res://data/piracy.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Liman arsası", "wall": "Sur kapısı", "pirate": "Korsan burnu"}
 
 var buildings: Dictionary = {}
@@ -27,6 +28,8 @@ var units: Dictionary = {}
 ## Vezir advice chain, in order.
 var quests: Array = []
 var advisor := ""
+## Korsan Kalesi: cruises, crew, rival captains, season rewards.
+var piracy: Dictionary = {}
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -46,6 +49,7 @@ func _init() -> void:
 	var quest_file := _read_json(QUESTS_PATH)
 	quests = quest_file.get("quests", [])
 	advisor = quest_file.get("advisor", "Vezir")
+	piracy = _read_json(PIRACY_PATH)
 	for raw in _read_json(LAYOUT_PATH).get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])
@@ -189,6 +193,18 @@ func building_texture(building_id: String, level: int) -> Texture2D:
 	if not _textures.has(path):
 		_textures[path] = load(path)
 	return _textures[path]
+
+func cruise(cruise_id: String) -> Dictionary:
+	for c in piracy.get("cruises", []):
+		if c["id"] == cruise_id:
+			return c
+	return {}
+
+func captain(captain_id: String) -> Dictionary:
+	for c in piracy.get("captains", []):
+		if c["id"] == captain_id:
+			return c
+	return {}
 
 func plot(plot_id: String) -> Dictionary:
 	for p in plots:

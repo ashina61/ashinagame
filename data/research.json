@@ -180,6 +180,19 @@
 			"unlocks": [
 				"hafiyehane"
 			]
+		},
+		{
+			"id": "korsan_ocagi",
+			"branch": "denizcilik",
+			"name": "Korsan Ocağı",
+			"cost": 320,
+			"requires": [
+				"kalafatcilik"
+			],
+			"text": "Korsan Kalesi kurulabilir: korsan seferleri, mürettebat ve reis baskınları.",
+			"unlocks": [
+				"korsan_kalesi"
+			]
 		}
 	]
 }

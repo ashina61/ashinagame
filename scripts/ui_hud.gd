@@ -75,6 +75,8 @@ func _ready() -> void:
 	GameState.mission_arrived.connect(_on_mission_arrived)
 	GameState.reports_changed.connect(_refresh_nav)
 	GameState.report_added.connect(_on_report_added)
+	GameState.cruise_finished.connect(func(c: Dictionary):
+		show_toast("%s döndü: +%d korsan puanı" % [c["name"], int(c["points"])]))
 	GameState.attack_incoming.connect(func(m: Dictionary):
 		show_toast("%s öç almak için yola çıktı!" % m.get("owner", ""), true)
 		_refresh_nav())
@@ -286,6 +288,10 @@ func _on_report_added(r: Dictionary) -> void:
 			show_toast("%s savunuldu!" % r["target"] if r["won"] else "%s yağmalandı!" % r["target"], not r["won"])
 		"letter":
 			show_toast("Mektup: %s" % r["title"])
+		"pirate_raid":
+			show_toast(("Baskın kazanıldı: +%d korsan puanı" % r["stolen"]) if r["won"] else "Baskın püskürtüldü: %s" % r["target"], not r["won"])
+		"pirate_defense":
+			show_toast("Kale savunuldu: %s" % r["target"] if r["won"] else "Kale yağmalandı: -%d puan" % r["stolen"], not r["won"])
 		_:
 			if r["won"]:
 				show_toast("Zafer! %s yağmalandı" % r["target"])
@@ -469,6 +475,8 @@ func _effect_text(building_id: String, level: int) -> String:
 			return "Memnuniyet +%d" % int(GameData.effect(building_id, "happiness", level))
 		"medrese":
 			return "%d âlim yeri" % int(GameData.effect("medrese", "scholars", level))
+		"korsan_kalesi":
+			return "%d tayfa yeri" % int(GameData.effect("korsan_kalesi", "crew_cap", level))
 	return ""
 
 ## Button text and state follow GameState: cost, duration, running job, queue, max level.
@@ -478,7 +486,7 @@ func _refresh_actions() -> void:
 	var plot_id: String = _active_slot.slot_id
 	var building_id: String = _active_slot.building_id
 	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray"] and _active_slot.building_level > 0
+	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray", "korsan_kalesi"] and _active_slot.building_level > 0
 	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	cost_label.text = ""
@@ -573,6 +581,8 @@ func _on_manage_pressed() -> void:
 			dialog.open_army(_active_slot.building_id)
 		"kervansaray":
 			dialog.open_treaties()
+		"korsan_kalesi":
+			dialog.open_pirate()
 		_:
 			dialog.open_divan()
 
