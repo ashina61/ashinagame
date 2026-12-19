@@ -33,7 +33,8 @@
 					15
 				]
 			},
-			"summary": "Başkent sarayı. Halkın gönlünü kazanır, ileride sancak açmanı sağlar."
+			"summary": "Başkent sarayı. Halkın gönlünü kazanır, ileride sancak açmanı sağlar.",
+			"city": "capital"
 		},
 		"divan": {
 			"name": "Divan-ı Hümayun",
@@ -401,6 +402,319 @@
 			},
 			"summary": "Burundaki korsan kalesi. Korsan seferlerine çıkar, korsan puanı toplar, mürettebat besler ve rakip reislere baskın yapar.",
 			"requires": "korsan_ocagi"
+		},
+		"baltaci_ocagi": {
+			"name": "Baltacı Ocağı",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/baltaci_ocagi_lvl1.svg"
+			],
+			"requires": "lonca_nizami",
+			"boosts": "kereste",
+			"cost": {
+				"kereste": {
+					"base": 140,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 60,
+					"growth": 1.3,
+					"from_level": 3
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Baltacıların ocağı. Her seviye korudan gelen kereste üretimini %2 artırır."
+		},
+		"tascibasi": {
+			"name": "Taşçıbaşı",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/tascibasi_lvl1.svg"
+			],
+			"requires": "lonca_nizami",
+			"boosts": "mermer",
+			"cost": {
+				"kereste": {
+					"base": 160,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 70,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Taş ustalarının atölyesi. Her seviye mermer üretimini %2 artırır. Adada taş ocağı olmalı."
+		},
+		"kahve_degirmeni": {
+			"name": "Kahve Değirmeni",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/kahve_degirmeni_lvl1.svg"
+			],
+			"requires": "kahve_ticareti",
+			"boosts": "kahve",
+			"cost": {
+				"kereste": {
+					"base": 160,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 70,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Çekirdeği öğüten değirmen. Her seviye kahve üretimini %2 artırır. Adada kahve bahçesi olmalı."
+		},
+		"cinihane": {
+			"name": "Çinihane",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/cinihane_lvl1.svg"
+			],
+			"requires": "lonca_nizami",
+			"boosts": "cini",
+			"cost": {
+				"kereste": {
+					"base": 160,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 70,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Çini fırını ve nakkaşlar. Her seviye çini üretimini %2 artırır. Adada çini atölyesi olmalı."
+		},
+		"baruthane": {
+			"name": "Baruthane",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/baruthane_lvl1.svg"
+			],
+			"requires": "barut",
+			"boosts": "guherchile",
+			"cost": {
+				"kereste": {
+					"base": 180,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 80,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Güherçileyi işleyen kârhane. Her seviye güherçile üretimini %2 artırır. Adada güherçile ocağı olmalı."
+		},
+		"neccarhane": {
+			"name": "Neccarhane",
+			"category": "Tasarruf",
+			"plot": "land",
+			"max_level": 25,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/neccarhane_lvl1.svg"
+			],
+			"requires": "hassa_mimarlari",
+			"discounts": "kereste",
+			"cost": {
+				"kereste": {
+					"base": 180,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 90,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"discount_pct": [
+					1,
+					1
+				]
+			},
+			"summary": "Dülger ve marangozlar. Her seviye bütün inşaatlarda kereste masrafını %1 azaltır."
+		},
+		"mimar_odasi": {
+			"name": "Mimar Odası",
+			"category": "Tasarruf",
+			"plot": "land",
+			"max_level": 25,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/mimar_odasi_lvl1.svg"
+			],
+			"requires": "hassa_mimarlari",
+			"discounts": "mermer",
+			"cost": {
+				"kereste": {
+					"base": 200,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 100,
+					"growth": 1.3,
+					"from_level": 1
+				}
+			},
+			"effects": {
+				"discount_pct": [
+					1,
+					1
+				]
+			},
+			"summary": "Hassa mimarlarının çizim odası. Her seviye bütün inşaatlarda mermer masrafını %1 azaltır."
+		},
+		"sancakbeyi_konagi": {
+			"name": "Sancakbeyi Konağı",
+			"category": "Yönetim",
+			"plot": "land",
+			"city": "colony",
+			"max_level": 20,
+			"base_seconds": 80,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/sancakbeyi_konagi_lvl1.svg"
+			],
+			"cost": {
+				"kereste": {
+					"base": 200,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 120,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"governance": [
+					1,
+					1
+				]
+			},
+			"summary": "Sancağı yöneten beyin konağı. Yalnız sancaklarda kurulur; seviyesi sancak sayısına yetmezse şehirde rüşvet ve yolsuzluk üretimi düşürür."
+		},
+		"cami": {
+			"name": "Cami",
+			"category": "Halk",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 80,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/cami_lvl1.svg"
+			],
+			"requires": "evkaf_nezareti",
+			"cost": {
+				"kereste": {
+					"base": 220,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 140,
+					"growth": 1.3,
+					"from_level": 1
+				}
+			},
+			"effects": {
+				"happiness": [
+					20,
+					10
+				],
+				"growth_pct": [
+					5,
+					2
+				]
+			},
+			"summary": "Şehrin ulu camisi. Memnuniyeti ve nüfus artışını yükseltir."
+		},
+		"antrepo": {
+			"name": "Antrepo",
+			"category": "Depo",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/antrepo_lvl1.svg"
+			],
+			"needs": {
+				"ambar": 6
+			},
+			"cost": {
+				"kereste": {
+					"base": 300,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 120,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"storage": [
+					4000,
+					3000
+				]
+			},
+			"summary": "Büyük mal ambarı. Ambar 6. seviyeye gelince açılır, depo sınırını çok artırır ama malları yağmadan korumaz."
 		}
 	}
 }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<polygon points="76.0,382.0 256.0,472.0 256.0,462.0 76.0,372.0" fill="#7f7662" fill-opacity="1.0"/>
+<polygon points="436.0,382.0 256.0,472.0 256.0,462.0 436.0,372.0" fill="#998f77" fill-opacity="1.0"/>
+<polygon points="256.0,282.0 436.0,372.0 256.0,462.0 76.0,372.0" fill="#cdbf9f" fill-opacity="1.0" stroke="#8f856f" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="184.0,367.5 256.0,403.5 256.0,283.5 184.0,247.5" fill="#b9ac93" fill-opacity="1.0" stroke="#877e6c" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="328.0,367.5 256.0,403.5 256.0,283.5 328.0,247.5" fill="#958a76" fill-opacity="1.0" stroke="#71695a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="256.0,211.5 328.0,247.5 256.0,283.5 184.0,247.5" fill="#e2d2b4" fill-opacity="1.0" stroke="#9e937d" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="256.0,207.0 175.0,247.5 215.5,217.8 296.5,177.2" fill="#865134" fill-opacity="1.0" stroke="#492c1c" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="296.5,177.2 215.5,217.8 256.0,288.0 337.0,247.5" fill="#5f3925" fill-opacity="1.0" stroke="#43281a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="175.0,247.5 256.0,288.0 215.5,217.8" fill="#6d422b" fill-opacity="1.0" stroke="#43281a" stroke-width="2" stroke-linejoin="round"/>
+<rect x="284" y="159" width="12" height="95" fill="#f2ead8" stroke="#6b4a2e" stroke-width="2" transform="rotate(20 290 254)"/>
+<rect x="284" y="159" width="12" height="95" fill="#f2ead8" stroke="#6b4a2e" stroke-width="2" transform="rotate(110 290 254)"/>
+<rect x="284" y="159" width="12" height="95" fill="#f2ead8" stroke="#6b4a2e" stroke-width="2" transform="rotate(200 290 254)"/>
+<rect x="284" y="159" width="12" height="95" fill="#f2ead8" stroke="#6b4a2e" stroke-width="2" transform="rotate(290 290 254)"/>
+<circle cx="290" cy="254" r="9" fill="#6b4a2e"/>
+<polygon points="206.5,358.8 220.9,365.9 220.9,333.9 206.5,326.8" fill="#3b2f25" fill-opacity="1.0"/>
+<ellipse cx="139" cy="342" rx="18" ry="20" fill="#a07a50" stroke="#6b4a2e" stroke-width="2"/>
+<ellipse cx="144" cy="358" rx="18" ry="20" fill="#a07a50" stroke="#6b4a2e" stroke-width="2"/>
+<ellipse cx="256" cy="410" rx="18" ry="20" fill="#a07a50" stroke="#6b4a2e" stroke-width="2"/>
+</svg>

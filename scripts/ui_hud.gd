@@ -477,6 +477,16 @@ func _effect_text(building_id: String, level: int) -> String:
 			return "%d âlim yeri" % int(GameData.effect("medrese", "scholars", level))
 		"korsan_kalesi":
 			return "%d tayfa yeri" % int(GameData.effect("korsan_kalesi", "crew_cap", level))
+		"baltaci_ocagi", "tascibasi", "kahve_degirmeni", "cinihane", "baruthane":
+			return "%s üretimi +%%%d" % [GameData.resource_name(GameData.building(building_id)["boosts"]), int(GameData.effect(building_id, "prod_pct", level))]
+		"neccarhane", "mimar_odasi":
+			return "%s masrafı -%%%d" % [GameData.resource_name(GameData.building(building_id)["discounts"]), int(GameData.effect(building_id, "discount_pct", level))]
+		"cami":
+			return "Memnuniyet +%d · nüfus artışı +%%%d" % [int(GameData.effect("cami", "happiness", level)), int(GameData.effect("cami", "growth_pct", level))]
+		"antrepo":
+			return "Depo %s" % GameState.format_amount(int(GameState.storage_cap()))
+		"sancakbeyi_konagi":
+			return "Yolsuzluk %%%d" % roundi(GameState.corruption() * 100.0)
 	return ""
 
 ## Button text and state follow GameState: cost, duration, running job, queue, max level.

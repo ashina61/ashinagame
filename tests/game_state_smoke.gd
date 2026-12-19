@@ -173,7 +173,9 @@ func _test() -> void:
 	check(gs.city_sites() == ["kereste", "kahve"] and gs.workers.has("kahve"), "colony works coffee")
 	check(gs.building_of("slot_01") == "divan" and gs.amount("nufus") >= 40, "colony starts with a Divan and 40 people")
 	gs.set_workers("kahve", 10)
-	check(gs.rate_per_hour("kahve") == 10.0 and gs.rate_per_hour("mermer") == 0.0, "coffee produced, no marble")
+	# Without a Sancakbeyi Konağı a quarter of the colony's output goes to bribes.
+	check(gs.corruption() == 0.25, "new colony suffers corruption")
+	check(is_equal_approx(gs.rate_per_hour("kahve"), 7.5) and gs.rate_per_hour("mermer") == 0.0, "coffee produced, no marble")
 	check(gs.happiness() < 150.0 + 30.0, "palace cheer stays in the capital")
 	gs.switch_city(0)
 	# Market.

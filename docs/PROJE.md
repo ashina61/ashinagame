@@ -76,9 +76,12 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı
 
 ### 4. Eksik kalan tür özellikleri
-- [ ] Üretim artıran binalar (ör. Baltacı Ocağı, Taşçıbaşı, Kahve Değirmeni, Çinihane, Baruthane)
-- [ ] Maliyet düşüren binalar (ör. Neccar, Mimarbaşı, Mahzen...)
-- [ ] Sancakbeyi Konağı (sancaklarda Saray yerine), Tophane (birlik güçlendirme), Cami (abide bereketi)
+- [x] Üretim artıran binalar: Baltacı Ocağı, Taşçıbaşı, Kahve Değirmeni, Çinihane, Baruthane (her seviye %2)
+- [x] Maliyet düşüren binalar: Neccarhane (kereste), Mimar Odası (mermer), her seviye %1
+- [x] Antrepo (büyük depo, Ambar 6 ister)
+- [x] Sancakbeyi Konağı ve yolsuzluk: sancak sayısına yetmeyen Saray/Konak üretimi ve vergiyi düşürür
+- [x] Cami: memnuniyet ve nüfus artışı (abide bereketi abideler gelince)
+- [ ] Tophane (birlik güçlendirme), Sefaret (ittifak; sunucu ister)
 - [ ] Ada abidelerinin gücü (her abidenin süreli bir kerameti)
 - [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü
 - [ ] Deniz haritası

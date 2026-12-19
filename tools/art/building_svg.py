@@ -171,9 +171,169 @@ def korsan_kalesi():
     return b
 
 
+def _logs(b, u, v, n=3, z=0):
+    for i in range(n):
+        x, y = P(u, v + i * 0.12, z)
+        b.raw(f'<rect x="{x - 34:.0f}" y="{y - 12:.0f}" width="68" height="14" rx="7" fill="#8a5a34" stroke="#5e3b20" stroke-width="2"/>'
+              f'<circle cx="{x + 34:.0f}" cy="{y - 5:.0f}" r="7" fill="#d7aa72" stroke="#5e3b20" stroke-width="2"/>')
+
+
+def _blocks(b, items, color="#e9e4d8"):
+    for u, v, s in items:
+        b.box(u, v, u + s, v + s, s * 120, color)
+
+
+def _minaret(b, u, v, h, color="#efe6d2"):
+    x, y = P(u, v, 0)
+    b.raw(f'<rect x="{x - 11:.0f}" y="{y - h:.0f}" width="22" height="{h:.0f}" fill="{color}" stroke="{shade(color, 0.6)}" stroke-width="2"/>')
+    b.raw(f'<rect x="{x - 16:.0f}" y="{y - h * 0.72:.0f}" width="32" height="8" fill="{shade(color, 0.8)}"/>')
+    b.raw(f'<path d="M {x - 11:.0f} {y - h:.0f} L {x:.0f} {y - h - 42:.0f} L {x + 11:.0f} {y - h:.0f} Z" fill="#7d8590" stroke="#555" stroke-width="2"/>')
+
+
+def baltaci_ocagi():
+    b = B(); b.foundation("#cdbf9f")
+    b.box(-0.85, -0.85, 0.05, -0.05, 60, "#a8784a")
+    b.gable(-0.9, -0.9, 0.1, 0.0, 60, 45, "#7a4f2c")
+    b.window_left(-0.55, -0.05, 15, 0.2, 30)
+    _logs(b, 0.45, -0.75, 3)
+    _logs(b, 0.45, -0.75, 2, 14)
+    # testere tezgâhı ve kütük
+    b.box(-0.6, 0.35, 0.2, 0.55, 22, "#8a5a34")
+    x, y = P(0.6, 0.6, 0)
+    b.raw(f'<ellipse cx="{x:.0f}" cy="{y - 18:.0f}" rx="26" ry="13" fill="#d7aa72" stroke="#5e3b20" stroke-width="2"/><rect x="{x - 26:.0f}" y="{y - 18:.0f}" width="52" height="18" fill="#8a5a34"/>')
+    return b
+
+
+def tascibasi():
+    b = B(); b.foundation("#d6d0c2")
+    b.box(-0.85, -0.85, 0.0, 0.0, 65, "#cfc6b4")
+    b.gable(-0.9, -0.9, 0.05, 0.05, 65, 40, "#9a4b33")
+    b.window_left(-0.6, 0.0, 15, 0.22, 34, "#4a3e33")
+    _blocks(b, [(0.2, -0.8, 0.3), (0.55, -0.8, 0.3), (0.35, -0.45, 0.25), (-0.7, 0.3, 0.3), (-0.3, 0.45, 0.22), (0.4, 0.3, 0.35)])
+    return b
+
+
+def kahve_degirmeni():
+    b = B(); b.foundation("#cdbf9f")
+    b.box(-0.45, -0.45, 0.35, 0.35, 120, "#e2d2b4")
+    b.gable(-0.5, -0.5, 0.4, 0.4, 120, 50, "#7a4a30")
+    x, y = P(0.38, 0.0, 135)
+    for ang in (20, 110, 200, 290):
+        b.raw(f'<rect x="{x - 6:.0f}" y="{y - 95:.0f}" width="12" height="95" fill="#f2ead8" stroke="#6b4a2e" stroke-width="2" transform="rotate({ang} {x:.0f} {y:.0f})"/>')
+    b.raw(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="9" fill="#6b4a2e"/>')
+    b.window_left(-0.2, 0.35, 20, 0.16, 32)
+    for u, v in ((-0.8, 0.5), (-0.6, 0.65), (0.6, 0.6)):
+        px, py = P(u, v, 0)
+        b.raw(f'<ellipse cx="{px:.0f}" cy="{py - 16:.0f}" rx="18" ry="20" fill="#a07a50" stroke="#6b4a2e" stroke-width="2"/>')
+    return b
+
+
+def cinihane():
+    b = B(); b.foundation("#d7cdb6")
+    b.box(-0.85, -0.6, 0.3, 0.2, 70, "#f0ebe0")
+    b.gable(-0.9, -0.65, 0.35, 0.25, 70, 42, "#a9533a")
+    for i, u in enumerate((-0.7, -0.45, -0.2, 0.05)):
+        b.poly([P(u, 0.2, 18), P(u + 0.18, 0.2, 18), P(u + 0.18, 0.2, 48), P(u, 0.2, 48)], "#2f6aa3" if i % 2 == 0 else "#3e9c9a", "#1d3f63", 2)
+    b.box(0.45, -0.3, 0.9, 0.2, 40, "#b98a62")
+    b.dome(0.68, -0.05, 40, 40, "#b98a62")
+    x, y = P(0.68, -0.05, 120)
+    b.raw(f'<ellipse cx="{x:.0f}" cy="{y - 10:.0f}" rx="16" ry="10" fill="#999" fill-opacity="0.45"/>')
+    for u in (-0.6, -0.2, 0.2):
+        b.box(u, 0.45, u + 0.25, 0.75, 6, "#2f6aa3")
+    return b
+
+
+def baruthane():
+    b = B(); b.foundation("#bfb5a2")
+    b.box(-0.8, -0.8, 0.4, 0.2, 55, "#8f877a")
+    b.box(-0.85, -0.85, 0.45, 0.25, 10, "#6f685d", 55)
+    b.dome(-0.2, -0.3, 65, 50, "#6f6a62")
+    b.poly([P(-0.35, 0.2, 0), P(-0.05, 0.2, 0), P(-0.05, 0.2, 40), P(-0.35, 0.2, 40)], "#3a2f25")
+    for u, v in ((0.6, -0.6), (0.75, -0.3), (0.6, 0.0), (0.4, 0.55), (0.7, 0.5)):
+        x, y = P(u, v, 0)
+        b.raw(f'<rect x="{x - 15:.0f}" y="{y - 36:.0f}" width="30" height="36" rx="8" fill="#8a5a34" stroke="#4a2f1a" stroke-width="2"/><line x1="{x - 15:.0f}" y1="{y - 24:.0f}" x2="{x + 15:.0f}" y2="{y - 24:.0f}" stroke="#4a2f1a" stroke-width="2"/><line x1="{x - 15:.0f}" y1="{y - 12:.0f}" x2="{x + 15:.0f}" y2="{y - 12:.0f}" stroke="#4a2f1a" stroke-width="2"/>')
+    return b
+
+
+def neccarhane():
+    b = B(); b.foundation("#cdbf9f")
+    b.box(-0.85, -0.85, 0.2, 0.1, 62, "#b98d5c")
+    b.gable(-0.9, -0.9, 0.25, 0.15, 62, 44, "#8a4a2e")
+    for u in (-0.75, -0.45, -0.15):
+        b.poly([P(u, 0.1, 0), P(u + 0.04, 0.1, 0), P(u + 0.04, 0.1, 62), P(u, 0.1, 62)], "#7a5332")
+    b.window_left(-0.62, 0.1, 18, 0.14, 26)
+    for i in range(4):
+        b.box(0.35, -0.8 + i * 0.02, 0.95, -0.25 + i * 0.02, 7, "#d2a46c", i * 7)
+    b.box(-0.5, 0.4, 0.3, 0.65, 26, "#8a5a34")
+    return b
+
+
+def mimar_odasi():
+    b = B(); b.foundation("#d9ccb0")
+    b.box(-0.85, -0.85, 0.15, 0.15, 85, "#eadcc0")
+    b.box(-0.9, -0.9, 0.2, 0.2, 8, "#b9a789", 85)
+    b.dome(-0.35, -0.35, 93, 42)
+    for u in (-0.7, -0.4, -0.1):
+        b.window_left(u, 0.15, 25, 0.12, 32)
+    # iskele (yapı iskelesi) ve yarım duvar
+    b.box(0.35, -0.7, 0.9, -0.45, 70, "#d6c7a7")
+    for u in (0.35, 0.62, 0.9):
+        for v in (-0.7, -0.15):
+            x0, y0 = P(u, v, 0); x1, y1 = P(u, v, 130)
+            b.raw(f'<line x1="{x0:.0f}" y1="{y0:.0f}" x2="{x1:.0f}" y2="{y1:.0f}" stroke="#7a5332" stroke-width="5"/>')
+    for z in (65, 130):
+        x0, y0 = P(0.35, -0.15, z); x1, y1 = P(0.9, -0.15, z)
+        b.raw(f'<line x1="{x0:.0f}" y1="{y0:.0f}" x2="{x1:.0f}" y2="{y1:.0f}" stroke="#7a5332" stroke-width="5"/>')
+    x, y = P(-0.2, 0.55, 0)
+    b.raw(f'<rect x="{x - 40:.0f}" y="{y - 30:.0f}" width="80" height="30" fill="#dfe6ee" stroke="#556" stroke-width="2"/><line x1="{x - 30:.0f}" y1="{y - 20:.0f}" x2="{x + 25:.0f}" y2="{y - 10:.0f}" stroke="#2f4f7a" stroke-width="2"/>')
+    return b
+
+
+def sancakbeyi_konagi():
+    b = B(); b.foundation("#d4c6a8")
+    b.box(-0.8, -0.8, 0.6, 0.5, 55, "#e9dcc2")
+    # cumbalı üst kat
+    b.box(-0.88, -0.88, 0.68, 0.62, 55, "#c98b5a", 55)
+    b.gable(-0.95, -0.95, 0.75, 0.7, 110, 55, "#a9533a")
+    for u in (-0.7, -0.4, -0.1, 0.2, 0.45):
+        b.window_left(u, 0.62, 70, 0.12, 28, "#3b2f25")
+    b.box(-0.3, 0.62, 0.1, 0.85, 50, "#c98b5a", 60)
+    b.poly([P(-0.15, 0.5, 0), P(0.05, 0.5, 0), P(0.05, 0.5, 42), P(-0.15, 0.5, 42)], "#5a3b24")
+    fx, fy = P(0.6, -0.7, 165)
+    b.raw(f'<line x1="{fx:.0f}" y1="{fy:.0f}" x2="{fx:.0f}" y2="{fy - 70:.0f}" stroke="#3b2f25" stroke-width="4"/><path d="M {fx:.0f} {fy - 70:.0f} L {fx + 50:.0f} {fy - 60:.0f} L {fx:.0f} {fy - 48:.0f} Z" fill="#b8262b"/>')
+    return b
+
+
+def cami():
+    b = B(); b.foundation("#ddd3bf")
+    _minaret(b, -0.85, -0.85, 230)
+    _minaret(b, 0.85, -0.85, 210)
+    b.box(-0.55, -0.6, 0.65, 0.6, 85, "#efe6d2")
+    b.dome(0.05, 0.0, 85, 85)
+    for u, v in ((-0.45, 0.45), (0.5, -0.45), (0.5, 0.45)):
+        b.dome(u, v, 85, 24)
+    for u in (-0.4, -0.1, 0.2, 0.45):
+        b.poly([P(u, 0.6, 20), P(u + 0.12, 0.6, 20), P(u + 0.12, 0.6, 52), P(u + 0.06, 0.6, 60), P(u, 0.6, 52)], "#3b4a5a")
+    return b
+
+
+def antrepo():
+    b = B(); b.foundation("#cfc3a8")
+    b.box(-0.9, -0.75, 0.9, 0.35, 75, "#d8c3a0")
+    b.gable(-0.95, -0.8, 0.95, 0.4, 75, 50, "#9a4b33")
+    for u in (-0.75, -0.25, 0.25):
+        b.poly([P(u, 0.35, 0), P(u + 0.28, 0.35, 0), P(u + 0.28, 0.35, 52), P(u, 0.35, 52)], "#6b4a2e", "#4a2f1a", 2)
+    for u, v in ((-0.8, 0.6), (-0.4, 0.7), (0.4, 0.6), (0.7, 0.72)):
+        b.box(u, v, u + 0.2, v + 0.2, 24, "#b5885a")
+    return b
+
+
 BUILDINGS = {
     "kahvehane": kahvehane, "hamam": hamam, "iskele": iskele,
     "kervansaray": kervansaray, "hafiyehane": hafiyehane, "korsan_kalesi": korsan_kalesi,
+    "baltaci_ocagi": baltaci_ocagi, "tascibasi": tascibasi, "kahve_degirmeni": kahve_degirmeni,
+    "cinihane": cinihane, "baruthane": baruthane, "neccarhane": neccarhane, "mimar_odasi": mimar_odasi,
+    "sancakbeyi_konagi": sancakbeyi_konagi, "cami": cami, "antrepo": antrepo,
 }
 
 if __name__ == "__main__":

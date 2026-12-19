@@ -155,7 +155,7 @@ func _build_row(building_id: String) -> Control:
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.custom_minimum_size = Vector2(440, 0)
 	info.add_child(summary)
-	var cost := GameData.build_cost(building_id, 1)
+	var cost := GameState.next_level_cost(_plot_id, building_id)
 	var cost_label := _label("", 17, C_MUTED)
 	info.add_child(cost_label)
 	var btn := _button("Kur", true)
@@ -183,10 +183,10 @@ func _fill_divan() -> void:
 	grid.add_theme_constant_override("h_separation", 40)
 	grid.add_theme_constant_override("v_separation", 6)
 	body.add_child(grid)
-	for key in ["nufus", "memnuniyet", "buyume", "vergi"]:
+	for key in ["nufus", "memnuniyet", "buyume", "vergi", "yolsuzluk"]:
 		var name_text: String = {
 			"nufus": "Nüfus", "memnuniyet": "Memnuniyet", "buyume": "Nüfus artışı",
-			"vergi": "Vergi geliri"}[key]
+			"vergi": "Vergi geliri", "yolsuzluk": "Yolsuzluk"}[key]
 		grid.add_child(_label(name_text, 21, C_MUTED))
 		var value := _label("", 21, C_TEXT)
 		value.name = "Stat_" + key
@@ -1417,7 +1417,10 @@ func _refresh_live() -> void:
 			entry["cost"].add_theme_color_override("font_color", C_MUTED if GameState.can_afford(price) else C_WARN)
 			var result := GameState.check_upgrade(_plot_id, building_id)
 			entry["button"].disabled = result != GameState.Result.OK
-			entry["button"].text = {GameState.Result.BUSY: "Sıra dolu", GameState.Result.NOT_ENOUGH: "Yetersiz"}.get(result, "Kur")
+			entry["button"].text = {GameState.Result.BUSY: "Sıra dolu", GameState.Result.NOT_ENOUGH: "Yetersiz", GameState.Result.LOCKED: "Kilitli"}.get(result, "Kur")
+			if result == GameState.Result.LOCKED:
+				entry["cost"].text = GameState.lock_reason(building_id)
+				entry["cost"].add_theme_color_override("font_color", C_WARN)
 	elif _mode == "divan" and _live_labels.has("nufus"):
 		var growth := GameState.growth_per_hour()
 		_live_labels["nufus"].text = "%s / %s" % [
@@ -1425,6 +1428,9 @@ func _refresh_live() -> void:
 		_live_labels["memnuniyet"].text = "%+d" % roundi(GameState.happiness())
 		_live_labels["buyume"].text = ("%+.1f / saat" % growth) if absf(growth) > 0.05 else "Durdu"
 		_live_labels["vergi"].text = "%s akçe / saat" % GameState.format_amount(roundi(GameState.rate_per_hour("akce")))
+		var c := GameState.corruption()
+		_live_labels["yolsuzluk"].text = "Yok" if c <= 0.0 else "%%%d · %s" % [roundi(c * 100.0), "Saray'ı yükselt" if GameState.is_capital() else "Sancakbeyi Konağı'nı yükselt"]
+		_live_labels["yolsuzluk"].add_theme_color_override("font_color", C_TEXT if c <= 0.0 else C_WARN)
 	if _mode == "site" and _live_labels.has("need"):
 		var need := GameState.site_next_need(_site)
 		title_label.text = "%s · Seviye %d" % [GameData.site_name(_site), GameState.site_level(_site)]

@@ -149,5 +149,7 @@
 		"treaty_happiness": 12,
 		"grudge_hours": 24
 	},
-	"safe_storage": 100
+	"safe_storage": 100,
+	"corruption_per_missing_level": 0.25,
+	"max_discount_pct": 50
 }

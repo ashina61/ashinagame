@@ -30,7 +30,7 @@ const QUEUE_SLOTS := 1
 ## storage caps stay accurate without simulating every second.
 const MAX_STEP := 300.0
 
-enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH }
+enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH, LOCKED }
 
 enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
@@ -259,7 +259,8 @@ func amount(res: String) -> int:
 	return floori(resources.get(res, 0.0))
 
 func storage_cap() -> float:
-	var cap := float(GameData.econ("base_storage", 1500)) + GameData.effect("ambar", "storage", building_level("ambar"))
+	var cap := float(GameData.econ("base_storage", 1500)) + GameData.effect("ambar", "storage", building_level("ambar")) \
+		+ GameData.effect("antrepo", "storage", building_level("antrepo"))
 	return cap * (1.0 + bonus("storage_pct") / 100.0)
 
 func housing_cap() -> float:
@@ -268,7 +269,7 @@ func housing_cap() -> float:
 func happiness() -> float:
 	var total := float(GameData.econ("base_happiness", 150)) + bonus("happiness")
 	total += treaties.size() * float(GameData.econ("diplomacy", {}).get("treaty_happiness", 12))
-	for building_id in ["kahvehane", "hamam"]:
+	for building_id in ["kahvehane", "hamam", "cami"]:
 		total += GameData.effect(building_id, "happiness", building_level(building_id))
 	# The palace only cheers the capital.
 	if is_capital():
@@ -278,6 +279,8 @@ func happiness() -> float:
 ## Citizens per hour; negative when the city is unhappy.
 func growth_per_hour() -> float:
 	var g := happiness() * float(GameData.econ("growth_per_happiness_hour", 0.1))
+	if g > 0.0:
+		g *= 1.0 + GameData.effect("cami", "growth_pct", building_level("cami")) / 100.0
 	if g > 0.0 and population >= housing_cap():
 		return 0.0
 	return g
@@ -300,14 +303,41 @@ func citizens() -> int:
 func rate_per_hour(res: String) -> float:
 	match res:
 		"akce":
-			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0) - upkeep()
+			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0) * (1.0 - corruption()) - upkeep()
 		"ilim":
 			return int(workers.get("ilim", 0)) * float(GameData.econ("science_per_scholar_hour", 2.0)) * (1.0 + bonus("science_pct") / 100.0)
 	if not res in city_sites():
 		return 0.0
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
 	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else 0.0
-	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0)
+	pct += production_boost(res)
+	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0) * (1.0 - corruption())
+
+## Percent added to a site's output by its workshop (Baltacı Ocağı, Taşçıbaşı...).
+func production_boost(res: String, index := -1) -> float:
+	var total := 0.0
+	for building_id in GameData.buildings:
+		if GameData.building(building_id).get("boosts", "") == res:
+			total += GameData.effect(building_id, "prod_pct", building_level(building_id, index))
+	return total
+
+## Percent taken off construction costs of a resource (Neccarhane, Mimar Odası).
+func cost_discount(res: String, index := -1) -> float:
+	var total := 0.0
+	for building_id in GameData.buildings:
+		if GameData.building(building_id).get("discounts", "") == res:
+			total += GameData.effect(building_id, "discount_pct", building_level(building_id, index))
+	return minf(total, float(GameData.econ("max_discount_pct", 50)))
+
+## Share of tax and site output lost to bribery, 0..1. The capital is ruled by its
+## Saray, a colony by its Sancakbeyi Konağı; each level short of the colony count costs a share.
+func corruption(index := -1) -> float:
+	var i := current if index < 0 else index
+	if i >= cities.size():
+		return 0.0
+	var colonies := cities.size() - 1
+	var level := building_level("palace" if i == 0 else "sancakbeyi_konagi", i)
+	return clampf((colonies - level) * float(GameData.econ("corruption_per_missing_level", 0.25)), 0.0, 1.0)
 
 ## Sum of one research effect, e.g. "tax_pct" -> 10.
 func bonus(key: String) -> float:
@@ -544,6 +574,10 @@ func buildable_on(plot_id: String) -> Array[String]:
 		var def := GameData.building(building_id)
 		if def.has("requires") and not has_research(def["requires"]):
 			continue
+		if def.get("boosts", "") != "" and not def["boosts"] in city_sites():
+			continue
+		if def.get("city", "") == "capital" and not is_capital() or def.get("city", "") == "colony" and is_capital():
+			continue
 		if def.get("plot", "land") == kind and not _built_or_queued(building_id):
 			result.append(building_id)
 	return result
@@ -560,7 +594,30 @@ func next_level_cost(plot_id: String, building_id := "") -> Dictionary:
 	var target := building_of(plot_id)
 	if target == "":
 		target = building_id
-	return GameData.build_cost(target, level_of(plot_id) + 1)
+	return discounted(GameData.build_cost(target, level_of(plot_id) + 1))
+
+func discounted(cost: Dictionary) -> Dictionary:
+	var out := {}
+	for res in cost:
+		out[res] = int(cost[res]) - floori(int(cost[res]) * cost_discount(res) / 100.0)
+	return out
+
+## Why a building cannot go up in this city, or "" when it can: capital-only,
+## colony-only, a site the island lacks, or another building's level.
+func lock_reason(building_id: String) -> String:
+	var def := GameData.building(building_id)
+	match def.get("city", ""):
+		"capital":
+			if not is_capital():
+				return "Yalnız başkentte kurulur"
+		"colony":
+			if is_capital():
+				return "Yalnız sancaklarda kurulur"
+	var needs: Dictionary = def.get("needs", {})
+	for other in needs:
+		if building_level(other) < int(needs[other]):
+			return "%s %d. seviye gerekir" % [GameData.building_name(other), int(needs[other])]
+	return ""
 
 ## Why construction cannot start right now, or Result.OK.
 func check_upgrade(plot_id: String, building_id := "") -> Result:
@@ -578,6 +635,8 @@ func check_upgrade(plot_id: String, building_id := "") -> Result:
 		var needs: String = GameData.building(target).get("requires", "")
 		if needs != "" and not has_research(needs):
 			return Result.NO_BUILDING
+		if lock_reason(target) != "":
+			return Result.LOCKED
 	if level_of(plot_id) >= GameData.max_level(target):
 		return Result.MAX_LEVEL
 	if queue.size() >= QUEUE_SLOTS:
@@ -596,7 +655,7 @@ func start_upgrade(plot_id: String, building_id := "") -> Result:
 	if target == "":
 		target = building_id
 	var target_level := level_of(plot_id) + 1
-	var cost := GameData.build_cost(target, target_level)
+	var cost := next_level_cost(plot_id, target)
 	for res in cost:
 		resources[res] -= cost[res]
 	var start := now()

@@ -16,6 +16,7 @@ func _test() -> void:
 		gs.plots["slot_%02d" % (i + 1)] = {"building": showcase[i], "level": 1}
 	# With every unlocked land building standing, an empty plot has nothing left to build.
 	gs.plots["slot_20"] = {"building": "kervansaray", "level": 1}
+	gs.plots["slot_21"] = {"building": "antrepo", "level": 1}
 	gs.resources["kereste"] = 5000.0
 	gs.resources["mermer"] = 5000.0
 	var compact := "--compact" in OS.get_cmdline_user_args()

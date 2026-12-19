@@ -38,9 +38,10 @@
 				"olcu_tarti"
 			],
 			"unlocks": [
-				"kahvehane"
+				"kahvehane",
+				"kahve_degirmeni"
 			],
-			"text": "Kahvehane kurulabilir."
+			"text": "Kahvehane kurulabilir; Kahve Değirmeni de açılır."
 		},
 		{
 			"id": "vakif_usulu",
@@ -156,7 +157,10 @@
 			"requires": [
 				"talimhane"
 			],
-			"text": "Humbaracı ve Topçu yetiştirilebilir; Kalyon yapılabilir."
+			"text": "Humbaracı ve Topçu yetiştirilebilir; Kalyon yapılabilir; Baruthane kurulabilir.",
+			"unlocks": [
+				"baruthane"
+			]
 		},
 		{
 			"id": "lagim_usulu",
@@ -192,6 +196,48 @@
 			"text": "Korsan Kalesi kurulabilir: korsan seferleri, mürettebat ve reis baskınları.",
 			"unlocks": [
 				"korsan_kalesi"
+			]
+		},
+		{
+			"id": "lonca_nizami",
+			"branch": "iktisat",
+			"name": "Lonca Nizamı",
+			"cost": 300,
+			"requires": [
+				"olcu_tarti"
+			],
+			"text": "Baltacı Ocağı, Taşçıbaşı ve Çinihane kurulabilir: üretim artar.",
+			"unlocks": [
+				"baltaci_ocagi",
+				"tascibasi",
+				"cinihane"
+			]
+		},
+		{
+			"id": "hassa_mimarlari",
+			"branch": "ilim",
+			"name": "Hassa Mimarları",
+			"cost": 550,
+			"requires": [
+				"mimarbasi"
+			],
+			"text": "Neccarhane ve Mimar Odası kurulabilir: inşaat masrafı azalır.",
+			"unlocks": [
+				"neccarhane",
+				"mimar_odasi"
+			]
+		},
+		{
+			"id": "evkaf_nezareti",
+			"branch": "iktisat",
+			"name": "Evkaf Nezareti",
+			"cost": 700,
+			"requires": [
+				"vakif_usulu"
+			],
+			"text": "Cami kurulabilir: memnuniyet ve nüfus artışı yükselir.",
+			"unlocks": [
+				"cami"
 			]
 		}
 	]
