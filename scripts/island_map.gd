@@ -35,6 +35,7 @@ func _ready() -> void:
 	island_id = GameData.home_island()
 	_build_elements()
 	GameState.site_changed.connect(func(_r): queue_redraw())
+	GameState.abide_changed.connect(func(_i): queue_redraw())
 	GameState.missions_changed.connect(_rebuild)
 	GameState.city_changed.connect(_rebuild)
 	queue_redraw()
@@ -130,8 +131,10 @@ func _draw() -> void:
 				_site(p, e["resource"])
 				_caption(p, e["name"], "Seviye %d" % GameState.site_level(e["resource"], island_id))
 			"monument":
+				if GameState.abide_active_left(island_id) > 0:
+					draw_circle(p + Vector2(0, -30), 58.0, Color("ffd76a40"))
 				_tower(p)
-				_caption(p, e["name"], "Ada abidesi")
+				_caption(p, e["name"], "Abide · Sv. %d%s" % [GameState.abide_level(island_id), " · bereket" if GameState.abide_active_left(island_id) > 0 else ""])
 
 func _diamond(c: Vector2, size: Vector2, fill: Color, line: Color, width: float) -> void:
 	var h := size * 0.5

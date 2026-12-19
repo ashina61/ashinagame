@@ -80,9 +80,9 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Maliyet düşüren binalar: Neccarhane (kereste), Mimar Odası (mermer), her seviye %1
 - [x] Antrepo (büyük depo, Ambar 6 ister)
 - [x] Sancakbeyi Konağı ve yolsuzluk: sancak sayısına yetmeyen Saray/Konak üretimi ve vergiyi düşürür
-- [x] Cami: memnuniyet ve nüfus artışı (abide bereketi abideler gelince)
+- [x] Cami: memnuniyet, nüfus artışı ve imamlar
 - [ ] Tophane (birlik güçlendirme), Sefaret (ittifak; sunucu ister)
-- [ ] Ada abidelerinin gücü (her abidenin süreli bir kerameti)
+- [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme
 - [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü
 - [ ] Deniz haritası
 - [ ] Korsanlığın gerçek oyuncularla oynanması (sunucu gelince)

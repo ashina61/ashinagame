@@ -93,7 +93,7 @@ func _ready() -> void:
 			_rebuild())
 	GameState.pirate_changed.connect(_refresh_pirate)
 	GameState.city_changed.connect(func():
-		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid", "diplomacy", "pirate"]:
+		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid", "diplomacy", "pirate", "abide"]:
 			close())
 
 func _process(_delta: float) -> void:
@@ -1177,6 +1177,131 @@ static func diplo_text(result: int) -> String:
 		GameState.Diplo.GRUDGE: "Vali sana küs; teklif reddedilir",
 	}.get(result, "Yapılamıyor")
 
+# --- Ada abidesi ve Cami ---------------------------------------------------------
+
+func open_abide() -> void:
+	_open("abide")
+
+func _fill_abide() -> void:
+	var island: String = GameState.city.get("island", "")
+	var def := GameData.island_abide(island)
+	title_label.text = "%s · Seviye %d" % [def.get("name", "Abide"), GameState.abide_level(island)]
+	var text := _label(def.get("text", ""), 20, C_TEXT)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(780, 0)
+	body.add_child(text)
+	var power := _label("", 18, C_MUTED)
+	power.name = "AbidePower"
+	_live_labels["a_power"] = power
+	body.add_child(power)
+
+	_section("Bereket")
+	var state := _label("", 21, UiTheme.C_ACCENT)
+	state.name = "AbideState"
+	_live_labels["a_state"] = state
+	body.add_child(state)
+	var go := _button("Bereketi çağır", true)
+	go.name = "Activate"
+	go.custom_minimum_size = Vector2(320, 64)
+	go.pressed.connect(func():
+		var r := GameState.activate_abide()
+		notice.emit("%s bereketi başladı" % def.get("name", "") if r == GameState.Abide.OK else abide_text(r), r != GameState.Abide.OK))
+	body.add_child(go)
+	_live_labels["a_go"] = go
+	if GameState.building_level("cami") > 0:
+		_worker_row("imam")
+		body.add_child(_label("Her imam bereketin dinlenme süresini %%%d kısaltır (en çok %%%d). İmamlar vergi ödemez." % [
+			int(GameData.abides.get("imam", {}).get("cooldown_cut_pct", 1)), int(GameData.abides.get("imam", {}).get("max_cut_pct", 50))], 16, C_MUTED))
+
+	_section("Bağış")
+	var need := _label("", 20, C_TEXT)
+	_live_labels["a_need"] = need
+	body.add_child(need)
+	var bar := ProgressBar.new()
+	bar.name = "AbideProgress"
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 22)
+	bar.add_theme_stylebox_override("background", _box(Color("1b1410"), Color("5d4532"), 1, 5))
+	bar.add_theme_stylebox_override("fill", _box(Color("d9a54f"), Color("d9a54f"), 0, 5))
+	_live_labels["a_bar"] = bar
+	body.add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	for amount_value in [500, 2000, 5000]:
+		var b := _button("+%s kereste" % GameState.format_amount(amount_value), false)
+		b.name = "AbideDonate%d" % amount_value
+		b.custom_minimum_size = Vector2(0, 60)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			var given := GameState.donate_abide(amount_value)
+			if given > 0:
+				notice.emit("Abideye %s kereste bağışlandı" % GameState.format_amount(given), false))
+		row.add_child(b)
+		_live_labels["a_donate%d" % amount_value] = b
+	body.add_child(_label("Adadaki komşular da bağış yapar. Abide büyüdükçe bereket güçlenir ve uzar.", 16, C_MUTED))
+
+func _refresh_abide() -> void:
+	if _mode != "abide" or not _live_labels.has("a_state"):
+		return
+	var island: String = GameState.city.get("island", "")
+	var def := GameData.island_abide(island)
+	var level := GameState.abide_level(island)
+	title_label.text = "%s · Seviye %d" % [def.get("name", "Abide"), level]
+	_live_labels["a_power"].text = "Bu seviyede: %s · %d saat sürer · sonra %s dinlenir" % [
+		abide_effect_text(def, GameState.abide_value(island)), int(GameState.abide_hours(island)),
+		GameState.format_duration(GameState.abide_cooldown_seconds())]
+	var r := GameState.check_abide()
+	var go: Button = _live_labels["a_go"]
+	go.disabled = r != GameState.Abide.OK
+	match r:
+		GameState.Abide.ACTIVE:
+			_live_labels["a_state"].text = "Bereket sürüyor · %s kaldı" % GameState.format_duration(GameState.abide_active_left(island))
+		GameState.Abide.RESTING:
+			_live_labels["a_state"].text = "Abide dinleniyor · %s sonra yeniden çağrılabilir" % GameState.format_duration(GameState.abide_ready_left(island))
+		GameState.Abide.NO_CAMI:
+			_live_labels["a_state"].text = "Bereketi çağırmak için bu şehirde Cami gerekir."
+		_:
+			_live_labels["a_state"].text = "Abide hazır. Bereket adadaki bütün şehirlerine işler."
+	var need := GameState.abide_next_need(island)
+	_live_labels["a_bar"].visible = need > 0
+	if need > 0:
+		_live_labels["a_need"].text = "Seviye %d için bağış: %s / %s kereste" % [level + 1,
+			GameState.format_amount(floori(GameState.abide_progress(island))), GameState.format_amount(need)]
+		_live_labels["a_bar"].max_value = need
+		_live_labels["a_bar"].value = GameState.abide_progress(island)
+	else:
+		_live_labels["a_need"].text = "Abide en üst seviyede."
+	for amount_value in [500, 2000, 5000]:
+		_live_labels["a_donate%d" % amount_value].disabled = need == 0 or GameState.amount("kereste") < 1
+
+static func abide_effect_text(def: Dictionary, value: float) -> String:
+	match def.get("key", ""):
+		"travel_pct":
+			return "sefer süresi %d%%" % roundi(value)
+		"science_pct":
+			return "ilim +%d%%" % roundi(value)
+		"build_time_pct":
+			return "inşaat süresi %d%%" % roundi(value)
+		"growth_pct":
+			return "nüfus artışı +%d%%" % roundi(value)
+		"tax_pct":
+			return "vergi +%d%%" % roundi(value)
+		"site_pct":
+			return "ocak üretimi +%d%%" % roundi(value)
+		"happiness":
+			return "memnuniyet +%d" % roundi(value)
+		"upkeep_pct":
+			return "asker masrafı %d%%" % roundi(value)
+	return ""
+
+static func abide_text(result: int) -> String:
+	return {
+		GameState.Abide.NO_CAMI: "Önce bu şehirde Cami kur",
+		GameState.Abide.ACTIVE: "Bereket zaten sürüyor",
+		GameState.Abide.RESTING: "Abide henüz dinleniyor",
+	}.get(result, "Yapılamıyor")
+
 # --- Korsan Kalesi -------------------------------------------------------------
 
 func open_pirate() -> void:
@@ -1401,6 +1526,8 @@ func _rebuild() -> void:
 		_fill_treaties()
 	elif _mode == "pirate":
 		_fill_pirate()
+	elif _mode == "abide":
+		_fill_abide()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)
@@ -1461,8 +1588,14 @@ func _refresh_live() -> void:
 	_refresh_army()
 	_refresh_diplomacy()
 	_refresh_pirate()
+	_refresh_abide()
 	for res in _worker_rows:
 		var entry: Dictionary = _worker_rows[res]
+		if res == "imam":
+			entry["title"].text = "Cami imamları: %d  (en çok %d)  ·  dinlenme -%%%d" % [int(GameState.workers.get("imam", 0)), GameState.max_workers("imam"), roundi(GameState.imam_cut_pct())]
+			entry["slider"].max_value = GameState.max_workers(res)
+			entry["slider"].set_value_no_signal(int(GameState.workers[res]))
+			continue
 		entry["title"].text = "%s %s: %d  (en çok %d)  ·  %s %s / saat" % [
 			("Medrese" if res == "ilim" else GameData.site_name(res)), "âlimleri" if res == "ilim" else "işçileri", int(GameState.workers[res]), GameState.max_workers(res),
 			GameState.format_amount(roundi(GameState.rate_per_hour(res))), "ilim" if res == "ilim" else GameData.resource_name(res).to_lower()]

@@ -680,9 +680,13 @@
 				"growth_pct": [
 					5,
 					2
+				],
+				"imams": [
+					4,
+					4
 				]
 			},
-			"summary": "Şehrin ulu camisi. Memnuniyeti ve nüfus artışını yükseltir."
+			"summary": "Şehrin ulu camisi. Memnuniyeti ve nüfus artışını yükseltir; imamları ada abidesinin bereketini daha sık çağırır."
 		},
 		"antrepo": {
 			"name": "Antrepo",

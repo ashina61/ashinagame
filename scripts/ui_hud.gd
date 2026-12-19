@@ -414,9 +414,17 @@ func show_island_info(info: Dictionary) -> void:
 				cost_label.text = "Bu adada şehrin yok; işçi gönderemezsin."
 				upgrade_btn.visible = false
 		"monument":
-			meta_label.text = "Ada abidesi"
-			cost_label.text = "Abide bağışları ileride açılacak."
-			upgrade_btn.visible = false
+			var isl: String = info["island"]
+			var def := GameData.island_abide(isl)
+			meta_label.text = "Ada abidesi  ·  Seviye %d" % GameState.abide_level(isl)
+			cost_label.text = "%s: %s" % [def.get("name", ""), CityDialog.abide_effect_text(def, GameState.abide_value(isl))]
+			if GameState.abide_active_left(isl) > 0:
+				cost_label.text += "  ·  Bereket sürüyor: %s" % GameState.format_duration(GameState.abide_active_left(isl))
+			if here:
+				upgrade_btn.text = "Yönet"
+			else:
+				cost_label.text += "  ·  Bu adada şehrin yok"
+				upgrade_btn.visible = false
 		"settling":
 			meta_label.text = "Yerleşimciler yolda"
 			upgrade_btn.visible = false
@@ -496,7 +504,7 @@ func _refresh_actions() -> void:
 	var plot_id: String = _active_slot.slot_id
 	var building_id: String = _active_slot.building_id
 	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray", "korsan_kalesi"] and _active_slot.building_level > 0
+	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray", "korsan_kalesi", "cami"] and _active_slot.building_level > 0
 	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	cost_label.text = ""
@@ -546,6 +554,8 @@ func _on_upgrade_pressed() -> void:
 					view_requested.emit("city")
 			"site":
 				dialog.open_site(_island_info["resource"])
+			"monument":
+				dialog.open_abide()
 			"island":
 				island_requested.emit(_island_info["id"])
 			"empty":
@@ -593,6 +603,8 @@ func _on_manage_pressed() -> void:
 			dialog.open_treaties()
 		"korsan_kalesi":
 			dialog.open_pirate()
+		"cami":
+			dialog.open_abide()
 		_:
 			dialog.open_divan()
 

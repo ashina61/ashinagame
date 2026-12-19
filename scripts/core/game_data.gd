@@ -10,6 +10,7 @@ const RESEARCH_PATH := "res://data/research.json"
 const UNITS_PATH := "res://data/units.json"
 const QUESTS_PATH := "res://data/quests.json"
 const PIRACY_PATH := "res://data/piracy.json"
+const ABIDES_PATH := "res://data/abides.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Liman arsası", "wall": "Sur kapısı", "pirate": "Korsan burnu"}
 
 var buildings: Dictionary = {}
@@ -30,6 +31,8 @@ var quests: Array = []
 var advisor := ""
 ## Korsan Kalesi: cruises, crew, rival captains, season rewards.
 var piracy: Dictionary = {}
+## Island monuments: levels, donations, blessings.
+var abides: Dictionary = {}
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -38,6 +41,7 @@ func _init() -> void:
 	tier_levels.assign(table.get("tier_levels", [1]))
 	economy = _read_json(ECONOMY_PATH)
 	world = _read_json(WORLD_PATH)
+	abides = _read_json(ABIDES_PATH)
 	for raw in world.get("islands", []):
 		_islands[raw["id"]] = _expand_island(raw)
 	island = island_data(home_island())
@@ -157,7 +161,7 @@ func _expand_island(raw: Dictionary) -> Dictionary:
 		spots.append({"id": s["id"], "pos": _vec(s["pos"])})
 	var site_pos: Dictionary = world.get("site_positions", {})
 	var special: String = raw.get("resource", "mermer")
-	var monument_name: String = raw.get("monument", "Kandil Kulesi")
+	var monument_id: String = raw.get("monument", "kandil_kulesi")
 	return {
 		"id": raw["id"], "name": raw["name"], "grid": _vec(raw["pos"]), "resource": special,
 		"spots": spots, "neighbors": raw.get("neighbors", []),
@@ -165,7 +169,7 @@ func _expand_island(raw: Dictionary) -> Dictionary:
 			{"id": "koru", "resource": "kereste", "name": site_name("kereste"), "pos": _vec(site_pos.get("kereste", [0, 0]))},
 			{"id": SPECIAL_SITE_IDS.get(special, special), "resource": special, "name": site_name(special), "pos": _vec(site_pos.get("special", [0, 0]))},
 		],
-		"monument": {"id": monument_name.to_lower().replace(" ", "_"), "name": monument_name, "pos": _vec(world.get("monument_pos", [0, 0]))},
+		"monument": {"id": monument_id, "name": abide(monument_id).get("name", monument_id), "pos": _vec(world.get("monument_pos", [0, 0]))},
 		"player_spot": world.get("home_spot", "") if raw["id"] == world.get("home_island") else "",
 		"player_city": world.get("home_city", "Payitaht"),
 	}
@@ -193,6 +197,16 @@ func building_texture(building_id: String, level: int) -> Texture2D:
 	if not _textures.has(path):
 		_textures[path] = load(path)
 	return _textures[path]
+
+func abide(abide_id: String) -> Dictionary:
+	for a in abides.get("abides", []):
+		if a["id"] == abide_id:
+			return a
+	return {}
+
+## The monument standing on an island.
+func island_abide(island_id: String) -> Dictionary:
+	return abide(island_data(island_id).get("monument", {}).get("id", ""))
 
 func cruise(cruise_id: String) -> Dictionary:
 	for c in piracy.get("cruises", []):

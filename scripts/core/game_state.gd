@@ -19,6 +19,7 @@ signal quest_changed
 signal treaties_changed
 signal attack_incoming(mission: Dictionary)
 signal pirate_changed
+signal abide_changed(island_id: String)
 signal cruise_finished(cruise: Dictionary)
 
 const SAVE_VERSION := 8
@@ -35,6 +36,7 @@ enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREAD
 enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
+enum Abide { OK, NO_CAMI, ACTIVE, RESTING }
 enum Pirate { OK, UNKNOWN, NO_FORTRESS, LEVEL_LOW, BUSY, NOT_ENOUGH, BAD_COUNT, FULL, COOLDOWN, NO_CREW }
 
 var save_path := DEFAULT_SAVE_PATH
@@ -73,6 +75,10 @@ var grudges: Dictionary = {}
 ## Korsanlık, shared by the empire: {"points", "crew", "cruise", "convert", "raid",
 ## "season", "season_start", "captains": id -> {"stolen", "lost"}, "cooldowns", "next_attack", "attacker"}.
 var pirate: Dictionary = {}
+## island_id -> {"level", "progress", "active_until", "ready_at"}; islands never touched are level 1.
+var abides: Dictionary = {}
+## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
+var _in_simulation := false
 
 var city: Dictionary:
 	get: return cities[current] if current < cities.size() else {}
@@ -131,6 +137,7 @@ func new_game() -> void:
 	treaties.clear()
 	grudges.clear()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
+	abides.clear()
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -169,6 +176,7 @@ func _make_city(city_name: String, island_id: String, spot: String) -> Dictionar
 	for res in island_resources(island_id):
 		c["workers"][res] = 0
 	c["workers"]["ilim"] = 0
+	c["workers"]["imam"] = 0
 	_ensure_sites(island_id)
 	return c
 
@@ -280,7 +288,7 @@ func happiness() -> float:
 func growth_per_hour() -> float:
 	var g := happiness() * float(GameData.econ("growth_per_happiness_hour", 0.1))
 	if g > 0.0:
-		g *= 1.0 + GameData.effect("cami", "growth_pct", building_level("cami")) / 100.0
+		g *= 1.0 + (GameData.effect("cami", "growth_pct", building_level("cami")) + bonus("growth_pct")) / 100.0
 	if g > 0.0 and population >= housing_cap():
 		return 0.0
 	return g
@@ -294,7 +302,8 @@ func total_workers() -> int:
 ## Most workers this site can take: its level's limit and the free citizens.
 func max_workers(res: String) -> int:
 	var free := floori(population) - total_workers() + int(workers.get(res, 0))
-	var cap := int(GameData.effect("medrese", "scholars", building_level("medrese"))) if res == "ilim" else site_worker_cap(res)
+	var cap := int(GameData.effect("medrese", "scholars", building_level("medrese"))) if res == "ilim" \
+		else int(GameData.effect("cami", "imams", building_level("cami"))) if res == "imam" else site_worker_cap(res)
 	return maxi(0, mini(cap, free))
 
 func citizens() -> int:
@@ -310,7 +319,7 @@ func rate_per_hour(res: String) -> float:
 		return 0.0
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
 	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else 0.0
-	pct += production_boost(res)
+	pct += production_boost(res) + bonus("site_pct")
 	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0) * (1.0 - corruption())
 
 ## Percent added to a site's output by its workshop (Baltacı Ocağı, Taşçıbaşı...).
@@ -344,7 +353,7 @@ func bonus(key: String) -> float:
 	var total := 0.0
 	for research_id in researched:
 		total += float(GameData.research_def(research_id).get("effects", {}).get(key, 0.0))
-	return total
+	return total + _abide_bonus(key)
 
 ## Construction time after research bonuses.
 func build_time(building_id: String, target_level: int) -> int:
@@ -473,7 +482,9 @@ func advance(to := -1.0) -> void:
 		var segment_end := minf(target, _next_event_after(last_tick))
 		while last_tick < segment_end:
 			var step := minf(MAX_STEP, segment_end - last_tick)
+			_in_simulation = true
 			_simulate(step)
+			_in_simulation = false
 			last_tick += step
 		_handle_events(last_tick)
 
@@ -486,6 +497,10 @@ func _next_event_after(t: float) -> float:
 			next = minf(next, maxf(float(batch["finish"]), t))
 	for m in missions:
 		next = minf(next, maxf(float(m["arrive"] if m["phase"] == "out" else m["back"]), t))
+	for island_id in abides:
+		var until := float(abides[island_id].get("active_until", 0.0))
+		if until > t:
+			next = minf(next, until)
 	return minf(next, _pirate_next_event(t))
 
 func _handle_events(t: float) -> void:
@@ -525,6 +540,7 @@ func _simulate(seconds: float) -> void:
 	for island_id in island_sites:
 		for res in island_sites[island_id]:
 			_add_site_progress_on(island_id, res, neighbour)
+		_add_abide_progress(island_id, float(GameData.abides.get("neighbor_donation_per_hour", 0.0)) * hours)
 
 func _simulate_city(hours: float) -> void:
 	var cap := storage_cap()
@@ -538,7 +554,7 @@ func _simulate_city(hours: float) -> void:
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
 	# A shrinking town loses scholars first, then site workers.
 	var excess := total_workers() - floori(population)
-	var order: Array = ["ilim"] + city_sites()
+	var order: Array = ["imam", "ilim"] + city_sites()
 	for res in order:
 		if excess <= 0:
 			break
@@ -694,7 +710,7 @@ func to_dict() -> Dictionary:
 		"missions": missions.duplicate(true), "next_id": _next_id,
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
-		"pirate": pirate.duplicate(true),
+		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -758,6 +774,12 @@ func _load_empire(data: Dictionary) -> void:
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
 		grudges = data["grudges"].duplicate()
+	if typeof(data.get("abides")) == TYPE_DICTIONARY:
+		for island_id in data["abides"]:
+			if not GameData.island_data(island_id).is_empty() and typeof(data["abides"][island_id]) == TYPE_DICTIONARY:
+				var raw: Dictionary = data["abides"][island_id]
+				abides[island_id] = {"level": clampi(int(raw.get("level", 1)), 1, int(GameData.abides.get("max_level", 5))),
+					"progress": float(raw.get("progress", 0.0)), "active_until": float(raw.get("active_until", 0.0)), "ready_at": float(raw.get("ready_at", 0.0))}
 	if typeof(data.get("pirate")) == TYPE_DICTIONARY:
 		pirate.merge(data["pirate"].duplicate(true), true)
 	current = clampi(int(data.get("current", 0)), 0, cities.size() - 1)
@@ -1009,7 +1031,7 @@ func upkeep() -> float:
 				var army: Dictionary = m.get(key, {})
 				for unit_id in army:
 					total += int(army[unit_id]) * float(GameData.unit(unit_id).get("upkeep", 0))
-	return total
+	return total * maxf(0.0, 1.0 + bonus("upkeep_pct") / 100.0)
 
 ## Whether the current city can train this unit at all (building, level, research).
 func unit_available(unit_id: String) -> Army:
@@ -1508,6 +1530,118 @@ func cancel_treaty(owner: String) -> bool:
 	treaties_changed.emit()
 	resources_changed.emit()
 	return true
+
+# --- Ada abideleri: donations, blessings, imams --------------------------------
+
+func _abide_state(island_id: String) -> Dictionary:
+	if not abides.has(island_id):
+		abides[island_id] = {"level": 1, "progress": 0.0, "active_until": 0.0, "ready_at": 0.0}
+	return abides[island_id]
+
+func abide_level(island_id := "") -> int:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	return int(abides.get(id, {}).get("level", 1))
+
+func abide_progress(island_id := "") -> float:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	return float(abides.get(id, {}).get("progress", 0.0))
+
+## Kereste still needed for the next level, 0 at the top.
+func abide_next_need(island_id := "") -> int:
+	var table: Array = GameData.abides.get("donation", [])
+	var level := abide_level(island_id)
+	return int(table[level - 1]) if level - 1 < table.size() else 0
+
+## The blessing's strength at the monument's level.
+func abide_value(island_id := "") -> float:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	var def := GameData.island_abide(id)
+	var values: Array = def.get("values", [0])
+	return float(values[clampi(abide_level(id) - 1, 0, values.size() - 1)])
+
+func abide_hours(island_id := "") -> float:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	var hours: Array = GameData.island_abide(id).get("hours", [4])
+	return float(hours[clampi(abide_level(id) - 1, 0, hours.size() - 1)])
+
+func abide_active_left(island_id := "") -> int:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	return maxi(0, ceili(float(abides.get(id, {}).get("active_until", 0.0)) - now()))
+
+func abide_ready_left(island_id := "") -> int:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	return maxi(0, ceili(float(abides.get(id, {}).get("ready_at", 0.0)) - now()))
+
+func _abide_active_at(island_id: String, t: float) -> bool:
+	return t < float(abides.get(island_id, {}).get("active_until", 0.0))
+
+## Percent of the rest time the current city's imams save.
+func imam_cut_pct() -> float:
+	var rule: Dictionary = GameData.abides.get("imam", {})
+	return minf(int(workers.get("imam", 0)) * float(rule.get("cooldown_cut_pct", 1)), float(rule.get("max_cut_pct", 50)))
+
+func abide_cooldown_seconds() -> int:
+	var hours := float(GameData.island_abide(city.get("island", "")).get("cooldown_hours", 72))
+	return roundi(hours * 3600.0 * (1.0 - imam_cut_pct() / 100.0))
+
+## Gives kereste to the monument on the current city's island.
+func donate_abide(amount_wanted: int) -> int:
+	advance()
+	if abide_next_need() == 0:
+		return 0
+	var given := mini(amount_wanted, amount("kereste"))
+	if given <= 0:
+		return 0
+	resources["kereste"] -= given
+	_add_abide_progress(city.get("island", ""), given)
+	_dirty = true
+	resources_changed.emit()
+	return given
+
+func _add_abide_progress(island_id: String, value: float) -> void:
+	var st := _abide_state(island_id)
+	st["progress"] = float(st["progress"]) + value
+	var leveled := false
+	while abide_next_need(island_id) > 0 and float(st["progress"]) >= abide_next_need(island_id):
+		st["progress"] = float(st["progress"]) - abide_next_need(island_id)
+		st["level"] = int(st["level"]) + 1
+		leveled = true
+	if abide_next_need(island_id) == 0:
+		st["progress"] = 0.0
+	if leveled:
+		abide_changed.emit(island_id)
+
+func check_abide() -> Abide:
+	if building_level("cami") < 1:
+		return Abide.NO_CAMI
+	var id: String = city.get("island", "")
+	if abide_active_left(id) > 0:
+		return Abide.ACTIVE
+	if abide_ready_left(id) > 0:
+		return Abide.RESTING
+	return Abide.OK
+
+## The current city's Cami calls the island monument's blessing for every city on the island.
+func activate_abide() -> Abide:
+	advance()
+	var result := check_abide()
+	if result != Abide.OK:
+		return result
+	var st := _abide_state(city.get("island", ""))
+	var t := now()
+	st["active_until"] = t + abide_hours() * 3600.0
+	st["ready_at"] = t + abide_cooldown_seconds()
+	_dirty = true
+	abide_changed.emit(city.get("island", ""))
+	resources_changed.emit()
+	return Abide.OK
+
+## Blessing of the current city's island monument for one bonus key.
+func _abide_bonus(key: String) -> float:
+	var id: String = city.get("island", "")
+	if GameData.island_abide(id).get("key", "") != key or not _abide_active_at(id, last_tick if _in_simulation else now()):
+		return 0.0
+	return abide_value(id)
 
 # --- Korsan Kalesi: cruises, crew, raids on rival captains, seasons ----------
 
