@@ -154,7 +154,13 @@
 					"from_level": 6
 				}
 			},
-			"summary": "İlim yuvası. Araştırmalar burada yapılacak."
+			"summary": "İlim yuvası. Âlimler burada ilim üretir, araştırmalar buradan yapılır.",
+			"effects": {
+				"scholars": [
+					8,
+					6
+				]
+			}
 		},
 		"ambar": {
 			"name": "Ambar",
@@ -207,6 +213,62 @@
 				}
 			},
 			"summary": "Şehrin savunma hattı."
+		},
+		"kahvehane": {
+			"name": "Kahvehane",
+			"category": "Halk",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 40,
+			"time_growth": 1.3,
+			"art": [],
+			"cost": {
+				"kereste": {
+					"base": 110,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 45,
+					"growth": 1.3,
+					"from_level": 4
+				}
+			},
+			"effects": {
+				"happiness": [
+					25,
+					12
+				]
+			},
+			"requires": "kahve_ticareti",
+			"summary": "Halkın sohbet ve dinlenme yeri. Memnuniyeti artırır; ileride kahve ikram edilince daha da artacak."
+		},
+		"hamam": {
+			"name": "Hamam",
+			"category": "Halk",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 50,
+			"time_growth": 1.3,
+			"art": [],
+			"cost": {
+				"kereste": {
+					"base": 140,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 60,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"happiness": [
+					30,
+					15
+				]
+			},
+			"requires": "vakif_usulu",
+			"summary": "Temizlik ve şifa yeri. Kalıcı memnuniyet sağlar."
 		}
 	}
 }

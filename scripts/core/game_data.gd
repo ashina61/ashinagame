@@ -5,6 +5,7 @@ const BUILDINGS_PATH := "res://data/buildings.json"
 const LAYOUT_PATH := "res://data/city_layout.json"
 const ECONOMY_PATH := "res://data/economy.json"
 const ISLAND_PATH := "res://data/island.json"
+const RESEARCH_PATH := "res://data/research.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Kıyı arsası", "wall": "Sur hattı"}
 
 var buildings: Dictionary = {}
@@ -12,6 +13,8 @@ var plots: Array[Dictionary] = []
 var tier_levels: Array[int] = [1]
 var economy: Dictionary = {}
 var island: Dictionary = {}
+var branches: Array = []
+var research: Array = []
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -20,6 +23,9 @@ func _init() -> void:
 	tier_levels.assign(table.get("tier_levels", [1]))
 	economy = _read_json(ECONOMY_PATH)
 	island = _read_json(ISLAND_PATH)
+	var tree := _read_json(RESEARCH_PATH)
+	branches = tree.get("branches", [])
+	research = tree.get("research", [])
 	for key in ["spots", "sites"]:
 		for item in island.get(key, []):
 			item["pos"] = _vec(item["pos"])
@@ -72,6 +78,15 @@ func effect(building_id: String, key: String, level: int) -> float:
 	if rule.is_empty() or level < 1:
 		return 0.0
 	return float(rule[0]) + float(rule[1]) * (level - 1)
+
+func research_def(research_id: String) -> Dictionary:
+	for r in research:
+		if r["id"] == research_id:
+			return r
+	return {}
+
+func research_in_branch(branch_id: String) -> Array:
+	return research.filter(func(r): return r["branch"] == branch_id)
 
 func resource_name(res: String) -> String:
 	return economy.get("resource_names", {}).get(res, res)

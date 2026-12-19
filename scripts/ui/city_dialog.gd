@@ -21,7 +21,7 @@ var _mode := ""
 var _live_labels: Dictionary = {}
 var _worker_rows: Dictionary = {}   # resource -> {"title", "slider"}
 var _site := ""
-const SITE_NAMES := {"kereste": "Koru", "mermer": "Taş Ocağı"}
+const SITE_NAMES := {"kereste": "Koru", "mermer": "Taş Ocağı", "ilim": "Medrese"}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -68,6 +68,7 @@ func _ready() -> void:
 	scroll.add_child(body)
 	GameState.resources_changed.connect(_refresh_live)
 	GameState.queue_changed.connect(_rebuild)
+	GameState.research_changed.connect(_refresh_live)
 
 func _process(_delta: float) -> void:
 	if visible:
@@ -169,6 +170,52 @@ func _fill_divan() -> void:
 		_worker_row(res)
 	body.add_child(_label("Ocakta çalışan işçi vergi ödemez ama kaynak üretir.", 16, C_MUTED))
 
+# --- Medrese ----------------------------------------------------------------
+
+func open_medrese() -> void:
+	_mode = "medrese"
+	_rebuild()
+	show()
+
+func _fill_medrese() -> void:
+	title_label.text = "Medrese · Araştırma"
+	var points := _label("", 22, C_TEXT)
+	_live_labels["points"] = points
+	body.add_child(points)
+	_worker_row("ilim")
+	for branch in GameData.branches:
+		var header := _label(branch["name"], 22, Color("e5b76d"))
+		body.add_child(header)
+		for r in GameData.research_in_branch(branch["id"]):
+			body.add_child(_research_row(r))
+
+func _research_row(r: Dictionary) -> Control:
+	var row := PanelContainer.new()
+	row.name = "Research_" + r["id"]
+	row.add_theme_stylebox_override("panel", _box(C_ROW, Color("5d4532"), 1, 8))
+	var m := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 8)
+	row.add_child(m)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	m.add_child(h)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(info)
+	info.add_child(_label("%s  ·  %s ilim" % [r["name"], GameState.format_amount(int(r["cost"]))], 20, C_TEXT))
+	var text := _label(r.get("text", ""), 16, C_MUTED)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(420, 0)
+	info.add_child(text)
+	var btn := _button("Araştır", true)
+	btn.name = "Research"
+	btn.custom_minimum_size = Vector2(170, 56)
+	btn.pressed.connect(func(): GameState.do_research(r["id"]))
+	h.add_child(btn)
+	_live_labels["r_" + r["id"]] = btn
+	return row
+
 # --- Island site -----------------------------------------------------------
 
 func open_site(res: String) -> void:
@@ -249,6 +296,8 @@ func _rebuild() -> void:
 		_fill_divan()
 	elif _mode == "site":
 		_fill_site()
+	elif _mode == "medrese":
+		_fill_medrese()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)
@@ -261,7 +310,7 @@ func _refresh_live() -> void:
 			var entry: Dictionary = _live_labels[building_id]
 			var price: Dictionary = entry["price"]
 			entry["cost"].text = "%s  ·  %s" % [
-				cost_text(price), GameState.format_duration(GameData.build_seconds(building_id, 1))]
+				cost_text(price), GameState.format_duration(GameState.build_time(building_id, 1))]
 			entry["cost"].add_theme_color_override("font_color", C_MUTED if GameState.can_afford(price) else C_WARN)
 			var result := GameState.check_upgrade(_plot_id, building_id)
 			entry["button"].disabled = result != GameState.Result.OK
@@ -286,11 +335,24 @@ func _refresh_live() -> void:
 			_live_labels["need"].text = "Ocak en üst seviyede."
 		for amount_value in [100, 500, 2000]:
 			_live_labels["donate%d" % amount_value].disabled = need == 0 or GameState.amount("kereste") < 1
+	if _mode == "medrese" and _live_labels.has("points"):
+		_live_labels["points"].text = "İlim: %s  ·  %s / saat" % [
+			GameState.format_amount(GameState.amount("ilim")), GameState.format_amount(roundi(GameState.rate_per_hour("ilim")))]
+		for r in GameData.research:
+			var btn: Button = _live_labels.get("r_" + r["id"])
+			if btn == null:
+				continue
+			var state: int = GameState.check_research(r["id"])
+			btn.disabled = state != GameState.Research.OK
+			btn.text = {
+				GameState.Research.DONE: "Tamamlandı", GameState.Research.NEEDS_PREVIOUS: "Öncekini bitir",
+				GameState.Research.LOCKED: "İleride", GameState.Research.NOT_ENOUGH: "İlim yetmiyor",
+			}.get(state, "Araştır")
 	for res in _worker_rows:
 		var entry: Dictionary = _worker_rows[res]
-		entry["title"].text = "%s işçileri: %d  (en çok %d)  ·  %s %s / saat" % [
-			SITE_NAMES.get(res, res), int(GameState.workers[res]), GameState.max_workers(res),
-			GameState.format_amount(roundi(GameState.rate_per_hour(res))), GameData.resource_name(res).to_lower()]
+		entry["title"].text = "%s %s: %d  (en çok %d)  ·  %s %s / saat" % [
+			SITE_NAMES.get(res, res), "âlimleri" if res == "ilim" else "işçileri", int(GameState.workers[res]), GameState.max_workers(res),
+			GameState.format_amount(roundi(GameState.rate_per_hour(res))), "ilim" if res == "ilim" else GameData.resource_name(res).to_lower()]
 		entry["slider"].max_value = GameState.max_workers(res)
 		entry["slider"].set_value_no_signal(int(GameState.workers[res]))
 

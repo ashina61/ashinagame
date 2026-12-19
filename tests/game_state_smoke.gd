@@ -88,6 +88,39 @@ func _test() -> void:
 	check(gs.building_of("slot_02") == "ambar" and gs.level_of("slot_02") == 1, "Ambar finished")
 	check(gs.storage_cap() == 3000.0, "Ambar raises storage")
 
+	# Medrese, scholars and research.
+	gs.new_game()
+	check(gs.max_workers("ilim") == 0, "no scholars without a Medrese")
+	check(not gs.buildable_on("slot_02").has("kahvehane"), "Kahvehane locked before research")
+	gs.plots["slot_02"] = {"building": "medrese", "level": 1}
+	gs.set_workers("ilim", 99)
+	check(gs.workers["ilim"] == 8, "Medrese level 1 seats 8 scholars")
+	check(gs.rate_per_hour("ilim") == 16.0, "8 scholars make 16 ilim an hour")
+	check(gs.do_research("olcu_tarti") == gs.Research.NOT_ENOUGH, "research needs ilim")
+	gs.advance(gs.last_tick + 3600.0 * 4)
+	check(gs.amount("ilim") == 64, "ilim accumulates over time")
+	var tax_before: float = gs.rate_per_hour("akce")
+	check(gs.do_research("kahve_ticareti") == gs.Research.NEEDS_PREVIOUS, "branch order is enforced")
+	check(gs.do_research("olcu_tarti") == gs.Research.OK and gs.amount("ilim") == 4, "research spends ilim")
+	check(absf(gs.rate_per_hour("akce") - tax_before * 1.1) < 0.01, "Ölçü ve Tartı adds 10% tax")
+	check(gs.do_research("olcu_tarti") == gs.Research.DONE, "no double research")
+	check(gs.check_research("pusula") == gs.Research.NEEDS_PREVIOUS, "locked research behind its parent")
+	gs.researched.append("kalafatcilik")
+	check(gs.check_research("pusula") == gs.Research.LOCKED, "later-stage research stays locked")
+	check(absf(gs.storage_cap() - 1650.0) < 0.01, "Kalafatçılık adds 10% storage")
+	gs.ilim = 1000.0
+	gs.do_research("kahve_ticareti")
+	check(gs.buildable_on("slot_03").has("kahvehane"), "research unlocks Kahvehane")
+	var happy: float = gs.happiness()
+	gs.plots["slot_03"] = {"building": "kahvehane", "level": 2}
+	check(gs.happiness() == happy + 37.0, "Kahvehane level 2 adds 37 happiness")
+	gs.do_research("kutuphane")
+	gs.do_research("mimarbasi")
+	check(gs.build_time("ambar", 3) == roundi(data.build_seconds("ambar", 3) * 0.9), "Mimarbaşı shortens builds")
+	gs.save_game()
+	gs.new_game()
+	check(gs.load_game() and gs.has_research("mimarbasi") and gs.workers["ilim"] == 8, "research and scholars saved")
+
 	# Close the game mid-build, stay away longer than the build, come back.
 	gs.clock_offset = 0.0
 	gs.new_game()

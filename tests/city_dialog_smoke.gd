@@ -74,6 +74,29 @@ func _test() -> void:
 	click(Vector2(8, view.size.y - 8))
 	await process_frame
 	check(not dialog.visible, "tapping outside closes the dialog")
+
+	# Medrese -> research.
+	gs.plots["slot_09"] = {"building": "medrese", "level": 1}
+	map._refresh_plot("slot_09")
+	gs.ilim = 100.0
+	hud.close_panel()
+	await _tap(camera, map.slot_by_id("slot_09"))
+	check(hud.manage_btn.visible and hud.meta_label.text.contains("8 âlim yeri"), "Medrese offers management")
+	click(hud.manage_btn.get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	check(dialog.visible and dialog.title_label.text.begins_with("Medrese"), "Medrese dialog opens")
+	var research_row: Control = dialog.body.get_node("Research_olcu_tarti")
+	var research_btn: Button = research_row.find_child("Research", true, false)
+	check(not research_btn.disabled and research_btn.text == "Araştır", "affordable research is offered")
+	check(dialog.body.get_node("Research_pusula").find_child("Research", true, false).disabled, "locked research disabled")
+	if capture:
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama3-Medrese.png") == OK, "medrese screenshot")
+	click(research_btn.get_global_rect().get_center())
+	await process_frame
+	check(gs.has_research("olcu_tarti") and research_btn.text == "Tamamlandı", "research done from the dialog")
+	dialog.close()
 	gs.delete_save()
 	print("Dialogs ", root.size, ": ", errors, " failures")
 	quit(1 if errors else 0)

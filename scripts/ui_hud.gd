@@ -41,7 +41,7 @@ func _ready() -> void:
 	dialog.name = "Dialog"
 	add_child(dialog)
 	upgrade_btn.pressed.connect(_on_upgrade_pressed)
-	manage_btn.pressed.connect(func(): dialog.open_divan())
+	manage_btn.pressed.connect(_on_manage_pressed)
 	cancel_btn.pressed.connect(_on_cancel_pressed)
 	close_btn.pressed.connect(_on_close_pressed)
 	GameState.plot_changed.connect(_on_plot_changed)
@@ -155,8 +155,10 @@ func _effect_text(building_id: String, level: int) -> String:
 			return "Nüfus sınırı %s" % GameState.format_amount(int(GameData.effect("divan", "housing", level)))
 		"ambar":
 			return "Depo %s" % GameState.format_amount(int(GameState.storage_cap()))
-		"palace":
-			return "Memnuniyet +%d" % int(GameData.effect("palace", "happiness", level))
+		"palace", "kahvehane", "hamam":
+			return "Memnuniyet +%d" % int(GameData.effect(building_id, "happiness", level))
+		"medrese":
+			return "%d âlim yeri" % int(GameData.effect("medrese", "scholars", level))
 	return ""
 
 ## Button text and state follow GameState: cost, duration, running job, queue, max level.
@@ -166,7 +168,7 @@ func _refresh_actions() -> void:
 	var plot_id: String = _active_slot.slot_id
 	var building_id: String = _active_slot.building_id
 	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id == "divan"
+	manage_btn.visible = building_id in ["divan", "medrese"] and _active_slot.building_level > 0
 	cancel_btn.visible = not job.is_empty()
 	cost_label.text = ""
 	cost_label.add_theme_color_override("font_color", C_COST)
@@ -190,7 +192,7 @@ func _refresh_actions() -> void:
 			cost_label.add_theme_color_override("font_color", C_WARN)
 	match result:
 		GameState.Result.OK, GameState.Result.NOT_ENOUGH:
-			var seconds := GameData.build_seconds(building_id, _active_slot.building_level + 1)
+			var seconds := GameState.build_time(building_id, _active_slot.building_level + 1)
 			upgrade_btn.text = "Yükselt · %s" % GameState.format_duration(seconds)
 		GameState.Result.BUSY:
 			upgrade_btn.text = "İnşaat sırası dolu"
@@ -219,6 +221,12 @@ func _on_upgrade_pressed() -> void:
 	else:
 		GameState.start_upgrade(_active_slot.slot_id)
 	_refresh_actions()
+
+func _on_manage_pressed() -> void:
+	if is_instance_valid(_active_slot) and _active_slot.building_id == "medrese":
+		dialog.open_medrese()
+	else:
+		dialog.open_divan()
 
 func _on_cancel_pressed() -> void:
 	if is_instance_valid(_active_slot):

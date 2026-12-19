@@ -7,8 +7,9 @@ signal plot_changed(plot_id: String)
 signal queue_changed
 signal resources_changed
 signal site_changed(resource: String)
+signal research_changed
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
 const QUEUE_SLOTS := 1
 ## Longest step used when integrating offline time; population growth and
@@ -19,6 +20,8 @@ enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREAD
 
 ## Island sites the city can work, keyed by the resource they produce.
 const SITE_RESOURCES := ["kereste", "mermer"]
+## Everything citizens can be assigned to; "ilim" are the Medrese scholars.
+const WORKER_KEYS := ["kereste", "mermer", "ilim"]
 
 var save_path := DEFAULT_SAVE_PATH
 ## Added to the system clock. Tests and debug tools move time with it.
@@ -29,6 +32,8 @@ var queue: Array[Dictionary] = []   # {"plot", "building", "target_level", "star
 var resources: Dictionary = {}   # "akce" | "kereste" | "mermer" -> float
 var population := 0.0
 var workers: Dictionary = {}   # resource -> workers at that island site
+var ilim := 0.0
+var researched: Array[String] = []
 var sites: Dictionary = {}   # resource -> {"level": int, "progress": float donated toward next level}
 var created_at := 0.0
 var last_tick := 0.0
@@ -76,9 +81,12 @@ func new_game() -> void:
 	var start_workers: Dictionary = start_res.get("workers", {})
 	workers.clear()
 	sites.clear()
-	for res in SITE_RESOURCES:
+	for res in WORKER_KEYS:
 		workers[res] = int(start_workers.get(res, 0))
+	for res in SITE_RESOURCES:
 		sites[res] = {"level": 1, "progress": 0.0}
+	ilim = 0.0
+	researched.clear()
 	_dirty = true
 	_emit_all()
 
@@ -117,18 +125,22 @@ func job_progress(job: Dictionary) -> float:
 func amount(res: String) -> int:
 	if res == "nufus":
 		return floori(population)
+	if res == "ilim":
+		return floori(ilim)
 	return floori(resources.get(res, 0.0))
 
 func storage_cap() -> float:
-	return float(GameData.econ("base_storage", 1500)) + GameData.effect("ambar", "storage", building_level("ambar"))
+	var cap := float(GameData.econ("base_storage", 1500)) + GameData.effect("ambar", "storage", building_level("ambar"))
+	return cap * (1.0 + bonus("storage_pct") / 100.0)
 
 func housing_cap() -> float:
 	return float(GameData.econ("base_housing", 0)) + GameData.effect("divan", "housing", building_level("divan"))
 
 func happiness() -> float:
-	return float(GameData.econ("base_happiness", 150)) \
-		+ GameData.effect("palace", "happiness", building_level("palace")) \
-		- population * float(GameData.econ("happiness_per_citizen", 1.0))
+	var total := float(GameData.econ("base_happiness", 150)) + bonus("happiness")
+	for building_id in ["palace", "kahvehane", "hamam"]:
+		total += GameData.effect(building_id, "happiness", building_level(building_id))
+	return total - population * float(GameData.econ("happiness_per_citizen", 1.0))
 
 ## Citizens per hour; negative when the city is unhappy.
 func growth_per_hour() -> float:
@@ -146,16 +158,67 @@ func total_workers() -> int:
 ## Most workers this site can take: its level's limit and the free citizens.
 func max_workers(res: String) -> int:
 	var free := floori(population) - total_workers() + int(workers.get(res, 0))
-	return maxi(0, mini(site_worker_cap(res), free))
+	var cap := int(GameData.effect("medrese", "scholars", building_level("medrese"))) if res == "ilim" else site_worker_cap(res)
+	return maxi(0, mini(cap, free))
 
 func citizens() -> int:
 	return maxi(0, floori(population) - total_workers())
 
 func rate_per_hour(res: String) -> float:
-	if res == "akce":
-		return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0))
+	match res:
+		"akce":
+			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0)
+		"ilim":
+			return int(workers.get("ilim", 0)) * float(GameData.econ("science_per_scholar_hour", 2.0)) * (1.0 + bonus("science_pct") / 100.0)
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
-	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0))
+	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else 0.0
+	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0)
+
+## Sum of one research effect, e.g. "tax_pct" -> 10.
+func bonus(key: String) -> float:
+	var total := 0.0
+	for research_id in researched:
+		total += float(GameData.research_def(research_id).get("effects", {}).get(key, 0.0))
+	return total
+
+## Construction time after research bonuses.
+func build_time(building_id: String, target_level: int) -> int:
+	var base := GameData.build_seconds(building_id, target_level)
+	return maxi(1, roundi(base * (1.0 + bonus("build_time_pct") / 100.0)))
+
+# --- Research ----------------------------------------------------------------
+
+enum Research { OK, DONE, NEEDS_PREVIOUS, LOCKED, NOT_ENOUGH, UNKNOWN }
+
+func has_research(research_id: String) -> bool:
+	return researched.has(research_id)
+
+func check_research(research_id: String) -> Research:
+	var def := GameData.research_def(research_id)
+	if def.is_empty():
+		return Research.UNKNOWN
+	if has_research(research_id):
+		return Research.DONE
+	for required in def.get("requires", []):
+		if not has_research(required):
+			return Research.NEEDS_PREVIOUS
+	if def.has("locked"):
+		return Research.LOCKED
+	if ilim < float(def["cost"]):
+		return Research.NOT_ENOUGH
+	return Research.OK
+
+func do_research(research_id: String) -> Research:
+	advance()
+	var result := check_research(research_id)
+	if result != Research.OK:
+		return result
+	ilim -= float(GameData.research_def(research_id)["cost"])
+	researched.append(research_id)
+	_dirty = true
+	research_changed.emit()
+	resources_changed.emit()
+	return Research.OK
 
 func set_workers(res: String, count: int) -> void:
 	if not workers.has(res):
@@ -250,6 +313,7 @@ func _simulate(seconds: float) -> void:
 		var value: float = resources[res] + rate_per_hour(res) * hours
 		# Gold is not stored in the Ambar; goods above the cap are lost.
 		resources[res] = value if res == "akce" else minf(value, maxf(cap, resources[res]))
+	ilim += rate_per_hour("ilim") * hours
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
 	# Neighbours keep donating to the shared sites while the player is away.
@@ -258,10 +322,10 @@ func _simulate(seconds: float) -> void:
 		_add_site_progress(res, neighbour)
 	# A shrinking town loses workers first from the last site in the list.
 	var excess := total_workers() - floori(population)
-	for i in range(SITE_RESOURCES.size() - 1, -1, -1):
+	for i in range(WORKER_KEYS.size() - 1, -1, -1):
 		if excess <= 0:
 			break
-		var res: String = SITE_RESOURCES[i]
+		var res: String = WORKER_KEYS[i]
 		var cut := mini(excess, int(workers[res]))
 		workers[res] = int(workers[res]) - cut
 		excess -= cut
@@ -294,7 +358,10 @@ func buildable_on(plot_id: String) -> Array[String]:
 		return result
 	var kind: String = GameData.plot(plot_id).get("kind", "land")
 	for building_id in GameData.buildings:
-		if GameData.building(building_id).get("plot", "land") == kind and not _built_or_queued(building_id):
+		var def := GameData.building(building_id)
+		if def.has("requires") and not has_research(def["requires"]):
+			continue
+		if def.get("plot", "land") == kind and not _built_or_queued(building_id):
 			result.append(building_id)
 	return result
 
@@ -325,6 +392,9 @@ func check_upgrade(plot_id: String, building_id := "") -> Result:
 			return Result.WRONG_PLOT
 		if GameData.econ("one_per_city", true) and _built_or_queued(target):
 			return Result.ALREADY_BUILT
+		var needs: String = GameData.building(target).get("requires", "")
+		if needs != "" and not has_research(needs):
+			return Result.NO_BUILDING
 	if level_of(plot_id) >= GameData.max_level(target):
 		return Result.MAX_LEVEL
 	if queue.size() >= QUEUE_SLOTS:
@@ -349,7 +419,7 @@ func start_upgrade(plot_id: String, building_id := "") -> Result:
 	var start := now()
 	queue.append({
 		"plot": plot_id, "building": target, "target_level": target_level,
-		"start": start, "finish": start + GameData.build_seconds(target, target_level), "cost": cost,
+		"start": start, "finish": start + build_time(target, target_level), "cost": cost,
 	})
 	_dirty = true
 	queue_changed.emit()
@@ -380,6 +450,7 @@ func to_dict() -> Dictionary:
 		"plots": plots.duplicate(true), "queue": queue.duplicate(true),
 		"resources": resources.duplicate(), "population": population,
 		"workers": workers.duplicate(), "sites": sites.duplicate(true),
+		"ilim": ilim, "researched": researched.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -408,9 +479,15 @@ func from_dict(data: Dictionary) -> bool:
 		population = float(data.get("population", population))
 	if version == 2:
 		workers["kereste"] = int(data.get("wood_workers", workers["kereste"]))
+	if version >= 4:
+		ilim = float(data.get("ilim", 0.0))
+		for research_id in data.get("researched", []):
+			if not GameData.research_def(research_id).is_empty():
+				researched.append(research_id)
 	if version >= 3:
-		for res in SITE_RESOURCES:
+		for res in WORKER_KEYS:
 			workers[res] = int(data.get("workers", {}).get(res, workers[res]))
+		for res in SITE_RESOURCES:
 			var site: Dictionary = data.get("sites", {}).get(res, {})
 			sites[res] = {"level": clampi(int(site.get("level", 1)), 1, maxi(1, site_max_level(res))),
 				"progress": float(site.get("progress", 0.0))}

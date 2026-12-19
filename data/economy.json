@@ -103,5 +103,6 @@
 			}
 		]
 	},
-	"neighbor_donation_per_hour": 25.0
+	"neighbor_donation_per_hour": 25.0,
+	"science_per_scholar_hour": 2.0
 }

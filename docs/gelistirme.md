@@ -12,6 +12,7 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
 | `data/economy.json` | Başlangıç kaynakları, vergi, işçi üretimi, depo, memnuniyet ve nüfus artışı katsayıları |
 | `data/island.json` | Ada: 16 şehir yeri, komşu şehirler, koru ve taş ocağı, abide |
 | `scripts/ui/city_dialog.gd` | İnşa menüsü, Divan (nüfus, vergi, işçi) ve ada ocağı (işçi, bağış) pencereleri |
+| `data/research.json` | Araştırma dalları (İktisat, İlim, Denizcilik, Harp), maliyetler, etkiler, kilitler |
 | `scripts/island_map.gd` | Ada görünümü; ada çizimi gelene kadar yer tutucu şekillerle çizilir |
 | `scripts/core/game_data.gd` | `GameData` autoload'u: veri dosyalarını okur, değişmez |
 | `scripts/core/game_state.gd` | `GameState` autoload'u: şehir durumu, inşaat kuyruğu, kayıt |
@@ -39,6 +40,15 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
   Memnuniyet = `base_happiness` + Saray etkisi − nüfus.
 - Kapalıyken geçen süre 5 dakikalık adımlarla işlenir; aradaki inşaatlar bittiği anda devreye girer.
 - Her binadan şehirde bir tane olur. İnşaat iptal edilirse bedelin tamamı geri verilir.
+
+## Araştırma (Aşama 3)
+
+- Medrese seviyesi âlim yerini belirler (`scholars` etkisi); her âlim saatte `science_per_scholar_hour` ilim üretir.
+- Araştırma, ilim yetince anında tamamlanır; dal içinde sıra zorunludur. `locked` alanı olan araştırmalar
+  ilgili aşama gelene kadar kapalıdır.
+- Etki anahtarları: `tax_pct`, `wood_pct`, `marble_pct`, `science_pct`, `storage_pct`, `build_time_pct`,
+  `happiness`; bina kilidi `buildings.json` içindeki `requires` alanıyla.
+- Kahvehane ve Hamam memnuniyet verir; görselleri gelene kadar gri kutu olarak görünür.
 
 ## Testler
 
