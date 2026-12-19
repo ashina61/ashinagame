@@ -1,0 +1,110 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_hud.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="StyleTop"]
+bg_color = Color(0.13, 0.09, 0.07, 0.92)
+border_width_bottom = 2
+border_color = Color(0.62, 0.46, 0.25, 0.85)
+
+[sub_resource type="StyleBoxFlat" id="StyleBottom"]
+bg_color = Color(0.13, 0.09, 0.07, 0.96)
+border_width_top = 2
+border_color = Color(0.62, 0.46, 0.25, 0.9)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+
+[node name="UiHud" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 52.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleTop")
+
+[node name="Margin" type="MarginContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_right = 20
+
+[node name="HBox" type="HBoxContainer" parent="TopBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 28
+alignment = 1
+
+[node name="Wood" type="Label" parent="TopBar/Margin/HBox"]
+layout_mode = 2
+text = "Odun: --"
+
+[node name="Marble" type="Label" parent="TopBar/Margin/HBox"]
+layout_mode = 2
+text = "Mermer: --"
+
+[node name="Gold" type="Label" parent="TopBar/Margin/HBox"]
+layout_mode = 2
+text = "Akçe: --"
+
+[node name="Population" type="Label" parent="TopBar/Margin/HBox"]
+layout_mode = 2
+text = "Nüfus: --"
+
+[node name="BottomPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -108.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBottom")
+
+[node name="Margin" type="MarginContainer" parent="BottomPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 14
+
+[node name="HBox" type="HBoxContainer" parent="BottomPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="InfoVBox" type="VBoxContainer" parent="BottomPanel/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="BottomPanel/Margin/HBox/InfoVBox"]
+layout_mode = 2
+theme_override_font_size = 20
+text = "Bina Adı"
+
+[node name="MetaLabel" type="Label" parent="BottomPanel/Margin/HBox/InfoVBox"]
+layout_mode = 2
+text = "Slot: slot_01 | Tür: Merkez"
+
+[node name="ActionsHBox" type="HBoxContainer" parent="BottomPanel/Margin/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="UpgradeButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+text = "Yükselt (Demo)"
+
+[node name="CloseButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
+custom_minimum_size = Vector2(96, 44)
+layout_mode = 2
+text = "Kapat"
