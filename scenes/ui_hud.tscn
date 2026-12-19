@@ -1,18 +1,130 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui_hud.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ui/wood.svg" id="Wood"]
+[ext_resource type="Texture2D" path="res://assets/ui/marble.svg" id="Marble"]
+[ext_resource type="Texture2D" path="res://assets/ui/gold.svg" id="Gold"]
+[ext_resource type="Texture2D" path="res://assets/ui/population.svg" id="Population"]
 
-[sub_resource type="StyleBoxFlat" id="StyleTop"]
-bg_color = Color(0.13, 0.09, 0.07, 0.92)
+[sub_resource type="StyleBoxFlat" id="Top"]
+bg_color = Color(0.1412, 0.102, 0.0784, 0.97)
+border_color = Color(0.6431, 0.4667, 0.2941, 1)
 border_width_bottom = 2
-border_color = Color(0.62, 0.46, 0.25, 0.85)
 
-[sub_resource type="StyleBoxFlat" id="StyleBottom"]
-bg_color = Color(0.13, 0.09, 0.07, 0.96)
+[sub_resource type="StyleBoxFlat" id="Resource"]
+bg_color = Color(0.2, 0.1451, 0.1098, 0.96)
+border_color = Color(0.3647, 0.2706, 0.1961, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
+[sub_resource type="StyleBoxFlat" id="Bottom"]
+bg_color = Color(0.1412, 0.102, 0.0784, 0.98)
+border_color = Color(0.7137, 0.5333, 0.3373, 1)
 border_width_top = 2
-border_color = Color(0.62, 0.46, 0.25, 0.9)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
+
+[sub_resource type="StyleBoxFlat" id="Portrait"]
+bg_color = Color(0.1882, 0.1333, 0.098, 0.98)
+border_color = Color(0.4745, 0.3529, 0.2431, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+
+[sub_resource type="StyleBoxFlat" id="Primary"]
+bg_color = Color(0.6275, 0.3216, 0.2275, 1)
+border_color = Color(0.8431, 0.6392, 0.4431, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_left = 7
+corner_radius_bottom_right = 7
+shadow_size = 3
+shadow_offset = Vector2(0, 2)
+shadow_color = Color(0.08, 0.05, 0.04, 0.43)
+
+[sub_resource type="StyleBoxFlat" id="PrimaryHover"]
+bg_color = Color(0.6902, 0.3686, 0.2667, 1)
+border_color = Color(0.9255, 0.7686, 0.6118, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_left = 7
+corner_radius_bottom_right = 7
+
+[sub_resource type="StyleBoxFlat" id="PrimaryPressed"]
+bg_color = Color(0.5059, 0.2392, 0.1686, 1)
+border_color = Color(0.7961, 0.5882, 0.4392, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_left = 7
+corner_radius_bottom_right = 7
+
+[sub_resource type="StyleBoxFlat" id="Secondary"]
+bg_color = Color(0.2588, 0.1882, 0.1529, 1)
+border_color = Color(0.5843, 0.4196, 0.2824, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_left = 7
+corner_radius_bottom_right = 7
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+shadow_color = Color(0.08, 0.05, 0.04, 0.43)
+
+[sub_resource type="StyleBoxFlat" id="SecondaryHover"]
+bg_color = Color(0.3216, 0.2353, 0.1804, 1)
+border_color = Color(0.7373, 0.5373, 0.3686, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_left = 7
+corner_radius_bottom_right = 7
+
+[sub_resource type="StyleBoxFlat" id="SecondaryPressed"]
+bg_color = Color(0.2078, 0.1529, 0.1176, 1)
+border_color = Color(0.502, 0.3569, 0.2392, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_left = 7
+corner_radius_bottom_right = 7
+
+[sub_resource type="StyleBoxFlat" id="Focus"]
+draw_center = false
+border_color = Color(0.94, 0.77, 0.52, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
 
 [node name="UiHud" type="Control"]
 layout_mode = 3
@@ -28,83 +140,257 @@ script = ExtResource("1")
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 52.0
+offset_bottom = 58.0
 grow_horizontal = 2
-theme_override_styles/panel = SubResource("StyleTop")
+theme_override_styles/panel = SubResource("Top")
 
 [node name="Margin" type="MarginContainer" parent="TopBar"]
 layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_right = 20
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_bottom = 6
 
 [node name="HBox" type="HBoxContainer" parent="TopBar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 28
+theme_override_constants/separation = 10
 alignment = 1
 
-[node name="Wood" type="Label" parent="TopBar/Margin/HBox"]
+[node name="Wood" type="PanelContainer" parent="TopBar/Margin/HBox"]
 layout_mode = 2
-text = "Odun: --"
+custom_minimum_size = Vector2(145, 40)
+theme_override_styles/panel = SubResource("Resource")
 
-[node name="Marble" type="Label" parent="TopBar/Margin/HBox"]
+[node name="Margin" type="MarginContainer" parent="TopBar/Margin/HBox/Wood"]
 layout_mode = 2
-text = "Mermer: --"
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_right = 10
 
-[node name="Gold" type="Label" parent="TopBar/Margin/HBox"]
+[node name="Row" type="HBoxContainer" parent="TopBar/Margin/HBox/Wood/Margin"]
 layout_mode = 2
-text = "Akçe: --"
+theme_override_constants/separation = 6
 
-[node name="Population" type="Label" parent="TopBar/Margin/HBox"]
+[node name="Icon" type="TextureRect" parent="TopBar/Margin/HBox/Wood/Margin/Row"]
 layout_mode = 2
-text = "Nüfus: --"
+custom_minimum_size = Vector2(31, 31)
+texture = ExtResource("Wood")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="TopBar/Margin/HBox/Wood/Margin/Row"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8118, 0.7255, 0.5843, 1)
+theme_override_font_sizes/font_size = 17
+text = "Odun"
+
+[node name="Value" type="Label" parent="TopBar/Margin/HBox/Wood/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9529, 0.8941, 0.8, 1)
+theme_override_font_sizes/font_size = 19
+text = "—"
+horizontal_alignment = 2
+
+[node name="Marble" type="PanelContainer" parent="TopBar/Margin/HBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(145, 40)
+theme_override_styles/panel = SubResource("Resource")
+
+[node name="Margin" type="MarginContainer" parent="TopBar/Margin/HBox/Marble"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_right = 10
+
+[node name="Row" type="HBoxContainer" parent="TopBar/Margin/HBox/Marble/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Icon" type="TextureRect" parent="TopBar/Margin/HBox/Marble/Margin/Row"]
+layout_mode = 2
+custom_minimum_size = Vector2(31, 31)
+texture = ExtResource("Marble")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="TopBar/Margin/HBox/Marble/Margin/Row"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8118, 0.7255, 0.5843, 1)
+theme_override_font_sizes/font_size = 17
+text = "Mermer"
+
+[node name="Value" type="Label" parent="TopBar/Margin/HBox/Marble/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9529, 0.8941, 0.8, 1)
+theme_override_font_sizes/font_size = 19
+text = "—"
+horizontal_alignment = 2
+
+[node name="Gold" type="PanelContainer" parent="TopBar/Margin/HBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(145, 40)
+theme_override_styles/panel = SubResource("Resource")
+
+[node name="Margin" type="MarginContainer" parent="TopBar/Margin/HBox/Gold"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_right = 10
+
+[node name="Row" type="HBoxContainer" parent="TopBar/Margin/HBox/Gold/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Icon" type="TextureRect" parent="TopBar/Margin/HBox/Gold/Margin/Row"]
+layout_mode = 2
+custom_minimum_size = Vector2(31, 31)
+texture = ExtResource("Gold")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="TopBar/Margin/HBox/Gold/Margin/Row"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8118, 0.7255, 0.5843, 1)
+theme_override_font_sizes/font_size = 17
+text = "Akçe"
+
+[node name="Value" type="Label" parent="TopBar/Margin/HBox/Gold/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9529, 0.8941, 0.8, 1)
+theme_override_font_sizes/font_size = 19
+text = "—"
+horizontal_alignment = 2
+
+[node name="Population" type="PanelContainer" parent="TopBar/Margin/HBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(145, 40)
+theme_override_styles/panel = SubResource("Resource")
+
+[node name="Margin" type="MarginContainer" parent="TopBar/Margin/HBox/Population"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_right = 10
+
+[node name="Row" type="HBoxContainer" parent="TopBar/Margin/HBox/Population/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Icon" type="TextureRect" parent="TopBar/Margin/HBox/Population/Margin/Row"]
+layout_mode = 2
+custom_minimum_size = Vector2(31, 31)
+texture = ExtResource("Population")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="TopBar/Margin/HBox/Population/Margin/Row"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8118, 0.7255, 0.5843, 1)
+theme_override_font_sizes/font_size = 17
+text = "Nüfus"
+
+[node name="Value" type="Label" parent="TopBar/Margin/HBox/Population/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9529, 0.8941, 0.8, 1)
+theme_override_font_sizes/font_size = 19
+text = "—"
+horizontal_alignment = 2
 
 [node name="BottomPanel" type="PanelContainer" parent="."]
+visible = false
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -108.0
+offset_top = -112.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBottom")
+theme_override_styles/panel = SubResource("Bottom")
 
 [node name="Margin" type="MarginContainer" parent="BottomPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 14
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 10
 
 [node name="HBox" type="HBoxContainer" parent="BottomPanel/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
+[node name="Portrait" type="PanelContainer" parent="BottomPanel/Margin/HBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(96, 86)
+theme_override_styles/panel = SubResource("Portrait")
+
+[node name="Inset" type="MarginContainer" parent="BottomPanel/Margin/HBox/Portrait"]
+layout_mode = 2
+theme_override_constants/margin_left = 7
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 7
+theme_override_constants/margin_bottom = 6
+
+[node name="Preview" type="TextureRect" parent="BottomPanel/Margin/HBox/Portrait/Inset"]
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
 [node name="InfoVBox" type="VBoxContainer" parent="BottomPanel/Margin/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 2
 alignment = 1
 
 [node name="TitleLabel" type="Label" parent="BottomPanel/Margin/HBox/InfoVBox"]
 layout_mode = 2
-theme_override_font_size = 20
+theme_override_colors/font_color = Color(0.97, 0.9, 0.79, 1)
+theme_override_font_sizes/font_size = 26
+text_overrun_behavior = 3
 text = "Bina Adı"
 
 [node name="MetaLabel" type="Label" parent="BottomPanel/Margin/HBox/InfoVBox"]
 layout_mode = 2
-text = "Slot: slot_01 | Tür: Merkez"
+theme_override_colors/font_color = Color(0.78, 0.66, 0.51, 1)
+theme_override_font_sizes/font_size = 19
+text_overrun_behavior = 3
+text = "Yönetim · Seviye 1"
 
 [node name="ActionsHBox" type="HBoxContainer" parent="BottomPanel/Margin/HBox"]
 layout_mode = 2
+size_flags_vertical = 4
 theme_override_constants/separation = 12
 alignment = 2
 
 [node name="UpgradeButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
-custom_minimum_size = Vector2(150, 44)
+custom_minimum_size = Vector2(223, 78)
 layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_colors/font_hover_color = Color(1.0, 0.9569, 0.8941, 1)
+theme_override_colors/font_pressed_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("Primary")
+theme_override_styles/hover = SubResource("PrimaryHover")
+theme_override_styles/pressed = SubResource("PrimaryPressed")
+theme_override_styles/focus = SubResource("Focus")
 text = "Yükselt (Demo)"
 
 [node name="CloseButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
-custom_minimum_size = Vector2(96, 44)
+custom_minimum_size = Vector2(129, 78)
 layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_colors/font_hover_color = Color(1.0, 0.9569, 0.8941, 1)
+theme_override_colors/font_pressed_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("Secondary")
+theme_override_styles/hover = SubResource("SecondaryHover")
+theme_override_styles/pressed = SubResource("SecondaryPressed")
+theme_override_styles/focus = SubResource("Focus")
 text = "Kapat"
