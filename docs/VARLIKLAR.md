@@ -41,18 +41,14 @@ Ana görseli ekle.
 Match the exact art style, lighting, colors and level of detail of the attached image. The same Ottoman harbor town ground seen from the same isometric angle, but completely EMPTY of buildings: only terrain, cobblestone roads in an isometric grid, and about 20 empty flat diamond-shaped paved stone building plots separated by the roads. Three empty plots sit on a stone harbor quay next to the sea at the bottom right. On the left edge a stone city wall with an empty gap where a gate will stand. Sea along the bottom-right, hills with stone pines, olive trees and cypresses at the top and left, small farm fields at the bottom left. No houses, no buildings, no people, no ships. [TARZ]
 ```
 
-## Adım 3: Binalar
+## Adım 3: Binalar (seçilen tarz: elle boyanmış, `docs/referans/divan_boya.jpg`)
 
-Kare (1:1). Her bina **tek başına**, ortada, küçük elmas biçimli taş temelin
-üstünde. Ana görseli ekle. Kalıp:
+Kare (1:1). Her bina **tek başına**, küçük elmas biçimli taş temelin üstünde.
+`divan_boya.jpg` görselini ek olarak yükle. Kalıp:
 
 ```
-Match the exact art style, lighting, colors and level of detail of the attached image. A single isolated <BİNA AÇIKLAMASI>, standing on a small diamond-shaped paved stone foundation, isometric 2:1 view from the same angle, centered, the whole building fully visible with margin around it, flat solid magenta (#FF00FF) background, no ground beyond the foundation, no other objects. [TARZ]
+Match the exact art style, camera angle, lighting, colors and level of detail of the attached image. A single <BİNA AÇIKLAMASI>, on a tight diamond-shaped paved stone foundation only slightly larger than the building, so the building fills most of the foundation. Hand-painted premium mobile game building art, true isometric orthographic camera, painterly textures, strong warm sunlight from the top-left with deep soft shadows, high contrast, vivid colors, no outlines, highly detailed. No crescents or finials on the roofs. Centered with margin, flat solid magenta (#FF00FF) background, no text, no watermark.
 ```
-
-`<BİNA AÇIKLAMASI>` yerine aşağıdakilerden birini koy. Önce hepsinin **küçük** hâli,
-sonra **orta** ve **görkemli** hâlleri (komutun başına `small and modest` /
-`larger and richer` / `grand, monumental and lavishly decorated` ekle).
 
 | Dosya adı | Bina | Açıklama (İngilizce, komuta yapıştır) |
 | --- | --- | --- |
