@@ -1,0 +1,84 @@
+# Her push'ta: testleri çalıştırır ve telefona kurulabilir bir APK üretir.
+# APK, GitHub'da "Actions" sekmesinde ilgili çalıştırmanın altındaki
+# "Payitaht-apk" dosyasından indirilir.
+name: Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.3"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Godot indir
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$HOME/godot"
+          rm godot.zip
+
+      - name: Android şablonlarını indir
+        run: |
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dir"
+          unzip -j -q templates.tpz templates/android_debug.apk templates/android_release.apk templates/version.txt -d "$dir"
+          rm templates.tpz
+
+      - name: Editör ayarları ve hata ayıklama anahtarı
+        run: |
+          keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p "$HOME/.config/godot"
+          for f in editor_settings-4.tres editor_settings-4.3.tres; do
+            cat > "$HOME/.config/godot/$f" <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          SETTINGS
+            sed -i 's/^          //' "$HOME/.config/godot/$f"
+          done
+
+      - name: Projeyi içe aktar
+        run: $HOME/godot --headless --import --quit || $HOME/godot --headless --editor --quit
+
+      - name: Testler
+        run: |
+          fail=0
+          for t in tests/*.gd; do
+            echo "::group::$t"
+            if ! timeout 120 $HOME/godot --headless -s "$t"; then fail=1; echo "::error::$t başarısız"; fi
+            echo "::endgroup::"
+          done
+          exit $fail
+
+      - name: APK üret
+        run: |
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          mkdir -p build/android
+          $HOME/godot --headless --export-debug Android build/android/Payitaht.apk
+          ls -la build/android
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Payitaht-apk
+          path: build/android/Payitaht.apk
+          if-no-files-found: error
