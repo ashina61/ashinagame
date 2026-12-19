@@ -23,7 +23,10 @@ var _mode := ""
 var _live_labels: Dictionary = {}
 var _worker_rows: Dictionary = {}   # resource -> {"title", "slider"}
 var _site := ""
-const SITE_NAMES := {"kereste": "Koru", "mermer": "Taş Ocağı", "ilim": "Medrese"}
+var _target := -1
+var _cargo: Dictionary = {}
+var _colony: Dictionary = {}
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -71,6 +74,12 @@ func _ready() -> void:
 	GameState.resources_changed.connect(_refresh_live)
 	GameState.queue_changed.connect(_rebuild)
 	GameState.research_changed.connect(_refresh_live)
+	GameState.missions_changed.connect(func():
+		if _mode in ["missions", "iskele", "transport", "colony"]:
+			_rebuild())
+	GameState.city_changed.connect(func():
+		if _mode in ["divan", "medrese", "iskele", "market", "transport"]:
+			close())
 
 func _process(_delta: float) -> void:
 	if visible:
@@ -153,7 +162,7 @@ func open_divan() -> void:
 	show()
 
 func _fill_divan() -> void:
-	title_label.text = "Divan-ı Hümayun · Halk ve işçiler"
+	title_label.text = "%s · Halk ve işçiler" % GameState.city.get("name", "")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 40)
@@ -168,7 +177,7 @@ func _fill_divan() -> void:
 		value.name = "Stat_" + key
 		grid.add_child(value)
 		_live_labels[key] = value
-	for res in GameState.SITE_RESOURCES:
+	for res in GameState.city_sites():
 		body.add_child(HSeparator.new())
 		_worker_row(res)
 	body.add_child(_label("Ocakta çalışan işçi vergi ödemez ama kaynak üretir.", 16, C_MUTED))
@@ -230,7 +239,7 @@ func open_site(res: String) -> void:
 	show()
 
 func _fill_site() -> void:
-	title_label.text = "%s · Seviye %d" % [SITE_NAMES.get(_site, _site), GameState.site_level(_site)]
+	title_label.text = "%s · Seviye %d" % [GameData.site_name(_site), GameState.site_level(_site)]
 	_worker_row(_site)
 	body.add_child(HSeparator.new())
 	var need_label := _label("", 20, C_TEXT)
@@ -288,6 +297,251 @@ func _worker_row(res: String) -> void:
 	plus.pressed.connect(func(): GameState.set_workers(res, int(GameState.workers[res]) + 1))
 	_worker_rows[res] = {"title": title, "slider": slider}
 
+# --- Sea: İskele, transport, colony, missions, cities ---------------------
+
+func open_iskele() -> void:
+	_open("iskele")
+
+func open_market() -> void:
+	_open("market")
+
+func open_missions() -> void:
+	_open("missions")
+
+func open_cities() -> void:
+	_open("cities")
+
+func open_transport(to_index: int) -> void:
+	_target = to_index
+	_cargo.clear()
+	_open("transport")
+
+func open_colony(island_id: String, spot: String) -> void:
+	_colony = {"island": island_id, "spot": spot}
+	_open("colony")
+
+func _open(mode: String) -> void:
+	_mode = mode
+	_rebuild()
+	show()
+
+func _fill_iskele() -> void:
+	title_label.text = "İskele · Şaykalar"
+	var info := _label("", 22, C_TEXT)
+	_live_labels["fleet"] = info
+	body.add_child(info)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var buy := _button("", true)
+	buy.name = "BuyShip"
+	buy.custom_minimum_size = Vector2(320, 64)
+	buy.pressed.connect(func():
+		if GameState.buy_ship():
+			notice.emit("Yeni şayka limanda", false))
+	row.add_child(buy)
+	_live_labels["buy"] = buy
+	var go := _button("Seferler", false)
+	go.custom_minimum_size = Vector2(180, 64)
+	go.pressed.connect(open_missions)
+	row.add_child(go)
+	body.add_child(_label("Her şayka %d birim yük taşır. Yeni şehir kurmak ve kaynak göndermek için gemi gerekir." % GameState.ship_capacity(), UiTheme.SIZE_SMALL, C_MUTED))
+
+func _fill_market() -> void:
+	title_label.text = "Bedesten · Tüccar"
+	var limit := _label("", 21, C_MUTED)
+	_live_labels["limit"] = limit
+	body.add_child(limit)
+	for res in ["kereste", "mermer", "kahve", "cini", "guherchile"]:
+		var row := HBoxContainer.new()
+		row.name = "Trade_" + res
+		row.add_theme_constant_override("separation", 10)
+		body.add_child(row)
+		var name_label := UiTheme.label(GameData.resource_name(res), 22, C_TEXT, UiTheme.bold_font())
+		name_label.custom_minimum_size = Vector2(150, 0)
+		row.add_child(name_label)
+		var price := _label("", UiTheme.SIZE_SMALL, C_MUTED)
+		price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(price)
+		_live_labels["price_" + res] = price
+		for spec in [["Al 100", 100], ["Sat 100", -100]]:
+			var b := _button(spec[0], spec[1] > 0)
+			b.name = ("Buy" if spec[1] > 0 else "Sell")
+			b.custom_minimum_size = Vector2(130, 56)
+			var units: int = spec[1]
+			b.pressed.connect(func():
+				if GameState.trade(res, units):
+					notice.emit("%s %d %s" % ["Alındı:" if units > 0 else "Satıldı:", absi(units), GameData.resource_name(res).to_lower()], false)
+				else:
+					notice.emit("Bu alışveriş yapılamıyor", true))
+			row.add_child(b)
+			_live_labels["%s_%s" % [b.name, res]] = b
+
+func _fill_transport() -> void:
+	var target: Dictionary = GameState.cities[_target]
+	title_label.text = "Kaynak gönder · %s" % target["name"]
+	var info := _label("", 21, C_MUTED)
+	_live_labels["voyage"] = info
+	body.add_child(info)
+	for res in GameData.econ("resources", []):
+		if res == "akce":
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		body.add_child(row)
+		var l := UiTheme.label("", 21, C_TEXT)
+		l.custom_minimum_size = Vector2(230, 0)
+		row.add_child(l)
+		var slider := HSlider.new()
+		slider.name = "Cargo_" + res
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slider.custom_minimum_size = Vector2(0, 48)
+		slider.step = 50
+		slider.max_value = maxi(GameState.amount(res), 0)
+		slider.value_changed.connect(func(v: float):
+			_cargo[res] = int(v))
+		row.add_child(slider)
+		_live_labels["cargo_" + res] = l
+	var send := _button("Gönder", true)
+	send.name = "Send"
+	send.custom_minimum_size = Vector2(220, 64)
+	send.pressed.connect(func():
+		var cargo := _cargo.duplicate()
+		for k in cargo.keys():
+			if int(cargo[k]) <= 0:
+				cargo.erase(k)
+		var result := GameState.send_transport(_target, cargo)
+		if result == GameState.Mission.OK:
+			notice.emit("Şayka yola çıktı", false)
+			close()
+		else:
+			notice.emit(mission_text(result), true))
+	body.add_child(send)
+	_live_labels["send"] = send
+
+func _fill_colony() -> void:
+	var isl := GameData.island_data(_colony["island"])
+	title_label.text = "Sancak kur · %s" % isl.get("name", "")
+	var cost := GameState.colony_cost()
+	body.add_child(_label("Bu boş yere yeni bir şehir kurulur. Yerleşimciler şayka ile yola çıkar.", 21, C_TEXT))
+	var lines := _label("", 21, C_MUTED)
+	lines.text = "Bedel: %s, %d nüfus, 1 şayka\nYolculuk: %s" % [
+		cost_text(cost), int(GameData.econ("colony", {}).get("population", 40)),
+		GameState.format_duration(GameState.travel_seconds(GameState.city["island"], _colony["island"]))]
+	body.add_child(lines)
+	var state := _label("", 21, C_WARN)
+	_live_labels["colony_state"] = state
+	body.add_child(state)
+	var go := _button("Yola çıkar", true)
+	go.name = "Found"
+	go.custom_minimum_size = Vector2(240, 64)
+	go.pressed.connect(func():
+		var result := GameState.found_colony(_colony["island"], _colony["spot"])
+		if result == GameState.Mission.OK:
+			notice.emit("Yerleşimciler yola çıktı", false)
+			close()
+		else:
+			notice.emit(mission_text(result), true))
+	body.add_child(go)
+	_live_labels["found"] = go
+
+func _fill_missions() -> void:
+	title_label.text = "Seferler"
+	if GameState.missions.is_empty():
+		body.add_child(_label("Denizde gemi yok. Boştaki şayka: %d" % GameState.ships_free(), 21, C_MUTED))
+		return
+	for m in GameState.missions:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var isl := GameData.island_data(m["island"])
+		var what := "Kaynak taşıma" if m["kind"] == "transport" else "Sancak kurma"
+		var l := UiTheme.label("%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]], 21, C_TEXT, UiTheme.bold_font())
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var t := _label("", 21, UiTheme.C_ACCENT)
+		row.add_child(t)
+		_live_labels["mission_" + m["id"]] = t
+
+func _fill_cities() -> void:
+	title_label.text = "Şehirlerim (%d / %d)" % [GameState.cities.size(), GameState.max_cities()]
+	for i in range(GameState.cities.size()):
+		var c: Dictionary = GameState.cities[i]
+		var row := HBoxContainer.new()
+		row.name = "City_%d" % i
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		info.add_child(UiTheme.label(c["name"] + ("  (başkent)" if i == 0 else ""), 23, C_TEXT, UiTheme.bold_font()))
+		info.add_child(_label("%s · %s nüfus" % [GameData.island_data(c["island"]).get("name", ""), GameState.format_amount(floori(c["population"]))], UiTheme.SIZE_SMALL, C_MUTED))
+		var go := _button("Burada" if i == GameState.current else "Geç", i != GameState.current)
+		go.name = "Go"
+		go.disabled = i == GameState.current
+		go.custom_minimum_size = Vector2(150, 60)
+		var index := i
+		go.pressed.connect(func():
+			GameState.switch_city(index)
+			close())
+		row.add_child(go)
+	if GameState.cities.size() < GameState.max_cities():
+		body.add_child(_label("Yeni şehir için adada boş bir yere dokun ve \"Sancak kur\" de.", UiTheme.SIZE_SMALL, C_MUTED))
+	else:
+		body.add_child(_label("Daha çok şehir için Payitaht Sarayı'nı yükselt.", UiTheme.SIZE_SMALL, C_MUTED))
+
+func _refresh_sea() -> void:
+	match _mode:
+		"iskele":
+			if _live_labels.has("fleet"):
+				_live_labels["fleet"].text = "Şayka: %d  ·  limanda %d  ·  denizde %d" % [GameState.ships, GameState.ships_free(), GameState.ships_away()]
+				_live_labels["buy"].text = "Şayka al · %s akçe" % GameState.format_amount(GameState.ship_price())
+				_live_labels["buy"].disabled = not GameState.can_buy_ship()
+		"market":
+			if _live_labels.has("limit"):
+				_live_labels["limit"].text = "Tek alışverişte en çok %s birim · Akçe: %s" % [
+					GameState.format_amount(GameState.market_limit()), GameState.format_amount(GameState.amount("akce"))]
+				for res in ["kereste", "mermer", "kahve", "cini", "guherchile"]:
+					_live_labels["price_" + res].text = "Alış %d · satış %s akçe · elde %s" % [
+						GameState.buy_price(res), str(snappedf(GameState.sell_price(res), 0.1)), GameState.format_amount(GameState.amount(res))]
+					_live_labels["Buy_" + res].disabled = GameState.market_limit() < 100 or GameState.amount("akce") < 100 * GameState.buy_price(res)
+					_live_labels["Sell_" + res].disabled = GameState.market_limit() < 100 or GameState.amount(res) < 100
+		"transport":
+			if _live_labels.has("voyage"):
+				var target: Dictionary = GameState.cities[_target]
+				var need := GameState.ships_for(_cargo)
+				_live_labels["voyage"].text = "Yolculuk %s  ·  gereken şayka %d / boşta %d" % [
+					GameState.format_duration(GameState.travel_seconds(GameState.city["island"], target["island"])), need, GameState.ships_free()]
+				for res in GameData.econ("resources", []):
+					if _live_labels.has("cargo_" + res):
+						_live_labels["cargo_" + res].text = "%s: %s" % [GameData.resource_name(res), GameState.format_amount(int(_cargo.get(res, 0)))]
+				_live_labels["send"].disabled = need == 0 or need > GameState.ships_free()
+		"colony":
+			if _live_labels.has("found"):
+				var result := GameState.check_colony(_colony["island"], _colony["spot"])
+				_live_labels["colony_state"].text = "" if result == GameState.Mission.OK else mission_text(result)
+				_live_labels["found"].disabled = result != GameState.Mission.OK
+		"missions":
+			for m in GameState.missions:
+				var key: String = "mission_" + m["id"]
+				if _live_labels.has(key):
+					var out: bool = m["phase"] == "out"
+					var left := maxi(0, ceili(float(m["arrive"] if out else m["back"]) - GameState.now()))
+					_live_labels[key].text = ("Varış " if out else "Dönüş ") + GameState.format_duration(left)
+
+static func mission_text(result: int) -> String:
+	return {
+		GameState.Mission.NO_SHIPS: "Boşta şayka yok. İskele'den şayka al.",
+		GameState.Mission.NOT_ENOUGH: "Kaynak yetmiyor",
+		GameState.Mission.NO_CARGO: "Gönderilecek yük seç",
+		GameState.Mission.BAD_TARGET: "Bu hedefe gidilemez",
+		GameState.Mission.SPOT_TAKEN: "Bu yer dolu",
+		GameState.Mission.NO_PALACE: "Önce başkentte Payitaht Sarayı kur",
+		GameState.Mission.MAX_CITIES: "Daha çok şehir için Payitaht Sarayı'nı yükselt",
+		GameState.Mission.NO_POPULATION: "Yeterli boşta nüfus yok (40 gerekir)",
+	}.get(result, "Yapılamıyor")
+
 # --- Shared ----------------------------------------------------------------
 
 func _rebuild() -> void:
@@ -306,6 +560,18 @@ func _rebuild() -> void:
 		_fill_site()
 	elif _mode == "medrese":
 		_fill_medrese()
+	elif _mode == "iskele":
+		_fill_iskele()
+	elif _mode == "market":
+		_fill_market()
+	elif _mode == "transport":
+		_fill_transport()
+	elif _mode == "colony":
+		_fill_colony()
+	elif _mode == "missions":
+		_fill_missions()
+	elif _mode == "cities":
+		_fill_cities()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)
@@ -332,7 +598,7 @@ func _refresh_live() -> void:
 		_live_labels["vergi"].text = "%s akçe / saat" % GameState.format_amount(roundi(GameState.rate_per_hour("akce")))
 	if _mode == "site" and _live_labels.has("need"):
 		var need := GameState.site_next_need(_site)
-		title_label.text = "%s · Seviye %d" % [SITE_NAMES.get(_site, _site), GameState.site_level(_site)]
+		title_label.text = "%s · Seviye %d" % [GameData.site_name(_site), GameState.site_level(_site)]
 		_live_labels["bar"].visible = need > 0
 		if need > 0:
 			_live_labels["need"].text = "Seviye %d için bağış: %s / %s kereste" % [
@@ -356,10 +622,11 @@ func _refresh_live() -> void:
 				GameState.Research.DONE: "Tamamlandı", GameState.Research.NEEDS_PREVIOUS: "Öncekini bitir",
 				GameState.Research.LOCKED: "İleride", GameState.Research.NOT_ENOUGH: "İlim yetmiyor",
 			}.get(state, "Araştır")
+	_refresh_sea()
 	for res in _worker_rows:
 		var entry: Dictionary = _worker_rows[res]
 		entry["title"].text = "%s %s: %d  (en çok %d)  ·  %s %s / saat" % [
-			SITE_NAMES.get(res, res), "âlimleri" if res == "ilim" else "işçileri", int(GameState.workers[res]), GameState.max_workers(res),
+			("Medrese" if res == "ilim" else GameData.site_name(res)), "âlimleri" if res == "ilim" else "işçileri", int(GameState.workers[res]), GameState.max_workers(res),
 			GameState.format_amount(roundi(GameState.rate_per_hour(res))), "ilim" if res == "ilim" else GameData.resource_name(res).to_lower()]
 		entry["slider"].max_value = GameState.max_workers(res)
 		entry["slider"].set_value_no_signal(int(GameState.workers[res]))

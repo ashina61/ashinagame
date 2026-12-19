@@ -60,7 +60,7 @@ func _test() -> void:
 	click(hud.manage_btn.get_global_rect().get_center())
 	await process_frame
 	await process_frame
-	check(dialog.visible and dialog.title_label.text.begins_with("Divan"), "Divan dialog opens")
+	check(dialog.visible and dialog.title_label.text.contains("Halk ve işçiler"), "Divan dialog opens")
 	var before: int = gs.workers["kereste"]
 	var plus: Button = dialog.body.find_child("Plus_kereste", true, false)
 	click(plus.get_global_rect().get_center())

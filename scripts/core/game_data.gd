@@ -4,7 +4,8 @@ extends Node
 const BUILDINGS_PATH := "res://data/buildings.json"
 const LAYOUT_PATH := "res://data/city_layout.json"
 const ECONOMY_PATH := "res://data/economy.json"
-const ISLAND_PATH := "res://data/island.json"
+const WORLD_PATH := "res://data/world.json"
+const SPECIAL_SITE_IDS := {"mermer": "tas_ocagi", "kahve": "kahve_bahcesi", "cini": "cini_atolyesi", "guherchile": "guherchile_ocagi"}
 const RESEARCH_PATH := "res://data/research.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Kıyı arsası", "wall": "Sur hattı"}
 
@@ -12,7 +13,10 @@ var buildings: Dictionary = {}
 var plots: Array[Dictionary] = []
 var tier_levels: Array[int] = [1]
 var economy: Dictionary = {}
+## The home island in the old single-island shape (spots, sites, neighbours).
 var island: Dictionary = {}
+var world: Dictionary = {}
+var _islands: Dictionary = {}
 var branches: Array = []
 var research: Array = []
 var _textures: Dictionary = {}
@@ -22,15 +26,13 @@ func _init() -> void:
 	buildings = table.get("buildings", {})
 	tier_levels.assign(table.get("tier_levels", [1]))
 	economy = _read_json(ECONOMY_PATH)
-	island = _read_json(ISLAND_PATH)
+	world = _read_json(WORLD_PATH)
+	for raw in world.get("islands", []):
+		_islands[raw["id"]] = _expand_island(raw)
+	island = island_data(home_island())
 	var tree := _read_json(RESEARCH_PATH)
 	branches = tree.get("branches", [])
 	research = tree.get("research", [])
-	for key in ["spots", "sites"]:
-		for item in island.get(key, []):
-			item["pos"] = _vec(item["pos"])
-	if island.has("monument"):
-		island["monument"]["pos"] = _vec(island["monument"]["pos"])
 	for raw in _read_json(LAYOUT_PATH).get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])
@@ -87,6 +89,46 @@ func research_def(research_id: String) -> Dictionary:
 
 func research_in_branch(branch_id: String) -> Array:
 	return research.filter(func(r): return r["branch"] == branch_id)
+
+# --- World -------------------------------------------------------------------
+
+func home_island() -> String:
+	return world.get("home_island", "")
+
+func island_ids() -> Array:
+	return _islands.keys()
+
+func island_data(island_id: String) -> Dictionary:
+	return _islands.get(island_id, {})
+
+## Grid distance between two islands in world tiles.
+func island_distance(a: String, b: String) -> float:
+	var pa: Vector2 = island_data(a).get("grid", Vector2.ZERO)
+	var pb: Vector2 = island_data(b).get("grid", Vector2.ZERO)
+	return pa.distance_to(pb)
+
+func site_name(res: String) -> String:
+	return world.get("site_names", {}).get(res, res)
+
+## Every island shares one spot layout; only names, resource and neighbours differ.
+func _expand_island(raw: Dictionary) -> Dictionary:
+	var spots: Array = []
+	for s in world.get("spot_layout", []):
+		spots.append({"id": s["id"], "pos": _vec(s["pos"])})
+	var site_pos: Dictionary = world.get("site_positions", {})
+	var special: String = raw.get("resource", "mermer")
+	var monument_name: String = raw.get("monument", "Kandil Kulesi")
+	return {
+		"id": raw["id"], "name": raw["name"], "grid": _vec(raw["pos"]), "resource": special,
+		"spots": spots, "neighbors": raw.get("neighbors", []),
+		"sites": [
+			{"id": "koru", "resource": "kereste", "name": site_name("kereste"), "pos": _vec(site_pos.get("kereste", [0, 0]))},
+			{"id": SPECIAL_SITE_IDS.get(special, special), "resource": special, "name": site_name(special), "pos": _vec(site_pos.get("special", [0, 0]))},
+		],
+		"monument": {"id": monument_name.to_lower().replace(" ", "_"), "name": monument_name, "pos": _vec(world.get("monument_pos", [0, 0]))},
+		"player_spot": world.get("home_spot", "") if raw["id"] == world.get("home_island") else "",
+		"player_city": world.get("home_city", "Payitaht"),
+	}
 
 func resource_name(res: String) -> String:
 	return economy.get("resource_names", {}).get(res, res)
