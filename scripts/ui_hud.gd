@@ -491,6 +491,8 @@ func _effect_text(building_id: String, level: int) -> String:
 			return "%s masrafı -%%%d" % [GameData.resource_name(GameData.building(building_id)["discounts"]), int(GameData.effect(building_id, "discount_pct", level))]
 		"cami":
 			return "Memnuniyet +%d · nüfus artışı +%%%d" % [int(GameData.effect("cami", "happiness", level)), int(GameData.effect("cami", "growth_pct", level))]
+		"tophane":
+			return "En çok %d. aşama geliştirme" % mini(3, 1 + (level - 1) / 6)
 		"antrepo":
 			return "Depo %s" % GameState.format_amount(int(GameState.storage_cap()))
 		"sancakbeyi_konagi":
@@ -504,7 +506,7 @@ func _refresh_actions() -> void:
 	var plot_id: String = _active_slot.slot_id
 	var building_id: String = _active_slot.building_id
 	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray", "korsan_kalesi", "cami"] and _active_slot.building_level > 0
+	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray", "korsan_kalesi", "cami", "tophane"] and _active_slot.building_level > 0
 	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	cost_label.text = ""
@@ -605,6 +607,8 @@ func _on_manage_pressed() -> void:
 			dialog.open_pirate()
 		"cami":
 			dialog.open_abide()
+		"tophane":
+			dialog.open_tophane()
 		_:
 			dialog.open_divan()
 

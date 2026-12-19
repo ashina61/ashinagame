@@ -239,6 +239,19 @@
 			"unlocks": [
 				"cami"
 			]
+		},
+		{
+			"id": "tophane_i_amire",
+			"branch": "harp",
+			"name": "Tophane-i Âmire",
+			"cost": 650,
+			"requires": [
+				"barut"
+			],
+			"text": "Tophane kurulabilir: askerlerin ve gemilerin saldırısı ve zırhı geliştirilir.",
+			"unlocks": [
+				"tophane"
+			]
 		}
 	]
 }

@@ -24,7 +24,9 @@
 		"wall_cover_max_pct": 60,
 		"heal_per_cerrah": 3,
 		"heal_max_share": 0.5,
-		"troops_per_ship": 25
+		"troops_per_ship": 25,
+		"upgrade_attack_pct": 10,
+		"upgrade_armor": 1
 	},
 	"units": {
 		"azap": {
@@ -341,5 +343,27 @@
 		"min_success": 0.25,
 		"max_success": 0.95,
 		"fresh_hours": 6
+	},
+	"tophane": {
+		"max_level": 3,
+		"tophane_level_per_step": 6,
+		"cost": {
+			"akce": [
+				300,
+				1100,
+				2600
+			],
+			"guherchile": [
+				120,
+				450,
+				1000
+			],
+			"seconds": [
+				1800,
+				7200,
+				16200
+			]
+		},
+		"attack_cost_per_point": 15
 	}
 }

@@ -719,6 +719,31 @@
 				]
 			},
 			"summary": "Büyük mal ambarı. Ambar 6. seviyeye gelince açılır, depo sınırını çok artırır ama malları yağmadan korumaz."
+		},
+		"tophane": {
+			"name": "Tophane",
+			"category": "Ordu",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 80,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/tophane_lvl1.svg"
+			],
+			"requires": "tophane_i_amire",
+			"cost": {
+				"kereste": {
+					"base": 220,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 110,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {},
+			"summary": "Top ve silah dökümhanesi. Askerlerin ve gemilerin saldırısını ve zırhını geliştirir; her seviye işi hızlandırır."
 		}
 	}
 }

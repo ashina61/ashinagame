@@ -328,12 +328,35 @@ def antrepo():
     return b
 
 
+def tophane():
+    b = B(); b.foundation("#bfb5a2")
+    b.box(-0.85, -0.85, 0.25, 0.05, 70, "#a8998a")
+    b.box(-0.9, -0.9, 0.3, 0.1, 8, "#857a6c", 70)
+    for u, v in ((-0.55, -0.6), (-0.15, -0.6)):
+        b.dome(u, v, 78, 30, "#6f6a62")
+    # ocak bacası ve duman
+    b.box(0.0, -0.75, 0.15, -0.6, 150, "#8a5a44")
+    x, y = P(0.08, -0.68, 150)
+    b.raw(f'<ellipse cx="{x:.0f}" cy="{y - 18:.0f}" rx="16" ry="11" fill="#888" fill-opacity="0.5"/><ellipse cx="{x + 12:.0f}" cy="{y - 38:.0f}" rx="20" ry="13" fill="#999" fill-opacity="0.35"/>')
+    b.poly([P(-0.55, 0.05, 0), P(-0.25, 0.05, 0), P(-0.25, 0.05, 45), P(-0.55, 0.05, 45)], "#3a2f25")
+    b.raw(f'<ellipse cx="{P(-0.4, 0.05, 15)[0]:.0f}" cy="{P(-0.4, 0.05, 15)[1]:.0f}" rx="12" ry="8" fill="#ff8a3a" fill-opacity="0.8"/>')
+    # dökülmüş toplar
+    for u, v in ((0.45, -0.5), (0.5, 0.0), (0.0, 0.55)):
+        x0, y0 = P(u, v, 10)
+        b.raw(f'<line x1="{x0 - 30:.0f}" y1="{y0 - 6:.0f}" x2="{x0 + 26:.0f}" y2="{y0 + 8:.0f}" stroke="#3d3d3d" stroke-width="12" stroke-linecap="round"/>'
+              f'<circle cx="{x0 - 8:.0f}" cy="{y0 + 8:.0f}" r="9" fill="#6b4a2e" stroke="#3b2f25" stroke-width="2"/><circle cx="{x0 + 14:.0f}" cy="{y0 + 12:.0f}" r="9" fill="#6b4a2e" stroke="#3b2f25" stroke-width="2"/>')
+    for u, v in ((0.75, 0.5), (0.82, 0.62), (0.68, 0.62)):
+        x0, y0 = P(u, v, 0)
+        b.raw(f'<circle cx="{x0:.0f}" cy="{y0 - 6:.0f}" r="7" fill="#2b2b2b"/>')
+    return b
+
+
 BUILDINGS = {
     "kahvehane": kahvehane, "hamam": hamam, "iskele": iskele,
     "kervansaray": kervansaray, "hafiyehane": hafiyehane, "korsan_kalesi": korsan_kalesi,
     "baltaci_ocagi": baltaci_ocagi, "tascibasi": tascibasi, "kahve_degirmeni": kahve_degirmeni,
     "cinihane": cinihane, "baruthane": baruthane, "neccarhane": neccarhane, "mimar_odasi": mimar_odasi,
-    "sancakbeyi_konagi": sancakbeyi_konagi, "cami": cami, "antrepo": antrepo,
+    "sancakbeyi_konagi": sancakbeyi_konagi, "cami": cami, "antrepo": antrepo, "tophane": tophane,
 }
 
 if __name__ == "__main__":

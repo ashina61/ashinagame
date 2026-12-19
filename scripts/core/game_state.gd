@@ -20,6 +20,7 @@ signal treaties_changed
 signal attack_incoming(mission: Dictionary)
 signal pirate_changed
 signal abide_changed(island_id: String)
+signal forge_finished(job: Dictionary)
 signal cruise_finished(cruise: Dictionary)
 
 const SAVE_VERSION := 8
@@ -36,6 +37,7 @@ enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREAD
 enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
+enum Forge { OK, UNKNOWN, NO_TOPHANE, LEVEL_LOW, MAX, BUSY, NOT_ENOUGH }
 enum Abide { OK, NO_CAMI, ACTIVE, RESTING }
 enum Pirate { OK, UNKNOWN, NO_FORTRESS, LEVEL_LOW, BUSY, NOT_ENOUGH, BAD_COUNT, FULL, COOLDOWN, NO_CREW }
 
@@ -77,6 +79,10 @@ var grudges: Dictionary = {}
 var pirate: Dictionary = {}
 ## island_id -> {"level", "progress", "active_until", "ready_at"}; islands never touched are level 1.
 var abides: Dictionary = {}
+## Tophane levels for the whole empire: unit_id -> {"attack": n, "armor": n}.
+var upgrades: Dictionary = {}
+## The running Tophane job: {"unit", "kind", "level", "city", "start", "finish", "cost"} or {}.
+var forge_job: Dictionary = {}
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
 var _in_simulation := false
 
@@ -138,6 +144,8 @@ func new_game() -> void:
 	grudges.clear()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
 	abides.clear()
+	upgrades.clear()
+	forge_job = {}
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -497,6 +505,8 @@ func _next_event_after(t: float) -> float:
 			next = minf(next, maxf(float(batch["finish"]), t))
 	for m in missions:
 		next = minf(next, maxf(float(m["arrive"] if m["phase"] == "out" else m["back"]), t))
+	if not forge_job.is_empty():
+		next = minf(next, maxf(float(forge_job["finish"]), t))
 	for island_id in abides:
 		var until := float(abides[island_id].get("active_until", 0.0))
 		if until > t:
@@ -527,6 +537,7 @@ func _handle_events(t: float) -> void:
 		army_changed.emit()
 	_process_missions(t)
 	_process_piracy(t)
+	_finish_forge(t)
 
 func _simulate(seconds: float) -> void:
 	var keep := current
@@ -710,7 +721,7 @@ func to_dict() -> Dictionary:
 		"missions": missions.duplicate(true), "next_id": _next_id,
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
-		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true),
+		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -774,6 +785,17 @@ func _load_empire(data: Dictionary) -> void:
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
 		grudges = data["grudges"].duplicate()
+	if typeof(data.get("upgrades")) == TYPE_DICTIONARY:
+		for unit_id in data["upgrades"]:
+			if GameData.units.has(unit_id) and typeof(data["upgrades"][unit_id]) == TYPE_DICTIONARY:
+				var cap := int(GameData.army.get("tophane", {}).get("max_level", 3))
+				upgrades[unit_id] = {}
+				for kind in ["attack", "armor"]:
+					var n := clampi(int(data["upgrades"][unit_id].get(kind, 0)), 0, cap)
+					if n > 0:
+						upgrades[unit_id][kind] = n
+	if typeof(data.get("forge_job")) == TYPE_DICTIONARY and GameData.units.has(String(data["forge_job"].get("unit", ""))) and data["forge_job"].has("finish"):
+		forge_job = data["forge_job"].duplicate(true)
 	if typeof(data.get("abides")) == TYPE_DICTIONARY:
 		for island_id in data["abides"]:
 			if not GameData.island_data(island_id).is_empty() and typeof(data["abides"][island_id]) == TYPE_DICTIONARY:
@@ -1257,7 +1279,7 @@ func _resolve_raid(m: Dictionary) -> void:
 		"won": false, "landed": true, "sea": {}, "land": {}, "loot": {},
 	})
 	if Battle.count(target["fleet"]) > 0:
-		var sea := Battle.fight(m.get("fleet", {}), target["fleet"])
+		var sea := Battle.fight(m.get("fleet", {}), target["fleet"], 0, upgrades)
 		report["sea"] = sea
 		m["fleet"] = sea["attacker"]["end"]
 		target["fleet"] = sea["defender"]["end"]
@@ -1265,7 +1287,7 @@ func _resolve_raid(m: Dictionary) -> void:
 			# The town's galleys keep the transports off the beach.
 			report["landed"] = false
 	if report["landed"]:
-		var land := Battle.fight(m["units"], target["units"], int(target["wall"]))
+		var land := Battle.fight(m["units"], target["units"], int(target["wall"]), upgrades)
 		report["land"] = land
 		m["units"] = land["attacker"]["end"]
 		target["units"] = land["defender"]["end"]
@@ -1530,6 +1552,107 @@ func cancel_treaty(owner: String) -> bool:
 	treaties_changed.emit()
 	resources_changed.emit()
 	return true
+
+# --- Tophane: attack and armour upgrades ----------------------------------------
+
+func _forge_rule() -> Dictionary:
+	return GameData.army.get("tophane", {})
+
+## Units the Tophane can improve: everything that fights.
+func forgeable_units() -> Array[String]:
+	var out: Array[String] = []
+	for unit_id in GameData.units:
+		var u: Dictionary = GameData.unit(unit_id)
+		if u.get("kind", "") in ["land", "sea"] and (float(u.get("attack", 0)) > 0.0 or float(u.get("armor", 0)) > 0.0):
+			out.append(unit_id)
+	return out
+
+func upgrade_level(unit_id: String, kind: String) -> int:
+	return int(upgrades.get(unit_id, {}).get(kind, 0))
+
+## Highest step the current city's Tophane allows: 1 at level 1, 2 at 7, 3 at 13.
+func forge_cap() -> int:
+	var level := building_level("tophane")
+	if level < 1:
+		return 0
+	var rule := _forge_rule()
+	return mini(int(rule.get("max_level", 3)), 1 + (level - 1) / int(rule.get("tophane_level_per_step", 6)))
+
+func forge_cost(unit_id: String, kind: String) -> Dictionary:
+	var step := upgrade_level(unit_id, kind)
+	var rule: Dictionary = _forge_rule().get("cost", {})
+	if step >= int(_forge_rule().get("max_level", 3)):
+		return {}
+	var akce := int(rule.get("akce", [0])[step])
+	# Stronger units cost more to improve.
+	akce += int(float(GameData.unit(unit_id).get("attack", 0)) * float(_forge_rule().get("attack_cost_per_point", 15)) * (step + 1))
+	return {"akce": akce, "guherchile": int(rule.get("guherchile", [0])[step])}
+
+func forge_seconds(unit_id: String, kind: String) -> int:
+	var step := upgrade_level(unit_id, kind)
+	var times: Array = _forge_rule().get("cost", {}).get("seconds", [1800])
+	var faster := clampf(1.0 - 0.03 * maxi(0, building_level("tophane") - 1), 0.4, 1.0)
+	return maxi(60, roundi(float(times[mini(step, times.size() - 1)]) * faster))
+
+func check_forge(unit_id: String, kind: String) -> Forge:
+	if not unit_id in forgeable_units() or not kind in ["attack", "armor"]:
+		return Forge.UNKNOWN
+	if building_level("tophane") < 1:
+		return Forge.NO_TOPHANE
+	if upgrade_level(unit_id, kind) >= int(_forge_rule().get("max_level", 3)):
+		return Forge.MAX
+	if upgrade_level(unit_id, kind) >= forge_cap():
+		return Forge.LEVEL_LOW
+	if not forge_job.is_empty():
+		return Forge.BUSY
+	if not can_afford(forge_cost(unit_id, kind)):
+		return Forge.NOT_ENOUGH
+	return Forge.OK
+
+## Pays now; the new level counts for every army of the empire when the job ends.
+func start_forge(unit_id: String, kind: String) -> Forge:
+	advance()
+	var result := check_forge(unit_id, kind)
+	if result != Forge.OK:
+		return result
+	var cost := forge_cost(unit_id, kind)
+	for res in cost:
+		resources[res] = float(resources.get(res, 0.0)) - float(cost[res])
+	var t := now()
+	forge_job = {"unit": unit_id, "kind": kind, "level": upgrade_level(unit_id, kind) + 1, "city": city["id"],
+		"start": t, "finish": t + forge_seconds(unit_id, kind), "cost": cost}
+	_dirty = true
+	army_changed.emit()
+	resources_changed.emit()
+	return Forge.OK
+
+func cancel_forge() -> bool:
+	if forge_job.is_empty():
+		return false
+	var i := city_index(forge_job["city"])
+	if i >= 0:
+		for res in forge_job.get("cost", {}):
+			cities[i]["resources"][res] = float(cities[i]["resources"].get(res, 0.0)) + float(forge_job["cost"][res])
+	forge_job = {}
+	_dirty = true
+	army_changed.emit()
+	resources_changed.emit()
+	return true
+
+func forge_seconds_left() -> int:
+	return 0 if forge_job.is_empty() else maxi(0, ceili(float(forge_job["finish"]) - now()))
+
+func _finish_forge(t: float) -> void:
+	if forge_job.is_empty() or float(forge_job["finish"]) > t:
+		return
+	var entry: Dictionary = upgrades.get(forge_job["unit"], {})
+	entry[forge_job["kind"]] = int(forge_job["level"])
+	upgrades[forge_job["unit"]] = entry
+	var done := forge_job
+	forge_job = {}
+	_dirty = true
+	forge_finished.emit(done)
+	army_changed.emit()
 
 # --- Ada abideleri: donations, blessings, imams --------------------------------
 
@@ -2079,7 +2202,7 @@ func _resolve_defense(m: Dictionary) -> void:
 		if GameData.unit(unit_id).get("kind", "") == "land":
 			defenders[unit_id] = int(home[unit_id])
 	var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
-	var fight := Battle.fight(m["units"], defenders, wall)
+	var fight := Battle.fight(m["units"], defenders, wall, {}, upgrades)
 	for unit_id in defenders:
 		var left := int(fight["defender"]["end"].get(unit_id, 0))
 		if left > 0:

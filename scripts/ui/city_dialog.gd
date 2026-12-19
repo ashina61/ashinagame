@@ -93,7 +93,7 @@ func _ready() -> void:
 			_rebuild())
 	GameState.pirate_changed.connect(_refresh_pirate)
 	GameState.city_changed.connect(func():
-		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid", "diplomacy", "pirate", "abide"]:
+		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid", "diplomacy", "pirate", "abide", "tophane"]:
 			close())
 
 func _process(_delta: float) -> void:
@@ -1177,6 +1177,91 @@ static func diplo_text(result: int) -> String:
 		GameState.Diplo.GRUDGE: "Vali sana küs; teklif reddedilir",
 	}.get(result, "Yapılamıyor")
 
+# --- Tophane ------------------------------------------------------------------
+
+func open_tophane() -> void:
+	_open("tophane")
+
+func _fill_tophane() -> void:
+	title_label.text = "Tophane · Seviye %d" % GameState.building_level("tophane")
+	var info := _label("", 20, C_TEXT)
+	_live_labels["f_info"] = info
+	body.add_child(info)
+	var job := _label("", 21, UiTheme.C_ACCENT)
+	_live_labels["f_job"] = job
+	body.add_child(job)
+	var stop := _button("Durdur", false)
+	stop.name = "ForgeStop"
+	stop.custom_minimum_size = Vector2(160, 52)
+	stop.pressed.connect(func(): GameState.cancel_forge())
+	body.add_child(stop)
+	_live_labels["f_stop"] = stop
+	var kind_name := {"attack": "Saldırı", "armor": "Zırh"}
+	for unit_id in GameState.forgeable_units():
+		body.add_child(HSeparator.new())
+		var row := HBoxContainer.new()
+		row.name = "Forge_" + unit_id
+		row.add_theme_constant_override("separation", 10)
+		body.add_child(row)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		v.add_child(UiTheme.label(GameData.unit(unit_id).get("name", unit_id), 22, C_TEXT, UiTheme.bold_font()))
+		var stats := _label("", 16, C_MUTED)
+		v.add_child(stats)
+		_live_labels["f_stats_" + unit_id] = stats
+		for kind in ["attack", "armor"]:
+			var b := _button("", false)
+			b.name = "%s_%s" % [kind, unit_id]
+			b.custom_minimum_size = Vector2(200, 62)
+			var u: String = unit_id
+			var k: String = kind
+			b.pressed.connect(func():
+				var r := GameState.start_forge(u, k)
+				notice.emit("%s %s geliştiriliyor" % [GameData.unit(u).get("name", u), kind_name[k].to_lower()] if r == GameState.Forge.OK else forge_text(r), r != GameState.Forge.OK))
+			row.add_child(b)
+			_live_labels["f_%s_%s" % [kind, unit_id]] = b
+
+func _refresh_tophane() -> void:
+	if _mode != "tophane" or not _live_labels.has("f_info"):
+		return
+	var cap := GameState.forge_cap()
+	_live_labels["f_info"].text = "Bu Tophane %d. aşamaya kadar dökebilir. Saldırı her aşamada %%%d, zırh +%d. Geliştirme bütün şehirlerinin askerine işler." % [
+		cap, int(GameData.battle_rule("upgrade_attack_pct", 10)), int(GameData.battle_rule("upgrade_armor", 1))]
+	var job: Dictionary = GameState.forge_job
+	_live_labels["f_stop"].visible = not job.is_empty()
+	_live_labels["f_job"].text = "Ocak boş; bir geliştirme seç." if job.is_empty() else "%s %s %d. aşama dökülüyor · %s" % [
+		GameData.unit(job["unit"]).get("name", ""), {"attack": "saldırı", "armor": "zırh"}[job["kind"]], int(job["level"]), GameState.format_duration(GameState.forge_seconds_left())]
+	var up: Dictionary = GameState.upgrades
+	for unit_id in GameState.forgeable_units():
+		_live_labels["f_stats_" + unit_id].text = "Saldırı %s (%d/3) · Zırh %s (%d/3)" % [
+			_num(GameState.Battle.attack_of(unit_id, up)), GameState.upgrade_level(unit_id, "attack"),
+			_num(GameState.Battle.armor_of(unit_id, up)), GameState.upgrade_level(unit_id, "armor")]
+		for kind in ["attack", "armor"]:
+			var b: Button = _live_labels["f_%s_%s" % [kind, unit_id]]
+			var r := GameState.check_forge(unit_id, kind)
+			b.disabled = r != GameState.Forge.OK
+			var label := "Saldırı" if kind == "attack" else "Zırh"
+			if r == GameState.Forge.MAX:
+				b.text = "%s tamam" % label
+			elif r == GameState.Forge.LEVEL_LOW:
+				b.text = "%s · Tophane %d" % [label, GameState.upgrade_level(unit_id, kind) * int(GameData.army.get("tophane", {}).get("tophane_level_per_step", 6)) + 1]
+			else:
+				var cost := GameState.forge_cost(unit_id, kind)
+				b.text = "%s +\n%s akçe · %s güh." % [label, GameState.format_amount(int(cost.get("akce", 0))), GameState.format_amount(int(cost.get("guherchile", 0)))]
+
+static func _num(v: float) -> String:
+	return str(roundi(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
+
+static func forge_text(result: int) -> String:
+	return {
+		GameState.Forge.NO_TOPHANE: "Bu şehirde Tophane yok",
+		GameState.Forge.LEVEL_LOW: "Tophane seviyesi yetmiyor",
+		GameState.Forge.MAX: "Bu geliştirme tamam",
+		GameState.Forge.BUSY: "Tophane meşgul",
+		GameState.Forge.NOT_ENOUGH: "Akçe ya da güherçile yetmiyor",
+	}.get(result, "Yapılamıyor")
+
 # --- Ada abidesi ve Cami ---------------------------------------------------------
 
 func open_abide() -> void:
@@ -1528,6 +1613,8 @@ func _rebuild() -> void:
 		_fill_pirate()
 	elif _mode == "abide":
 		_fill_abide()
+	elif _mode == "tophane":
+		_fill_tophane()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)
@@ -1589,6 +1676,7 @@ func _refresh_live() -> void:
 	_refresh_diplomacy()
 	_refresh_pirate()
 	_refresh_abide()
+	_refresh_tophane()
 	for res in _worker_rows:
 		var entry: Dictionary = _worker_rows[res]
 		if res == "imam":
