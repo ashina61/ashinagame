@@ -4,6 +4,10 @@ signal active_slot_changed(slot: Node2D)
 
 const BUILDING_SLOT_SCENE: PackedScene = preload("res://scenes/building_slot.tscn")
 
+@export var palace_art: Texture2D
+@export var palace_anchor: Vector2 = Vector2(128, 186)
+@export var palace_footprint_width: float = 180.0
+@onready var island_art: Sprite2D = $IslandArt
 @onready var slots_container: Node2D = $Slots
 var _current_selected: Node2D = null
 
@@ -36,6 +40,9 @@ const INITIAL_SLOTS: Array[Dictionary] = [
 ]
 
 func _ready() -> void:
+	if "--greybox" in OS.get_cmdline_user_args():
+		island_art.hide()
+	$IslandGround.visible = not island_art.visible
 	_spawn_slots()
 
 func _spawn_slots() -> void:
@@ -46,6 +53,10 @@ func _spawn_slots() -> void:
 		slot.building_level = data["level"]
 		slot.category = data["cat"]
 		slot.position = data["pos"]
+		if slot.slot_id == "slot_01" and island_art.visible:
+			slot.art_texture = palace_art
+			slot.art_anchor = palace_anchor
+			slot.art_footprint_width = palace_footprint_width
 		slots_container.add_child(slot)
 
 func _on_slot_selected(slot: Node2D) -> void:
@@ -57,11 +68,13 @@ func _on_slot_selected(slot: Node2D) -> void:
 
 
 func select_at(viewport_point: Vector2) -> void:
+	# Give other plots' real footprints priority over a protruding roof.
 	for slot in slots_container.get_children():
-		var hit: CollisionShape2D = slot.get_node("CollisionShape2D")
-		var shape := hit.shape as RectangleShape2D
-		var local := hit.get_global_transform_with_canvas().affine_inverse() * viewport_point
-		if Rect2(-shape.size * 0.5, shape.size).has_point(local):
+		if slot.hit_base(viewport_point):
+			_on_slot_selected(slot)
+			return
+	for slot in slots_container.get_children():
+		if slot.hit_art(viewport_point):
 			_on_slot_selected(slot)
 			return
 

@@ -1,9 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_map.gd" id="1"]
 
+[ext_resource type="Texture2D" path="res://assets/buildings/palace_lvl1.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/map/island_ground.webp" id="3"]
+
 [node name="CityMap" type="Node2D"]
 script = ExtResource("1")
+palace_art = ExtResource("2")
 
 [node name="OceanBG" type="ColorRect" parent="."]
 offset_left = -1600.0
@@ -20,5 +24,8 @@ offset_right = 700.0
 offset_bottom = 380.0
 mouse_filter = 2
 color = Color(0.16, 0.13, 0.10, 1.0)
+
+[node name="IslandArt" type="Sprite2D" parent="."]
+texture = ExtResource("3")
 
 [node name="Slots" type="Node2D" parent="."]
