@@ -110,12 +110,17 @@ func _island(id: String) -> void:
 	_text(p + Vector2(0, 114), sub, 17, Color("cdb58a"))
 
 func _route(m: Dictionary) -> void:
-	var from_index := GameState.city_index(m["from"])
-	if from_index < 0:
-		return
-	var a := island_pos(GameState.cities[from_index]["island"])
+	var hostile: bool = m["kind"] == "attack_in"
+	var a: Vector2
+	if hostile:
+		a = island_pos(m.get("origin", m["island"]))
+	else:
+		var from_index := GameState.city_index(m["from"])
+		if from_index < 0:
+			return
+		a = island_pos(GameState.cities[from_index]["island"])
 	var b := island_pos(m["island"])
-	draw_dashed_line(a, b, Color("e5b76d99"), 3.0, 14.0)
+	draw_dashed_line(a, b, Color("d0563ccc") if hostile else Color("e5b76d99"), 3.0, 14.0)
 	var t: float
 	var now := GameState.now()
 	if m["phase"] == "out":
@@ -124,7 +129,7 @@ func _route(m: Dictionary) -> void:
 		t = 1.0 - inverse_lerp(float(m["arrive"]), float(m["back"]), now)
 	var ship := a.lerp(b, clampf(t, 0.0, 1.0))
 	draw_colored_polygon(PackedVector2Array([ship + Vector2(-16, 0), ship + Vector2(16, 0), ship + Vector2(10, 8), ship + Vector2(-10, 8)]), Color("6b4a2c"))
-	draw_colored_polygon(PackedVector2Array([ship + Vector2(0, -26), ship + Vector2(14, -2), ship + Vector2(0, -2)]), Color("f3e3c2"))
+	draw_colored_polygon(PackedVector2Array([ship + Vector2(0, -26), ship + Vector2(14, -2), ship + Vector2(0, -2)]), Color("c0392b") if hostile else Color("f3e3c2"))
 
 func _text(at: Vector2, text: String, size: int, color: Color) -> void:
 	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x

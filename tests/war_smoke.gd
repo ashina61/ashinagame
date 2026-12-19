@@ -107,6 +107,28 @@ func _test() -> void:
 	if capture:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama5-Rapor.png")
+
+	# The governor strikes back.
+	hud.dialog.close()
+	check(gs.incoming_attacks().size() == 1, "revenge attack on its way")
+	click(hud.missions_btn.get_global_rect().get_center())
+	await frames()
+	var found_attack := false
+	for l in hud.dialog.body.find_children("*", "Label", true, false):
+		if l.text.begins_with("Düşman saldırısı"):
+			found_attack = true
+	check(found_attack, "incoming attack listed")
+	hud.dialog.close()
+	gs.clock_offset += float(gs.incoming_attacks()[0]["arrive"]) - gs.now() + 1.0
+	await frames()
+	check(gs.reports[0]["kind"] == "defense", "defense report")
+	hud.dialog.open_report(gs.reports[0]["id"])
+	await frames()
+	check(hud.dialog.title_label.text.begins_with("Savunma") or hud.dialog.title_label.text.begins_with("Şehir yağmalandı"), "defense report opened")
+	check(view.encloses(hud.dialog.card.get_global_rect()), "defense report fits on screen")
+	if capture:
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama6-Savunma.png")
 	gs.delete_save()
 	print("War ", root.size, ": ", errors, " failures")
 	quit(1 if errors else 0)

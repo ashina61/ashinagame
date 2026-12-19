@@ -187,9 +187,13 @@
 				"storage": [
 					1500,
 					1500
+				],
+				"safe": [
+					100,
+					80
 				]
 			},
-			"summary": "Kaynakları saklar. Seviyesi depo sınırını yükseltir."
+			"summary": "Kaynakları saklar. Seviyesi depo sınırını ve yağmadan korunan miktarı yükseltir."
 		},
 		"surlar": {
 			"name": "Surlar",
@@ -212,7 +216,13 @@
 					"from_level": 6
 				}
 			},
-			"summary": "Şehrin savunma hattı."
+			"summary": "Şehrin savunma hattı. Her seviye surun dayanıklılığını ve askerlerin korunmasını artırır.",
+			"effects": {
+				"wall": [
+					1,
+					1
+				]
+			}
 		},
 		"kahvehane": {
 			"name": "Kahvehane",

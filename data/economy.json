@@ -148,5 +148,6 @@
 	"diplomacy": {
 		"treaty_happiness": 12,
 		"grudge_hours": 24
-	}
+	},
+	"safe_storage": 100
 }
