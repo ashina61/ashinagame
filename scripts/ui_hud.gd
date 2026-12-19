@@ -34,6 +34,7 @@ var nav: VBoxContainer
 var city_badge: Button
 var world_btn: Button
 var missions_btn: Button
+var reports_btn: Button
 var queue_chip: PanelContainer
 var toast: PanelContainer
 var _queue_label: Label
@@ -68,6 +69,8 @@ func _ready() -> void:
 	GameState.city_changed.connect(_on_city_changed)
 	GameState.missions_changed.connect(_refresh_nav)
 	GameState.mission_arrived.connect(_on_mission_arrived)
+	GameState.reports_changed.connect(_refresh_nav)
+	GameState.report_added.connect(_on_report_added)
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_refresh_resources()
 	_refresh_queue()
@@ -123,6 +126,8 @@ func _build_chrome() -> void:
 	medrese_btn.pressed.connect(_on_medrese_nav)
 	missions_btn = _nav_button("MissionsButton", "Seferler", false)
 	missions_btn.pressed.connect(func(): dialog.open_missions())
+	reports_btn = _nav_button("ReportsButton", "Raporlar", false)
+	reports_btn.pressed.connect(func(): dialog.open_reports())
 
 	queue_chip = PanelContainer.new()
 	queue_chip.name = "QueueChip"
@@ -216,6 +221,8 @@ func _refresh_nav() -> void:
 	medrese_btn.disabled = GameState.building_level("medrese") < 1
 	var away := GameState.missions.size()
 	missions_btn.text = "Seferler (%d)" % away if away > 0 else "Seferler"
+	var unread := GameState.unread_reports()
+	reports_btn.text = "Raporlar (%d)" % unread if unread > 0 else "Raporlar"
 	city_badge.text = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
 
 func _on_city_changed() -> void:
@@ -227,8 +234,15 @@ func _on_city_changed() -> void:
 func _on_mission_arrived(m: Dictionary) -> void:
 	if m["kind"] == "colonize":
 		show_toast("Yeni şehir kuruldu: %s" % GameState.cities[-1]["name"])
-	else:
+	elif m["kind"] == "transport":
 		show_toast("Yük teslim edildi")
+	_refresh_nav()
+
+func _on_report_added(r: Dictionary) -> void:
+	if r["won"]:
+		show_toast("Zafer! %s yağmalandı" % r["target"])
+	else:
+		show_toast("Sefer kaybedildi: %s" % r["target"], true)
 	_refresh_nav()
 
 func _on_medrese_nav() -> void:
@@ -307,8 +321,11 @@ func show_island_info(info: Dictionary) -> void:
 				manage_btn.visible = true
 		"neighbor":
 			meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
-			cost_label.text = "Komşu şehir. Diplomasi ve savaş ileride açılacak."
-			upgrade_btn.visible = false
+			var town := GameState.ai_city(info["island"], info["id"])
+			cost_label.text = "Muhafız ~%d asker · Sur %d%s" % [
+				CityDialog.round_guess(GameState.Battle.count(town["units"])), town["wall"],
+				" · Donanması var" if GameState.Battle.count(town["fleet"]) > 0 else ""]
+			upgrade_btn.text = "Yağma et"
 		"site":
 			var res: String = info["resource"]
 			meta_label.text = "Ada ocağı  ·  Seviye %d" % GameState.site_level(res, info["island"])
@@ -390,7 +407,7 @@ func _refresh_actions() -> void:
 	var plot_id: String = _active_slot.slot_id
 	var building_id: String = _active_slot.building_id
 	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten"] and _active_slot.building_level > 0
+	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane"] and _active_slot.building_level > 0
 	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	cost_label.text = ""
@@ -444,6 +461,8 @@ func _on_upgrade_pressed() -> void:
 				island_requested.emit(_island_info["id"])
 			"empty":
 				dialog.open_colony(_island_info["island"], _island_info["id"])
+			"neighbor":
+				dialog.open_raid(_island_info["island"], _island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):
 		return
@@ -477,6 +496,8 @@ func _on_manage_pressed() -> void:
 			dialog.open_iskele()
 		"bedesten":
 			dialog.open_market()
+		"kisla", "tersane":
+			dialog.open_army(_active_slot.building_id)
 		_:
 			dialog.open_divan()
 

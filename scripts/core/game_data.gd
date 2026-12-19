@@ -7,6 +7,7 @@ const ECONOMY_PATH := "res://data/economy.json"
 const WORLD_PATH := "res://data/world.json"
 const SPECIAL_SITE_IDS := {"mermer": "tas_ocagi", "kahve": "kahve_bahcesi", "cini": "cini_atolyesi", "guherchile": "guherchile_ocagi"}
 const RESEARCH_PATH := "res://data/research.json"
+const UNITS_PATH := "res://data/units.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Kıyı arsası", "wall": "Sur hattı"}
 
 var buildings: Dictionary = {}
@@ -19,6 +20,9 @@ var world: Dictionary = {}
 var _islands: Dictionary = {}
 var branches: Array = []
 var research: Array = []
+## Whole units.json: "units", "roles", "battle", "ai".
+var army: Dictionary = {}
+var units: Dictionary = {}
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -33,6 +37,8 @@ func _init() -> void:
 	var tree := _read_json(RESEARCH_PATH)
 	branches = tree.get("branches", [])
 	research = tree.get("research", [])
+	army = _read_json(UNITS_PATH)
+	units = army.get("units", {})
 	for raw in _read_json(LAYOUT_PATH).get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])
@@ -89,6 +95,29 @@ func research_def(research_id: String) -> Dictionary:
 
 func research_in_branch(branch_id: String) -> Array:
 	return research.filter(func(r): return r["branch"] == branch_id)
+
+# --- Army ------------------------------------------------------------------
+
+func unit(unit_id: String) -> Dictionary:
+	return units.get(unit_id, {})
+
+func unit_name(unit_id: String) -> String:
+	return unit(unit_id).get("name", unit_id)
+
+## Units trained in a building, in the order they unlock.
+func units_of(building_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for unit_id in units:
+		if units[unit_id].get("building", "") == building_id:
+			out.append(unit_id)
+	out.sort_custom(func(a, b): return int(units[a]["min_level"]) < int(units[b]["min_level"]))
+	return out
+
+func battle_rule(key: String, fallback: Variant = null) -> Variant:
+	return army.get("battle", {}).get(key, fallback)
+
+func role_name(role: String) -> String:
+	return army.get("roles", {}).get(role, role)
 
 # --- World -------------------------------------------------------------------
 

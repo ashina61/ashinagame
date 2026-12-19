@@ -12,8 +12,13 @@ signal job_finished(job: Dictionary)
 signal city_changed
 signal missions_changed
 signal mission_arrived(mission: Dictionary)
+signal army_changed
+signal report_added(report: Dictionary)
+signal reports_changed
 
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
+const Battle := preload("res://scripts/core/battle.gd")
+const MAX_REPORTS := 30
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
 const QUEUE_SLOTS := 1
 ## Longest step used when integrating offline time; population growth and
@@ -22,7 +27,8 @@ const MAX_STEP := 300.0
 
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH }
 
-enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION }
+enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
+enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT }
 
 var save_path := DEFAULT_SAVE_PATH
 ## Added to the system clock. Tests and debug tools move time with it.
@@ -30,7 +36,8 @@ var clock_offset := 0.0
 
 ## Each city: {"id", "name", "island", "spot", "plots", "queue", "resources", "population", "workers"}.
 ## plots: plot_id -> {"building", "level"}; queue: [{"plot", "building", "target_level", "start", "finish", "cost"}];
-## workers: site resource or "ilim" -> count.
+## workers: site resource or "ilim" -> count; units: unit_id -> count at home;
+## training: [{"building", "unit", "count", "start", "finish", "cost", "people"}], one batch per building.
 var cities: Array[Dictionary] = []
 ## Index of the city the screens show; the city API below works on it.
 var current := 0
@@ -40,9 +47,14 @@ var researched: Array[String] = []
 var island_sites: Dictionary = {}
 var ships := 0
 ## [{"id", "kind": "transport"|"colonize", "from", "to", "island", "spot", "cargo", "ships",
-##   "depart", "arrive", "back", "phase": "out"|"back"}]
+##   "depart", "arrive", "back", "phase": "out"|"back"}]; raids also carry "units", "fleet", "report".
 var missions: Array[Dictionary] = []
 var _next_id := 1
+## "island:spot" -> {"units", "fleet", "stock", "at"}: neighbour towns after a raid.
+## Towns never raided are not stored; they sit at full strength.
+var ai_cities: Dictionary = {}
+## Battle reports, newest first.
+var reports: Array[Dictionary] = []
 
 var city: Dictionary:
 	get: return cities[current] if current < cities.size() else {}
@@ -94,6 +106,8 @@ func new_game() -> void:
 	cities.clear()
 	island_sites.clear()
 	missions.clear()
+	ai_cities.clear()
+	reports.clear()
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -121,6 +135,7 @@ func _make_city(city_name: String, island_id: String, spot: String) -> Dictionar
 	var c := {
 		"id": "city_%d" % _next_id, "name": city_name, "island": island_id, "spot": spot,
 		"plots": {}, "queue": [], "resources": {}, "population": 0.0, "workers": {},
+		"units": {}, "training": [],
 	}
 	_next_id += 1
 	for p in GameData.plots:
@@ -261,7 +276,7 @@ func citizens() -> int:
 func rate_per_hour(res: String) -> float:
 	match res:
 		"akce":
-			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0)
+			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0) - upkeep()
 		"ilim":
 			return int(workers.get("ilim", 0)) * float(GameData.econ("science_per_scholar_hour", 2.0)) * (1.0 + bonus("science_pct") / 100.0)
 	if not res in city_sites():
@@ -413,6 +428,8 @@ func _next_event_after(t: float) -> float:
 	for c in cities:
 		for job in c["queue"]:
 			next = minf(next, maxf(float(job["finish"]), t))
+		for batch in c.get("training", []):
+			next = minf(next, maxf(float(batch["finish"]), t))
 	for m in missions:
 		next = minf(next, maxf(float(m["arrive"] if m["phase"] == "out" else m["back"]), t))
 	return next
@@ -420,12 +437,14 @@ func _next_event_after(t: float) -> float:
 func _handle_events(t: float) -> void:
 	var keep := current
 	var done: Array[Dictionary] = []
+	var trained := false
 	for i in range(cities.size()):
 		current = i
 		for job in _finish_jobs(t):
 			job["city"] = cities[i]["name"]
 			job["city_index"] = i
 			done.append(job)
+		trained = _finish_training(t) or trained
 	current = keep
 	# Signals go out only after the current city is restored, so screens
 	# never redraw with another city's data.
@@ -435,6 +454,8 @@ func _handle_events(t: float) -> void:
 		if job["city_index"] == current:
 			plot_changed.emit(job["plot"])
 		job_finished.emit(job)
+	if trained:
+		army_changed.emit()
 	_process_missions(t)
 
 func _simulate(seconds: float) -> void:
@@ -454,8 +475,9 @@ func _simulate_city(hours: float) -> void:
 	var cap := storage_cap()
 	for res in resources:
 		var value: float = resources[res] + rate_per_hour(res) * hours
-		# Gold is not stored in the Ambar; goods above the cap are lost.
-		resources[res] = value if res == "akce" else minf(value, maxf(cap, resources[res]))
+		# Gold is not stored in the Ambar (and upkeep cannot push it below zero);
+		# goods above the cap are lost.
+		resources[res] = maxf(value, 0.0) if res == "akce" else minf(value, maxf(cap, resources[res]))
 	ilim += rate_per_hour("ilim") * hours
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
@@ -586,6 +608,7 @@ func to_dict() -> Dictionary:
 		"cities": cities.duplicate(true), "current": current, "island_sites": island_sites.duplicate(true),
 		"ilim": ilim, "researched": researched.duplicate(), "ships": ships,
 		"missions": missions.duplicate(true), "next_id": _next_id,
+		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -637,6 +660,11 @@ func _load_empire(data: Dictionary) -> void:
 	for m in data.get("missions", []):
 		if typeof(m) == TYPE_DICTIONARY and m.has("arrive") and m.has("back"):
 			missions.append(m.duplicate(true))
+	if typeof(data.get("ai_cities")) == TYPE_DICTIONARY:
+		ai_cities = data["ai_cities"].duplicate(true)
+	for r in data.get("reports", []):
+		if typeof(r) == TYPE_DICTIONARY:
+			reports.append(r.duplicate(true))
 	current = clampi(int(data.get("current", 0)), 0, cities.size() - 1)
 
 func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
@@ -657,6 +685,12 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	c["population"] = float(raw.get("population", c["population"]))
 	for res in c["workers"]:
 		c["workers"][res] = int(raw.get("workers", {}).get(res, 0))
+	for unit_id in raw.get("units", {}):
+		if GameData.units.has(unit_id) and int(raw["units"][unit_id]) > 0:
+			c["units"][unit_id] = int(raw["units"][unit_id])
+	for batch in raw.get("training", []):
+		if typeof(batch) == TYPE_DICTIONARY and GameData.units.has(batch.get("unit", "")) and batch.has("finish"):
+			c["training"].append(batch.duplicate(true))
 
 ## Saves before version 5 held one city at the top level.
 func _load_single_city(data: Dictionary, version: int) -> void:
@@ -820,6 +854,7 @@ func _process_missions(t: float) -> void:
 			m["phase"] = "back"
 			changed = true
 		if m["phase"] == "back" and float(m["back"]) <= t:
+			_return_home(m)
 			missions.erase(m)
 			changed = true
 	if changed:
@@ -838,8 +873,340 @@ func _arrive(m: Dictionary) -> void:
 		c["population"] = float(GameData.econ("colony", {}).get("population", 40))
 		c["name"] = "%s Sancağı" % isl.get("name", "Yeni").replace(" Adası", "").replace(" Ada", "")
 		cities.append(c)
+	elif m["kind"] == "raid":
+		_resolve_raid(m)
 	mission_arrived.emit(m)
 	resources_changed.emit()
+
+# --- Army: Kışla, Tersane, upkeep --------------------------------------------
+
+## Units at home in the current city (or city `index`).
+func units_home(index := -1) -> Dictionary:
+	var c: Dictionary = city if index < 0 else cities[index]
+	return c.get("units", {})
+
+func unit_count(unit_id: String) -> int:
+	return int(units_home().get(unit_id, 0))
+
+func training(index := -1) -> Array:
+	var c: Dictionary = city if index < 0 else cities[index]
+	return c.get("training", [])
+
+func training_in(building_id: String) -> Dictionary:
+	for batch in training():
+		if batch["building"] == building_id:
+			return batch
+	return {}
+
+## Akçe per hour the current city pays for its soldiers and ships, wherever they are.
+func upkeep() -> float:
+	var total := 0.0
+	var home := units_home()
+	for unit_id in home:
+		total += int(home[unit_id]) * float(GameData.unit(unit_id).get("upkeep", 0))
+	for m in missions:
+		if m.get("from", "") == city.get("id", ""):
+			for key in ["units", "fleet"]:
+				var army: Dictionary = m.get(key, {})
+				for unit_id in army:
+					total += int(army[unit_id]) * float(GameData.unit(unit_id).get("upkeep", 0))
+	return total
+
+## Whether the current city can train this unit at all (building, level, research).
+func unit_available(unit_id: String) -> Army:
+	var u := GameData.unit(unit_id)
+	if u.is_empty():
+		return Army.UNKNOWN
+	var level := building_level(u["building"])
+	if level < 1:
+		return Army.NO_BUILDING
+	if level < int(u.get("min_level", 1)):
+		return Army.LEVEL_LOW
+	if u.has("research") and not has_research(u["research"]):
+		return Army.NEEDS_RESEARCH
+	return Army.OK
+
+func unit_cost(unit_id: String, n: int) -> Dictionary:
+	var cost := {}
+	var base: Dictionary = GameData.unit(unit_id).get("cost", {})
+	for res in base:
+		cost[res] = int(base[res]) * n
+	return cost
+
+## Seconds for a batch; each building level above 1 trains 3 % faster.
+func train_seconds(unit_id: String, n: int) -> int:
+	var u := GameData.unit(unit_id)
+	var speed := maxf(0.4, 1.0 - 0.03 * (building_level(u.get("building", "")) - 1))
+	return maxi(1, roundi(float(u.get("seconds", 60)) * n * speed))
+
+## Most units of this kind the city can pay for and man right now.
+func max_trainable(unit_id: String) -> int:
+	var u := GameData.unit(unit_id)
+	if u.is_empty():
+		return 0
+	var most := citizens() / maxi(1, int(u.get("people", 1)))
+	var base: Dictionary = u.get("cost", {})
+	for res in base:
+		if int(base[res]) > 0:
+			most = mini(most, amount(res) / int(base[res]))
+	return clampi(most, 0, 999)
+
+func check_train(unit_id: String, n: int) -> Army:
+	var available := unit_available(unit_id)
+	if available != Army.OK:
+		return available
+	if n < 1:
+		return Army.BAD_COUNT
+	if not training_in(GameData.unit(unit_id)["building"]).is_empty():
+		return Army.BUSY
+	if citizens() < n * int(GameData.unit(unit_id).get("people", 1)):
+		return Army.NO_PEOPLE
+	if not can_afford(unit_cost(unit_id, n)):
+		return Army.NOT_ENOUGH
+	return Army.OK
+
+## Pays and takes citizens now; the whole batch joins the garrison when it finishes.
+func train(unit_id: String, n: int) -> Army:
+	advance()
+	var result := check_train(unit_id, n)
+	if result != Army.OK:
+		return result
+	var cost := unit_cost(unit_id, n)
+	for res in cost:
+		resources[res] -= float(cost[res])
+	var people := n * int(GameData.unit(unit_id).get("people", 1))
+	population -= float(people)
+	var t := now()
+	training().append({
+		"building": GameData.unit(unit_id)["building"], "unit": unit_id, "count": n,
+		"start": t, "finish": t + train_seconds(unit_id, n), "cost": cost, "people": people,
+	})
+	_dirty = true
+	resources_changed.emit()
+	army_changed.emit()
+	return Army.OK
+
+## Stops a batch and gives back its goods and people.
+func cancel_training(building_id: String) -> bool:
+	advance()
+	var batch := training_in(building_id)
+	if batch.is_empty():
+		return false
+	training().erase(batch)
+	for res in batch.get("cost", {}):
+		resources[res] = float(resources.get(res, 0.0)) + float(batch["cost"][res])
+	population += float(batch.get("people", 0))
+	_dirty = true
+	resources_changed.emit()
+	army_changed.emit()
+	return true
+
+## Moves the current city's finished batches into its garrison.
+func _finish_training(t: float) -> bool:
+	var done := training().filter(func(b): return float(b["finish"]) <= t)
+	for batch in done:
+		training().erase(batch)
+		var home := units_home()
+		home[batch["unit"]] = int(home.get(batch["unit"], 0)) + int(batch["count"])
+	if not done.is_empty():
+		_dirty = true
+	return not done.is_empty()
+
+# --- Raids on neighbour towns ------------------------------------------------
+
+func neighbor_at(island_id: String, spot: String) -> Dictionary:
+	for n in GameData.island_data(island_id).get("neighbors", []):
+		if n["spot"] == spot:
+			return n
+	return {}
+
+## A neighbour town at full strength, from its level.
+func _ai_base(island_id: String, level: int) -> Dictionary:
+	var rule: Dictionary = GameData.army.get("ai", {})
+	var garrison := {}
+	for unit_id in rule.get("garrison_per_level", {}):
+		garrison[unit_id] = int(rule["garrison_per_level"][unit_id]) * level
+	for unit_id in rule.get("garrison_from_level", {}):
+		var r: Array = rule["garrison_from_level"][unit_id]
+		if level >= int(r[0]):
+			garrison[unit_id] = int(r[1]) * (level - int(r[0]) + 1)
+	var fleet := {}
+	for unit_id in rule.get("fleet_from_level", {}):
+		var r: Array = rule["fleet_from_level"][unit_id]
+		if level >= int(r[0]):
+			fleet[unit_id] = int(r[1]) * (level - int(r[0]) + 1)
+	var stock := {}
+	var per: Dictionary = rule.get("stock_per_level", {})
+	for res in ["akce", "kereste", "mermer"]:
+		stock[res] = int(per.get(res, 0)) * level
+	var special: String = GameData.island_data(island_id).get("resource", "")
+	if special != "":
+		stock[special] = int(stock.get(special, 0)) + int(per.get("special", 0)) * level
+	return {"units": garrison, "fleet": fleet, "stock": stock}
+
+## A neighbour town as it stands at time `at`: after a raid it rebuilds over "recover_hours".
+func ai_city(island_id: String, spot: String, at := -1.0) -> Dictionary:
+	var n := neighbor_at(island_id, spot)
+	if n.is_empty():
+		return {}
+	var level := int(n.get("level", 1))
+	var base := _ai_base(island_id, level)
+	var state: Dictionary = base.duplicate(true)
+	state["level"] = level
+	state["wall"] = floori(level * float(GameData.army.get("ai", {}).get("wall_per_level", 0.5)))
+	state["protected"] = int(GameData.army.get("ai", {}).get("protected_per_level", 40)) * level
+	var saved: Dictionary = ai_cities.get("%s:%s" % [island_id, spot], {})
+	if saved.is_empty():
+		return state
+	var t := now() if at < 0.0 else at
+	var hours := float(GameData.army.get("ai", {}).get("recover_hours", 8))
+	var frac := clampf((t - float(saved.get("at", t))) / (hours * 3600.0), 0.0, 1.0)
+	for key in ["units", "fleet", "stock"]:
+		for id in base[key]:
+			var full := int(base[key][id])
+			var now_value := int(saved.get(key, {}).get(id, 0))
+			state[key][id] = mini(full, now_value + floori(full * frac))
+	return state
+
+## Land soldiers' ship places ("size") divided by places per şayka.
+func ships_for_troops(army: Dictionary) -> int:
+	var size := 0
+	for unit_id in army:
+		size += int(army[unit_id]) * int(GameData.unit(unit_id).get("size", 1))
+	return ceili(float(size) / float(GameData.battle_rule("troops_per_ship", 25)))
+
+func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}) -> Mission:
+	if neighbor_at(island_id, spot).is_empty():
+		return Mission.BAD_TARGET
+	var land := 0
+	for unit_id in army:
+		var n := int(army[unit_id])
+		if n < 0 or n > unit_count(unit_id) or GameData.unit(unit_id).get("kind", "") != "land":
+			return Mission.NOT_ENOUGH
+		land += n
+	for unit_id in fleet:
+		var n := int(fleet[unit_id])
+		if n < 0 or n > unit_count(unit_id) or GameData.unit(unit_id).get("kind", "") != "sea":
+			return Mission.NOT_ENOUGH
+	if land <= 0 or not Battle.can_fight(army):
+		return Mission.NO_TROOPS
+	if ships_for_troops(army) > ships_free():
+		return Mission.NO_SHIPS
+	return Mission.OK
+
+## Sends soldiers on şaykas, with warships as escort, to plunder a neighbour town.
+func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}) -> Mission:
+	advance()
+	var result := check_raid(island_id, spot, army, fleet)
+	if result != Mission.OK:
+		return result
+	var home := units_home()
+	var sent := {}
+	var escort := {}
+	for unit_id in army:
+		if int(army[unit_id]) > 0:
+			sent[unit_id] = int(army[unit_id])
+	for unit_id in fleet:
+		if int(fleet[unit_id]) > 0:
+			escort[unit_id] = int(fleet[unit_id])
+	for group in [sent, escort]:
+		for unit_id in group:
+			home[unit_id] = int(home[unit_id]) - int(group[unit_id])
+			if int(home[unit_id]) <= 0:
+				home.erase(unit_id)
+	_launch("raid", island_id, spot, {}, ships_for_troops(sent), "")
+	missions[-1]["units"] = sent
+	missions[-1]["fleet"] = escort
+	army_changed.emit()
+	return Mission.OK
+
+## Sea battle against the town's fleet, then the land battle under its walls, then plunder.
+func _resolve_raid(m: Dictionary) -> void:
+	var t := float(m["arrive"])
+	var target := ai_city(m["island"], m["spot"], t)
+	var n := neighbor_at(m["island"], m["spot"])
+	var report := {
+		"id": "r_%d" % _next_id, "time": t, "kind": "raid", "island": m["island"], "spot": m["spot"],
+		"target": n.get("city", "?"), "owner": n.get("owner", ""), "level": target.get("level", 1),
+		"from": cities[city_index(m["from"])]["name"] if city_index(m["from"]) >= 0 else "",
+		"won": false, "landed": true, "sea": {}, "land": {}, "loot": {}, "read": false,
+	}
+	_next_id += 1
+	if Battle.count(target["fleet"]) > 0:
+		var sea := Battle.fight(m.get("fleet", {}), target["fleet"])
+		report["sea"] = sea
+		m["fleet"] = sea["attacker"]["end"]
+		target["fleet"] = sea["defender"]["end"]
+		if not sea["won"]:
+			# The town's galleys keep the transports off the beach.
+			report["landed"] = false
+	if report["landed"]:
+		var land := Battle.fight(m["units"], target["units"], int(target["wall"]))
+		report["land"] = land
+		m["units"] = land["attacker"]["end"]
+		target["units"] = land["defender"]["end"]
+		report["won"] = land["won"]
+		if land["won"]:
+			var loot := _plunder(target, int(m["ships"]) * ship_capacity())
+			report["loot"] = loot
+			m["cargo"] = loot
+	ai_cities["%s:%s" % [m["island"], m["spot"]]] = {
+		"units": target["units"], "fleet": target["fleet"], "stock": target["stock"], "at": t,
+	}
+	m["report"] = report["id"]
+	reports.push_front(report)
+	while reports.size() > MAX_REPORTS:
+		reports.pop_back()
+	_dirty = true
+	report_added.emit(report)
+	reports_changed.emit()
+
+## Takes goods above the protected amount, as much as the ships hold, evenly by stock.
+func _plunder(target: Dictionary, capacity: int) -> Dictionary:
+	var open := {}
+	var total := 0
+	for res in target["stock"]:
+		var free := maxi(0, int(target["stock"][res]) - int(target["protected"]))
+		if free > 0:
+			open[res] = free
+			total += free
+	var loot := {}
+	if total <= 0 or capacity <= 0:
+		return loot
+	var ratio := minf(1.0, float(capacity) / total)
+	for res in open:
+		var take := floori(open[res] * ratio)
+		if take > 0:
+			loot[res] = take
+			target["stock"][res] = int(target["stock"][res]) - take
+	return loot
+
+## Ships home: survivors rejoin the garrison and plunder goes into the stores.
+func _return_home(m: Dictionary) -> void:
+	if m["kind"] != "raid":
+		return
+	var i := city_index(m["from"])
+	if i < 0:
+		return
+	var home: Dictionary = cities[i]["units"]
+	for key in ["units", "fleet"]:
+		var army: Dictionary = m.get(key, {})
+		for unit_id in army:
+			home[unit_id] = int(home.get(unit_id, 0)) + int(army[unit_id])
+	for res in m.get("cargo", {}):
+		cities[i]["resources"][res] = float(cities[i]["resources"].get(res, 0.0)) + float(m["cargo"][res])
+	army_changed.emit()
+	resources_changed.emit()
+
+func unread_reports() -> int:
+	return reports.filter(func(r): return not r.get("read", false)).size()
+
+func mark_report_read(report_id: String) -> void:
+	for r in reports:
+		if r["id"] == report_id and not r.get("read", false):
+			r["read"] = true
+			_dirty = true
+			reports_changed.emit()
 
 # --- Bedesten (merchant) ----------------------------------------------------
 
