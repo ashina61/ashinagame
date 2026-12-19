@@ -56,7 +56,8 @@
 			"min_level": 2,
 			"cost": {
 				"kereste": 50,
-				"akce": 30
+				"akce": 30,
+				"guherchile": 10
 			},
 			"people": 1,
 			"upkeep": 2,
@@ -97,7 +98,8 @@
 			"cost": {
 				"kereste": 60,
 				"mermer": 30,
-				"akce": 60
+				"akce": 60,
+				"guherchile": 20
 			},
 			"people": 1,
 			"upkeep": 3,
@@ -137,7 +139,8 @@
 			"min_level": 6,
 			"cost": {
 				"kereste": 80,
-				"akce": 100
+				"akce": 100,
+				"guherchile": 25
 			},
 			"people": 1,
 			"upkeep": 4,
@@ -157,7 +160,8 @@
 			"research": "cerrahname",
 			"cost": {
 				"kereste": 40,
-				"akce": 120
+				"akce": 120,
+				"cini": 30
 			},
 			"people": 1,
 			"upkeep": 3,
@@ -220,7 +224,8 @@
 			"min_level": 1,
 			"cost": {
 				"kereste": 150,
-				"akce": 80
+				"akce": 80,
+				"guherchile": 15
 			},
 			"people": 4,
 			"upkeep": 4,
@@ -240,7 +245,8 @@
 			"cost": {
 				"kereste": 300,
 				"mermer": 100,
-				"akce": 200
+				"akce": 200,
+				"guherchile": 40
 			},
 			"people": 6,
 			"upkeep": 8,

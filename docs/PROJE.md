@@ -82,6 +82,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Sancakbeyi Konağı ve yolsuzluk: sancak sayısına yetmeyen Saray/Konak üretimi ve vergiyi düşürür
 - [x] Cami: memnuniyet, nüfus artışı ve imamlar
 - [x] Tophane: her birliğe 3 aşama saldırı (+%10) ve zırh (+1) geliştirmesi, bütün şehirlere işler
+- [x] Lüks kaynak ekonomisi: Kahvehane kahve ikramı (basamaklı, saatlik harcama, biterse durur), Kilerhane, Medrese'de çiniyle tecrübe, güherçile asker ve gemi maliyetlerinde, Saray, Sancakbeyi Konağı, Cami, Medrese ve Tophane maliyetlerinde lüks kaynaklar, Nakkaşhane (çini) ve Fişekhane (güherçile) indirim binaları, üst çubukta lüks kaynaklar
 - [x] Hafiye görevleri: hafiye şehre sızıp orada kalır; ambar, garnizon, donanma ve valinin niyeti görevleri, yakalanma riski, geri çağırma
 - [x] Konuşlandırma: kendi şehirlerin arasında asker (şaykayla) ve savaş gemisi gönderme
 - [ ] Deniz ablukası (sunucu ve gerçek oyuncular gelince anlamlı)

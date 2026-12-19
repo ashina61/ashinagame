@@ -187,10 +187,10 @@ func _fill_divan() -> void:
 	grid.add_theme_constant_override("h_separation", 40)
 	grid.add_theme_constant_override("v_separation", 6)
 	body.add_child(grid)
-	for key in ["nufus", "memnuniyet", "buyume", "vergi", "yolsuzluk"]:
+	for key in ["nufus", "memnuniyet", "kahve", "buyume", "vergi", "yolsuzluk"]:
 		var name_text: String = {
 			"nufus": "Nüfus", "memnuniyet": "Memnuniyet", "buyume": "Nüfus artışı",
-			"vergi": "Vergi geliri", "yolsuzluk": "Yolsuzluk"}[key]
+			"vergi": "Vergi geliri", "yolsuzluk": "Yolsuzluk", "kahve": "Kahve ikramı"}[key]
 		grid.add_child(_label(name_text, 21, C_MUTED))
 		var value := _label("", 21, C_TEXT)
 		value.name = "Stat_" + key
@@ -214,6 +214,25 @@ func _fill_medrese() -> void:
 	_live_labels["points"] = points
 	body.add_child(points)
 	_worker_row("ilim")
+	var exp_row := HBoxContainer.new()
+	exp_row.add_theme_constant_override("separation", 12)
+	body.add_child(exp_row)
+	var exp_info := _label("", 17, C_MUTED)
+	exp_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	exp_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exp_row.add_child(exp_info)
+	_live_labels["experiment_info"] = exp_info
+	var exp_btn := _button("Tecrübe yap", false)
+	exp_btn.name = "Experiment"
+	exp_btn.custom_minimum_size = Vector2(220, 56)
+	exp_btn.pressed.connect(func():
+		var gain := GameState.experiment_gain()
+		if GameState.run_experiment():
+			notice.emit("Tecrübe başarılı: +%d ilim" % gain, false)
+		else:
+			notice.emit("Yeterli çini yok", true))
+	exp_row.add_child(exp_btn)
+	_live_labels["experiment"] = exp_btn
 	for branch in GameData.branches:
 		var header := UiTheme.label(branch["name"], 24, UiTheme.C_ACCENT, UiTheme.title_font())
 		body.add_child(header)
@@ -1090,6 +1109,72 @@ func open_diplomacy(island_id: String, spot: String) -> void:
 func open_treaties() -> void:
 	_open("treaties")
 
+func open_kahvehane() -> void:
+	_open("kahvehane")
+
+## Coffee serving in one line, for the Divan.
+static func coffee_text() -> String:
+	var step := GameState.coffee_step()
+	if GameState.coffee_max() <= 0:
+		return "Kahvehane yok"
+	if step <= 0:
+		return "Yok · Kahvehane'den ikram aç"
+	if not GameState.coffee_serving():
+		return "Kahve bitti! Ambar boş"
+	return "+%d memnuniyet · %s kahve/sa" % [roundi(GameState.coffee_happiness()), _num(GameState.coffee_use_per_hour())]
+
+func _fill_kahvehane() -> void:
+	var top := GameState.coffee_max()
+	title_label.text = "Kahvehane · Seviye %d" % top
+	body.add_child(_label("Halka kahve ikram et: her basamak memnuniyeti +%d artırır, ama saatte daha çok kahve harcar. Kahve biterse ikram durur." % int(GameData.econ("coffee", {}).get("happiness_per_step", 20)), 17, C_MUTED))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	body.add_child(grid)
+	for step in range(top + 1):
+		var b := _button(str(step) if step > 0 else "Kapalı", step == GameState.coffee_step())
+		b.name = "Coffee_%d" % step
+		b.custom_minimum_size = Vector2(118, 64)
+		b.tooltip_text = "%s kahve/sa" % _num(GameState.coffee_use(step))
+		var s := step
+		b.pressed.connect(func():
+			GameState.set_coffee(s)
+			_rebuild())
+		grid.add_child(b)
+	var state := _label("", 20, C_TEXT)
+	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	state.custom_minimum_size = Vector2(760, 0)
+	_live_labels["coffee_state"] = state
+	body.add_child(state)
+	var next := _label("", 17, C_MUTED)
+	next.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	next.custom_minimum_size = Vector2(760, 0)
+	_live_labels["coffee_next"] = next
+	body.add_child(next)
+
+func _refresh_kahvehane() -> void:
+	var step := GameState.coffee_step()
+	var use := GameState.coffee_use_per_hour()
+	var made := GameState._site_rate("kahve")
+	var stock := GameState.amount("kahve")
+	var text := "İkram: %s · Memnuniyet +%d · Harcama %s kahve/sa" % [
+		"kapalı" if step == 0 else "%d. basamak" % step, roundi(GameState.coffee_happiness()), _num(use)]
+	if made > 0.0:
+		text += " · Üretim %s/sa" % _num(made)
+	var net := made - use
+	if step > 0 and not GameState.coffee_serving():
+		text += "\nKahve bitti, ikram durdu! Pazardan kahve al ya da kahve adasından taşı."
+		_live_labels["coffee_state"].add_theme_color_override("font_color", C_WARN)
+	elif step > 0 and net < 0.0:
+		text += "\nAmbardaki %s kahve %s yeter." % [GameState.format_amount(stock), GameState.format_duration(int(stock / -net * 3600.0))]
+		_live_labels["coffee_state"].add_theme_color_override("font_color", C_TEXT)
+	else:
+		_live_labels["coffee_state"].add_theme_color_override("font_color", C_TEXT)
+	_live_labels["coffee_state"].text = text
+	var save := GameState.coffee_save_pct()
+	_live_labels["coffee_next"].text = ("Kilerhane harcamayı %%%d azaltıyor." % roundi(save)) if save > 0.0 else "Kilerhane kurarsan kahve harcaması azalır."
+
 func open_settings() -> void:
 	_open("settings")
 
@@ -1844,6 +1929,8 @@ func _rebuild() -> void:
 		_fill_tophane()
 	elif _mode == "settings":
 		_fill_settings()
+	elif _mode == "kahvehane":
+		_fill_kahvehane()
 	elif _mode == "daily":
 		_fill_daily()
 	_refresh_live()
@@ -1876,6 +1963,8 @@ func _refresh_live() -> void:
 		var c := GameState.corruption()
 		_live_labels["yolsuzluk"].text = "Yok" if c <= 0.0 else "%%%d · %s" % [roundi(c * 100.0), "Saray'ı yükselt" if GameState.is_capital() else "Sancakbeyi Konağı'nı yükselt"]
 		_live_labels["yolsuzluk"].add_theme_color_override("font_color", C_TEXT if c <= 0.0 else C_WARN)
+		_live_labels["kahve"].text = coffee_text()
+		_live_labels["kahve"].add_theme_color_override("font_color", C_WARN if GameState.coffee_step() > 0 and not GameState.coffee_serving() else C_TEXT)
 	if _mode == "site" and _live_labels.has("need"):
 		var need := GameState.site_next_need(_site)
 		title_label.text = "%s · Seviye %d" % [GameData.site_name(_site), GameState.site_level(_site)]
@@ -1889,6 +1978,11 @@ func _refresh_live() -> void:
 			_live_labels["need"].text = "Ocak en üst seviyede."
 		for amount_value in [100, 500, 2000]:
 			_live_labels["donate%d" % amount_value].disabled = need == 0 or GameState.amount("kereste") < 1
+	if _mode == "medrese" and _live_labels.has("experiment"):
+		_live_labels["experiment_info"].text = "Tecrübe: %s harca, hemen %d ilim kazan." % [cost_text(GameState.experiment_cost()), GameState.experiment_gain()]
+		_live_labels["experiment"].disabled = not GameState.can_experiment()
+	if _mode == "kahvehane" and _live_labels.has("coffee_state"):
+		_refresh_kahvehane()
 	if _mode == "medrese" and _live_labels.has("points"):
 		_live_labels["points"].text = "İlim: %s  ·  %s / saat" % [
 			GameState.format_amount(GameState.amount("ilim")), GameState.format_amount(roundi(GameState.rate_per_hour("ilim")))]

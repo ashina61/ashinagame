@@ -545,12 +545,76 @@ def tophane():
     return b
 
 
+def nakkashane():
+    b = B(); b.foundation("#d7cdb6")
+    b.box(-0.85, -0.85, 0.3, 0.15, 80, "#eee6d6")
+    b.hip(-0.92, -0.92, 0.37, 0.22, 80, 48, "#a9533a")
+    # çini panolar: mavi-turkuaz desenli pencereler
+    for i, u in enumerate((-0.7, -0.4, -0.1)):
+        b.window_left(u, 0.15, 22, 0.16, 40, "#2f6aa3" if i % 2 == 0 else "#3e9c9a")
+    b.window_right(0.3, -0.6, 22, 0.16, 40, "#2f6aa3")
+    # kurumaya bırakılmış çini levhalar
+    for k, (u, v) in enumerate(((0.45, -0.4), (0.62, -0.15), (0.45, 0.25), (0.65, 0.5))):
+        x, y = P(u, v, 0)
+        col = ("#2f6aa3", "#3e9c9a", "#c9473d", "#2f6aa3")[k]
+        b.raw(f'<polygon points="{x - 20:.0f},{y - 4:.0f} {x:.0f},{y - 14:.0f} {x + 20:.0f},{y - 4:.0f} {x:.0f},{y + 6:.0f}" fill="{col}" stroke="#f2ecdf" stroke-width="2"/>')
+        b.raw(f'<circle cx="{x:.0f}" cy="{y - 4:.0f}" r="3.5" fill="#f2ecdf"/>')
+    b.bush(-0.85, 0.85)
+    b.cypress(0.85, 0.85, 58)
+    return b
+
+
+def fisekhane():
+    b = B(); b.foundation("#bfb5a2")
+    b.box(-0.85, -0.85, 0.1, 0.0, 60, "#b9a88f")
+    b.gable(-0.9, -0.9, 0.15, 0.05, 60, 40, "#7a4a30")
+    b.door_left(-0.45, 0.0, 0.18, 40, "#4a3626")
+    # deneme alanı: kum torbaları ve fişek rampası
+    for u, v in ((0.35, -0.7), (0.55, -0.7), (0.75, -0.7), (0.75, -0.45)):
+        x, y = P(u, v, 0)
+        b.raw(f'<ellipse cx="{x:.0f}" cy="{y - 8:.0f}" rx="16" ry="9" fill="#c9b48f" stroke="#8a7656" stroke-width="2"/>')
+    x0, y0 = P(0.5, 0.2, 0)
+    b.raw(f'<line x1="{x0 - 26:.0f}" y1="{y0:.0f}" x2="{x0 + 10:.0f}" y2="{y0 - 60:.0f}" stroke="#6b4a2e" stroke-width="6"/>')
+    b.raw(f'<line x1="{x0 + 10:.0f}" y1="{y0 - 60:.0f}" x2="{x0 + 22:.0f}" y2="{y0 - 82:.0f}" stroke="#c9473d" stroke-width="5" stroke-linecap="round"/>')
+    for dx, dy, col in ((70, -150, "#ffcf5a"), (100, -128, "#ff8a3a"), (52, -178, "#e8e0cc"), (92, -178, "#ffcf5a")):
+        b.raw(f'<circle cx="{x0 + dx:.0f}" cy="{y0 + dy:.0f}" r="5" fill="{col}"/>')
+        for ang in range(0, 360, 60):
+            import math
+            ex = x0 + dx + 14 * math.cos(math.radians(ang)); ey = y0 + dy + 14 * math.sin(math.radians(ang))
+            b.raw(f'<line x1="{x0 + dx:.0f}" y1="{y0 + dy:.0f}" x2="{ex:.0f}" y2="{ey:.0f}" stroke="{col}" stroke-width="2" stroke-opacity="0.8"/>')
+    for u, v in ((-0.6, 0.5), (-0.35, 0.6)):
+        x, y = P(u, v, 0)
+        b.raw(f'<rect x="{x - 13:.0f}" y="{y - 30:.0f}" width="26" height="30" rx="7" fill="#8a5a34" stroke="#4a2f1a" stroke-width="2"/>')
+    return b
+
+
+def kilerhane():
+    b = B(); b.foundation("#cdbf9f")
+    b.box(-0.8, -0.8, 0.4, 0.2, 55, "#d9c4a0")
+    b.hip(-0.86, -0.86, 0.46, 0.26, 55, 40, "#9a4b33")
+    # yarı gömülü kiler kapısı ve havalandırma
+    b.poly([P(-0.4, 0.2, 0), P(-0.1, 0.2, 0), P(-0.1, 0.2, 30), P(-0.4, 0.2, 30)], "#4a3626", "#2e2018", 2)
+    for u in (-0.7, 0.15):
+        b.window_left(u, 0.2, 24, 0.12, 22)
+    # çuvallar ve kavurma tavası
+    for u, v in ((0.55, -0.6), (0.72, -0.45), (0.58, -0.3)):
+        x, y = P(u, v, 0)
+        b.raw(f'<path d="M {x - 14:.0f} {y:.0f} Q {x - 18:.0f} {y - 26:.0f} {x - 6:.0f} {y - 32:.0f} L {x + 6:.0f} {y - 32:.0f} Q {x + 18:.0f} {y - 26:.0f} {x + 14:.0f} {y:.0f} Z" fill="#c9a274" stroke="#7a5332" stroke-width="2"/>')
+    x, y = P(0.5, 0.55, 0)
+    b.raw(f'<rect x="{x - 8:.0f}" y="{y - 20:.0f}" width="16" height="20" fill="#6b6b6b"/><ellipse cx="{x:.0f}" cy="{y - 22:.0f}" rx="26" ry="10" fill="#3d3d3d"/><ellipse cx="{x:.0f}" cy="{y - 24:.0f}" rx="20" ry="7" fill="#5a3b24"/>')
+    for dx, dy, r in ((4, -40, 6), (10, -54, 8)):
+        b.raw(f'<circle cx="{x + dx:.0f}" cy="{y + dy:.0f}" r="{r}" fill="#999" fill-opacity="0.4"/>')
+    b.bush(-0.85, 0.85)
+    return b
+
+
 BUILDINGS = {
     "kahvehane": kahvehane, "hamam": hamam, "iskele": iskele,
     "kervansaray": kervansaray, "hafiyehane": hafiyehane, "korsan_kalesi": korsan_kalesi,
     "baltaci_ocagi": baltaci_ocagi, "tascibasi": tascibasi, "kahve_degirmeni": kahve_degirmeni,
     "cinihane": cinihane, "baruthane": baruthane, "neccarhane": neccarhane, "mimar_odasi": mimar_odasi,
     "sancakbeyi_konagi": sancakbeyi_konagi, "cami": cami, "antrepo": antrepo, "tophane": tophane,
+    "nakkashane": nakkashane, "fisekhane": fisekhane, "kilerhane": kilerhane,
 }
 
 if __name__ == "__main__":

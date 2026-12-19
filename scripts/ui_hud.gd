@@ -83,6 +83,7 @@ func _ready() -> void:
 		show_toast("%s öç almak için yola çıktı!" % m.get("owner", ""), true)
 		_refresh_nav())
 	get_viewport().size_changed.connect(_apply_safe_area)
+	_build_luxury_chip()
 	_refresh_resources()
 	_refresh_queue()
 	_refresh_nav()
@@ -353,6 +354,54 @@ func _refresh_quest() -> void:
 	quest_chip.position = Vector2(view.x - right - quest_chip.size.x, top)
 
 # Only display values supplied by the economy. A real zero must not look unknown.
+## Kahve, çini and güherçile share one chip in the top bar, like the other goods.
+var _lux_values: Dictionary = {}
+const LUXURIES := ["kahve", "cini", "guherchile"]
+
+func _build_luxury_chip() -> void:
+	var template: PanelContainer = resource_row.get_node("Marble")
+	var chip := PanelContainer.new()
+	chip.name = "Luxury"
+	chip.custom_minimum_size = Vector2(0, 40)
+	chip.add_theme_stylebox_override("panel", template.get_theme_stylebox("panel"))
+	chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	chip.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			show_toast(_luxury_summary()))
+	resource_row.add_child(chip)
+	resource_row.move_child(chip, template.get_index() + 1)
+	var margin := MarginContainer.new()
+	margin.name = "Margin"
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 10)
+	chip.add_child(margin)
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	row.add_theme_constant_override("separation", 4)
+	margin.add_child(row)
+	for res in LUXURIES:
+		var icon := TextureRect.new()
+		icon.texture = load("res://assets/ui/%s.svg" % res)
+		icon.custom_minimum_size = Vector2(27, 27)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+		var value := UiTheme.label("", 21, Color(0.9529, 0.8941, 0.8, 1), UiTheme.bold_font())
+		value.name = "Lux_" + res
+		value.custom_minimum_size = Vector2(46, 0)
+		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(value)
+		_lux_values[res] = value
+
+func _luxury_summary() -> String:
+	var parts: Array[String] = []
+	for res in LUXURIES:
+		var r := GameState.rate_per_hour(res)
+		parts.append("%s %s%s" % [GameData.resource_name(res), GameState.format_amount(GameState.amount(res)),
+			(" (%+.0f/sa)" % r) if absf(r) >= 0.5 else ""])
+	return " · ".join(parts)
+
 func set_resource_amounts(snapshot: Dictionary) -> void:
 	for key in RESOURCE_NODES:
 		var amount: Variant = snapshot.get(key)
@@ -371,6 +420,12 @@ func _refresh_resources() -> void:
 	for chip in rates:
 		var r := roundi(GameState.rate_per_hour(rates[chip]))
 		_rate_labels[chip].text = "+%s/sa" % GameState.format_amount(r) if r > 0 else ""
+	var cap_lux := GameState.storage_cap()
+	for res in _lux_values:
+		var v: Label = _lux_values[res]
+		v.text = GameState.format_amount(GameState.amount(res))
+		var falling := GameState.rate_per_hour(res) < 0.0
+		v.add_theme_color_override("font_color", C_WARN if falling or GameState.amount(res) >= cap_lux else Color(0.9529, 0.8941, 0.8, 1))
 	var growth := GameState.growth_per_hour()
 	_rate_labels["Population"].text = ("%+d/sa" % roundi(growth)) if absf(growth) >= 0.5 else ""
 	# Goods at the Ambar limit turn amber so the player knows production is wasted.
@@ -499,7 +554,11 @@ func _effect_text(building_id: String, level: int) -> String:
 			return "Nüfus sınırı %s" % GameState.format_amount(int(GameData.effect("divan", "housing", level)))
 		"ambar":
 			return "Depo %s" % GameState.format_amount(int(GameState.storage_cap()))
-		"palace", "kahvehane", "hamam":
+		"kilerhane":
+			return "Kahve harcaması -%%%d" % int(GameData.effect("kilerhane", "coffee_save_pct", level))
+		"kahvehane":
+			return "Memnuniyet +%d · %d ikram basamağı" % [int(GameData.effect("kahvehane", "happiness", level)), level]
+		"palace", "hamam":
 			return "Memnuniyet +%d" % int(GameData.effect(building_id, "happiness", level))
 		"medrese":
 			return "%d âlim yeri" % int(GameData.effect("medrese", "scholars", level))
@@ -526,7 +585,7 @@ func _refresh_actions() -> void:
 	var plot_id: String = _active_slot.slot_id
 	var building_id: String = _active_slot.building_id
 	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray", "korsan_kalesi", "cami", "tophane"] and _active_slot.building_level > 0
+	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray", "korsan_kalesi", "cami", "tophane", "kahvehane"] and _active_slot.building_level > 0
 	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	cost_label.text = ""
@@ -625,6 +684,8 @@ func _on_manage_pressed() -> void:
 			dialog.open_treaties()
 		"korsan_kalesi":
 			dialog.open_pirate()
+		"kahvehane":
+			dialog.open_kahvehane()
 		"cami":
 			dialog.open_abide()
 		"tophane":

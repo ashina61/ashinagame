@@ -118,7 +118,7 @@ func _test() -> void:
 	check(gs.buildable_on("slot_03").has("kahvehane"), "research unlocks Kahvehane")
 	var happy: float = gs.happiness()
 	gs.plots["slot_03"] = {"building": "kahvehane", "level": 2}
-	check(gs.happiness() == happy + 37.0, "Kahvehane level 2 adds 37 happiness")
+	check(gs.happiness() == happy + 18.0, "Kahvehane level 2 adds 18 happiness before any coffee")
 	gs.do_research("kutuphane")
 	gs.do_research("mimarbasi")
 	check(gs.build_time("ambar", 3) == roundi(data.build_seconds("ambar", 3) * 0.9), "Mimarbaşı shortens builds")

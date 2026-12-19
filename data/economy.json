@@ -182,5 +182,17 @@
 				"akce": 1000
 			}
 		]
+	},
+	"coffee": {
+		"happiness_per_step": 20,
+		"use_base": 2.0,
+		"use_exp": 1.4,
+		"max_save_pct": 50
+	},
+	"experiment": {
+		"cini": 300,
+		"cini_per_level": 40,
+		"ilim": 150,
+		"ilim_per_level": 40
 	}
 }

@@ -186,7 +186,7 @@ func _make_city(city_name: String, island_id: String, spot: String) -> Dictionar
 	var c := {
 		"id": "city_%d" % _next_id, "name": city_name, "island": island_id, "spot": spot,
 		"plots": {}, "queue": [], "resources": {}, "population": 0.0, "workers": {},
-		"units": {}, "training": [],
+		"units": {}, "training": [], "coffee": 0,
 	}
 	_next_id += 1
 	for p in GameData.plots:
@@ -300,6 +300,7 @@ func happiness() -> float:
 	total += treaties.size() * float(GameData.econ("diplomacy", {}).get("treaty_happiness", 12))
 	for building_id in ["kahvehane", "hamam", "cami"]:
 		total += GameData.effect(building_id, "happiness", building_level(building_id))
+	total += coffee_happiness()
 	# The palace only cheers the capital.
 	if is_capital():
 		total += GameData.effect("palace", "happiness", building_level("palace"))
@@ -336,6 +337,13 @@ func rate_per_hour(res: String) -> float:
 			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0) * (1.0 - corruption()) - upkeep()
 		"ilim":
 			return int(workers.get("ilim", 0)) * float(GameData.econ("science_per_scholar_hour", 2.0)) * (1.0 + bonus("science_pct") / 100.0)
+	var made := _site_rate(res)
+	if res == "kahve":
+		made -= coffee_use_per_hour()
+	return made
+
+## What the city's workers make of a resource per hour (before any use).
+func _site_rate(res: String) -> float:
 	if not res in city_sites():
 		return 0.0
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
@@ -576,7 +584,7 @@ func _simulate_city(hours: float) -> void:
 		var value: float = resources[res] + rate_per_hour(res) * hours
 		# Gold is not stored in the Ambar (and upkeep cannot push it below zero);
 		# goods above the cap are lost.
-		resources[res] = maxf(value, 0.0) if res == "akce" else minf(value, maxf(cap, resources[res]))
+		resources[res] = maxf(value, 0.0) if res == "akce" else clampf(value, 0.0, maxf(cap, resources[res]))
 	ilim += rate_per_hour("ilim") * hours
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
@@ -850,6 +858,7 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	for res in c["resources"]:
 		c["resources"][res] = float(raw.get("resources", {}).get(res, c["resources"][res]))
 	c["population"] = float(raw.get("population", c["population"]))
+	c["coffee"] = maxi(0, int(raw.get("coffee", 0)))
 	for res in c["workers"]:
 		c["workers"][res] = int(raw.get("workers", {}).get(res, 0))
 	for unit_id in raw.get("units", {}):
@@ -1117,6 +1126,9 @@ func unit_cost(unit_id: String, n: int) -> Dictionary:
 	var base: Dictionary = GameData.unit(unit_id).get("cost", {})
 	for res in base:
 		cost[res] = int(base[res]) * n
+	# The Fişekhane saves güherçile on soldiers and ships too.
+	if cost.has("guherchile"):
+		cost["guherchile"] -= floori(cost["guherchile"] * cost_discount("guherchile") / 100.0)
 	return cost
 
 ## Seconds for a batch; each building level above 1 trains 3 % faster.
@@ -1469,6 +1481,10 @@ func quest_progress(q: Dictionary) -> Array[int]:
 			have = treaties.size()
 		"cities":
 			have = cities.size()
+		"coffee":
+			for i in range(cities.size()):
+				if coffee_serving(i):
+					have = maxi(have, coffee_step(i))
 	return [mini(have, need), need]
 
 func quest_done() -> bool:
@@ -1548,6 +1564,88 @@ func claim_daily() -> Dictionary:
 	resources_changed.emit()
 	daily_claimed.emit(reward)
 	return reward
+
+# --- Lüks kaynaklar: Kahvehane ikramı, Medrese tecrübesi ------------------------
+
+## Highest serving step the Kahvehane allows (its level).
+func coffee_max(index := -1) -> int:
+	return building_level("kahvehane", index)
+
+## Serving step chosen for the city, never above what the Kahvehane allows.
+func coffee_step(index := -1) -> int:
+	var c: Dictionary = city if index < 0 else cities[index]
+	return mini(int(c.get("coffee", 0)), coffee_max(index))
+
+## Percent the Kilerhane saves on coffee.
+func coffee_save_pct(index := -1) -> float:
+	return minf(GameData.effect("kilerhane", "coffee_save_pct", building_level("kilerhane", index)),
+		float(GameData.econ("coffee", {}).get("max_save_pct", 50)))
+
+## Coffee per hour a serving step needs.
+func coffee_use(step: int, index := -1) -> float:
+	if step <= 0:
+		return 0.0
+	var rule: Dictionary = GameData.econ("coffee", {})
+	var raw := float(rule.get("use_base", 2.0)) * pow(step, float(rule.get("use_exp", 1.4)))
+	return snappedf(raw * (1.0 - coffee_save_pct(index) / 100.0), 0.1)
+
+func coffee_use_per_hour(index := -1) -> float:
+	return coffee_use(coffee_step(index), index)
+
+## True while the cups keep coming: coffee in the stores, or made as fast as it is drunk.
+func coffee_serving(index := -1) -> bool:
+	var c: Dictionary = city if index < 0 else cities[index]
+	if coffee_step(index) <= 0:
+		return false
+	return float(c["resources"].get("kahve", 0.0)) >= 1.0 or _coffee_made(index) >= coffee_use_per_hour(index)
+
+func coffee_happiness(index := -1) -> float:
+	if not coffee_serving(index):
+		return 0.0
+	return coffee_step(index) * float(GameData.econ("coffee", {}).get("happiness_per_step", 20))
+
+func set_coffee(step: int) -> bool:
+	if step < 0 or step > coffee_max():
+		return false
+	city["coffee"] = step
+	_dirty = true
+	resources_changed.emit()
+	return true
+
+func _coffee_made(index := -1) -> float:
+	var keep := current
+	if index >= 0:
+		current = index
+	var made := _site_rate("kahve")
+	current = keep
+	return made
+
+## Medrese tecrübesi: çini spent on experiments turns into ilim at once.
+func experiment_cost() -> Dictionary:
+	var rule: Dictionary = GameData.econ("experiment", {})
+	var lvl := maxi(1, building_level("medrese"))
+	return discounted({"cini": int(rule.get("cini", 300)) + int(rule.get("cini_per_level", 40)) * (lvl - 1)})
+
+func experiment_gain() -> int:
+	var rule: Dictionary = GameData.econ("experiment", {})
+	var lvl := maxi(1, building_level("medrese"))
+	return int(rule.get("ilim", 150)) + int(rule.get("ilim_per_level", 40)) * (lvl - 1)
+
+func can_experiment() -> bool:
+	return building_level("medrese") >= 1 and can_afford(experiment_cost())
+
+func run_experiment() -> bool:
+	advance()
+	if not can_experiment():
+		return false
+	var cost := experiment_cost()
+	for res in cost:
+		resources[res] = float(resources.get(res, 0.0)) - float(cost[res])
+	ilim += experiment_gain()
+	_dirty = true
+	resources_changed.emit()
+	research_changed.emit()
+	return true
 
 func _empire_units(kind: String) -> int:
 	var total := 0
@@ -1868,7 +1966,7 @@ func forge_cost(unit_id: String, kind: String) -> Dictionary:
 	var akce := int(rule.get("akce", [0])[step])
 	# Stronger units cost more to improve.
 	akce += int(float(GameData.unit(unit_id).get("attack", 0)) * float(_forge_rule().get("attack_cost_per_point", 15)) * (step + 1))
-	return {"akce": akce, "guherchile": int(rule.get("guherchile", [0])[step])}
+	return discounted({"akce": akce, "guherchile": int(rule.get("guherchile", [0])[step])})
 
 func forge_seconds(unit_id: String, kind: String) -> int:
 	var step := upgrade_level(unit_id, kind)

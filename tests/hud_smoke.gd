@@ -32,12 +32,16 @@ func _test() -> void:
 	var slots: Array[Node] = game.get_node("CityMap/Slots").get_children()
 	var camera: Camera2D = game.get_node("Camera2D")
 	var viewport_box := root.get_visible_rect()
-	check(row.get_child_count() == 4, "four resource chips")
+	check(row.get_child_count() == 5, "five resource chips (luxuries share one)")
 	for chip in row.get_children():
 		var item: HBoxContainer = chip.get_node("Margin/Row")
+		check(viewport_box.encloses(item.get_global_rect()), "resource stays in frame")
+		if chip.name == "Luxury":
+			for res in ["kahve", "cini", "guherchile"]:
+				check(item.get_node("Lux_" + res).text != "", "luxury shown: " + res)
+			continue
 		check(item.get_node("Icon").texture != null, "loaded icon: " + str(chip.name))
 		check(item.get_node("Value").text != "—", "economy fills every chip")
-		check(viewport_box.encloses(item.get_global_rect()), "resource stays in frame")
 	hud.set_resource_amounts({"wood": 0, "marble": 42})
 	check(row.get_node("Wood/Margin/Row/Value").text == "0", "zero is known")
 	check(row.get_node("Marble/Margin/Row/Value").text == "42", "model value displays")
@@ -81,6 +85,7 @@ func _test() -> void:
 	if capture and not compact:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama0-Insaat.png") == OK, "construction screenshot")
+	gs.resources["kahve"] = 500.0   # Saray level 3 asks for coffee
 	gs.clock_offset += root.get_node("GameData").build_seconds("palace", 2) + 1
 	await process_frame
 	await process_frame

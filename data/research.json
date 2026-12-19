@@ -39,9 +39,10 @@
 			],
 			"unlocks": [
 				"kahvehane",
-				"kahve_degirmeni"
+				"kahve_degirmeni",
+				"kilerhane"
 			],
-			"text": "Kahvehane kurulabilir; Kahve Değirmeni de açılır."
+			"text": "Kahvehane kurulabilir; Kahve Değirmeni de açılır; Kilerhane kahve harcamasını azaltır."
 		},
 		{
 			"id": "vakif_usulu",
@@ -157,9 +158,10 @@
 			"requires": [
 				"talimhane"
 			],
-			"text": "Humbaracı ve Topçu yetiştirilebilir; Kalyon yapılabilir; Baruthane kurulabilir.",
+			"text": "Humbaracı ve Topçu yetiştirilebilir; Kalyon yapılabilir; Baruthane ve Fişekhane kurulabilir.",
 			"unlocks": [
-				"baruthane"
+				"baruthane",
+				"fisekhane"
 			]
 		},
 		{
@@ -221,10 +223,11 @@
 			"requires": [
 				"mimarbasi"
 			],
-			"text": "Neccarhane ve Mimar Odası kurulabilir: inşaat masrafı azalır.",
+			"text": "Neccarhane, Mimar Odası ve Nakkaşhane kurulabilir: inşaat masrafı azalır.",
 			"unlocks": [
 				"neccarhane",
-				"mimar_odasi"
+				"mimar_odasi",
+				"nakkashane"
 			]
 		},
 		{
