@@ -61,11 +61,11 @@ func _test() -> void:
 	await process_frame
 	await process_frame
 	check(dialog.visible and dialog.title_label.text.begins_with("Divan"), "Divan dialog opens")
-	var before: int = gs.wood_workers
-	var plus: Button = dialog.body.find_child("Plus", true, false)
+	var before: int = gs.workers["kereste"]
+	var plus: Button = dialog.body.find_child("Plus_kereste", true, false)
 	click(plus.get_global_rect().get_center())
 	await process_frame
-	check(gs.wood_workers == before + 1, "plus adds a worker")
+	check(gs.workers["kereste"] == before + 1, "plus adds a worker")
 	check(dialog.body.find_child("Stat_vergi", true, false).text.contains("akçe / saat"), "tax shown")
 	check(view.encloses(dialog.card.get_global_rect()), "Divan dialog fits on screen")
 	if capture:

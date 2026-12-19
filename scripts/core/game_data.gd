@@ -4,12 +4,14 @@ extends Node
 const BUILDINGS_PATH := "res://data/buildings.json"
 const LAYOUT_PATH := "res://data/city_layout.json"
 const ECONOMY_PATH := "res://data/economy.json"
+const ISLAND_PATH := "res://data/island.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Kıyı arsası", "wall": "Sur hattı"}
 
 var buildings: Dictionary = {}
 var plots: Array[Dictionary] = []
 var tier_levels: Array[int] = [1]
 var economy: Dictionary = {}
+var island: Dictionary = {}
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -17,6 +19,12 @@ func _init() -> void:
 	buildings = table.get("buildings", {})
 	tier_levels.assign(table.get("tier_levels", [1]))
 	economy = _read_json(ECONOMY_PATH)
+	island = _read_json(ISLAND_PATH)
+	for key in ["spots", "sites"]:
+		for item in island.get(key, []):
+			item["pos"] = _vec(item["pos"])
+	if island.has("monument"):
+		island["monument"]["pos"] = _vec(island["monument"]["pos"])
 	for raw in _read_json(LAYOUT_PATH).get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])

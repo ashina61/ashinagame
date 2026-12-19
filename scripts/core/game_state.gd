@@ -6,8 +6,9 @@ extends Node
 signal plot_changed(plot_id: String)
 signal queue_changed
 signal resources_changed
+signal site_changed(resource: String)
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
 const QUEUE_SLOTS := 1
 ## Longest step used when integrating offline time; population growth and
@@ -15,6 +16,9 @@ const QUEUE_SLOTS := 1
 const MAX_STEP := 300.0
 
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH }
+
+## Island sites the city can work, keyed by the resource they produce.
+const SITE_RESOURCES := ["kereste", "mermer"]
 
 var save_path := DEFAULT_SAVE_PATH
 ## Added to the system clock. Tests and debug tools move time with it.
@@ -24,7 +28,8 @@ var plots: Dictionary = {}   # plot_id -> {"building": String, "level": int}
 var queue: Array[Dictionary] = []   # {"plot", "building", "target_level", "start", "finish", "cost"}
 var resources: Dictionary = {}   # "akce" | "kereste" | "mermer" -> float
 var population := 0.0
-var wood_workers := 0
+var workers: Dictionary = {}   # resource -> workers at that island site
+var sites: Dictionary = {}   # resource -> {"level": int, "progress": float donated toward next level}
 var created_at := 0.0
 var last_tick := 0.0
 var _dirty := false
@@ -68,7 +73,12 @@ func new_game() -> void:
 	for res in GameData.econ("resources", []):
 		resources[res] = float(start_res.get(res, 0))
 	population = float(start_res.get("nufus", 0))
-	wood_workers = int(start_res.get("workers", 0))
+	var start_workers: Dictionary = start_res.get("workers", {})
+	workers.clear()
+	sites.clear()
+	for res in SITE_RESOURCES:
+		workers[res] = int(start_workers.get(res, 0))
+		sites[res] = {"level": 1, "progress": 0.0}
 	_dirty = true
 	_emit_all()
 
@@ -127,25 +137,88 @@ func growth_per_hour() -> float:
 		return 0.0
 	return g
 
-func max_wood_workers() -> int:
-	return mini(int(GameData.econ("max_wood_workers", 60)), floori(population))
+func total_workers() -> int:
+	var total := 0
+	for res in workers:
+		total += int(workers[res])
+	return total
+
+## Most workers this site can take: its level's limit and the free citizens.
+func max_workers(res: String) -> int:
+	var free := floori(population) - total_workers() + int(workers.get(res, 0))
+	return maxi(0, mini(site_worker_cap(res), free))
 
 func citizens() -> int:
-	return maxi(0, floori(population) - wood_workers)
+	return maxi(0, floori(population) - total_workers())
 
 func rate_per_hour(res: String) -> float:
-	match res:
-		"akce":
-			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0))
-		"kereste":
-			return wood_workers * float(GameData.econ("wood_per_worker_hour", 2.0))
-	return 0.0
+	if res == "akce":
+		return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0))
+	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
+	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0))
 
-func set_wood_workers(count: int) -> void:
+func set_workers(res: String, count: int) -> void:
+	if not workers.has(res):
+		return
 	advance()
-	wood_workers = clampi(count, 0, max_wood_workers())
+	workers[res] = clampi(count, 0, max_workers(res))
 	_dirty = true
 	resources_changed.emit()
+
+# --- Island sites ----------------------------------------------------------
+
+func _site_table(res: String) -> Array:
+	return GameData.econ("site_levels", {}).get(res, [])
+
+func site_level(res: String) -> int:
+	return int(sites.get(res, {}).get("level", 1))
+
+func site_max_level(res: String) -> int:
+	return _site_table(res).size()
+
+func site_worker_cap(res: String) -> int:
+	var table := _site_table(res)
+	if table.is_empty():
+		return 0
+	return int(table[clampi(site_level(res), 1, table.size()) - 1]["workers"])
+
+## Kereste still needed for the next site level, 0 at the top level.
+func site_next_need(res: String) -> int:
+	var table := _site_table(res)
+	if site_level(res) >= table.size():
+		return 0
+	return int(table[site_level(res)]["donation"])
+
+func site_progress(res: String) -> float:
+	return float(sites.get(res, {}).get("progress", 0.0))
+
+## The player gives kereste to an island site; returns the amount given.
+func donate(res: String, amount_wanted: int) -> int:
+	advance()
+	if not sites.has(res) or site_next_need(res) == 0:
+		return 0
+	var given := mini(amount_wanted, amount("kereste"))
+	if given <= 0:
+		return 0
+	resources["kereste"] -= given
+	_add_site_progress(res, given)
+	_dirty = true
+	resources_changed.emit()
+	return given
+
+func _add_site_progress(res: String, value: float) -> void:
+	var site: Dictionary = sites[res]
+	site["progress"] = float(site["progress"]) + value
+	var leveled := false
+	while site_next_need(res) > 0 and float(site["progress"]) >= site_next_need(res):
+		site["progress"] = float(site["progress"]) - site_next_need(res)
+		site["level"] = int(site["level"]) + 1
+		leveled = true
+	if site_next_need(res) == 0:
+		site["progress"] = 0.0
+	if leveled:
+		_dirty = true
+		site_changed.emit(res)
 
 func can_afford(cost: Dictionary) -> bool:
 	for res in cost:
@@ -179,7 +252,19 @@ func _simulate(seconds: float) -> void:
 		resources[res] = value if res == "akce" else minf(value, maxf(cap, resources[res]))
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
-	wood_workers = mini(wood_workers, floori(population))
+	# Neighbours keep donating to the shared sites while the player is away.
+	var neighbour := float(GameData.econ("neighbor_donation_per_hour", 0.0)) * hours
+	for res in sites:
+		_add_site_progress(res, neighbour)
+	# A shrinking town loses workers first from the last site in the list.
+	var excess := total_workers() - floori(population)
+	for i in range(SITE_RESOURCES.size() - 1, -1, -1):
+		if excess <= 0:
+			break
+		var res: String = SITE_RESOURCES[i]
+		var cut := mini(excess, int(workers[res]))
+		workers[res] = int(workers[res]) - cut
+		excess -= cut
 
 func _finish_jobs(t: float) -> void:
 	var finished: Array[Dictionary] = []
@@ -293,7 +378,8 @@ func to_dict() -> Dictionary:
 	return {
 		"version": SAVE_VERSION, "saved_at": now(), "created_at": created_at, "last_tick": last_tick,
 		"plots": plots.duplicate(true), "queue": queue.duplicate(true),
-		"resources": resources.duplicate(), "population": population, "wood_workers": wood_workers,
+		"resources": resources.duplicate(), "population": population,
+		"workers": workers.duplicate(), "sites": sites.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -320,7 +406,14 @@ func from_dict(data: Dictionary) -> bool:
 		for res in resources:
 			resources[res] = float(data.get("resources", {}).get(res, resources[res]))
 		population = float(data.get("population", population))
-		wood_workers = int(data.get("wood_workers", wood_workers))
+	if version == 2:
+		workers["kereste"] = int(data.get("wood_workers", workers["kereste"]))
+	if version >= 3:
+		for res in SITE_RESOURCES:
+			workers[res] = int(data.get("workers", {}).get(res, workers[res]))
+			var site: Dictionary = data.get("sites", {}).get(res, {})
+			sites[res] = {"level": clampi(int(site.get("level", 1)), 1, maxi(1, site_max_level(res))),
+				"progress": float(site.get("progress", 0.0))}
 	_emit_all()
 	advance()
 	return true

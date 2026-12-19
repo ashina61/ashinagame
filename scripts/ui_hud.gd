@@ -1,6 +1,7 @@
 extends Control
 
 signal selection_closed
+signal view_requested(view: String)
 
 const PLOT_PREVIEW: Texture2D = preload("res://assets/ui/plot.svg")
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
@@ -23,10 +24,19 @@ const C_WARN := Color(0.88, 0.54, 0.42, 1)
 @onready var close_btn: Button = $BottomPanel/Margin/HBox/ActionsHBox/CloseButton
 
 var dialog: Control
+var view_btn: Button
 var _active_slot: Node2D = null
+var _island_info: Dictionary = {}
+var _view := "city"
 
 func _ready() -> void:
 	bottom_panel.hide()
+	view_btn = CityDialog._button("Ada", true)
+	view_btn.name = "ViewButton"
+	view_btn.custom_minimum_size = Vector2(132, 64)
+	view_btn.position = Vector2(14, 72)
+	view_btn.pressed.connect(func(): view_requested.emit("city" if _view == "island" else "island"))
+	add_child(view_btn)
 	dialog = CityDialog.new()
 	dialog.name = "Dialog"
 	add_child(dialog)
@@ -63,7 +73,59 @@ func _refresh_resources() -> void:
 		var full: bool = GameState.amount(pair[1]) >= cap
 		value.add_theme_color_override("font_color", C_WARN if full else Color(0.9529, 0.8941, 0.8, 1))
 
+func set_view(view: String) -> void:
+	_view = view
+	view_btn.text = "Şehir" if view == "island" else "Ada"
+
+func close_panel() -> void:
+	_on_close_pressed()
+	dialog.close()
+
+## Bottom panel for something tapped on the island.
+func show_island_info(info: Dictionary) -> void:
+	_active_slot = null
+	_island_info = info
+	title_label.text = info.get("name", "")
+	manage_btn.visible = false
+	cancel_btn.visible = false
+	upgrade_btn.visible = true
+	upgrade_btn.disabled = false
+	cost_label.text = ""
+	cost_label.add_theme_color_override("font_color", C_COST)
+	preview.texture = PLOT_PREVIEW
+	match info.get("kind"):
+		"player":
+			meta_label.text = "Senin şehrin  ·  %d bina" % _building_count()
+			upgrade_btn.text = "Şehre git"
+		"neighbor":
+			meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
+			cost_label.text = "Komşu şehir. Ticaret ve diplomasi ileride açılacak."
+			upgrade_btn.visible = false
+		"site":
+			var res: String = info["resource"]
+			meta_label.text = "Ada ocağı  ·  Seviye %d  ·  %d işçi" % [GameState.site_level(res), int(GameState.workers[res])]
+			cost_label.text = "%s %s / saat" % [GameState.format_amount(roundi(GameState.rate_per_hour(res))), GameData.resource_name(res).to_lower()]
+			upgrade_btn.text = "Yönet"
+		"monument":
+			meta_label.text = "Ada abidesi"
+			cost_label.text = "Abide bağışları araştırmayla birlikte açılacak."
+			upgrade_btn.visible = false
+		_:
+			meta_label.text = "Boş şehir yeri"
+			cost_label.text = "Yeni şehir (sancak) kurmak ileride mümkün olacak."
+			upgrade_btn.visible = false
+	bottom_panel.show()
+
+func _building_count() -> int:
+	var count := 0
+	for plot_id in GameState.plots:
+		if GameState.building_of(plot_id) != "":
+			count += 1
+	return count
+
 func show_slot_info(slot: Node2D) -> void:
+	_island_info = {}
+	upgrade_btn.visible = true
 	_active_slot = slot
 	_refresh_panel()
 	bottom_panel.show()
@@ -143,6 +205,13 @@ func _on_plot_changed(plot_id: String) -> void:
 		_refresh_panel()
 
 func _on_upgrade_pressed() -> void:
+	if not _island_info.is_empty():
+		match _island_info.get("kind"):
+			"player":
+				view_requested.emit("city")
+			"site":
+				dialog.open_site(_island_info["resource"])
+		return
 	if not is_instance_valid(_active_slot):
 		return
 	if _active_slot.building_id == "":
@@ -157,8 +226,9 @@ func _on_cancel_pressed() -> void:
 		_refresh_actions()
 
 func _on_close_pressed() -> void:
-	if is_instance_valid(_active_slot):
+	if is_instance_valid(_active_slot) or not _island_info.is_empty():
 		selection_closed.emit()
 	_active_slot = null
+	_island_info = {}
 	preview.texture = null
 	bottom_panel.hide()

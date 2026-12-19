@@ -19,7 +19,9 @@ var title_label: Label
 var _plot_id := ""
 var _mode := ""
 var _live_labels: Dictionary = {}
-var _slider: HSlider
+var _worker_rows: Dictionary = {}   # resource -> {"title", "slider"}
+var _site := ""
+const SITE_NAMES := {"kereste": "Koru", "mermer": "Taş Ocağı"}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -153,44 +155,83 @@ func _fill_divan() -> void:
 	grid.add_theme_constant_override("h_separation", 40)
 	grid.add_theme_constant_override("v_separation", 6)
 	body.add_child(grid)
-	for key in ["nufus", "memnuniyet", "buyume", "vergi", "kereste"]:
+	for key in ["nufus", "memnuniyet", "buyume", "vergi"]:
 		var name_text: String = {
 			"nufus": "Nüfus", "memnuniyet": "Memnuniyet", "buyume": "Nüfus artışı",
-			"vergi": "Vergi geliri", "kereste": "Kereste üretimi"}[key]
+			"vergi": "Vergi geliri"}[key]
 		grid.add_child(_label(name_text, 19, C_MUTED))
 		var value := _label("", 19, C_TEXT)
 		value.name = "Stat_" + key
 		grid.add_child(value)
 		_live_labels[key] = value
+	for res in GameState.SITE_RESOURCES:
+		body.add_child(HSeparator.new())
+		_worker_row(res)
+	body.add_child(_label("Ocakta çalışan işçi vergi ödemez ama kaynak üretir.", 16, C_MUTED))
+
+# --- Island site -----------------------------------------------------------
+
+func open_site(res: String) -> void:
+	_mode = "site"
+	_site = res
+	_rebuild()
+	show()
+
+func _fill_site() -> void:
+	title_label.text = "%s · Seviye %d" % [SITE_NAMES.get(_site, _site), GameState.site_level(_site)]
+	_worker_row(_site)
 	body.add_child(HSeparator.new())
-	var workers_title := _label("", 20, C_TEXT)
-	_live_labels["workers"] = workers_title
-	body.add_child(workers_title)
+	var need_label := _label("", 20, C_TEXT)
+	_live_labels["need"] = need_label
+	body.add_child(need_label)
+	var bar := ProgressBar.new()
+	bar.name = "SiteProgress"
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 22)
+	bar.add_theme_stylebox_override("background", _box(Color("1b1410"), Color("5d4532"), 1, 5))
+	bar.add_theme_stylebox_override("fill", _box(Color("d9a54f"), Color("d9a54f"), 0, 5))
+	_live_labels["bar"] = bar
+	body.add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	for amount_value in [100, 500, 2000]:
+		var b := _button("+%s kereste" % GameState.format_amount(amount_value), true)
+		b.name = "Donate%d" % amount_value
+		b.custom_minimum_size = Vector2(0, 64)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): GameState.donate(_site, amount_value))
+		row.add_child(b)
+		_live_labels["donate%d" % amount_value] = b
+	body.add_child(_label("Adadaki herkes bağış yapar; ocak büyüdükçe daha çok işçi çalışır.", 16, C_MUTED))
+
+func _worker_row(res: String) -> void:
+	var title := _label("", 20, C_TEXT)
+	body.add_child(title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	body.add_child(row)
 	var minus := _button("−", false)
-	minus.name = "Minus"
-	minus.custom_minimum_size = Vector2(72, 64)
+	minus.name = "Minus_" + res
+	minus.custom_minimum_size = Vector2(72, 60)
 	row.add_child(minus)
-	_slider = HSlider.new()
-	_slider.name = "Workers"
-	_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_slider.custom_minimum_size = Vector2(0, 48)
-	_slider.step = 1
-	_slider.value_changed.connect(func(v: float):
-		if int(v) != GameState.wood_workers:
-			GameState.set_wood_workers(int(v)))
-	row.add_child(_slider)
+	var slider := HSlider.new()
+	slider.name = "Workers_" + res
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.custom_minimum_size = Vector2(0, 48)
+	slider.step = 1
+	slider.value_changed.connect(func(v: float):
+		if int(v) != int(GameState.workers[res]):
+			GameState.set_workers(res, int(v)))
+	row.add_child(slider)
 	var plus := _button("+", false)
-	plus.name = "Plus"
-	plus.custom_minimum_size = Vector2(72, 64)
+	plus.name = "Plus_" + res
+	plus.custom_minimum_size = Vector2(72, 60)
 	row.add_child(plus)
-	minus.pressed.connect(func(): GameState.set_wood_workers(GameState.wood_workers - 1))
-	plus.pressed.connect(func(): GameState.set_wood_workers(GameState.wood_workers + 1))
-	var hint := _label("Koruda çalışan her işçi vergi ödemez ama kereste üretir.", 16, C_MUTED)
-	body.add_child(hint)
+	minus.pressed.connect(func(): GameState.set_workers(res, int(GameState.workers[res]) - 1))
+	plus.pressed.connect(func(): GameState.set_workers(res, int(GameState.workers[res]) + 1))
+	_worker_rows[res] = {"title": title, "slider": slider}
 
 # --- Shared ----------------------------------------------------------------
 
@@ -201,11 +242,13 @@ func _rebuild() -> void:
 		body.remove_child(child)
 		child.queue_free()
 	_live_labels.clear()
-	_slider = null
+	_worker_rows.clear()
 	if _mode == "build":
 		_fill_build_menu()
 	elif _mode == "divan":
 		_fill_divan()
+	elif _mode == "site":
+		_fill_site()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)
@@ -230,11 +273,26 @@ func _refresh_live() -> void:
 		_live_labels["memnuniyet"].text = "%+d" % roundi(GameState.happiness())
 		_live_labels["buyume"].text = ("%+.1f / saat" % growth) if absf(growth) > 0.05 else "Durdu"
 		_live_labels["vergi"].text = "%s akçe / saat" % GameState.format_amount(roundi(GameState.rate_per_hour("akce")))
-		_live_labels["kereste"].text = "%s / saat" % GameState.format_amount(roundi(GameState.rate_per_hour("kereste")))
-		_live_labels["workers"].text = "Koruda çalışan: %d  (en çok %d)" % [GameState.wood_workers, GameState.max_wood_workers()]
-		if _slider:
-			_slider.max_value = GameState.max_wood_workers()
-			_slider.set_value_no_signal(GameState.wood_workers)
+	if _mode == "site" and _live_labels.has("need"):
+		var need := GameState.site_next_need(_site)
+		title_label.text = "%s · Seviye %d" % [SITE_NAMES.get(_site, _site), GameState.site_level(_site)]
+		_live_labels["bar"].visible = need > 0
+		if need > 0:
+			_live_labels["need"].text = "Seviye %d için bağış: %s / %s kereste" % [
+				GameState.site_level(_site) + 1, GameState.format_amount(floori(GameState.site_progress(_site))), GameState.format_amount(need)]
+			_live_labels["bar"].max_value = need
+			_live_labels["bar"].value = GameState.site_progress(_site)
+		else:
+			_live_labels["need"].text = "Ocak en üst seviyede."
+		for amount_value in [100, 500, 2000]:
+			_live_labels["donate%d" % amount_value].disabled = need == 0 or GameState.amount("kereste") < 1
+	for res in _worker_rows:
+		var entry: Dictionary = _worker_rows[res]
+		entry["title"].text = "%s işçileri: %d  (en çok %d)  ·  %s %s / saat" % [
+			SITE_NAMES.get(res, res), int(GameState.workers[res]), GameState.max_workers(res),
+			GameState.format_amount(roundi(GameState.rate_per_hour(res))), GameData.resource_name(res).to_lower()]
+		entry["slider"].max_value = GameState.max_workers(res)
+		entry["slider"].set_value_no_signal(int(GameState.workers[res]))
 
 static func cost_text(cost: Dictionary) -> String:
 	var parts: Array[String] = []

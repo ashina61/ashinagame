@@ -32,9 +32,29 @@ func _test() -> void:
 	check(gs.storage_cap() == 1500.0, "base storage without Ambar")
 	check(gs.rate_per_hour("akce") == 60.0, "20 citizens pay 3 akçe each")
 	check(gs.rate_per_hour("kereste") == 40.0, "20 workers cut 2 kereste each")
-	gs.set_wood_workers(999)
-	check(gs.wood_workers == 40, "workers limited to the population")
-	gs.set_wood_workers(20)
+	gs.set_workers("kereste", 999)
+	check(gs.workers["kereste"] == 40, "Koru level 1 takes 40 workers")
+	gs.set_workers("mermer", 999)
+	check(gs.workers["mermer"] == 0, "no free citizens left for the quarry")
+	gs.set_workers("kereste", 20)
+	gs.set_workers("mermer", 5)
+	check(gs.rate_per_hour("mermer") == 5.0 and gs.rate_per_hour("akce") == 45.0, "quarry workers cut marble, pay no tax")
+	gs.set_workers("mermer", 0)
+
+	# Island sites: donations raise the level and the worker limit.
+	check(gs.site_level("kereste") == 1 and gs.site_worker_cap("kereste") == 40, "Koru starts at level 1")
+	var need: int = gs.site_next_need("kereste")
+	check(gs.donate("kereste", 100) == 100 and gs.amount("kereste") == 300, "donation takes kereste")
+	check(absf(gs.site_progress("kereste") - 100.0) < 1.0, "donation counts toward the next level")
+	gs.resources["kereste"] = 5000.0
+	gs.donate("kereste", need)
+	check(gs.site_level("kereste") == 2 and gs.site_worker_cap("kereste") == 60, "site levels up with enough kereste")
+	check(gs.donate("kereste", 999999) <= 5000, "cannot donate more than owned")
+	gs.new_game()
+	var t_site: float = gs.last_tick
+	gs.advance(t_site + 3600.0 * 10)
+	check(absf(gs.site_progress("mermer") - 250.0) < 1.0, "neighbours donate while away")
+	gs.new_game()
 
 	# Time passes: resources and population grow, storage caps goods, not gold.
 	var t0: float = gs.last_tick
@@ -86,11 +106,16 @@ func _test() -> void:
 	gs.clock_offset = 0.0
 	gs.new_game()
 	gs.start_upgrade("slot_01")
-	gs.set_wood_workers(33)
+	gs.set_workers("kereste", 33)
+	gs.resources["kereste"] = 3000.0
+	gs.donate("mermer", 1000)
 	gs.save_game()
 	gs.new_game()
 	check(gs.load_game() and gs.job_for("slot_01").get("target_level") == 2, "running job survives a reload")
-	check(gs.level_of("slot_01") == 1 and gs.wood_workers == 33, "level and workers kept")
+	check(gs.level_of("slot_01") == 1 and gs.workers["kereste"] == 33, "level and workers kept")
+	check(gs.site_level("mermer") == 2, "site level kept")
+	var v2 := {"version": 2, "plots": {}, "queue": [], "resources": {"kereste": 10}, "population": 50, "wood_workers": 17}
+	check(gs.from_dict(v2) and gs.workers["kereste"] == 17 and gs.amount("kereste") == 10, "v2 save migrates workers")
 
 	# Version 1 saves (no economy) still load.
 	var v1 := {"version": 1, "plots": {"slot_01": {"building": "palace", "level": 3}}, "queue": []}
