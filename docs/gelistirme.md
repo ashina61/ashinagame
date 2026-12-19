@@ -61,6 +61,24 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
 - Bedesten: kaynak alım ve satımı; satış fiyatı alışın `sell_ratio` katı, işlem sınırı seviyeye bağlı.
 - Kayıt sürümü 5: birden çok şehir, gemiler ve seferler. Eski kayıtlar (v1–4) tek şehir olarak taşınır.
 
+## Ordu ve savaş (Aşama 5)
+
+- Birlikler `data/units.json` içinde: 8 kara birliği (Kışla) ve 4 savaş gemisi (Tersane). Her birliğin
+  saldırı, zırh, can, gemi yeri, bakım gideri, gereken bina seviyesi ve varsa araştırması vardır.
+- Talim: her binada aynı anda bir parti. Bedel ve halk sipariş anında alınır, parti bitince
+  askerler şehre katılır; iptal edilirse hepsi geri verilir. Bina seviyesi talimi %3 hızlandırır.
+- Bakım: askerler ve gemiler, seferde olsalar bile, saatlik akçe gideri çıkarır (vergiden düşülür).
+- Savaş (`scripts/core/battle.gd`): en çok 8 tur; iki taraf aynı anda vurur. Hasar önce ön safa,
+  sonra kanat, uzak menzil, topçu ve destek birliklerine gider. Zırh alınan hasarı azaltır.
+  Sur ayaktayken savunmayı korur; Topçu ve Lağımcı suru döver. Savunan tamamen yok olmazsa savunan kazanır.
+  Sağ kalan Cerrahlar kayıpların bir kısmını kurtarır.
+- Yağma: askerler şaykalarla gider (her şayka 25 yer). Hedefin donanması varsa önce deniz savaşı olur;
+  kaybedilirse karaya çıkılamaz. Kazanılırsa korunan miktarın üstündeki mal, şaykaların taşıyabildiği
+  kadar alınır ve dönüşte şehre eklenir.
+- Komşu şehirlerin gücü seviyelerinden hesaplanır; yağmalanan şehir 8 saatte toparlanır.
+- Her savaş bir rapor yazar (en çok 30). Kayıt sürümü 6: birlikler, talimler, raporlar ve yağmalanan şehirler.
+- İşgal (şehri ele geçirme) ve yapay zekânın saldırması sonraki aşamalara kaldı.
+
 ## Testler
 
 ```sh
@@ -72,6 +90,8 @@ godot --headless --path . -s tests/visual_lock_smoke.gd
 godot --headless --path . -s tests/city_dialog_smoke.gd
 godot --headless --path . -s tests/island_smoke.gd
 godot --headless --path . -s tests/sea_smoke.gd
+godot --headless --path . -s tests/army_smoke.gd
+godot --headless --path . -s tests/war_smoke.gd
 ```
 
 Testler `user://test_*.json` kullanır, oyuncunun kaydına dokunmaz. Ekran görüntüsü

@@ -26,6 +26,11 @@ var _site := ""
 var _target := -1
 var _cargo: Dictionary = {}
 var _colony: Dictionary = {}
+var _army_building := ""
+var _train_counts: Dictionary = {}
+var _raid: Dictionary = {}
+var _raid_counts: Dictionary = {}
+var _report_id := ""
 
 
 func _ready() -> void:
@@ -77,8 +82,14 @@ func _ready() -> void:
 	GameState.missions_changed.connect(func():
 		if _mode in ["missions", "iskele", "transport", "colony"]:
 			_rebuild())
+	GameState.army_changed.connect(func():
+		if _mode in ["army", "raid"]:
+			_rebuild())
+	GameState.reports_changed.connect(func():
+		if _mode == "reports":
+			_rebuild())
 	GameState.city_changed.connect(func():
-		if _mode in ["divan", "medrese", "iskele", "market", "transport"]:
+		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid"]:
 			close())
 
 func _process(_delta: float) -> void:
@@ -448,6 +459,12 @@ func _fill_colony() -> void:
 
 func _fill_missions() -> void:
 	title_label.text = "Seferler"
+	var unread := GameState.unread_reports()
+	var to_reports := _button("Savaş raporları" + (" (%d yeni)" % unread if unread > 0 else ""), false)
+	to_reports.name = "Reports"
+	to_reports.custom_minimum_size = Vector2(300, 52)
+	to_reports.pressed.connect(open_reports)
+	body.add_child(to_reports)
 	if GameState.missions.is_empty():
 		body.add_child(_label("Denizde gemi yok. Boştaki şayka: %d" % GameState.ships_free(), 21, C_MUTED))
 		return
@@ -456,7 +473,7 @@ func _fill_missions() -> void:
 		row.add_theme_constant_override("separation", 12)
 		body.add_child(row)
 		var isl := GameData.island_data(m["island"])
-		var what := "Kaynak taşıma" if m["kind"] == "transport" else "Sancak kurma"
+		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma"}.get(m["kind"], "Sefer")
 		var l := UiTheme.label("%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]], 21, C_TEXT, UiTheme.bold_font())
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
@@ -540,7 +557,361 @@ static func mission_text(result: int) -> String:
 		GameState.Mission.NO_PALACE: "Önce başkentte Payitaht Sarayı kur",
 		GameState.Mission.MAX_CITIES: "Daha çok şehir için Payitaht Sarayı'nı yükselt",
 		GameState.Mission.NO_POPULATION: "Yeterli boşta nüfus yok (40 gerekir)",
+		GameState.Mission.NO_TROOPS: "Savaşacak asker seç",
 	}.get(result, "Yapılamıyor")
+
+# --- Army: Kışla, Tersane, raids, reports ----------------------------------
+
+func open_army(building_id: String) -> void:
+	_army_building = building_id
+	_train_counts.clear()
+	_open("army")
+
+func open_raid(island_id: String, spot: String) -> void:
+	_raid = {"island": island_id, "spot": spot}
+	_raid_counts.clear()
+	_open("raid")
+
+func open_reports() -> void:
+	_open("reports")
+
+func open_report(report_id: String) -> void:
+	_report_id = report_id
+	GameState.mark_report_read(report_id)
+	_open("report")
+
+func _fill_army() -> void:
+	var b := _army_building
+	title_label.text = "%s · Seviye %d" % [GameData.building_name(b), GameState.building_level(b)]
+	var info := _label("", UiTheme.SIZE_SMALL, C_MUTED)
+	_live_labels["army_info"] = info
+	body.add_child(info)
+	var batch := GameState.training_in(b)
+	if not batch.is_empty():
+		var row := HBoxContainer.new()
+		row.name = "Batch"
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		var l := UiTheme.label("", 21, C_TEXT, UiTheme.bold_font())
+		v.add_child(l)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 16)
+		bar.max_value = 1.0
+		bar.add_theme_stylebox_override("background", _box(Color("1b1410"), Color("5d4532"), 1, 5))
+		bar.add_theme_stylebox_override("fill", _box(Color("d9a54f"), Color("d9a54f"), 0, 5))
+		v.add_child(bar)
+		var cancel := _button("İptal", false)
+		cancel.name = "CancelTraining"
+		cancel.custom_minimum_size = Vector2(120, 56)
+		cancel.pressed.connect(func():
+			if GameState.cancel_training(b):
+				notice.emit("Talim iptal edildi, bedel geri verildi", false))
+		row.add_child(cancel)
+		_live_labels["batch"] = {"label": l, "bar": bar, "data": batch}
+	for unit_id in GameData.units_of(b):
+		body.add_child(_unit_row(unit_id))
+
+func _unit_row(unit_id: String) -> Control:
+	var u := GameData.unit(unit_id)
+	var row := PanelContainer.new()
+	row.name = "Unit_" + unit_id
+	row.add_theme_stylebox_override("panel", _box(C_ROW, Color("5d4532"), 1, 8))
+	var m := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 10)
+	row.add_child(m)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	m.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	v.add_child(top)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(info)
+	info.add_child(UiTheme.label("%s  ·  %s  ·  elde %d" % [u["name"], GameData.role_name(u["role"]), GameState.unit_count(unit_id)], 22, C_TEXT, UiTheme.bold_font()))
+	var stats := "Saldırı %d · Zırh %d · Can %d" % [u["attack"], u.get("armor", 0), u["hp"]]
+	if u.has("wall_damage"):
+		stats += " · Sur %d" % u["wall_damage"]
+	if u.get("kind") == "land":
+		stats += " · Gemide %d yer" % u.get("size", 1)
+	stats += " · Bakım %d akçe/sa" % u.get("upkeep", 0)
+	info.add_child(_label(stats, 16, C_MUTED))
+	var cost := _label("", 16, C_MUTED)
+	info.add_child(cost)
+	var btn := _button("Yetiştir", true)
+	btn.name = "Train"
+	btn.custom_minimum_size = Vector2(160, 60)
+	btn.pressed.connect(func():
+		var n := int(_train_counts.get(unit_id, 0))
+		var result := GameState.train(unit_id, n)
+		if result == GameState.Army.OK:
+			notice.emit("%d %s talime başladı" % [n, u["name"]], false)
+		else:
+			notice.emit(army_text(result, unit_id), true))
+	top.add_child(btn)
+	var available := GameState.unit_available(unit_id)
+	var entry := {"cost": cost, "button": btn}
+	if available == GameState.Army.OK:
+		var controls := HBoxContainer.new()
+		controls.add_theme_constant_override("separation", 10)
+		v.add_child(controls)
+		var minus := _button("−", false)
+		minus.custom_minimum_size = Vector2(64, 52)
+		controls.add_child(minus)
+		var slider := HSlider.new()
+		slider.name = "Count"
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slider.custom_minimum_size = Vector2(0, 44)
+		slider.step = 1
+		slider.value_changed.connect(func(value: float): _train_counts[unit_id] = int(value))
+		controls.add_child(slider)
+		var plus := _button("+", false)
+		plus.custom_minimum_size = Vector2(64, 52)
+		controls.add_child(plus)
+		minus.pressed.connect(func(): slider.value = slider.value - 1)
+		plus.pressed.connect(func(): slider.value = slider.value + 1)
+		entry["slider"] = slider
+	_live_labels["unit_" + unit_id] = entry
+	return row
+
+func _fill_raid() -> void:
+	var n := GameState.neighbor_at(_raid["island"], _raid["spot"])
+	var town := GameState.ai_city(_raid["island"], _raid["spot"])
+	title_label.text = "Yağma seferi · %s" % n.get("city", "")
+	var guard := GameState.Battle.count(town["units"])
+	var fleet := GameState.Battle.count(town["fleet"])
+	body.add_child(_label("%s · Seviye %d · %s" % [n.get("owner", ""), town["level"], GameData.island_data(_raid["island"]).get("name", "")], 21, C_TEXT))
+	body.add_child(_label("Casus raporu: yaklaşık %d asker, sur seviyesi %d, %s" % [
+		round_guess(guard), town["wall"], ("%d savaş gemisi" % fleet) if fleet > 0 else "savaş gemisi yok"], UiTheme.SIZE_SMALL, C_MUTED))
+	var have := false
+	for kind in ["land", "sea"]:
+		for unit_id in GameData.units:
+			if GameData.unit(unit_id)["kind"] != kind or GameState.unit_count(unit_id) <= 0:
+				continue
+			have = true
+			var row := HBoxContainer.new()
+			row.name = "Send_" + unit_id
+			row.add_theme_constant_override("separation", 10)
+			body.add_child(row)
+			var l := UiTheme.label("", 21, C_TEXT)
+			l.custom_minimum_size = Vector2(260, 0)
+			row.add_child(l)
+			var slider := HSlider.new()
+			slider.name = "Count"
+			slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			slider.custom_minimum_size = Vector2(0, 48)
+			slider.step = 1
+			slider.max_value = GameState.unit_count(unit_id)
+			slider.value = GameState.unit_count(unit_id) if kind == "land" else 0
+			_raid_counts[unit_id] = int(slider.value)
+			slider.value_changed.connect(func(value: float): _raid_counts[unit_id] = int(value))
+			row.add_child(slider)
+			_live_labels["send_" + unit_id] = l
+	if not have:
+		body.add_child(_label("Şehirde asker yok. Kışla'da asker yetiştir.", 21, C_WARN))
+		return
+	if fleet > 0:
+		body.add_child(_label("Bu şehrin donanması var: önce deniz savaşı olur, kaybedersen asker karaya çıkamaz.", 16, C_MUTED))
+	var summary := _label("", 21, C_MUTED)
+	_live_labels["raid_summary"] = summary
+	body.add_child(summary)
+	var go := _button("Sefere çık", true)
+	go.name = "Raid"
+	go.custom_minimum_size = Vector2(240, 64)
+	go.pressed.connect(func():
+		var result := GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"))
+		if result == GameState.Mission.OK:
+			notice.emit("Ordu yola çıktı", false)
+			close()
+		else:
+			notice.emit(mission_text(result), true))
+	body.add_child(go)
+	_live_labels["raid"] = go
+
+func _raid_army(kind: String) -> Dictionary:
+	var out := {}
+	for unit_id in _raid_counts:
+		if GameData.unit(unit_id)["kind"] == kind and int(_raid_counts[unit_id]) > 0:
+			out[unit_id] = int(_raid_counts[unit_id])
+	return out
+
+## Spies are never exact: rounds to a friendly figure.
+static func round_guess(n: int) -> int:
+	return n if n < 10 else roundi(n / 5.0) * 5
+
+func _fill_reports() -> void:
+	title_label.text = "Savaş raporları"
+	if GameState.reports.is_empty():
+		body.add_child(_label("Henüz savaş yok. Ada görünümünde bir komşu şehre dokunup \"Yağma et\" de.", 21, C_MUTED))
+		return
+	for i in range(GameState.reports.size()):
+		var r: Dictionary = GameState.reports[i]
+		var row := HBoxContainer.new()
+		row.name = "Report_%d" % i
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		var head := "%s%s · %s" % ["● " if not r.get("read", false) else "", "Zafer" if r["won"] else "Yenilgi", r["target"]]
+		v.add_child(UiTheme.label(head, 22, UiTheme.C_ACCENT if r["won"] else C_WARN, UiTheme.bold_font()))
+		v.add_child(_label("%s · %s önce" % [r.get("from", ""), GameState.format_duration(int(GameState.now() - float(r["time"])))], 16, C_MUTED))
+		var open := _button("Oku", false)
+		open.name = "Open"
+		open.custom_minimum_size = Vector2(120, 56)
+		var id: String = r["id"]
+		open.pressed.connect(func(): open_report(id))
+		row.add_child(open)
+
+func _fill_report() -> void:
+	var r: Dictionary = {}
+	for x in GameState.reports:
+		if x["id"] == _report_id:
+			r = x
+	if r.is_empty():
+		_mode = "reports"
+		_fill_reports()
+		return
+	title_label.text = "%s · %s" % ["Zafer" if r["won"] else "Yenilgi", r["target"]]
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	body.add_child(top)
+	var line := _label("Yağma seferi · Çıkış: %s · Hedef: %s (%s, seviye %d)" % [r.get("from", ""), r["target"], r.get("owner", ""), int(r.get("level", 1))], 20, C_TEXT)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(line)
+	var back := _button("Tüm raporlar", false)
+	back.name = "Back"
+	back.custom_minimum_size = Vector2(200, 52)
+	back.pressed.connect(open_reports)
+	top.add_child(back)
+	if not r["sea"].is_empty():
+		body.add_child(UiTheme.label("Deniz savaşı · %d tur" % r["sea"]["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+		body.add_child(_battle_table(r["sea"]))
+		if not r["landed"]:
+			body.add_child(_label("Düşman donanması geçit vermedi; askerler karaya çıkamadan döndü.", 20, C_WARN))
+	if not r["land"].is_empty():
+		var land: Dictionary = r["land"]
+		body.add_child(UiTheme.label("Meydan muharebesi · %d tur" % land["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+		if int(land["wall_start"]) > 0:
+			body.add_child(_label("Sur dayanıklılığı: %d → %d" % [land["wall_start"], land["wall_end"]], 18, C_MUTED))
+		body.add_child(_battle_table(land))
+		var healed: Dictionary = land["attacker"].get("healed", {})
+		if not healed.is_empty():
+			body.add_child(_label("Cerrahlar kurtardı: " + _army_text(healed), 18, C_MUTED))
+	if not r["loot"].is_empty():
+		body.add_child(_label("Ganimet: " + cost_text(r["loot"]), 21, UiTheme.C_ACCENT))
+	elif r["won"]:
+		body.add_child(_label("Şehrin ambarında alınacak mal kalmamıştı.", 20, C_MUTED))
+
+func _battle_table(fight: Dictionary) -> Control:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 28)
+	grid.add_theme_constant_override("v_separation", 4)
+	for head in ["", "Birlik", "Vardı", "Kayıp"]:
+		grid.add_child(_label(head, 16, C_MUTED))
+	for side in [["attacker", "Senin"], ["defender", "Düşman"]]:
+		var data: Dictionary = fight[side[0]]
+		var first := true
+		for unit_id in data["start"]:
+			grid.add_child(_label(side[1] if first else "", 18, C_MUTED))
+			grid.add_child(_label(GameData.unit_name(unit_id), 18, C_TEXT))
+			grid.add_child(_label(str(data["start"][unit_id]), 18, C_TEXT))
+			var lost := int(data["lost"].get(unit_id, 0))
+			grid.add_child(_label(str(lost) if lost > 0 else "–", 18, C_WARN if lost > 0 else C_MUTED))
+			first = false
+	return grid
+
+static func _army_text(army: Dictionary) -> String:
+	var parts: Array[String] = []
+	for unit_id in army:
+		parts.append("%d %s" % [army[unit_id], GameData.unit_name(unit_id)])
+	return ", ".join(parts)
+
+func _refresh_army() -> void:
+	match _mode:
+		"army":
+			if not _live_labels.has("army_info"):
+				return
+			_live_labels["army_info"].text = "Boştaki halk %d · Bakım %s akçe/saat · Şehirde: %s" % [
+				GameState.citizens(), GameState.format_amount(roundi(GameState.upkeep())),
+				_army_text(_home_of(_army_building)) if not _home_of(_army_building).is_empty() else "kimse yok"]
+			if _live_labels.has("batch"):
+				var entry: Dictionary = _live_labels["batch"]
+				var batch: Dictionary = entry["data"]
+				entry["label"].text = "Talimde: %d %s · %s" % [batch["count"], GameData.unit_name(batch["unit"]), GameState.format_duration(GameState.seconds_left(batch))]
+				entry["bar"].value = GameState.job_progress(batch)
+			for unit_id in GameData.units_of(_army_building):
+				var entry: Dictionary = _live_labels.get("unit_" + unit_id, {})
+				if entry.is_empty():
+					continue
+				var available := GameState.unit_available(unit_id)
+				var btn: Button = entry["button"]
+				if available != GameState.Army.OK:
+					entry["cost"].text = army_text(available, unit_id)
+					entry["cost"].add_theme_color_override("font_color", C_WARN)
+					btn.disabled = true
+					btn.text = "Kapalı"
+					continue
+				var most := GameState.max_trainable(unit_id)
+				var slider: HSlider = entry["slider"]
+				slider.max_value = maxi(most, 1)
+				if not _train_counts.has(unit_id):
+					slider.value = mini(most, 10)
+				var n := int(_train_counts.get(unit_id, 0))
+				var price := GameState.unit_cost(unit_id, maxi(n, 1))
+				entry["cost"].text = "%d adet: %s, %d kişi · %s" % [maxi(n, 1), cost_text(price), maxi(n, 1) * int(GameData.unit(unit_id).get("people", 1)), GameState.format_duration(GameState.train_seconds(unit_id, maxi(n, 1)))]
+				entry["cost"].add_theme_color_override("font_color", C_MUTED if GameState.can_afford(price) else C_WARN)
+				var result := GameState.check_train(unit_id, n)
+				btn.disabled = result != GameState.Army.OK
+				btn.text = "Yetiştir %d" % n if result == GameState.Army.OK else {GameState.Army.BUSY: "Talim sürüyor"}.get(result, "Yetiştir")
+		"raid":
+			if not _live_labels.has("raid"):
+				return
+			for unit_id in _raid_counts:
+				if _live_labels.has("send_" + unit_id):
+					_live_labels["send_" + unit_id].text = "%s: %d / %d" % [GameData.unit_name(unit_id), int(_raid_counts[unit_id]), GameState.unit_count(unit_id)]
+			var land := _raid_army("land")
+			var need := GameState.ships_for_troops(land)
+			_live_labels["raid_summary"].text = "Gereken şayka %d / boşta %d · Yolculuk %s · Ganimet yeri %s" % [
+				need, GameState.ships_free(), GameState.format_duration(GameState.travel_seconds(GameState.city["island"], _raid["island"])),
+				GameState.format_amount(need * GameState.ship_capacity())]
+			_live_labels["raid"].disabled = GameState.check_raid(_raid["island"], _raid["spot"], land, _raid_army("sea")) != GameState.Mission.OK
+
+## Units of one building's kind (land or sea) at home.
+func _home_of(building_id: String) -> Dictionary:
+	var out := {}
+	var home := GameState.units_home()
+	for unit_id in home:
+		if GameData.unit(unit_id).get("building", "") == building_id and int(home[unit_id]) > 0:
+			out[unit_id] = home[unit_id]
+	return out
+
+static func army_text(result: int, unit_id := "") -> String:
+	var u := GameData.unit(unit_id)
+	match result:
+		GameState.Army.NO_BUILDING:
+			return "Önce %s kur" % GameData.building_name(u.get("building", ""))
+		GameState.Army.LEVEL_LOW:
+			return "%s %d. seviye gerekir" % [GameData.building_name(u.get("building", "")), int(u.get("min_level", 1))]
+		GameState.Army.NEEDS_RESEARCH:
+			return "%s araştırması gerekir" % GameData.research_def(u.get("research", "")).get("name", "")
+		GameState.Army.BUSY:
+			return "Önce süren talim bitmeli"
+		GameState.Army.NOT_ENOUGH:
+			return "Kaynak yetmiyor"
+		GameState.Army.NO_PEOPLE:
+			return "Yeterli boşta halk yok"
+		GameState.Army.BAD_COUNT:
+			return "Kaç asker yetiştirileceğini seç"
+	return "Yapılamıyor"
 
 # --- Shared ----------------------------------------------------------------
 
@@ -572,6 +943,14 @@ func _rebuild() -> void:
 		_fill_missions()
 	elif _mode == "cities":
 		_fill_cities()
+	elif _mode == "army":
+		_fill_army()
+	elif _mode == "raid":
+		_fill_raid()
+	elif _mode == "reports":
+		_fill_reports()
+	elif _mode == "report":
+		_fill_report()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)
@@ -623,6 +1002,7 @@ func _refresh_live() -> void:
 				GameState.Research.LOCKED: "İleride", GameState.Research.NOT_ENOUGH: "İlim yetmiyor",
 			}.get(state, "Araştır")
 	_refresh_sea()
+	_refresh_army()
 	for res in _worker_rows:
 		var entry: Dictionary = _worker_rows[res]
 		entry["title"].text = "%s %s: %d  (en çok %d)  ·  %s %s / saat" % [

@@ -50,12 +50,13 @@ func _test() -> void:
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama2-Koru.png") == OK, "site screenshot")
 	hud.dialog.close()
 
-	# Neighbour city: information only.
+	# Neighbour city: garrison estimate and a raid.
 	await _focus(camera, island, "spot_03")
 	click(island.screen_point("spot_03"))
 	await process_frame
 	check(hud.title_label.text == "Çamlıca" and hud.meta_label.text.contains("Mehmed Ağa"), "neighbour info")
-	check(not hud.upgrade_btn.visible, "no action on neighbours yet")
+	check(hud.upgrade_btn.visible and hud.upgrade_btn.text == "Yağma et", "neighbours can be raided")
+	check(hud.cost_label.text.begins_with("Muhafız"), "garrison estimate shown")
 
 	# Own city -> back to the city view.
 	await _focus(camera, island, "spot_06")

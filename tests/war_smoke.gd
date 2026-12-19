@@ -1,0 +1,137 @@
+extends SceneTree
+## Kışla dialog, raid from the island view and the battle report, through the screens.
+
+var errors := 0
+
+func _initialize() -> void:
+	call_deferred("_test")
+
+func _test() -> void:
+	var capture := "--capture" in OS.get_cmdline_user_args()
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://test_war.json"
+	gs.clock_offset = 0.0
+	gs.new_game()
+	gs.plots["slot_05"] = {"building": "kisla", "level": 4}
+	gs.plots["slot_23"] = {"building": "iskele", "level": 1}
+	gs.resources["akce"] = 9000.0
+	gs.resources["kereste"] = 1400.0
+	gs.resources["mermer"] = 600.0
+	gs.population = 200.0
+	gs.ships = 6
+	root.size = Vector2i(873, 393)
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	await process_frame
+	var hud: Control = game.get_node("UI/UiHud")
+	var city: Node2D = game.get_node("CityMap")
+	var island: Node2D = game.get_node("IslandMap")
+	var camera: Camera2D = game.get_node("Camera2D")
+	var view := root.get_visible_rect()
+	for b in hud.nav.get_children():
+		check(view.encloses(b.get_global_rect()), "menu button on screen: " + b.name)
+
+	# Kışla -> train Azaps.
+	await _tap_plot(camera, city, "slot_05")
+	check(hud.manage_btn.visible, "Kışla can be managed")
+	click(hud.manage_btn.get_global_rect().get_center())
+	await frames()
+	check(hud.dialog.visible and hud.dialog.title_label.text.begins_with("Kışla"), "Kışla dialog")
+	var azap: Control = hud.dialog.body.get_node("Unit_azap")
+	var train: Button = azap.find_child("Train", true, false)
+	check(not train.disabled and train.text == "Yetiştir 10", "ten Azaps by default")
+	var slider: HSlider = azap.find_child("Count", true, false)
+	slider.value = 30
+	await frames()
+	check(train.text == "Yetiştir 30", "slider sets the batch")
+	var locked: Button = hud.dialog.body.get_node("Unit_sipahi").find_child("Train", true, false)
+	check(locked.disabled and locked.text == "Kapalı", "Sipahi needs Kışla 6")
+	check(hud.dialog.body.get_node("Unit_sipahi").find_child("Count", true, false) == null, "no slider on locked units")
+	click(train.get_global_rect().get_center())
+	await frames()
+	check(not gs.training_in("kisla").is_empty(), "training started from the dialog")
+	check(hud.dialog.body.find_child("Batch", true, false) != null, "batch row shown")
+	check(view.encloses(hud.dialog.card.get_global_rect()), "Kışla dialog fits on screen")
+	if capture:
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama5-Kisla.png")
+	gs.clock_offset += float(gs.training_in("kisla")["finish"]) - gs.now() + 1.0
+	await frames()
+	check(gs.unit_count("azap") == 30, "30 Azaps ready")
+	check(hud.dialog.body.find_child("Batch", true, false) == null, "batch row gone")
+	hud.dialog.close()
+	hud.close_panel()
+	gs.units_home()["kemankes"] = 15
+
+	# Island -> neighbour -> raid.
+	click(hud.view_btn.get_global_rect().get_center())
+	await frames()
+	var target := ""
+	for e in island.elements:
+		if e["kind"] == "neighbor" and int(e["level"]) <= 3:
+			target = e["id"]
+			break
+	camera.position = island.element(target)["pos"]
+	camera.force_update_scroll()
+	await frames()
+	click(island.screen_point(target))
+	await frames()
+	check(hud.upgrade_btn.text == "Yağma et", "neighbour offers a raid")
+	click(hud.upgrade_btn.get_global_rect().get_center())
+	await frames()
+	check(hud.dialog.visible and hud.dialog.title_label.text.begins_with("Yağma"), "raid dialog")
+	check(hud.dialog.body.get_node("Send_azap").find_child("Count", true, false).value == 30, "all soldiers picked")
+	var go: Button = hud.dialog.body.find_child("Raid", true, false)
+	check(not go.disabled, "raid ready")
+	if capture:
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama5-Yagma.png")
+	click(go.get_global_rect().get_center())
+	await frames()
+	check(gs.missions.size() == 1 and gs.missions[0]["kind"] == "raid", "raid at sea")
+	gs.clock_offset += float(gs.missions[0]["arrive"]) - gs.now() + 1.0
+	await frames()
+	check(gs.reports.size() == 1, "report written")
+	check(hud.reports_btn.text == "Raporlar (1)", "unread report on the menu")
+
+	# Report.
+	hud.close_panel()
+	click(hud.reports_btn.get_global_rect().get_center())
+	await frames()
+	check(hud.dialog.title_label.text == "Savaş raporları", "reports list")
+	click(hud.dialog.body.get_node("Report_0").find_child("Open", true, false).get_global_rect().get_center())
+	await frames()
+	check(hud.dialog.title_label.text.begins_with("Zafer") or hud.dialog.title_label.text.begins_with("Yenilgi"), "report opened")
+	check(gs.unread_reports() == 0 and hud.reports_btn.text == "Raporlar", "report marked read")
+	check(view.encloses(hud.dialog.card.get_global_rect()), "report fits on screen")
+	if capture:
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama5-Rapor.png")
+	gs.delete_save()
+	print("War ", root.size, ": ", errors, " failures")
+	quit(1 if errors else 0)
+
+func frames() -> void:
+	for i in 3:
+		await process_frame
+
+func _tap_plot(camera: Camera2D, city: Node2D, plot_id: String) -> void:
+	var slot: Node2D = city.slot_by_id(plot_id)
+	camera.position = slot.position
+	camera.force_update_scroll()
+	await frames()
+	click(slot.get_global_transform_with_canvas().origin)
+	await frames()
+
+func click(p: Vector2) -> void:
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.position = p
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		root.push_input(e, true)
+
+func check(ok: bool, title: String) -> void:
+	if not ok:
+		errors += 1
+		printerr("FAIL: ", title)

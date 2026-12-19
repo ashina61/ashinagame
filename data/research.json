@@ -93,6 +93,16 @@
 			"text": "İnşaat süreleri %10 kısalır."
 		},
 		{
+			"id": "cerrahname",
+			"branch": "ilim",
+			"name": "Cerrahname",
+			"cost": 400,
+			"requires": [
+				"kutuphane"
+			],
+			"text": "Cerrah yetiştirilebilir: savaştan sonra yaralıları kurtarır."
+		},
+		{
 			"id": "rasathane",
 			"branch": "ilim",
 			"name": "Rasathane",
@@ -146,8 +156,28 @@
 			"requires": [
 				"talimhane"
 			],
-			"locked": "Ordu kurulunca araştırılabilir.",
-			"text": "Topçu ve tüfekli birlikler."
+			"text": "Humbaracı ve Topçu yetiştirilebilir; Kalyon yapılabilir."
+		},
+		{
+			"id": "lagim_usulu",
+			"branch": "harp",
+			"name": "Lağım Usulü",
+			"cost": 700,
+			"requires": [
+				"barut"
+			],
+			"text": "Lağımcı yetiştirilebilir: surların altını oyar."
+		},
+		{
+			"id": "hafiye_teskilati",
+			"branch": "harp",
+			"name": "Hafiye Teşkilatı",
+			"cost": 900,
+			"requires": [
+				"talimhane"
+			],
+			"locked": "Diplomasi ve hafiye aşamasında açılacak.",
+			"text": "Hafiyeler düşman şehirlerini gözetler."
 		}
 	]
 }
