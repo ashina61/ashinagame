@@ -5,6 +5,11 @@ func _initialize() -> void:
 	call_deferred("_test")
 
 func _test() -> void:
+	# Each test starts from a fresh city and never touches the player's save.
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://test_save.json"
+	gs.clock_offset = 0.0
+	gs.new_game()
 	var compact := "--compact" in OS.get_cmdline_user_args()
 	var capture := "--capture" in OS.get_cmdline_user_args()
 	root.size = Vector2i(740, 300) if compact else Vector2i(873, 393)
@@ -48,9 +53,22 @@ func _test() -> void:
 	if capture and not compact:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama3-Saray.png") == OK, "palace screenshot")
+	check(hud.upgrade_btn.text.begins_with("Yükselt · ") and not hud.upgrade_btn.disabled, "upgrade shows its duration")
 	click(hud.upgrade_btn.get_global_rect().get_center())
 	await process_frame
-	check(slots[0].building_level == 2 and hud.meta_label.text.contains("Seviye 2"), "demo updates one level")
+	var job: Dictionary = gs.job_for(slots[0].slot_id)
+	check(not job.is_empty() and job["target_level"] == 2, "upgrade queues a timed job")
+	check(slots[0].building_level == 1 and slots[0].build_progress >= 0.0, "level waits for the timer")
+	check(hud.upgrade_btn.disabled and hud.upgrade_btn.text.begins_with("İnşa ediliyor"), "running job disables the button")
+	check(viewport_box.encloses(hud.upgrade_btn.get_global_rect()), "countdown text fits")
+	if capture and not compact:
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama0-Insaat.png") == OK, "construction screenshot")
+	gs.clock_offset += root.get_node("GameData").build_seconds("palace", 2) + 1
+	await process_frame
+	await process_frame
+	check(slots[0].building_level == 2 and hud.meta_label.text.contains("Seviye 2"), "timer completes one level")
+	check(slots[0].build_progress < 0.0 and not hud.upgrade_btn.disabled, "progress bar and button reset")
 	click(hud.close_btn.get_global_rect().get_center())
 	await process_frame
 	check(not panel.visible and not slots[0].is_selected, "close restores map and clears selection")
@@ -60,7 +78,7 @@ func _test() -> void:
 	await process_frame
 	check(panel.visible and hud.title_label.text == "Boş Arsa", "empty plot opens the inspector")
 	check(hud.preview.texture.resource_path.ends_with("plot.svg"), "empty plot icon")
-	check(hud.upgrade_btn.text == "İnşa Et (Demo)", "empty plot has build action")
+	check(hud.upgrade_btn.text == "Kurulacak bina yok" and hud.upgrade_btn.disabled, "empty plot has no build yet")
 	if capture and compact:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama3-Arsa-740x300.png") == OK, "compact screenshot")

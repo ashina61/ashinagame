@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui_hud.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/ui/wood.svg" id="Wood"]
@@ -109,6 +109,18 @@ corner_radius_bottom_right = 7
 [sub_resource type="StyleBoxFlat" id="SecondaryPressed"]
 bg_color = Color(0.2078, 0.1529, 0.1176, 1)
 border_color = Color(0.502, 0.3569, 0.2392, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_left = 7
+corner_radius_bottom_right = 7
+
+[sub_resource type="StyleBoxFlat" id="Disabled"]
+bg_color = Color(0.2196, 0.1765, 0.1451, 1)
+border_color = Color(0.4196, 0.3294, 0.2392, 1)
 border_width_left = 1
 border_width_right = 1
 border_width_top = 1
@@ -378,8 +390,10 @@ theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("Primary")
 theme_override_styles/hover = SubResource("PrimaryHover")
 theme_override_styles/pressed = SubResource("PrimaryPressed")
+theme_override_colors/font_disabled_color = Color(0.8, 0.7216, 0.6, 1)
+theme_override_styles/disabled = SubResource("Disabled")
 theme_override_styles/focus = SubResource("Focus")
-text = "Yükselt (Demo)"
+text = "Yükselt"
 
 [node name="CloseButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
 custom_minimum_size = Vector2(129, 78)

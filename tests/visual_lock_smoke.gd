@@ -5,6 +5,11 @@ func _initialize() -> void:
 	call_deferred("_test")
 
 func _test() -> void:
+	# Each test starts from a fresh city and never touches the player's save.
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://test_save.json"
+	gs.clock_offset = 0.0
+	gs.new_game()
 	root.size = Vector2i(873, 393)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
