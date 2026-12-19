@@ -1,121 +1,116 @@
-# İstenen görseller
+# Görsel üretim rehberi (Gemini)
 
-Bütün görseller **Payitaht'a özel** üretilmeli. Başka oyundan (özellikle
-Ikariam'dan) görsel, çizim, kırpma ya da "benzerini yap" diye referans
-kullanılmaz; mağaza ret sebebidir.
+Bütün görseller Gemini ile, aşağıdaki komutlarla üretilir. Komutlar İngilizce,
+çünkü resim modelleri İngilizceyi daha iyi anlıyor. Komutu olduğu gibi kopyala.
 
-## Genel kurallar
+## Altın kurallar
 
-| Kural | Değer |
-| --- | --- |
-| Biçim | PNG, şeffaf arka plan (RGBA). Zeminler WebP olabilir |
-| Bakış | 2:1 izometrik (zemin kenarları yatayla ~26,5°). Kamera güneyden bakar |
-| Işık | Sol üstten sıcak güneş; kısa, yumuşak gölge sağ alta düşer |
-| Renk | Krem taş, kum beji, koyu kahve, mat bronz, kurşuni kubbe, kiremit çatı. Neon ve kalın siyah kontur yok |
-| Stil | Mevcut `assets/buildings/palace_lvl1.png` ve `divan_lvl1.png` ile aynı el: yarı gerçekçi, temiz, mobilde küçükken de okunur |
-| Dosya adı | Aşağıdaki tablodaki ad, küçük harf, Türkçe karakter yok |
+1. **Tek tarz.** 1. adımdaki ana görseli seçtikten sonra, her yeni üretimde o
+   görseli Gemini'ye **ek olarak yükle** ve komutun başına şunu yaz:
+   `Match the exact art style, lighting, colors and level of detail of the attached image.`
+2. **Arka plan.** Tek tek nesnelerde (bina, simge, birlik) arka plan
+   **düz macenta (#FF00FF)** olsun. Arka planı ben temizlerim.
+3. **Başka oyun yok.** Komutlara Ikariam ya da başka bir oyunun adını yazma,
+   başka oyunun ekran görüntüsünü referans olarak yükleme.
+4. **Yazı yok.** Görselde yazı, harf, logo, filigran olmasın. Varsa yeniden üret.
+5. **En yüksek çözünürlük.** Dosyayı sıkıştırmadan, orijinal boyutuyla gönder.
+6. Her görselden 2–4 deneme üret, en iyisini seç. Kararsızsan hepsini gönder.
 
-Göndermek için: dosyaları bir zip yap, sohbete ekle ya da depoya `assets/gelen/` klasörüne yükle.
-Ben yerine koyar, oyunda nasıl durduğunun ekran görüntüsünü gösteririm.
+Bütün komutların sonuna bu tarz satırını ekle (aşağıda `[TARZ]` diye geçiyor):
 
-## 1. Binalar (en önemli)
+```
+Premium mobile strategy game art, hand-painted digital illustration, isometric 2:1 projection, Ottoman Empire 16th century Aegean setting, warm afternoon sunlight from the top-left, soft ambient occlusion, rich painterly textures, cream limestone walls, terracotta roof tiles, lead-grey domes, crisp readable silhouettes, vibrant but natural colors, highly detailed, no text, no letters, no UI, no watermark.
+```
 
-Her bina 256 × 256 px tuval. Binanın zemin taban elması tuvalde şu noktalara
-oturmalı: sol (38, 186), üst (128, 141), sağ (218, 186), alt (128, 231).
-Yani bina tuvalin alt ortasında 180 × 90 px'lik bir elmas üstünde durur,
-yukarı doğru en fazla tuvalin tepesine kadar yükselir.
-Daha net olsun dersen aynı oranlarla 512 × 512 de olur (her sayıyı 2 ile çarp).
+---
 
-Her bina **3 kademe**: `_lvl1` (1–5. seviye, küçük ve sade), `_lvl6`
-(6–12. seviye, büyümüş, daha süslü), `_lvl13` (13+. seviye, görkemli). Taban aynı kalır.
+## Adım 1: Ana tarz görseli (önce bunu yap)
 
-| Dosya | Bina | Ne görünmeli | Var mı |
-| --- | --- | --- | --- |
-| `palace_lvl*.png` | Payitaht Sarayı | Kubbeli, avlulu saray, bayrak | lvl1 var |
-| `divan_lvl*.png` | Divan-ı Hümayun | Kubbe altı, revaklı yönetim binası | lvl1 var |
-| `bedesten_lvl*.png` | Bedesten | Çok kubbeli kapalı çarşı | lvl1 var |
-| `kisla_lvl*.png` | Kışla | Avlulu, uzun kışla, sancak | lvl1 var |
-| `medrese_lvl*.png` | Medrese | Avlu çevresinde odalar, küçük kubbeler | lvl1 var |
-| `ambar_lvl*.png` | Ambar | Taş depo, çuvallar, fıçılar | lvl1 var |
-| `surlar_lvl*.png` | Surlar | Kapı ve iki burç | lvl1 var |
-| `tersane_lvl*.png` | Tersane | Kıyıda atölye, suya uzanan kızak, yarım gemi | lvl1 var |
-| `kahvehane_lvl*.png` | Kahvehane | Ahşap cumbalı, önünde tabureler, asma | **yok** |
-| `hamam_lvl*.png` | Hamam | Küçük kubbeler üstünde fil gözleri (cam delikler) | **yok** |
-| `iskele_lvl*.png` | İskele | Ahşap iskele, vinç, sandıklar, bağlı küçük tekne (kıyı arsası) | **yok** |
-| `kervansaray_lvl*.png` | Kervansaray | Kale gibi kapalı avlu, büyük taç kapı, deve | **yok** |
-| `hafiyehane_lvl*.png` | Hafiyehane | Sıradan görünen dar ev, kapalı kepenkler, fener | **yok** |
+Yatay (16:9). Oyunun bütün görünümünü bu belirleyecek.
 
-**Öncelik:** önce eksik 5 binanın `_lvl1`'i, sonra hepsinin `_lvl6` ve `_lvl13`'ü.
+```
+A bird's-eye isometric view of a prosperous Ottoman harbor town on a sunny Aegean island. Cobblestone streets in a grid, a domed palace, a covered bazaar with many small domes, a madrasa with a courtyard, a stone warehouse, barracks with a parade ground, a shipyard with a galley under construction on the shore, a wooden pier with merchant ships, a stone city wall with a gate and towers, olive groves, cypress and stone pine trees on the hills behind, turquoise shallow water turning deep blue. [TARZ]
+```
 
-## 2. Ada görünümü
+## Adım 2: Şehir zemini (boş arsalı)
 
-| Dosya | Boyut | Ne görünmeli |
+Yatay (16:9). Binalar bunun üstüne yerleşecek, o yüzden **arsalar boş** olmalı.
+Ana görseli ekle.
+
+```
+Match the exact art style, lighting, colors and level of detail of the attached image. The same Ottoman harbor town ground seen from the same isometric angle, but completely EMPTY of buildings: only terrain, cobblestone roads in an isometric grid, and about 20 empty flat diamond-shaped paved stone building plots separated by the roads. Three empty plots sit on a stone harbor quay next to the sea at the bottom right. On the left edge a stone city wall with an empty gap where a gate will stand. Sea along the bottom-right, hills with stone pines, olive trees and cypresses at the top and left, small farm fields at the bottom left. No houses, no buildings, no people, no ships. [TARZ]
+```
+
+## Adım 3: Binalar
+
+Kare (1:1). Her bina **tek başına**, ortada, küçük elmas biçimli taş temelin
+üstünde. Ana görseli ekle. Kalıp:
+
+```
+Match the exact art style, lighting, colors and level of detail of the attached image. A single isolated <BİNA AÇIKLAMASI>, standing on a small diamond-shaped paved stone foundation, isometric 2:1 view from the same angle, centered, the whole building fully visible with margin around it, flat solid magenta (#FF00FF) background, no ground beyond the foundation, no other objects. [TARZ]
+```
+
+`<BİNA AÇIKLAMASI>` yerine aşağıdakilerden birini koy. Önce hepsinin **küçük** hâli,
+sonra **orta** ve **görkemli** hâlleri (komutun başına `small and modest` /
+`larger and richer` / `grand, monumental and lavishly decorated` ekle).
+
+| Dosya adı | Bina | Açıklama (İngilizce, komuta yapıştır) |
 | --- | --- | --- |
-| `map/ada_zemin.webp` | 2048 × 1366 | Kuşbakışı izometrik ada: kumsal, çimen, birkaç tepe, deniz kenarı. Üstünde bina/yol yok |
-| `map/sehir_kucuk.png` | 256 × 256 | Adadaki bir şehrin küçük hali (3–4 ev, bayrak direği). 1–5. seviye |
-| `map/sehir_orta.png` | 256 × 256 | 6–12. seviye: sur parçası, kubbe |
-| `map/sehir_buyuk.png` | 256 × 256 | 13+: minareli, surlu küçük şehir |
-| `map/yuva_bos.png` | 256 × 128 | Boş şehir yeri: düzlenmiş toprak, kazık |
-| `map/ocak_koru.png` | 256 × 256 | Koru (kereste): ağaçlar, kesilmiş kütükler |
-| `map/ocak_tas.png` | 256 × 256 | Taş Ocağı (mermer): beyaz taş blokları |
-| `map/ocak_kahve.png` | 256 × 256 | Kahve Bahçesi: kahve fidanları, çuval |
-| `map/ocak_cini.png` | 256 × 256 | Çini Atölyesi: fırın, mavi-beyaz çiniler |
-| `map/ocak_guherchile.png` | 256 × 256 | Güherçile Ocağı: sarımtırak kaya, fıçılar |
-| `map/abide_kandil.png` | 256 × 384 | Kandil Kulesi (deniz feneri) |
-| `map/abide_saat.png` | 256 × 384 | Saat Kulesi |
-| `map/abide_sebil.png` | 256 × 256 | Sebil |
-| `map/abide_rasathane.png` | 256 × 384 | Rasathane |
+| `palace` | Saray | `Ottoman palace with a large central lead dome, arcaded courtyard, two slender towers and a red banner` |
+| `divan` | Divan (belediye) | `Ottoman imperial council hall with a portico of columns, three small domes and a wide stone stair` |
+| `bedesten` | Bedesten (pazar) | `Ottoman covered bazaar with rows of small lead domes, striped awnings, crates and spice sacks at the entrance` |
+| `medrese` | Medrese (araştırma) | `Ottoman madrasa: domed cells around an inner courtyard with a fountain, a library tower` |
+| `ambar` | Ambar (depo) | `Ottoman stone warehouse with heavy wooden doors, stacked barrels, timber and grain sacks` |
+| `kisla` | Kışla | `Ottoman janissary barracks: long two-storey building, parade ground with a weapon rack and a red banner` |
+| `tersane` | Tersane | `Ottoman shipyard on the shore: arched stone workshop and a slipway with a half-built wooden galley reaching into the water` |
+| `iskele` | İskele (liman) | `Ottoman harbor pier: wooden jetty on stone piles, a wooden crane, cargo crates, a small moored merchant boat` |
+| `surlar` | Sur kapısı | `Ottoman stone city gate with two round towers, crenellations and a heavy wooden door` |
+| `kahvehane` | Kahvehane (meyhane karşılığı) | `Ottoman coffeehouse with a wooden bay window, a grapevine pergola, low stools and copper coffee pots outside` |
+| `hamam` | Hamam | `Ottoman bathhouse with several small domes pierced by glass lights and a steaming chimney` |
+| `kervansaray` | Kervansaray (kültür) | `Ottoman caravanserai: fortified courtyard building with a grand carved portal and a resting camel` |
+| `hafiyehane` | Hafiyehane (casus) | `inconspicuous narrow Ottoman house with closed wooden shutters, a hanging lantern and a hidden side door` |
 
-Ocakların her biri için seviye büyüdükçe 3 kademe (`_1`, `_2`, `_3`) olursa çok iyi olur; ilk etapta tek kademe yeter.
+## Adım 4: Ada ve dünya
 
-## 3. Dünya haritası
-
-| Dosya | Boyut | Ne görünmeli |
+| Dosya adı | Oran | Komut (sonuna `[TARZ]`, ana görseli ekle) |
 | --- | --- | --- |
-| `map/deniz_doku.webp` | 512 × 512 | Döşenebilir (kenarları birleşen) deniz dokusu, koyu lacivert-yeşil |
-| `map/dunya_ada_1.png` … `_4.png` | 384 × 256 | Uzaktan görünen 4 farklı ada şekli |
-| `map/gemi_sayka.png` | 128 × 128 | Seyir halindeki şayka (8 yön olursa harika, yoksa tek) |
+| `ada_zemin` | 16:9 | `An isometric view of a whole small Aegean island surrounded by turquoise sea: beaches, green hills, a pine forest on one side, a white marble quarry on the other, a lighthouse on a cape, and 16 empty flat clearings along the coast where towns will be placed. No towns, no buildings.` |
+| `sehir_kucuk` / `sehir_orta` / `sehir_buyuk` | 1:1 | `A tiny Ottoman town seen from far away: (small: a few houses and a flag pole / medium: houses, a small dome and a wall / large: walled town with domes and a minaret), magenta background` |
+| `ocak_koru` | 1:1 | `A forest logging camp: pines, stacked logs, a sawhorse, magenta background` |
+| `ocak_tas` | 1:1 | `A white marble quarry cut into a hill with stone blocks, magenta background` |
+| `ocak_kahve` | 1:1 | `A coffee plantation terrace with coffee shrubs and sacks, magenta background` |
+| `ocak_cini` | 1:1 | `A tile workshop with a kiln and blue-and-white Iznik tiles drying, magenta background` |
+| `ocak_guherchile` | 1:1 | `A saltpeter mine: yellowish rock, barrels, a wooden hoist, magenta background` |
+| `deniz` | 1:1 | `Seamless tileable top-down deep Aegean sea water texture with gentle waves, no objects` |
+| `dunya_ada_1..4` | 1:1 | `A small island seen from high above, four different shapes, magenta background` |
 
-## 4. Simgeler (UI)
+## Adım 5: Simgeler
 
-64 × 64 px, şeffaf, sade, kalın hatlı, küçük boyda da okunur. SVG de olur.
+Kare (1:1), **tek bir sayfada 3×3 simge** iste, ben keserim:
 
-| Dosya | Simge | Var mı |
-| --- | --- | --- |
-| `ui/wood.svg` | Kereste | var |
-| `ui/marble.svg` | Mermer | var |
-| `ui/gold.svg` | Akçe | var |
-| `ui/population.svg` | Nüfus | var |
-| `ui/kahve.png` | Kahve (çekirdek/çuval) | **yok** |
-| `ui/cini.png` | Çini (mavi-beyaz karo) | **yok** |
-| `ui/guherchile.png` | Güherçile (sarı kristal/fıçı) | **yok** |
-| `ui/ilim.png` | İlim (açık kitap, kalem) | **yok** |
-| `ui/memnuniyet.png` | Memnuniyet (gülen yüz yerine lale) | **yok** |
-| `ui/zaman.png` | Süre (kum saati) | **yok** |
-| `ui/sayka.png` | Şayka | **yok** |
+```
+A 3x3 grid of game resource icons on a flat solid magenta background, each icon centered in its cell with margin: 1 timber logs, 2 white marble block, 3 gold akçe coins, 4 coffee beans sack, 5 blue Iznik tile, 6 yellow saltpeter crystals in a barrel, 7 open book with a quill (science), 8 red tulip (happiness), 9 hourglass. Glossy painted mobile game icon style, bold readable shapes, soft highlight from the top-left. [TARZ]
+```
 
-## 5. Birlik portreleri
+İkinci sayfa: `1 merchant ship, 2 crossed swords, 3 scroll with a wax seal, 4 crown, 5 hammer and chisel, 6 telescope, 7 cannon, 8 shield, 9 envelope`.
 
-Her biri 256 × 256, yarım boy ya da tam boy, sade arka plan (açık kum rengi).
-Kartlarda ve savaş raporunda kullanılacak.
+## Adım 6: Birlik portreleri
 
-Kara: `azap`, `kemankes` (okçu), `lagimci`, `yeniceri`, `humbaraci`, `sipahi` (atlı), `cerrah`, `topcu`.
-Deniz: `ates_kayigi`, `kadirga`, `bastarda`, `kalyon`. Casus: `hafiye`.
+Kare (1:1), göğüsten yukarı portre, düz koyu bej arka plan. Kalıp:
+`Bust portrait of an Ottoman <BİRLİK>, painted mobile game character card art, dramatic warm light. [TARZ]`
 
-Dosya adı: `units/<ad>.png`, örn. `units/yeniceri.png`.
+Azap (light infantry with a spear), Kemankeş (archer with a composite bow), Lağımcı (sapper with a pickaxe),
+Yeniçeri (janissary with a tall white börk hat and musket), Humbaracı (grenadier with a bomb),
+Sipahi (cavalryman with lance, on horse), Cerrah (field surgeon), Topçu (artilleryman beside a cannon),
+Hafiye (spy in a dark cloak).
+Gemiler için tam boy, yandan izometrik: Ateş kayığı (fire boat), Kadırga (galley), Baştarda (large galley), Kalyon (galleon).
 
-## 6. Uygulama simgesi ve açılış
+## Adım 7: Uygulama simgesi
 
-| Dosya | Boyut | Not |
-| --- | --- | --- |
-| `icon/ikon.png` | 1024 × 1024 | Mağaza simgesi. Kenarlara kadar dolu, yazısız; ör. kubbe + hilal + deniz |
-| `icon/ikon_on.png` | 1024 × 1024 | Android uyarlanabilir simge ön katmanı: şeffaf, ortadaki 660 px daire içinde |
-| `icon/ikon_arka.png` | 1024 × 1024 | Arka katman: düz renk/doku |
-| `icon/acilis.png` | 2400 × 1080 | Açılış ekranı, yatay; ortası önemli (kenarlar kırpılabilir) |
-| `store/tanitim.png` | 1024 × 500 | Play Store öne çıkan görsel |
+Kare (1:1): `Mobile game app icon: a golden Ottoman dome with a crescent finial in front of a turquoise sea and sunset sky, bold and simple, fills the whole square, no text. [TARZ]`
 
-## 7. Ses (sonra)
+## Gönderirken
 
-Hepsi OGG, telifsiz ya da senin ürettiğin:
-düğme tıklama, inşaat başladı, inşaat bitti, para/kaynak, savaş borusu (mehter esintili),
-gemi çanı; 2–3 dakikalık döngülü fon müziği (ney, ud, kanun; mehter değil, sakin).
+Dosyaları yukarıdaki adlarla adlandır (ör. `palace_kucuk.png`, `palace_orta.png`, `palace_buyuk.png`),
+tek bir zip yap ve sohbete ekle. Her adımdan sonra gönderebilirsin; ben yerleştirip
+oyundaki hâlinin ekran görüntüsünü gösteririm.
