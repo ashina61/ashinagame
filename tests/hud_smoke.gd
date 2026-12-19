@@ -67,6 +67,14 @@ func _test() -> void:
 	check(slots[0].building_level == 1 and slots[0].build_progress >= 0.0, "level waits for the timer")
 	check(hud.upgrade_btn.disabled and hud.upgrade_btn.text.begins_with("İnşa ediliyor"), "running job disables the button")
 	check(viewport_box.encloses(hud.upgrade_btn.get_global_rect()), "countdown text fits")
+	await process_frame
+	check(hud.queue_chip.visible and viewport_box.encloses(hud.queue_chip.get_global_rect()), "construction chip on screen")
+	check(hud.toast.visible and hud.toast.get_child(0).text.contains("inşaatı başladı"), "start is confirmed by a toast")
+	check(not hud.nav.get_global_rect().intersects(hud.bottom_panel.get_global_rect()), "left menu clears the panel")
+	check(not hud.city_badge.get_global_rect().intersects(row.get_child(0).get_global_rect()), "city name clears the resources")
+	check(not hud.queue_chip.get_global_rect().intersects(top.get_global_rect()), "chip sits below the top bar")
+	for b in hud.nav.get_children():
+		check(b.get_global_rect().size.y >= 60, "menu buttons are thumb sized")
 	if capture and not compact:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama0-Insaat.png") == OK, "construction screenshot")

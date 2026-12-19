@@ -16,7 +16,7 @@ var selected_id := ""
 var _font: Font
 
 func _ready() -> void:
-	_font = ThemeDB.fallback_font
+	_font = preload("res://scripts/ui/ui_theme.gd").bold_font()
 	var ocean := ColorRect.new()
 	ocean.name = "Ocean"
 	ocean.color = Color(0.08, 0.12, 0.16, 1.0)
@@ -144,9 +144,11 @@ func _tower(c: Vector2) -> void:
 
 func _caption(c: Vector2, title: String, sub: String) -> void:
 	var y := c.y + 44
-	_text(Vector2(c.x, y), title, 18, Color("2d2216"))
-	_text(Vector2(c.x, y + 18), sub, 14, Color("5a4630"))
+	_text(Vector2(c.x, y), title, 22, Color("2d2216"))
+	_text(Vector2(c.x, y + 20), sub, 17, Color("5a4630"))
 
 func _text(at: Vector2, text: String, size: int, color: Color) -> void:
 	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	# A soft light outline keeps names readable on any ground colour.
+	draw_string_outline(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0.93, 0.88, 0.74, 0.55))
 	draw_string(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)

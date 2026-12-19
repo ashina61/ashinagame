@@ -3,7 +3,9 @@ extends Control
 ## (population, tax, workers). Built in code so it follows GameData.
 
 signal closed
+signal notice(text: String, warn: bool)
 
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const C_BG := Color("241a14fa")
 const C_ROW := Color("33251cf5")
 const C_BORDER := Color("b6885a")
@@ -39,7 +41,7 @@ func _ready() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	card = PanelContainer.new()
-	card.custom_minimum_size = Vector2(760, 0)
+	card.custom_minimum_size = Vector2(840, 0)
 	card.add_theme_stylebox_override("panel", _box(C_BG, C_BORDER, 2, 10))
 	center.add_child(card)
 	var margin := MarginContainer.new()
@@ -51,7 +53,7 @@ func _ready() -> void:
 	margin.add_child(outer)
 	var header := HBoxContainer.new()
 	outer.add_child(header)
-	title_label = _label("", 28, C_TEXT)
+	title_label = UiTheme.title("")
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_label)
 	var close_btn := _button("Kapat", false)
@@ -124,10 +126,10 @@ func _build_row(building_id: String) -> Control:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(info)
-	info.add_child(_label(GameData.building_name(building_id), 22, C_TEXT))
+	info.add_child(UiTheme.label(GameData.building_name(building_id), 23, C_TEXT, UiTheme.bold_font()))
 	var summary := _label(GameData.building(building_id).get("summary", ""), 16, C_MUTED)
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.custom_minimum_size = Vector2(380, 0)
+	summary.custom_minimum_size = Vector2(440, 0)
 	info.add_child(summary)
 	var cost := GameData.build_cost(building_id, 1)
 	var cost_label := _label("", 17, C_MUTED)
@@ -137,6 +139,7 @@ func _build_row(building_id: String) -> Control:
 	btn.custom_minimum_size = Vector2(150, 64)
 	btn.pressed.connect(func():
 		if GameState.start_upgrade(_plot_id, building_id) == GameState.Result.OK:
+			notice.emit("%s inşaatı başladı" % GameData.building_name(building_id), false)
 			close())
 	h.add_child(btn)
 	_live_labels[building_id] = {"cost": cost_label, "button": btn, "price": cost}
@@ -160,8 +163,8 @@ func _fill_divan() -> void:
 		var name_text: String = {
 			"nufus": "Nüfus", "memnuniyet": "Memnuniyet", "buyume": "Nüfus artışı",
 			"vergi": "Vergi geliri"}[key]
-		grid.add_child(_label(name_text, 19, C_MUTED))
-		var value := _label("", 19, C_TEXT)
+		grid.add_child(_label(name_text, 21, C_MUTED))
+		var value := _label("", 21, C_TEXT)
 		value.name = "Stat_" + key
 		grid.add_child(value)
 		_live_labels[key] = value
@@ -184,7 +187,7 @@ func _fill_medrese() -> void:
 	body.add_child(points)
 	_worker_row("ilim")
 	for branch in GameData.branches:
-		var header := _label(branch["name"], 22, Color("e5b76d"))
+		var header := UiTheme.label(branch["name"], 24, UiTheme.C_ACCENT, UiTheme.title_font())
 		body.add_child(header)
 		for r in GameData.research_in_branch(branch["id"]):
 			body.add_child(_research_row(r))
@@ -203,15 +206,17 @@ func _research_row(r: Dictionary) -> Control:
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(info)
-	info.add_child(_label("%s  ·  %s ilim" % [r["name"], GameState.format_amount(int(r["cost"]))], 20, C_TEXT))
+	info.add_child(UiTheme.label("%s  ·  %s ilim" % [r["name"], GameState.format_amount(int(r["cost"]))], 21, C_TEXT, UiTheme.bold_font()))
 	var text := _label(r.get("text", ""), 16, C_MUTED)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(420, 0)
+	text.custom_minimum_size = Vector2(480, 0)
 	info.add_child(text)
 	var btn := _button("Araştır", true)
 	btn.name = "Research"
 	btn.custom_minimum_size = Vector2(170, 56)
-	btn.pressed.connect(func(): GameState.do_research(r["id"]))
+	btn.pressed.connect(func():
+		if GameState.do_research(r["id"]) == GameState.Research.OK:
+			notice.emit("Araştırma tamamlandı: %s" % r["name"], false))
 	h.add_child(btn)
 	_live_labels["r_" + r["id"]] = btn
 	return row
@@ -247,13 +252,16 @@ func _fill_site() -> void:
 		b.name = "Donate%d" % amount_value
 		b.custom_minimum_size = Vector2(0, 64)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func(): GameState.donate(_site, amount_value))
+		b.pressed.connect(func():
+			var given := GameState.donate(_site, amount_value)
+			if given > 0:
+				notice.emit("%s kereste bağışlandı" % GameState.format_amount(given), false))
 		row.add_child(b)
 		_live_labels["donate%d" % amount_value] = b
 	body.add_child(_label("Adadaki herkes bağış yapar; ocak büyüdükçe daha çok işçi çalışır.", 16, C_MUTED))
 
 func _worker_row(res: String) -> void:
-	var title := _label("", 20, C_TEXT)
+	var title := _label("", 21, C_TEXT)
 	body.add_child(title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -364,30 +372,10 @@ static func cost_text(cost: Dictionary) -> String:
 	return "Bedava" if parts.is_empty() else ", ".join(parts)
 
 static func _box(bg: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = bg
-	box.border_color = border
-	box.set_border_width_all(width)
-	box.set_corner_radius_all(radius)
-	return box
+	return UiTheme.box(bg, border, width, radius)
 
 static func _label(text: String, size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	return label
+	return UiTheme.label(text, size, color)
 
 static func _button(text: String, primary: bool) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 22)
-	var base := C_PRIMARY if primary else Color("423027")
-	b.add_theme_stylebox_override("normal", _box(base, Color("d7a371") if primary else Color("956b48"), 1, 7))
-	b.add_theme_stylebox_override("hover", _box(base.lightened(0.08), Color("ecc49c"), 1, 7))
-	b.add_theme_stylebox_override("pressed", _box(base.darkened(0.12), Color("d7a371"), 1, 7))
-	b.add_theme_stylebox_override("disabled", _box(Color("382d25"), Color("6b543d"), 1, 7))
-	b.add_theme_color_override("font_color", C_TEXT)
-	b.add_theme_color_override("font_disabled_color", Color("ccb899"))
-	return b
+	return UiTheme.button(text, primary)

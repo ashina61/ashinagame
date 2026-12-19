@@ -2,9 +2,11 @@ extends Control
 
 signal selection_closed
 signal view_requested(view: String)
+signal focus_plot_requested(plot_id: String)
 
 const PLOT_PREVIEW: Texture2D = preload("res://assets/ui/plot.svg")
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const ART_THUMBNAIL := Rect2(28, 84, 200, 160)
 const RESOURCE_NODES := {
 	"wood": "Wood", "marble": "Marble", "gold": "Gold", "population": "Population"
@@ -25,32 +27,192 @@ const C_WARN := Color(0.88, 0.54, 0.42, 1)
 
 var dialog: Control
 var view_btn: Button
+var divan_btn: Button
+var medrese_btn: Button
+var nav: VBoxContainer
+var city_badge: Label
+var queue_chip: PanelContainer
+var toast: PanelContainer
+var _queue_label: Label
+var _queue_time: Label
+var _queue_bar: ProgressBar
+var _toast_label: Label
+var _toast_tween: Tween
+var _rate_labels: Dictionary = {}
+var _safe := Rect2()
 var _active_slot: Node2D = null
 var _island_info: Dictionary = {}
 var _view := "city"
 
 func _ready() -> void:
 	bottom_panel.hide()
-	view_btn = CityDialog._button("Ada", true)
-	view_btn.name = "ViewButton"
-	view_btn.custom_minimum_size = Vector2(132, 64)
-	view_btn.position = Vector2(14, 72)
-	view_btn.pressed.connect(func(): view_requested.emit("city" if _view == "island" else "island"))
-	add_child(view_btn)
+	theme = UiTheme.build()
+	_build_chrome()
 	dialog = CityDialog.new()
 	dialog.name = "Dialog"
 	add_child(dialog)
+	dialog.notice.connect(show_toast)
+	move_child(toast, -1)
 	upgrade_btn.pressed.connect(_on_upgrade_pressed)
 	manage_btn.pressed.connect(_on_manage_pressed)
 	cancel_btn.pressed.connect(_on_cancel_pressed)
 	close_btn.pressed.connect(_on_close_pressed)
 	GameState.plot_changed.connect(_on_plot_changed)
 	GameState.resources_changed.connect(_refresh_resources)
+	GameState.job_finished.connect(_on_job_finished)
+	GameState.research_changed.connect(func(): _refresh_nav())
+	GameState.queue_changed.connect(_refresh_queue)
+	get_viewport().size_changed.connect(_apply_safe_area)
 	_refresh_resources()
+	_refresh_queue()
+	_refresh_nav()
+	_apply_safe_area()
+
+## Everything around the map that is not in the scene file: city name, left
+## navigation, construction chip and toasts.
+func _build_chrome() -> void:
+	title_label.add_theme_font_override("font", UiTheme.title_font())
+	title_label.add_theme_font_size_override("font_size", 30)
+	meta_label.add_theme_font_size_override("font_size", 22)
+	cost_label.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL)
+	for b in [upgrade_btn, manage_btn, cancel_btn, close_btn]:
+		b.add_theme_font_override("font", UiTheme.bold_font())
+		b.add_theme_font_size_override("font_size", UiTheme.SIZE_BUTTON)
+	for chip in resource_row.get_children():
+		var row: HBoxContainer = chip.get_node("Margin/Row")
+		row.get_node("Name").hide()
+		var value: Label = row.get_node("Value")
+		value.size_flags_horizontal = 0
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		value.add_theme_font_override("font", UiTheme.bold_font())
+		value.add_theme_font_size_override("font_size", 24)
+		var rate := UiTheme.label("", UiTheme.SIZE_SMALL, UiTheme.C_MUTED)
+		rate.name = "Rate"
+		rate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(rate)
+		_rate_labels[chip.name] = rate
+	city_badge = UiTheme.title(GameData.island.get("player_city", "Payitaht"), 26)
+	city_badge.name = "CityBadge"
+	city_badge.add_theme_color_override("font_color", UiTheme.C_ACCENT)
+	city_badge.position = Vector2(18, 10)
+	city_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(city_badge)
+
+	nav = VBoxContainer.new()
+	nav.name = "Nav"
+	nav.add_theme_constant_override("separation", 10)
+	add_child(nav)
+	view_btn = _nav_button("ViewButton", "Ada", true)
+	view_btn.pressed.connect(func(): view_requested.emit("city" if _view == "island" else "island"))
+	divan_btn = _nav_button("DivanButton", "Divan", false)
+	divan_btn.pressed.connect(func(): dialog.open_divan())
+	medrese_btn = _nav_button("MedreseButton", "Medrese", false)
+	medrese_btn.pressed.connect(_on_medrese_nav)
+
+	queue_chip = PanelContainer.new()
+	queue_chip.name = "QueueChip"
+	queue_chip.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.C_BG, UiTheme.C_BORDER, 1, 8))
+	queue_chip.custom_minimum_size = Vector2(250, 0)
+	queue_chip.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and not e.pressed and not GameState.queue.is_empty():
+			focus_plot_requested.emit(GameState.queue[0]["plot"]))
+	add_child(queue_chip)
+	var qv := VBoxContainer.new()
+	qv.add_theme_constant_override("separation", 4)
+	qv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	queue_chip.add_child(qv)
+	var qh := HBoxContainer.new()
+	qh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qv.add_child(qh)
+	_queue_label = UiTheme.label("", UiTheme.SIZE_SMALL, UiTheme.C_TEXT, UiTheme.bold_font())
+	_queue_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	qh.add_child(_queue_label)
+	_queue_time = UiTheme.label("", UiTheme.SIZE_SMALL, UiTheme.C_ACCENT, UiTheme.bold_font())
+	qh.add_child(_queue_time)
+	_queue_bar = ProgressBar.new()
+	_queue_bar.show_percentage = false
+	_queue_bar.custom_minimum_size = Vector2(0, 12)
+	_queue_bar.max_value = 1.0
+	_queue_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qv.add_child(_queue_bar)
+
+	toast = PanelContainer.new()
+	toast.name = "Toast"
+	toast.add_theme_stylebox_override("panel", UiTheme.box(Color("1d1511f2"), UiTheme.C_ACCENT, 1, 10))
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.hide()
+	add_child(toast)
+	_toast_label = UiTheme.label("", 21, UiTheme.C_TEXT, UiTheme.bold_font())
+	toast.add_child(_toast_label)
+
+func _nav_button(node_name: String, text: String, primary: bool) -> Button:
+	var b := UiTheme.button(text, primary)
+	b.name = node_name
+	b.custom_minimum_size = Vector2(136, 62)
+	nav.add_child(b)
+	return b
+
+## Keeps controls out of notches and rounded corners on phones.
+func _apply_safe_area() -> void:
+	var view := get_viewport_rect().size
+	var screen := Vector2(DisplayServer.screen_get_size())
+	var safe := Rect2(Vector2.ZERO, view)
+	if OS.has_feature("mobile") and screen.x > 0:
+		var s := DisplayServer.get_display_safe_area()
+		var k := view / screen
+		safe = Rect2(Vector2(s.position) * k, Vector2(s.size) * k)
+	_safe = safe
+	var left := maxf(safe.position.x, 0.0) + 14.0
+	var right := maxf(view.x - safe.end.x, 0.0) + 14.0
+	var margin: MarginContainer = $TopBar/Margin
+	margin.add_theme_constant_override("margin_left", int(left))
+	margin.add_theme_constant_override("margin_right", int(right))
+	var bottom_margin: MarginContainer = $BottomPanel/Margin
+	bottom_margin.add_theme_constant_override("margin_left", int(left + 10))
+	bottom_margin.add_theme_constant_override("margin_right", int(right + 10))
+	city_badge.position = Vector2(left + 4, 10)
+	nav.position = Vector2(left, 74)
+	queue_chip.position = Vector2(view.x - right - queue_chip.size.x, 72)
+
+func show_toast(text: String, warn := false) -> void:
+	_toast_label.text = text
+	_toast_label.add_theme_color_override("font_color", UiTheme.C_WARN if warn else UiTheme.C_TEXT)
+	toast.reset_size()
+	toast.position = Vector2((get_viewport_rect().size.x - toast.size.x) * 0.5, 70)
+	toast.modulate.a = 1.0
+	toast.show()
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(2.0)
+	_toast_tween.tween_property(toast, "modulate:a", 0.0, 0.35)
+	_toast_tween.tween_callback(toast.hide)
+
+func _refresh_queue() -> void:
+	queue_chip.visible = not GameState.queue.is_empty()
+	if queue_chip.visible:
+		var job: Dictionary = GameState.queue[0]
+		_queue_label.text = "%s · Sv. %d" % [GameData.building_name(job["building"]), job["target_level"]]
+		_queue_time.text = GameState.format_duration(GameState.seconds_left(job))
+		_queue_bar.value = GameState.job_progress(job)
+		queue_chip.position.x = get_viewport_rect().size.x - maxf(get_viewport_rect().size.x - _safe.end.x, 0.0) - 14.0 - queue_chip.size.x
+
+func _refresh_nav() -> void:
+	medrese_btn.disabled = GameState.building_level("medrese") < 1
+
+func _on_medrese_nav() -> void:
+	dialog.open_medrese()
+
+func _on_job_finished(job: Dictionary) -> void:
+	var name := GameData.building_name(job["building"])
+	show_toast("%s tamamlandı" % name if int(job["target_level"]) == 1 else "%s seviye %d oldu" % [name, job["target_level"]])
+	_refresh_nav()
 
 func _process(_delta: float) -> void:
 	if bottom_panel.visible:
 		_refresh_actions()
+	if queue_chip.visible:
+		_refresh_queue()
 
 # Only display values supplied by the economy. A real zero must not look unknown.
 func set_resource_amounts(snapshot: Dictionary) -> void:
@@ -67,6 +229,12 @@ func _refresh_resources() -> void:
 		"wood": fmt.call("kereste"), "marble": fmt.call("mermer"), "gold": fmt.call("akce"),
 		"population": "%s/%s" % [fmt.call("nufus"), GameState.format_amount(int(GameState.housing_cap()))],
 	})
+	var rates := {"Wood": "kereste", "Marble": "mermer", "Gold": "akce"}
+	for chip in rates:
+		var r := roundi(GameState.rate_per_hour(rates[chip]))
+		_rate_labels[chip].text = "+%s/sa" % GameState.format_amount(r) if r > 0 else ""
+	var growth := GameState.growth_per_hour()
+	_rate_labels["Population"].text = ("%+d/sa" % roundi(growth)) if absf(growth) >= 0.5 else ""
 	# Goods at the Ambar limit turn amber so the player knows production is wasted.
 	for pair in [["Wood", "kereste"], ["Marble", "mermer"]]:
 		var value: Label = resource_row.get_node(pair[0] + "/Margin/Row/Value")
@@ -219,8 +387,18 @@ func _on_upgrade_pressed() -> void:
 	if _active_slot.building_id == "":
 		dialog.open_build_menu(_active_slot.slot_id)
 	else:
-		GameState.start_upgrade(_active_slot.slot_id)
+		_report(GameState.start_upgrade(_active_slot.slot_id), _active_slot.building_id)
 	_refresh_actions()
+
+## Short feedback after a construction request.
+func _report(result: int, building_id: String) -> void:
+	match result:
+		GameState.Result.OK:
+			show_toast("%s inşaatı başladı" % GameData.building_name(building_id))
+		GameState.Result.NOT_ENOUGH:
+			show_toast("Kaynak yetmiyor", true)
+		GameState.Result.BUSY:
+			show_toast("Önce süren inşaat bitmeli", true)
 
 func _on_manage_pressed() -> void:
 	if is_instance_valid(_active_slot) and _active_slot.building_id == "medrese":

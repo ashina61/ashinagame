@@ -8,6 +8,7 @@ signal queue_changed
 signal resources_changed
 signal site_changed(resource: String)
 signal research_changed
+signal job_finished(job: Dictionary)
 
 const SAVE_VERSION := 4
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
@@ -344,6 +345,7 @@ func _finish_jobs(t: float) -> void:
 	queue_changed.emit()
 	for job in finished:
 		plot_changed.emit(job["plot"])
+		job_finished.emit(job)
 
 ## Kept for callers that only care about construction.
 func process_queue() -> void:
