@@ -20,7 +20,7 @@ func _ready() -> void:
 	island_map.element_selected.connect(ui_hud.show_island_info)
 	world_map.island_selected.connect(ui_hud.show_island_info)
 	camera.map_tapped.connect(_on_map_tapped)
-	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.get_node("BottomPanel"), ui_hud.dialog, ui_hud.nav, ui_hud.queue_chip, ui_hud.city_badge])
+	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.get_node("BottomPanel"), ui_hud.dialog, ui_hud.nav, ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_badge])
 	ui_hud.selection_closed.connect(_clear_selection)
 	ui_hud.view_requested.connect(show_view)
 	ui_hud.island_requested.connect(show_island)

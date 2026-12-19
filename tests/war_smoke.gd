@@ -98,7 +98,7 @@ func _test() -> void:
 	hud.close_panel()
 	click(hud.reports_btn.get_global_rect().get_center())
 	await frames()
-	check(hud.dialog.title_label.text == "Savaş raporları", "reports list")
+	check(hud.dialog.title_label.text == "Raporlar ve mektuplar", "reports list")
 	click(hud.dialog.body.get_node("Report_0").find_child("Open", true, false).get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.title_label.text.begins_with("Zafer") or hud.dialog.title_label.text.begins_with("Yenilgi"), "report opened")

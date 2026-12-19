@@ -8,7 +8,14 @@
 		"support": "Destek",
 		"fleet": "Donanma"
 	},
-	"target_order": ["front", "flank", "ranged", "artillery", "support", "fleet"],
+	"target_order": [
+		"front",
+		"flank",
+		"ranged",
+		"artillery",
+		"support",
+		"fleet"
+	],
 	"battle": {
 		"max_rounds": 8,
 		"armor_scale": 10,
@@ -21,85 +28,313 @@
 	},
 	"units": {
 		"azap": {
-			"name": "Azap", "kind": "land", "role": "front", "building": "kisla", "min_level": 1,
-			"cost": {"kereste": 40, "akce": 20}, "people": 1, "upkeep": 1, "seconds": 60, "size": 1,
-			"attack": 8, "armor": 1, "hp": 60,
+			"name": "Azap",
+			"kind": "land",
+			"role": "front",
+			"building": "kisla",
+			"min_level": 1,
+			"cost": {
+				"kereste": 40,
+				"akce": 20
+			},
+			"people": 1,
+			"upkeep": 1,
+			"seconds": 60,
+			"size": 1,
+			"attack": 8,
+			"armor": 1,
+			"hp": 60,
 			"text": "Ucuz, kalabalık ön saf piyadesi."
 		},
 		"kemankes": {
-			"name": "Kemankeş", "kind": "land", "role": "ranged", "building": "kisla", "min_level": 2,
-			"cost": {"kereste": 50, "akce": 30}, "people": 1, "upkeep": 2, "seconds": 75, "size": 1,
-			"attack": 14, "armor": 0, "hp": 40,
+			"name": "Kemankeş",
+			"kind": "land",
+			"role": "ranged",
+			"building": "kisla",
+			"min_level": 2,
+			"cost": {
+				"kereste": 50,
+				"akce": 30
+			},
+			"people": 1,
+			"upkeep": 2,
+			"seconds": 75,
+			"size": 1,
+			"attack": 14,
+			"armor": 0,
+			"hp": 40,
 			"text": "Okçu; ön saf ayakta kaldıkça korunur."
 		},
 		"lagimci": {
-			"name": "Lağımcı", "kind": "land", "role": "support", "building": "kisla", "min_level": 3, "research": "lagim_usulu",
-			"cost": {"kereste": 60, "akce": 40}, "people": 1, "upkeep": 2, "seconds": 120, "size": 1,
-			"attack": 3, "armor": 1, "hp": 45, "wall_damage": 18,
+			"name": "Lağımcı",
+			"kind": "land",
+			"role": "support",
+			"building": "kisla",
+			"min_level": 3,
+			"research": "lagim_usulu",
+			"cost": {
+				"kereste": 60,
+				"akce": 40
+			},
+			"people": 1,
+			"upkeep": 2,
+			"seconds": 120,
+			"size": 1,
+			"attack": 3,
+			"armor": 1,
+			"hp": 45,
+			"wall_damage": 18,
 			"text": "Surların altını oyar; sur savunmasını hızla düşürür."
 		},
 		"yeniceri": {
-			"name": "Yeniçeri", "kind": "land", "role": "front", "building": "kisla", "min_level": 4,
-			"cost": {"kereste": 60, "mermer": 30, "akce": 60}, "people": 1, "upkeep": 3, "seconds": 120, "size": 1,
-			"attack": 15, "armor": 4, "hp": 95,
+			"name": "Yeniçeri",
+			"kind": "land",
+			"role": "front",
+			"building": "kisla",
+			"min_level": 4,
+			"cost": {
+				"kereste": 60,
+				"mermer": 30,
+				"akce": 60
+			},
+			"people": 1,
+			"upkeep": 3,
+			"seconds": 120,
+			"size": 1,
+			"attack": 15,
+			"armor": 4,
+			"hp": 95,
 			"text": "Ağır zırhlı seçkin piyade."
 		},
 		"humbaraci": {
-			"name": "Humbaracı", "kind": "land", "role": "ranged", "building": "kisla", "min_level": 5, "research": "barut",
-			"cost": {"kereste": 60, "guherchile": 30, "akce": 80}, "people": 1, "upkeep": 3, "seconds": 150, "size": 1,
-			"attack": 26, "armor": 1, "hp": 50,
+			"name": "Humbaracı",
+			"kind": "land",
+			"role": "ranged",
+			"building": "kisla",
+			"min_level": 5,
+			"research": "barut",
+			"cost": {
+				"kereste": 60,
+				"guherchile": 30,
+				"akce": 80
+			},
+			"people": 1,
+			"upkeep": 3,
+			"seconds": 150,
+			"size": 1,
+			"attack": 26,
+			"armor": 1,
+			"hp": 50,
 			"text": "Humbara atan bombacı; uzaktan ağır hasar verir."
 		},
 		"sipahi": {
-			"name": "Sipahi", "kind": "land", "role": "flank", "building": "kisla", "min_level": 6,
-			"cost": {"kereste": 80, "akce": 100}, "people": 1, "upkeep": 4, "seconds": 160, "size": 3,
-			"attack": 20, "armor": 2, "hp": 85,
+			"name": "Sipahi",
+			"kind": "land",
+			"role": "flank",
+			"building": "kisla",
+			"min_level": 6,
+			"cost": {
+				"kereste": 80,
+				"akce": 100
+			},
+			"people": 1,
+			"upkeep": 4,
+			"seconds": 160,
+			"size": 3,
+			"attack": 20,
+			"armor": 2,
+			"hp": 85,
 			"text": "Atlı kanat birliği; gemide üç kişilik yer tutar."
 		},
 		"cerrah": {
-			"name": "Cerrah", "kind": "land", "role": "support", "building": "kisla", "min_level": 7, "research": "cerrahname",
-			"cost": {"kereste": 40, "akce": 120}, "people": 1, "upkeep": 3, "seconds": 180, "size": 1,
-			"attack": 0, "armor": 0, "hp": 40, "heal": true,
+			"name": "Cerrah",
+			"kind": "land",
+			"role": "support",
+			"building": "kisla",
+			"min_level": 7,
+			"research": "cerrahname",
+			"cost": {
+				"kereste": 40,
+				"akce": 120
+			},
+			"people": 1,
+			"upkeep": 3,
+			"seconds": 180,
+			"size": 1,
+			"attack": 0,
+			"armor": 0,
+			"hp": 40,
+			"heal": true,
 			"text": "Savaştan sonra yaralıların bir kısmını kurtarır."
 		},
 		"topcu": {
-			"name": "Topçu", "kind": "land", "role": "artillery", "building": "kisla", "min_level": 8, "research": "barut",
-			"cost": {"kereste": 120, "mermer": 80, "guherchile": 40, "akce": 120}, "people": 3, "upkeep": 6, "seconds": 300, "size": 5,
-			"attack": 42, "armor": 1, "hp": 70, "wall_damage": 30,
+			"name": "Topçu",
+			"kind": "land",
+			"role": "artillery",
+			"building": "kisla",
+			"min_level": 8,
+			"research": "barut",
+			"cost": {
+				"kereste": 120,
+				"mermer": 80,
+				"guherchile": 40,
+				"akce": 120
+			},
+			"people": 3,
+			"upkeep": 6,
+			"seconds": 300,
+			"size": 5,
+			"attack": 42,
+			"armor": 1,
+			"hp": 70,
+			"wall_damage": 30,
 			"text": "Balyemez topu; hem surları hem safları döver."
 		},
 		"ates_kayigi": {
-			"name": "Ateş kayığı", "kind": "sea", "role": "fleet", "building": "tersane", "min_level": 1,
-			"cost": {"kereste": 80, "guherchile": 20, "akce": 50}, "people": 2, "upkeep": 3, "seconds": 180, "size": 0,
-			"attack": 34, "armor": 0, "hp": 80,
+			"name": "Ateş kayığı",
+			"kind": "sea",
+			"role": "fleet",
+			"building": "tersane",
+			"min_level": 1,
+			"cost": {
+				"kereste": 80,
+				"guherchile": 20,
+				"akce": 50
+			},
+			"people": 2,
+			"upkeep": 3,
+			"seconds": 180,
+			"size": 0,
+			"attack": 34,
+			"armor": 0,
+			"hp": 80,
 			"text": "Düşman gemilerine sürülen yanıcı kayık; kırılgan ama yakıcı."
 		},
 		"kadirga": {
-			"name": "Kadırga", "kind": "sea", "role": "fleet", "building": "tersane", "min_level": 1,
-			"cost": {"kereste": 150, "akce": 80}, "people": 4, "upkeep": 4, "seconds": 240, "size": 0,
-			"attack": 24, "armor": 4, "hp": 200,
+			"name": "Kadırga",
+			"kind": "sea",
+			"role": "fleet",
+			"building": "tersane",
+			"min_level": 1,
+			"cost": {
+				"kereste": 150,
+				"akce": 80
+			},
+			"people": 4,
+			"upkeep": 4,
+			"seconds": 240,
+			"size": 0,
+			"attack": 24,
+			"armor": 4,
+			"hp": 200,
 			"text": "Kürekli savaş gemisi; donanmanın bel kemiği."
 		},
 		"bastarda": {
-			"name": "Baştarda", "kind": "sea", "role": "fleet", "building": "tersane", "min_level": 5,
-			"cost": {"kereste": 300, "mermer": 100, "akce": 200}, "people": 6, "upkeep": 8, "seconds": 480, "size": 0,
-			"attack": 46, "armor": 6, "hp": 420,
+			"name": "Baştarda",
+			"kind": "sea",
+			"role": "fleet",
+			"building": "tersane",
+			"min_level": 5,
+			"cost": {
+				"kereste": 300,
+				"mermer": 100,
+				"akce": 200
+			},
+			"people": 6,
+			"upkeep": 8,
+			"seconds": 480,
+			"size": 0,
+			"attack": 46,
+			"armor": 6,
+			"hp": 420,
 			"text": "Ağır kadırga, amiral gemisi."
 		},
 		"kalyon": {
-			"name": "Kalyon", "kind": "sea", "role": "fleet", "building": "tersane", "min_level": 9, "research": "barut",
-			"cost": {"kereste": 500, "mermer": 200, "guherchile": 100, "akce": 400}, "people": 8, "upkeep": 14, "seconds": 900, "size": 0,
-			"attack": 80, "armor": 8, "hp": 650,
+			"name": "Kalyon",
+			"kind": "sea",
+			"role": "fleet",
+			"building": "tersane",
+			"min_level": 9,
+			"research": "barut",
+			"cost": {
+				"kereste": 500,
+				"mermer": 200,
+				"guherchile": 100,
+				"akce": 400
+			},
+			"people": 8,
+			"upkeep": 14,
+			"seconds": 900,
+			"size": 0,
+			"attack": 80,
+			"armor": 8,
+			"hp": 650,
 			"text": "Toplarla donatılmış yelkenli; denizlerin hâkimi."
+		},
+		"hafiye": {
+			"name": "Hafiye",
+			"kind": "spy",
+			"role": "support",
+			"building": "hafiyehane",
+			"min_level": 1,
+			"cost": {
+				"akce": 150
+			},
+			"people": 1,
+			"upkeep": 2,
+			"seconds": 300,
+			"size": 0,
+			"attack": 0,
+			"armor": 0,
+			"hp": 30,
+			"text": "Komşu şehre sızar; askerini, surunu ve ambarını öğrenir."
 		}
 	},
 	"ai": {
-		"garrison_per_level": {"azap": 6, "kemankes": 3},
-		"garrison_from_level": {"yeniceri": [4, 2], "sipahi": [6, 1], "humbaraci": [8, 1]},
-		"fleet_from_level": {"kadirga": [5, 1], "ates_kayigi": [7, 1]},
+		"garrison_per_level": {
+			"azap": 6,
+			"kemankes": 3
+		},
+		"garrison_from_level": {
+			"yeniceri": [
+				4,
+				2
+			],
+			"sipahi": [
+				6,
+				1
+			],
+			"humbaraci": [
+				8,
+				1
+			]
+		},
+		"fleet_from_level": {
+			"kadirga": [
+				5,
+				1
+			],
+			"ates_kayigi": [
+				7,
+				1
+			]
+		},
 		"wall_per_level": 0.5,
-		"stock_per_level": {"akce": 200, "kereste": 150, "mermer": 80, "special": 60},
+		"stock_per_level": {
+			"akce": 200,
+			"kereste": 150,
+			"mermer": 80,
+			"special": 60
+		},
 		"protected_per_level": 40,
 		"recover_hours": 8
+	},
+	"spy": {
+		"base_success": 0.9,
+		"per_target_level": 0.05,
+		"per_hafiyehane_level": 0.04,
+		"min_success": 0.25,
+		"max_success": 0.95,
+		"fresh_hours": 6
 	}
 }

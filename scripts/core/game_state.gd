@@ -15,8 +15,10 @@ signal mission_arrived(mission: Dictionary)
 signal army_changed
 signal report_added(report: Dictionary)
 signal reports_changed
+signal quest_changed
+signal treaties_changed
 
-const SAVE_VERSION := 6
+const SAVE_VERSION := 7
 const Battle := preload("res://scripts/core/battle.gd")
 const MAX_REPORTS := 30
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
@@ -28,7 +30,8 @@ const MAX_STEP := 300.0
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH }
 
 enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
-enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT }
+enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
+enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
 
 var save_path := DEFAULT_SAVE_PATH
 ## Added to the system clock. Tests and debug tools move time with it.
@@ -55,6 +58,14 @@ var _next_id := 1
 var ai_cities: Dictionary = {}
 ## Battle reports, newest first.
 var reports: Array[Dictionary] = []
+## Index into GameData.quests of the Vezir's current advice.
+var quest_step := 0
+## Counters for quests: "raids_won".
+var stats: Dictionary = {}
+## Governors (neighbour owners) with a culture treaty.
+var treaties: Array[String] = []
+## Governor -> Unix time until which they refuse friendship.
+var grudges: Dictionary = {}
 
 var city: Dictionary:
 	get: return cities[current] if current < cities.size() else {}
@@ -108,6 +119,10 @@ func new_game() -> void:
 	missions.clear()
 	ai_cities.clear()
 	reports.clear()
+	quest_step = 0
+	stats.clear()
+	treaties.clear()
+	grudges.clear()
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -244,6 +259,7 @@ func housing_cap() -> float:
 
 func happiness() -> float:
 	var total := float(GameData.econ("base_happiness", 150)) + bonus("happiness")
+	total += treaties.size() * float(GameData.econ("diplomacy", {}).get("treaty_happiness", 12))
 	for building_id in ["kahvehane", "hamam"]:
 		total += GameData.effect(building_id, "happiness", building_level(building_id))
 	# The palace only cheers the capital.
@@ -609,6 +625,7 @@ func to_dict() -> Dictionary:
 		"ilim": ilim, "researched": researched.duplicate(), "ships": ships,
 		"missions": missions.duplicate(true), "next_id": _next_id,
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
+		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -665,6 +682,13 @@ func _load_empire(data: Dictionary) -> void:
 	for r in data.get("reports", []):
 		if typeof(r) == TYPE_DICTIONARY:
 			reports.append(r.duplicate(true))
+	quest_step = clampi(int(data.get("quest_step", 0)), 0, GameData.quests.size())
+	if typeof(data.get("stats")) == TYPE_DICTIONARY:
+		stats = data["stats"].duplicate()
+	for owner in data.get("treaties", []):
+		treaties.append(String(owner))
+	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
+		grudges = data["grudges"].duplicate()
 	current = clampi(int(data.get("current", 0)), 0, cities.size() - 1)
 
 func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
@@ -875,6 +899,8 @@ func _arrive(m: Dictionary) -> void:
 		cities.append(c)
 	elif m["kind"] == "raid":
 		_resolve_raid(m)
+	elif m["kind"] == "spy":
+		_resolve_spy(m)
 	mission_arrived.emit(m)
 	resources_changed.emit()
 
@@ -949,6 +975,8 @@ func max_trainable(unit_id: String) -> int:
 	for res in base:
 		if int(base[res]) > 0:
 			most = mini(most, amount(res) / int(base[res]))
+	if u.get("kind", "") == "spy":
+		most = mini(most, spy_cap() - spies_total())
 	return clampi(most, 0, 999)
 
 func check_train(unit_id: String, n: int) -> Army:
@@ -959,6 +987,8 @@ func check_train(unit_id: String, n: int) -> Army:
 		return Army.BAD_COUNT
 	if not training_in(GameData.unit(unit_id)["building"]).is_empty():
 		return Army.BUSY
+	if GameData.unit(unit_id).get("kind", "") == "spy" and spies_total() + n > spy_cap():
+		return Army.FULL
 	if citizens() < n * int(GameData.unit(unit_id).get("people", 1)):
 		return Army.NO_PEOPLE
 	if not can_afford(unit_cost(unit_id, n)):
@@ -1125,13 +1155,12 @@ func _resolve_raid(m: Dictionary) -> void:
 	var t := float(m["arrive"])
 	var target := ai_city(m["island"], m["spot"], t)
 	var n := neighbor_at(m["island"], m["spot"])
-	var report := {
-		"id": "r_%d" % _next_id, "time": t, "kind": "raid", "island": m["island"], "spot": m["spot"],
+	var report := _new_report("raid", t, {
+		"island": m["island"], "spot": m["spot"],
 		"target": n.get("city", "?"), "owner": n.get("owner", ""), "level": target.get("level", 1),
 		"from": cities[city_index(m["from"])]["name"] if city_index(m["from"]) >= 0 else "",
-		"won": false, "landed": true, "sea": {}, "land": {}, "loot": {}, "read": false,
-	}
-	_next_id += 1
+		"won": false, "landed": true, "sea": {}, "land": {}, "loot": {},
+	})
 	if Battle.count(target["fleet"]) > 0:
 		var sea := Battle.fight(m.get("fleet", {}), target["fleet"])
 		report["sea"] = sea
@@ -1154,12 +1183,10 @@ func _resolve_raid(m: Dictionary) -> void:
 		"units": target["units"], "fleet": target["fleet"], "stock": target["stock"], "at": t,
 	}
 	m["report"] = report["id"]
-	reports.push_front(report)
-	while reports.size() > MAX_REPORTS:
-		reports.pop_back()
-	_dirty = true
-	report_added.emit(report)
-	reports_changed.emit()
+	if report["won"]:
+		stats["raids_won"] = int(stats.get("raids_won", 0)) + 1
+	_add_grudge(n.get("owner", ""), t)
+	_add_report(report)
 
 ## Takes goods above the protected amount, as much as the ships hold, evenly by stock.
 func _plunder(target: Dictionary, capacity: int) -> Dictionary:
@@ -1183,7 +1210,7 @@ func _plunder(target: Dictionary, capacity: int) -> Dictionary:
 
 ## Ships home: survivors rejoin the garrison and plunder goes into the stores.
 func _return_home(m: Dictionary) -> void:
-	if m["kind"] != "raid":
+	if not m["kind"] in ["raid", "spy"]:
 		return
 	var i := city_index(m["from"])
 	if i < 0:
@@ -1207,6 +1234,222 @@ func mark_report_read(report_id: String) -> void:
 			r["read"] = true
 			_dirty = true
 			reports_changed.emit()
+
+# --- Vezir advice (quest chain) ----------------------------------------------
+
+## The quest the Vezir is asking for now, or {} when the chain is finished.
+func current_quest() -> Dictionary:
+	return GameData.quests[quest_step] if quest_step < GameData.quests.size() else {}
+
+## [have, need] for a quest goal.
+func quest_progress(q: Dictionary) -> Array[int]:
+	var goal: Dictionary = q.get("goal", {})
+	var need := int(goal.get("count", goal.get("level", 1)))
+	var have := 0
+	match goal.get("type", ""):
+		"building":
+			for c in cities:
+				for plot_id in c["plots"]:
+					if c["plots"][plot_id]["building"] == goal["building"]:
+						have = maxi(have, int(c["plots"][plot_id]["level"]))
+		"workers":
+			have = int(workers.get(goal["resource"], 0))
+		"research_count":
+			have = researched.size()
+		"units":
+			have = _empire_units(goal.get("kind", "land"))
+		"ships":
+			have = ships
+		"raids_won":
+			have = int(stats.get("raids_won", 0))
+		"treaties":
+			have = treaties.size()
+		"cities":
+			have = cities.size()
+	return [mini(have, need), need]
+
+func quest_done() -> bool:
+	var q := current_quest()
+	if q.is_empty():
+		return false
+	var p := quest_progress(q)
+	return p[0] >= p[1]
+
+## Gives the reward to the current city and moves on to the next piece of advice.
+func claim_quest() -> bool:
+	advance()
+	if not quest_done():
+		return false
+	var reward: Dictionary = current_quest().get("reward", {})
+	for res in reward:
+		resources[res] = float(resources.get(res, 0.0)) + float(reward[res])
+	quest_step += 1
+	_dirty = true
+	resources_changed.emit()
+	quest_changed.emit()
+	return true
+
+func _empire_units(kind: String) -> int:
+	var total := 0
+	for c in cities:
+		for unit_id in c.get("units", {}):
+			if GameData.unit(unit_id).get("kind", "") == kind:
+				total += int(c["units"][unit_id])
+	for m in missions:
+		for key in ["units", "fleet"]:
+			for unit_id in m.get(key, {}):
+				if GameData.unit(unit_id).get("kind", "") == kind:
+					total += int(m[key][unit_id])
+	return total
+
+# --- Hafiye (spies) ------------------------------------------------------------
+
+## Spies the Hafiyehane can keep, at home and abroad together.
+func spy_cap() -> int:
+	return int(GameData.effect("hafiyehane", "spies", building_level("hafiyehane")))
+
+func spies_total() -> int:
+	var total := unit_count("hafiye")
+	for m in missions:
+		if m.get("from", "") == city.get("id", ""):
+			total += int(m.get("units", {}).get("hafiye", 0))
+	var batch := training_in("hafiyehane")
+	if not batch.is_empty():
+		total += int(batch["count"])
+	return total
+
+## Odds that a spy gets in and out unseen.
+func spy_chance(island_id: String, spot: String) -> float:
+	var rule: Dictionary = GameData.army.get("spy", {})
+	var level := int(neighbor_at(island_id, spot).get("level", 1))
+	var p := float(rule.get("base_success", 0.9)) - level * float(rule.get("per_target_level", 0.05)) \
+		+ (building_level("hafiyehane") - 1) * float(rule.get("per_hafiyehane_level", 0.04))
+	return clampf(p, float(rule.get("min_success", 0.25)), float(rule.get("max_success", 0.95)))
+
+func check_spy(island_id: String, spot: String) -> Mission:
+	if neighbor_at(island_id, spot).is_empty():
+		return Mission.BAD_TARGET
+	if unit_count("hafiye") < 1:
+		return Mission.NO_TROOPS
+	return Mission.OK
+
+func send_spy(island_id: String, spot: String) -> Mission:
+	advance()
+	var result := check_spy(island_id, spot)
+	if result != Mission.OK:
+		return result
+	units_home()["hafiye"] = unit_count("hafiye") - 1
+	if unit_count("hafiye") <= 0:
+		units_home().erase("hafiye")
+	_launch("spy", island_id, spot, {}, 0, "")
+	missions[-1]["units"] = {"hafiye": 1}
+	missions[-1]["chance"] = spy_chance(island_id, spot)
+	army_changed.emit()
+	return Mission.OK
+
+func _resolve_spy(m: Dictionary) -> void:
+	var t := float(m["arrive"])
+	var n := neighbor_at(m["island"], m["spot"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%s" % [m["id"], created_at])
+	var ok := rng.randf() < float(m.get("chance", 0.5))
+	var report := _new_report("spy", t, {
+		"island": m["island"], "spot": m["spot"], "target": n.get("city", "?"), "owner": n.get("owner", ""),
+		"level": int(n.get("level", 1)), "won": ok,
+	})
+	if ok:
+		var town := ai_city(m["island"], m["spot"], t)
+		report["town"] = {"units": town["units"], "fleet": town["fleet"], "wall": town["wall"],
+			"stock": town["stock"], "protected": town["protected"]}
+	else:
+		# Caught: the spy is lost and the governor bears a grudge.
+		m["units"] = {}
+		_add_grudge(n.get("owner", ""), t, 0.5)
+	_add_report(report)
+
+## Latest town details from a spy who came back within "fresh_hours", or {}.
+func intel(island_id: String, spot: String) -> Dictionary:
+	var fresh := float(GameData.army.get("spy", {}).get("fresh_hours", 6)) * 3600.0
+	for r in reports:
+		if r.get("kind") == "spy" and r.get("won", false) and r["island"] == island_id and r["spot"] == spot:
+			return r["town"] if now() - float(r["time"]) <= fresh else {}
+	return {}
+
+# --- Diplomacy: Kervansaray and culture treaties ------------------------------
+
+func max_treaties() -> int:
+	var total := 0
+	for i in range(cities.size()):
+		total += int(GameData.effect("kervansaray", "treaties", building_level("kervansaray", i)))
+	return total
+
+func has_treaty(owner: String) -> bool:
+	return treaties.has(owner)
+
+## Seconds until a governor forgets a raid or a caught spy; 0 when friendly.
+func grudge_left(owner: String) -> int:
+	return maxi(0, ceili(float(grudges.get(owner, 0.0)) - now()))
+
+func _add_grudge(owner: String, t: float, share := 1.0) -> void:
+	if owner == "":
+		return
+	var hours := float(GameData.econ("diplomacy", {}).get("grudge_hours", 24)) * share
+	grudges[owner] = maxf(float(grudges.get(owner, 0.0)), t + hours * 3600.0)
+	treaties.erase(owner)
+
+func check_treaty(owner: String) -> Diplo:
+	if has_treaty(owner):
+		return Diplo.ALREADY
+	if max_treaties() < 1:
+		return Diplo.NO_KERVANSARAY
+	if treaties.size() >= max_treaties():
+		return Diplo.FULL
+	if grudge_left(owner) > 0:
+		return Diplo.GRUDGE
+	return Diplo.OK
+
+## Governors answer at once: yes unless they hold a grudge. Either way a letter arrives.
+func propose_treaty(owner: String, town := "") -> Diplo:
+	advance()
+	var result := check_treaty(owner)
+	if result == Diplo.GRUDGE:
+		_letter(owner, "Teklifiniz reddedildi", "Adamlarımızın kanı kurumadan dostluk mu olur? Bir süre bekleyin.")
+	if result != Diplo.OK:
+		return result
+	treaties.append(owner)
+	_letter(owner, "Kültür anlaşması kabul edildi", "%s halkı sizin şairlerinizi, sizinkiler bizim hattatlarımızı ağırlayacak. Dostluğumuz daim olsun." % (town if town != "" else "Şehrimizin"))
+	_dirty = true
+	treaties_changed.emit()
+	resources_changed.emit()
+	return Diplo.OK
+
+func cancel_treaty(owner: String) -> bool:
+	if not has_treaty(owner):
+		return false
+	treaties.erase(owner)
+	_dirty = true
+	treaties_changed.emit()
+	resources_changed.emit()
+	return true
+
+# --- Reports and letters -------------------------------------------------------
+
+func _new_report(kind: String, t: float, fields: Dictionary) -> Dictionary:
+	var r := {"id": "r_%d" % _next_id, "time": t, "kind": kind, "read": false}
+	_next_id += 1
+	r.merge(fields)
+	return r
+
+func _add_report(report: Dictionary) -> void:
+	reports.push_front(report)
+	while reports.size() > MAX_REPORTS:
+		reports.pop_back()
+	_dirty = true
+	report_added.emit(report)
+	reports_changed.emit()
+
+func _letter(sender: String, title: String, text: String) -> void:
+	_add_report(_new_report("letter", now(), {"from": sender, "title": title, "text": text, "won": true}))
 
 # --- Bedesten (merchant) ----------------------------------------------------
 
