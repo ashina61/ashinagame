@@ -278,12 +278,18 @@ func _on_mission_arrived(m: Dictionary) -> void:
 		show_toast("Yeni şehir kuruldu: %s" % GameState.cities[-1]["name"])
 	elif m["kind"] == "transport":
 		show_toast("Yük teslim edildi")
+	elif m["kind"] == "deploy":
+		var i := GameState.city_index(m["to"])
+		show_toast("Birlikler konuşlandı: %s" % (GameState.cities[i]["name"] if i >= 0 else ""))
 	_refresh_nav()
 
 func _on_report_added(r: Dictionary) -> void:
 	match r.get("kind", "raid"):
 		"spy":
-			show_toast("Hafiye döndü: %s" % r["target"] if r["won"] else "Hafiye yakalandı: %s" % r["target"], not r["won"])
+			if not r["won"]:
+				show_toast("Hafiye yakalandı: %s" % r["target"], true)
+			else:
+				show_toast(("Hafiye yerleşti: %s" if r.get("task", "") == "plant" else "Hafiye raporu geldi: %s") % r["target"])
 		"defense":
 			show_toast("%s savunuldu!" % r["target"] if r["won"] else "%s yağmalandı!" % r["target"], not r["won"])
 		"letter":

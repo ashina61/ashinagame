@@ -1,5 +1,5 @@
 extends SceneTree
-## Vezir quests, spies, culture treaties, letters and save v7.
+## Vezir quests, spies, culture treaties, letters and save v9.
 
 var errors := 0
 
@@ -58,17 +58,59 @@ func _test() -> void:
 	check(chance > 0.5 and chance < 1.0, "fair odds on a small town (%.2f)" % chance)
 	check(gs.send_spy("zeytinli", target["spot"]) == gs.Mission.OK, "spy sent")
 	check(gs.missions[0]["ships"] == 0, "spies need no ship")
-	gs.clock_offset += float(gs.missions[0]["back"]) - gs.now() + 1.0
+	gs.clock_offset += float(gs.missions[0]["arrive"]) - gs.now() + 1.0
 	gs.advance()
+	check(gs.missions.is_empty(), "the spy does not sail home")
 	var spy_report: Dictionary = gs.reports[0]
 	check(spy_report["kind"] == "spy", "spy report written")
 	if spy_report["won"]:
-		check(not gs.intel("zeytinli", target["spot"]).is_empty(), "fresh intel")
-		check(gs.unit_count("hafiye") == 2, "spy came home")
-		check(gs.intel("zeytinli", target["spot"])["units"] == gs.ai_city("zeytinli", target["spot"])["units"], "intel is exact")
+		check(gs.spies_at("zeytinli", target["spot"]).size() == 1, "spy planted in the town")
+		check(gs.intel("zeytinli", target["spot"]).has("wall"), "the walls are seen at once")
+		check(not gs.intel("zeytinli", target["spot"]).has("units"), "but not the garrison")
 	else:
-		check(gs.unit_count("hafiye") == 1, "caught spy is lost")
 		check(gs.grudge_left(target["owner"]) > 0, "caught spy angers the governor")
+		gs.spies.append({"id": "s_test", "from": gs.city["id"], "island": "zeytinli", "spot": target["spot"],
+			"since": gs.now(), "task": "", "task_end": 0.0, "chance": 0.0})
+	check(gs.unit_count("hafiye") == 1, "one spy at home")
+	check(gs.spies_total() == 2, "planted spies count against the cap")
+
+	# Spy missions.
+	check(gs.check_spy_task("zeytinli", target["spot"], "yok") == gs.SpyTask.UNKNOWN, "unknown task")
+	check(gs.check_spy_task("zeytinli", "nowhere", "garnizon") == gs.SpyTask.NO_SPY, "no spy there")
+	var coins: float = gs.resources["akce"]
+	check(gs.start_spy_task("zeytinli", target["spot"], "garnizon") == gs.SpyTask.OK, "garrison count started")
+	check(gs.resources["akce"] < coins, "task costs akçe")
+	check(gs.check_spy_task("zeytinli", target["spot"], "ambar") == gs.SpyTask.BUSY, "one task at a time")
+	check(not gs.recall_spy("zeytinli", target["spot"]), "busy spy cannot be recalled")
+	gs.spies[0]["chance"] = 1.0
+	gs.clock_offset += gs.spy_task_left("zeytinli", target["spot"]) + 1.0
+	gs.advance()
+	check(gs.reports[0]["kind"] == "spy" and gs.reports[0]["won"] and gs.reports[0]["task"] == "garnizon", "garrison report")
+	var seen: Dictionary = gs.intel("zeytinli", target["spot"])
+	check(seen["units"] == gs.ai_city("zeytinli", target["spot"])["units"], "intel is exact")
+	check(not seen.has("stock"), "only what was asked")
+	check(gs.start_spy_task("zeytinli", target["spot"], "niyet") == gs.SpyTask.OK, "intent task")
+	gs.spies[0]["chance"] = 1.0
+	gs.clock_offset += gs.spy_task_left("zeytinli", target["spot"]) + 1.0
+	gs.advance()
+	check(gs.intel("zeytinli", target["spot"]).has("intent") and gs.intel("zeytinli", target["spot"]).has("units"), "reports merge")
+	check(gs.start_spy_task("zeytinli", target["spot"], "ambar") == gs.SpyTask.OK, "stock task")
+	var saved_spy: Dictionary = gs.to_dict()
+	check(saved_spy["spies"].size() == 1 and saved_spy["spies"][0]["task"] == "ambar", "spies saved")
+	gs.spies[0]["chance"] = 0.0
+	gs.grudges.clear()
+	gs.clock_offset += gs.spy_task_left("zeytinli", target["spot"]) + 1.0
+	gs.advance()
+	check(not gs.reports[0]["won"] and gs.spies.is_empty(), "caught at work: spy lost")
+	check(gs.grudge_left(target["owner"]) > 0, "and the governor is angry")
+	check(gs.spies_total() == 1, "a lost spy frees a place")
+	gs.spies.append({"id": "s_test2", "from": gs.city["id"], "island": "zeytinli", "spot": target["spot"],
+		"since": gs.now(), "task": "", "task_end": 0.0, "chance": 0.0})
+	check(gs.recall_spy("zeytinli", target["spot"]), "recall an idle spy")
+	check(gs.missions[0]["kind"] == "recall" and gs.spies.is_empty(), "spy sails home")
+	gs.clock_offset += float(gs.missions[0]["back"]) - gs.now() + 1.0
+	gs.advance()
+	check(gs.unit_count("hafiye") == 2, "spy came home")
 	gs.clock_offset += 7 * 3600.0
 	gs.advance()
 	check(gs.intel("zeytinli", target["spot"]).is_empty(), "intel goes stale")
@@ -107,14 +149,14 @@ func _test() -> void:
 	gs.clock_offset += float(gs.missions[0]["back"]) - gs.now() + 1.0
 	gs.advance()
 
-	# Save v7.
+	# Save v9.
 	gs.cancel_treaty(owner)
 	gs.treaties.append(other)
 	var saved: Dictionary = gs.to_dict()
-	check(int(saved["version"]) == 8, "save version 8")
+	check(int(saved["version"]) == 9, "save version 9")
 	gs.new_game()
 	check(gs.quest_step == 0 and gs.treaties.is_empty(), "new game resets diplomacy")
-	check(gs.from_dict(JSON.parse_string(JSON.stringify(saved))), "v7 save loads")
+	check(gs.from_dict(JSON.parse_string(JSON.stringify(saved))), "v9 save loads")
 	check(gs.quest_step == 1, "quest step saved")
 	check(gs.has_treaty(other), "treaties saved")
 	check(gs.grudge_left(owner) > 0, "grudges saved")

@@ -22,8 +22,9 @@ signal pirate_changed
 signal abide_changed(island_id: String)
 signal forge_finished(job: Dictionary)
 signal cruise_finished(cruise: Dictionary)
+signal spies_changed
 
-const SAVE_VERSION := 8
+const SAVE_VERSION := 9
 const Battle := preload("res://scripts/core/battle.gd")
 const MAX_REPORTS := 30
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
@@ -35,6 +36,7 @@ const MAX_STEP := 300.0
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH, LOCKED }
 
 enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
+enum SpyTask { OK, UNKNOWN, NO_SPY, BUSY, NOT_ENOUGH }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
 enum Forge { OK, UNKNOWN, NO_TOPHANE, LEVEL_LOW, MAX, BUSY, NOT_ENOUGH }
@@ -83,6 +85,8 @@ var abides: Dictionary = {}
 var upgrades: Dictionary = {}
 ## The running Tophane job: {"unit", "kind", "level", "city", "start", "finish", "cost"} or {}.
 var forge_job: Dictionary = {}
+## Spies planted in foreign towns: {"id", "from", "island", "spot", "since", "task", "task_end", "chance"}.
+var spies: Array = []
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
 var _in_simulation := false
 
@@ -146,6 +150,7 @@ func new_game() -> void:
 	abides.clear()
 	upgrades.clear()
 	forge_job = {}
+	spies.clear()
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -507,6 +512,9 @@ func _next_event_after(t: float) -> float:
 		next = minf(next, maxf(float(m["arrive"] if m["phase"] == "out" else m["back"]), t))
 	if not forge_job.is_empty():
 		next = minf(next, maxf(float(forge_job["finish"]), t))
+	for s in spies:
+		if s.get("task", "") != "":
+			next = minf(next, maxf(float(s["task_end"]), t))
 	for island_id in abides:
 		var until := float(abides[island_id].get("active_until", 0.0))
 		if until > t:
@@ -538,6 +546,7 @@ func _handle_events(t: float) -> void:
 	_process_missions(t)
 	_process_piracy(t)
 	_finish_forge(t)
+	_process_spies(t)
 
 func _simulate(seconds: float) -> void:
 	var keep := current
@@ -722,6 +731,7 @@ func to_dict() -> Dictionary:
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
+		"spies": spies.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -796,6 +806,13 @@ func _load_empire(data: Dictionary) -> void:
 						upgrades[unit_id][kind] = n
 	if typeof(data.get("forge_job")) == TYPE_DICTIONARY and GameData.units.has(String(data["forge_job"].get("unit", ""))) and data["forge_job"].has("finish"):
 		forge_job = data["forge_job"].duplicate(true)
+	if typeof(data.get("spies")) == TYPE_ARRAY:
+		for s in data["spies"]:
+			if typeof(s) == TYPE_DICTIONARY and s.has("from") and s.has("island") and s.has("spot") and s.has("id"):
+				var entry: Dictionary = s.duplicate(true)
+				if not GameData.army.get("spy", {}).get("tasks", {}).has(String(entry.get("task", ""))):
+					entry["task"] = ""
+				spies.append(entry)
 	if typeof(data.get("abides")) == TYPE_DICTIONARY:
 		for island_id in data["abides"]:
 			if not GameData.island_data(island_id).is_empty() and typeof(data["abides"][island_id]) == TYPE_DICTIONARY:
@@ -992,6 +1009,10 @@ func _process_missions(t: float) -> void:
 			_arrive(m)
 			m["phase"] = "back"
 			changed = true
+			if m["kind"] == "spy":
+				# The spy stays in the town (or was caught); nobody sails home.
+				missions.erase(m)
+				continue
 		if m["phase"] == "back" and float(m["back"]) <= t:
 			_return_home(m)
 			missions.erase(m)
@@ -1018,6 +1039,17 @@ func _arrive(m: Dictionary) -> void:
 		_resolve_spy(m)
 	elif m["kind"] == "attack_in":
 		_resolve_defense(m)
+	elif m["kind"] == "deploy":
+		var i := city_index(m["to"])
+		if i < 0:
+			i = city_index(m["from"])
+		if i >= 0:
+			for key in ["units", "fleet"]:
+				for unit_id in m.get(key, {}):
+					cities[i]["units"][unit_id] = int(cities[i]["units"].get(unit_id, 0)) + int(m[key][unit_id])
+		m["units"] = {}
+		m["fleet"] = {}
+		army_changed.emit()
 	mission_arrived.emit(m)
 	resources_changed.emit()
 
@@ -1241,6 +1273,46 @@ func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}) 
 		return Mission.NO_SHIPS
 	return Mission.OK
 
+## Moving soldiers and warships to another city of the empire: they join its garrison.
+func check_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
+	if to_index < 0 or to_index >= cities.size() or to_index == current:
+		return Mission.BAD_TARGET
+	var total := 0
+	for group in [[army, "land"], [fleet, "sea"]]:
+		for unit_id in group[0]:
+			var n := int(group[0][unit_id])
+			if n < 0 or n > unit_count(unit_id) or GameData.unit(unit_id).get("kind", "") != group[1]:
+				return Mission.NOT_ENOUGH
+			total += n
+	if total <= 0:
+		return Mission.NO_TROOPS
+	if ships_for_troops(army) > ships_free():
+		return Mission.NO_SHIPS
+	return Mission.OK
+
+func send_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
+	advance()
+	var result := check_deploy(to_index, army, fleet)
+	if result != Mission.OK:
+		return result
+	var home := units_home()
+	var moved := {"units": {}, "fleet": {}}
+	for pair in [[army, "units"], [fleet, "fleet"]]:
+		for unit_id in pair[0]:
+			var n := int(pair[0][unit_id])
+			if n <= 0:
+				continue
+			moved[pair[1]][unit_id] = n
+			home[unit_id] = int(home[unit_id]) - n
+			if int(home[unit_id]) <= 0:
+				home.erase(unit_id)
+	var target: Dictionary = cities[to_index]
+	_launch("deploy", target["island"], target["spot"], {}, ships_for_troops(moved["units"]), target["id"])
+	missions[-1]["units"] = moved["units"]
+	missions[-1]["fleet"] = moved["fleet"]
+	army_changed.emit()
+	return Mission.OK
+
 ## Sends soldiers on şaykas, with warships as escort, to plunder a neighbour town.
 func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}) -> Mission:
 	advance()
@@ -1329,7 +1401,7 @@ func _plunder(target: Dictionary, capacity: int) -> Dictionary:
 
 ## Ships home: survivors rejoin the garrison and plunder goes into the stores.
 func _return_home(m: Dictionary) -> void:
-	if not m["kind"] in ["raid", "spy"]:
+	if not m["kind"] in ["raid", "spy", "recall"]:
 		return
 	var i := city_index(m["from"])
 	if i < 0:
@@ -1434,6 +1506,9 @@ func spies_total() -> int:
 	for m in missions:
 		if m.get("from", "") == city.get("id", ""):
 			total += int(m.get("units", {}).get("hafiye", 0))
+	for s in spies:
+		if s["from"] == city.get("id", ""):
+			total += 1
 	var batch := training_in("hafiyehane")
 	if not batch.is_empty():
 		total += int(batch["count"])
@@ -1479,22 +1554,160 @@ func _resolve_spy(m: Dictionary) -> void:
 		"level": int(n.get("level", 1)), "won": ok,
 	})
 	if ok:
+		# Planted: from outside he can only see the walls; tasks tell the rest.
 		var town := ai_city(m["island"], m["spot"], t)
-		report["town"] = {"units": town["units"], "fleet": town["fleet"], "wall": town["wall"],
-			"stock": town["stock"], "protected": town["protected"]}
+		report["task"] = "plant"
+		report["town"] = {"wall": town["wall"]}
+		spies.append({"id": "s_%d" % _next_id, "from": m["from"], "island": m["island"], "spot": m["spot"],
+			"since": t, "task": "", "task_end": 0.0, "chance": 0.0})
+		_next_id += 1
+		m["units"] = {}
+		spies_changed.emit()
 	else:
 		# Caught: the spy is lost and the governor bears a grudge.
 		m["units"] = {}
 		_add_grudge(n.get("owner", ""), t, 0.5)
 	_add_report(report)
 
-## Latest town details from a spy who came back within "fresh_hours", or {}.
+## Town details gathered by spies within "fresh_hours", newest first, merged
+## into one dictionary; {} when nothing fresh is known.
 func intel(island_id: String, spot: String) -> Dictionary:
 	var fresh := float(GameData.army.get("spy", {}).get("fresh_hours", 6)) * 3600.0
+	var out := {}
 	for r in reports:
-		if r.get("kind") == "spy" and r.get("won", false) and r["island"] == island_id and r["spot"] == spot:
-			return r["town"] if now() - float(r["time"]) <= fresh else {}
+		if r.get("kind") == "spy" and r.get("won", false) and r["island"] == island_id and r["spot"] == spot \
+				and now() - float(r["time"]) <= fresh:
+			for key in r.get("town", {}):
+				if not out.has(key):
+					out[key] = r["town"][key]
+	return out
+
+# --- Hafiye missions: a planted spy watches a town from inside --------------------
+
+func spy_tasks() -> Dictionary:
+	return GameData.army.get("spy", {}).get("tasks", {})
+
+## The empire's spies planted at a town.
+func spies_at(island_id: String, spot: String) -> Array:
+	return spies.filter(func(s): return s["island"] == island_id and s["spot"] == spot)
+
+func _idle_spy(island_id: String, spot: String) -> Dictionary:
+	for s in spies_at(island_id, spot):
+		if s.get("task", "") == "":
+			return s
 	return {}
+
+## The spy at a town who is on a task, or {}.
+func spy_on_task(island_id: String, spot: String) -> Dictionary:
+	for s in spies_at(island_id, spot):
+		if s.get("task", "") != "":
+			return s
+	return {}
+
+## Odds of a task: the harder the task, the likelier the spy is seen.
+func spy_task_chance(island_id: String, spot: String, task: String) -> float:
+	var rule: Dictionary = GameData.army.get("spy", {})
+	var p := spy_chance(island_id, spot) - float(spy_tasks().get(task, {}).get("risk", 0.0))
+	return clampf(p, float(rule.get("min_success", 0.25)), float(rule.get("max_success", 0.95)))
+
+func check_spy_task(island_id: String, spot: String, task: String) -> SpyTask:
+	var rule: Dictionary = spy_tasks().get(task, {})
+	if rule.is_empty():
+		return SpyTask.UNKNOWN
+	if spies_at(island_id, spot).is_empty():
+		return SpyTask.NO_SPY
+	if _idle_spy(island_id, spot).is_empty():
+		return SpyTask.BUSY
+	if not can_afford(rule.get("cost", {})):
+		return SpyTask.NOT_ENOUGH
+	return SpyTask.OK
+
+func start_spy_task(island_id: String, spot: String, task: String) -> SpyTask:
+	advance()
+	var result := check_spy_task(island_id, spot, task)
+	if result != SpyTask.OK:
+		return result
+	var rule: Dictionary = spy_tasks()[task]
+	for res in rule.get("cost", {}):
+		resources[res] = float(resources.get(res, 0.0)) - float(rule["cost"][res])
+	var s := _idle_spy(island_id, spot)
+	s["task"] = task
+	s["task_end"] = now() + float(rule.get("seconds", 300))
+	s["chance"] = spy_task_chance(island_id, spot, task)
+	_dirty = true
+	resources_changed.emit()
+	spies_changed.emit()
+	return SpyTask.OK
+
+func spy_task_left(island_id: String, spot: String) -> int:
+	var s := spy_on_task(island_id, spot)
+	return 0 if s.is_empty() else maxi(0, ceili(float(s["task_end"]) - now()))
+
+## An idle spy leaves the town and sails home. Returns false when none is idle.
+func recall_spy(island_id: String, spot: String) -> bool:
+	advance()
+	var s := _idle_spy(island_id, spot)
+	if s.is_empty():
+		return false
+	spies.erase(s)
+	var i := city_index(s["from"])
+	if i < 0:
+		i = current
+	var t := now()
+	missions.append({
+		"id": "m_%d" % _next_id, "kind": "recall", "from": cities[i]["id"], "to": "",
+		"island": island_id, "spot": spot, "cargo": {}, "ships": 0, "units": {"hafiye": 1},
+		"depart": t, "arrive": t, "back": t + travel_seconds(cities[i]["island"], island_id), "phase": "back",
+	})
+	_next_id += 1
+	_dirty = true
+	spies_changed.emit()
+	missions_changed.emit()
+	return true
+
+func _process_spies(t: float) -> void:
+	for s in spies.duplicate():
+		if s.get("task", "") != "" and float(s["task_end"]) <= t:
+			_resolve_spy_task(s)
+
+func _resolve_spy_task(s: Dictionary) -> void:
+	var t := float(s["task_end"])
+	var task: String = s["task"]
+	var n := neighbor_at(s["island"], s["spot"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%s:%s" % [s["id"], t, created_at])
+	var ok := rng.randf() < float(s.get("chance", 0.5))
+	var owner: String = n.get("owner", "")
+	var report := _new_report("spy", t, {
+		"island": s["island"], "spot": s["spot"], "target": n.get("city", "?"), "owner": owner,
+		"level": int(n.get("level", 1)), "won": ok, "task": task,
+	})
+	s["task"] = ""
+	s["task_end"] = 0.0
+	if ok:
+		var town := ai_city(s["island"], s["spot"], t)
+		match task:
+			"ambar":
+				report["town"] = {"stock": town["stock"], "protected": town["protected"]}
+			"garnizon":
+				report["town"] = {"units": town["units"], "wall": town["wall"]}
+			"donanma":
+				report["town"] = {"fleet": town["fleet"]}
+			"niyet":
+				var attack := {}
+				for m in missions:
+					if m["kind"] == "attack_in" and m.get("owner", "") == owner:
+						var c := city_index(m["to"])
+						attack = {"arrive": m["arrive"], "units": m["units"], "city": cities[c]["name"] if c >= 0 else ""}
+				report["town"] = {"intent": {"treaty": has_treaty(owner),
+					"grudge_until": float(grudges.get(owner, 0.0)), "attack": attack}}
+	else:
+		# Caught at work: the spy is lost and the governor is angered.
+		spies.erase(s)
+		_add_grudge(owner, t, 0.5)
+	_dirty = true
+	spies_changed.emit()
+	_add_report(report)
 
 # --- Diplomacy: Kervansaray and culture treaties ------------------------------
 
