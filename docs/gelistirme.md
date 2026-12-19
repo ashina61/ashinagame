@@ -121,3 +121,16 @@ Testler `user://test_*.json` kullanır, oyuncunun kaydına dokunmaz. Ekran gör�
 yatay, iki yöne dönebilir. İmza anahtarları ve ekip kimliği depoya girmez: Android
 anahtarını ve Apple Team ID'yi editörün Dışa Aktar penceresinde gir.
 Paket adı şimdilik `com.payitaht.oyun`; yayından önce kesinleşmeli.
+
+## Sunucu (çok oyunculu)
+
+- `server/` Nakama TypeScript modülüdür; `npm test` derler ve kural testlerini çalıştırır.
+- Kurallar `server/src/rules.ts` içinde, `game_state.gd` ile aynı formüllerle yazıldı. Bir formül değişirse
+  ikisi birlikte değişir; denge sayıları yalnızca `data/*.json` içindedir ve sunucuya derlemede gömülür.
+- Oyuncu durumu `empire/state` deposunda, ada ocakları ve yuva sahipliği sistem kullanıcısının `world`
+  deposundadır. Yazmalar sürüm kontrollüdür; çakışmada istek baştan okunup yeniden denenir.
+
+## Sürekli tümleştirme
+
+`.github/workflows/android.yml` her push'ta Godot testlerini, sunucu testlerini çalıştırır ve hata
+ayıklama imzalı APK'yı `Payitaht-apk` adıyla yükler.

@@ -1,0 +1,95 @@
+# Payitaht: projeye sade bir bakış
+
+Payitaht, Osmanlı temalı, adalarda geçen, çok oyunculu bir şehir kurma ve
+strateji oyunu. Türü ve oynanışı Ikariam gibi oyunlarla aynı: şehrini kurarsın,
+adadaki ocaklarda işçi çalıştırırsın, araştırma yaparsın, gemiyle başka adalara
+yerleşirsin, ordu kurup komşularını yağmalarsın, ittifak kurarsın.
+
+**Önemli bir kural:** Oynanış aynı olabilir, ama Ikariam'ın adını, çizimlerini,
+yazılarını, ses ve müziklerini, birebir sayılarını kullanmıyoruz. Bunlar
+Gameforge'a ait; kopyalarsak Play Store ve App Store oyunu kaldırır, dava
+riski doğar. Bu yüzden bütün isimler bize ait (Divan, Medrese, akçe, kereste,
+şayka, Yeniçeri...), bütün görseller senin ürettiklerin olacak.
+
+## Verdiğim kararlar
+
+| Konu | Karar | Neden |
+| --- | --- | --- |
+| Ekran | **Yatay** | Şehir, ada ve dünya haritası geniş; üst şeritte kaynaklar, solda menü rahat sığar |
+| Oyun motoru | **Godot 4.3** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
+| Sunucu | **Nakama** (TypeScript) + PostgreSQL | Hazır hesap sistemi, sohbet, ittifak (grup), sıralama, bildirim. Hile olmasın diye kurallar sunucuda çalışır |
+| Görünüm | 2:1 izometrik, sıcak renkler | `docs/gorsel-standart.md` |
+| İlk platform | Android, sonra iOS | |
+
+## Oyunu telefonuna kurmak
+
+Her kod değişikliğinde GitHub oyunu kendisi derler ve APK üretir:
+
+1. GitHub'da depoyu aç, üstte **Actions** sekmesine gir.
+2. En üstteki yeşil tikli "Android APK" çalıştırmasına tıkla.
+3. Sayfanın altında **Artifacts** bölümündeki `Payitaht-apk` dosyasını indir
+   (zip olarak iner, içinden `Payitaht.apk` çıkar).
+4. APK'yı telefona at, aç, "bilinmeyen kaynaklara izin ver" de, kur.
+
+Şu an oyun telefonda **tek başına** (internetsiz) çalışır; komşu şehirleri
+yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
+
+## Klasörler
+
+| Klasör | İçerik |
+| --- | --- |
+| `scenes/`, `scripts/` | Telefondaki oyun (Godot) |
+| `data/` | Bütün denge tabloları: binalar, birlikler, araştırma, dünya. Hem oyun hem sunucu buradan okur |
+| `assets/` | Görseller ve yazı tipleri |
+| `server/` | Çok oyunculu sunucu |
+| `tests/` | Oyun testleri; `server/test/` sunucu testleri |
+| `.github/workflows/` | Otomatik test + APK üretimi |
+
+## Yol haritası
+
+İşaretliler bitti. Her aşama bitince APK güncellenir.
+
+### 1. Tek oyunculu çekirdek (bitti)
+- [x] Şehir: 24 arsa, 13 bina, inşaat kuyruğu, kapalıyken geçen süre
+- [x] Ekonomi: akçe (vergi), kereste, mermer, kahve, çini, güherçile; depo; nüfus ve memnuniyet
+- [x] Ada: ortak ocaklar (Koru, Taş Ocağı...), bağışla ocak seviyesi, ada abidesi
+- [x] Araştırma: 4 dal (İktisat, İlim, Denizcilik, Harp)
+- [x] Dünya haritası, şayka (ticaret gemisi), kaynak taşıma, yeni şehir (sancak) kurma
+- [x] Bedesten (pazar), Kervansaray (kültür anlaşmaları), Hafiyehane (casus)
+- [x] Ordu: 8 kara birliği, 4 savaş gemisi; savaş motoru, yağma, savaş raporu, öç seferi
+- [x] Vezir'in tavsiyeleri (öğretici görevler)
+- [x] Otomatik APK
+
+### 2. Sunucu (başladı)
+- [x] Sunucu kuralları: ekonomi, inşaat, işçi, bağış, araştırma (eski kurallarla birebir aynı sonuç verdiği test edildi)
+- [x] Yeni oyuncuya dünyada yer açma
+- [ ] Sunucuyu internete kurmak (ayda ~10-20 $'lık bir sunucu yeter)
+- [ ] Telefon oyununun sunucuya bağlanması: misafir girişi, Google ile giriş
+- [ ] Seferler, ordu, savaş ve casusluğun sunucuya taşınması
+- [ ] Gerçek oyuncuları yağmalama, savunma, uyarı bildirimi
+
+### 3. Toplum
+- [ ] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Sefaret binası)
+- [ ] Oyuncular arası mektup, genel sohbet
+- [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, altın
+- [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al)
+- [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı
+
+### 4. Eksik kalan tür özellikleri
+- [ ] Üretim artıran binalar (ör. Baltacı Ocağı, Taşçıbaşı, Kahve Değirmeni, Çinihane, Baruthane)
+- [ ] Maliyet düşüren binalar (ör. Neccar, Mimarbaşı, Mahzen...)
+- [ ] Sancakbeyi Konağı (sancaklarda Saray yerine), Tophane (birlik güçlendirme), Cami (abide bereketi)
+- [ ] Ada abidelerinin gücü (her abidenin süreli bir kerameti)
+- [ ] Korsanlık / Levent Kalesi, deniz haritası
+- [ ] Şehirde süslü görünüm: yollar, ağaçlar, insanlar, gemiler
+- [ ] Ses ve müzik
+
+### 5. Yayın
+- [ ] Hazine (premium para), mağaza satın alımları, reklamsız
+- [ ] Günlük ödül, etkinlikler, bildirimler
+- [ ] Gizlilik politikası, yaş sınıflandırması, Play Console kaydı
+- [ ] Kapalı test → açık test → yayın; ardından iOS
+
+## Senden istediklerim
+
+Görsel listesi: [`docs/VARLIKLAR.md`](VARLIKLAR.md).

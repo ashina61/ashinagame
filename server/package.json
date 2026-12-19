@@ -1,0 +1,14 @@
+{
+  "name": "payitaht-server",
+  "private": true,
+  "description": "Payitaht çok oyunculu sunucu modülü (Nakama TypeScript çalışma zamanı)",
+  "scripts": {
+    "gen": "node scripts/gen-data.mjs",
+    "build": "npm run gen && tsc",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "nakama-runtime": "github:heroiclabs/nakama-common#v1.36.0",
+    "typescript": "5.6"
+  }
+}
