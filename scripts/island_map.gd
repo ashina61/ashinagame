@@ -12,6 +12,7 @@ const C_PLAYER := Color("a0523a")
 const C_NEIGHBOR := Color("6f7f8c")
 
 var elements: Array[Dictionary] = []   # {"kind", "id", "pos", ...}
+var island_id := ""
 var selected_id := ""
 var _font: Font
 
@@ -31,31 +32,53 @@ func _ready() -> void:
 	ground.modulate = Color(0.93, 1.0, 0.9)
 	ground.show_behind_parent = true
 	add_child(ground)
+	island_id = GameData.home_island()
 	_build_elements()
 	GameState.site_changed.connect(func(_r): queue_redraw())
+	GameState.missions_changed.connect(_rebuild)
+	GameState.city_changed.connect(_rebuild)
+	queue_redraw()
+
+## Shows another island; the map keeps the same layout for every island.
+func show_island(id: String) -> void:
+	if GameData.island_data(id).is_empty():
+		return
+	island_id = id
+	selected_id = ""
+	_rebuild()
+
+func _rebuild() -> void:
+	_build_elements()
 	queue_redraw()
 
 func _build_elements() -> void:
 	elements.clear()
-	var island := GameData.island
+	var island := GameData.island_data(island_id)
 	var by_spot := {}
 	for n in island.get("neighbors", []):
 		by_spot[n["spot"]] = n
+	var sailing := {}
+	for m in GameState.missions:
+		if m["kind"] == "colonize" and m["island"] == island_id and m["phase"] == "out":
+			sailing[m["spot"]] = true
 	for spot in island.get("spots", []):
-		var info := {"id": spot["id"], "pos": spot["pos"]}
-		if spot["id"] == island.get("player_spot"):
-			info.merge({"kind": "player", "name": island.get("player_city", "Payitaht")})
+		var info := {"id": spot["id"], "pos": spot["pos"], "island": island_id}
+		var own: Dictionary = GameState.city_at(island_id, spot["id"])
+		if not own.is_empty():
+			info.merge({"kind": "player", "name": own["name"], "city_index": GameState.city_index(own["id"])})
 		elif by_spot.has(spot["id"]):
 			var n: Dictionary = by_spot[spot["id"]]
 			info.merge({"kind": "neighbor", "name": n["city"], "owner": n["owner"], "level": int(n["level"])})
+		elif sailing.has(spot["id"]):
+			info.merge({"kind": "settling", "name": "Yerleşimciler yolda"})
 		else:
 			info.merge({"kind": "empty", "name": "Boş şehir yeri"})
 		elements.append(info)
 	for site in island.get("sites", []):
-		elements.append({"kind": "site", "id": site["id"], "pos": site["pos"], "name": site["name"], "resource": site["resource"]})
+		elements.append({"kind": "site", "id": site["id"], "pos": site["pos"], "name": site["name"], "resource": site["resource"], "island": island_id})
 	var m: Dictionary = island.get("monument", {})
 	if not m.is_empty():
-		elements.append({"kind": "monument", "id": m["id"], "pos": m["pos"], "name": m["name"]})
+		elements.append({"kind": "monument", "id": m["id"], "pos": m["pos"], "name": m["name"], "island": island_id})
 
 func element(id: String) -> Dictionary:
 	for e in elements:
@@ -94,7 +117,10 @@ func _draw() -> void:
 		match e["kind"]:
 			"player":
 				_town(p, 4, C_PLAYER)
-				_caption(p, e["name"], "Senin şehrin")
+				_caption(p, e["name"], "Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin")
+			"settling":
+				_diamond(p, Vector2(96, 48), Color("e5b76d40"), Color("e5b76d"), 2.0)
+				_caption(p, e["name"], "Sancak kuruluyor")
 			"neighbor":
 				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_NEIGHBOR)
 				_caption(p, e["name"], "%s · Sv. %d" % [e["owner"], e["level"]])
@@ -102,7 +128,7 @@ func _draw() -> void:
 				_diamond(p, Vector2(96, 48), Color("d4bd8e30"), Color("66563bb0"), 1.6)
 			"site":
 				_site(p, e["resource"])
-				_caption(p, e["name"], "Seviye %d" % GameState.site_level(e["resource"]))
+				_caption(p, e["name"], "Seviye %d" % GameState.site_level(e["resource"], island_id))
 			"monument":
 				_tower(p)
 				_caption(p, e["name"], "Ada abidesi")
@@ -126,6 +152,9 @@ func _town(c: Vector2, houses: int, flag: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -50), c + Vector2(22, -44), c + Vector2(0, -38)]), flag)
 
 func _site(c: Vector2, res: String) -> void:
+	if res != "kereste" and res != "mermer":
+		_crop(c, res)
+		return
 	if res == "kereste":
 		for o in [Vector2(-26, -4), Vector2(0, -14), Vector2(24, -2), Vector2(-8, 12), Vector2(18, 14)]:
 			draw_rect(Rect2(c + o + Vector2(-2, 0), Vector2(4, 12)), Color("5a3f26"))
@@ -136,6 +165,13 @@ func _site(c: Vector2, res: String) -> void:
 			var q: Vector2 = c + o
 			draw_colored_polygon(PackedVector2Array([q + Vector2(-14, 0), q + Vector2(0, -12), q + Vector2(14, 0), q + Vector2(0, 8)]), Color("e8e2d6"))
 			draw_colored_polygon(PackedVector2Array([q + Vector2(-14, 0), q + Vector2(0, 8), q + Vector2(0, 16), q + Vector2(-14, 8)]), Color("b7afa0"))
+
+## Placeholder look for coffee, tile and saltpetre sites.
+func _crop(c: Vector2, res: String) -> void:
+	var col: Color = {"kahve": Color("6b3f2a"), "cini": Color("3d6f9c"), "guherchile": Color("d9d2c3")}.get(res, Color.GRAY)
+	for o in [Vector2(-24, 2), Vector2(0, -10), Vector2(24, 4), Vector2(-6, 16), Vector2(18, 18)]:
+		draw_circle(c + o, 11, col.darkened(0.25), true, -1.0, true)
+		draw_circle(c + o + Vector2(-3, -3), 6, col, true, -1.0, true)
 
 func _tower(c: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-12, 10), c + Vector2(-8, -44), c + Vector2(8, -44), c + Vector2(12, 10)]), Color("e6d6b4"))

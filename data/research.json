@@ -123,8 +123,10 @@
 			"requires": [
 				"kalafatcilik"
 			],
-			"locked": "Deniz seferleri açılınca araştırılabilir.",
-			"text": "Sefer süreleri kısalır."
+			"text": "Sefer süreleri %20 kısalır.",
+			"effects": {
+				"travel_pct": -20
+			}
 		},
 		{
 			"id": "talimhane",

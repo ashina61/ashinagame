@@ -1,6 +1,6 @@
 extends Node
-## The player's city: plots, levels, resources, population and the
-## construction queue. Everything is plain data with Unix timestamps so the
+## The player's empire: cities (plots, resources, population, queue), island
+## sites, research, ships and sea missions. Everything is plain data with Unix timestamps so the
 ## same state can later move to a server without being rewritten.
 
 signal plot_changed(plot_id: String)
@@ -9,8 +9,11 @@ signal resources_changed
 signal site_changed(resource: String)
 signal research_changed
 signal job_finished(job: Dictionary)
+signal city_changed
+signal missions_changed
+signal mission_arrived(mission: Dictionary)
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
 const QUEUE_SLOTS := 1
 ## Longest step used when integrating offline time; population growth and
@@ -19,23 +22,44 @@ const MAX_STEP := 300.0
 
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH }
 
-## Island sites the city can work, keyed by the resource they produce.
-const SITE_RESOURCES := ["kereste", "mermer"]
-## Everything citizens can be assigned to; "ilim" are the Medrese scholars.
-const WORKER_KEYS := ["kereste", "mermer", "ilim"]
+enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION }
 
 var save_path := DEFAULT_SAVE_PATH
 ## Added to the system clock. Tests and debug tools move time with it.
 var clock_offset := 0.0
 
-var plots: Dictionary = {}   # plot_id -> {"building": String, "level": int}
-var queue: Array[Dictionary] = []   # {"plot", "building", "target_level", "start", "finish", "cost"}
-var resources: Dictionary = {}   # "akce" | "kereste" | "mermer" -> float
-var population := 0.0
-var workers: Dictionary = {}   # resource -> workers at that island site
+## Each city: {"id", "name", "island", "spot", "plots", "queue", "resources", "population", "workers"}.
+## plots: plot_id -> {"building", "level"}; queue: [{"plot", "building", "target_level", "start", "finish", "cost"}];
+## workers: site resource or "ilim" -> count.
+var cities: Array[Dictionary] = []
+## Index of the city the screens show; the city API below works on it.
+var current := 0
 var ilim := 0.0
 var researched: Array[String] = []
-var sites: Dictionary = {}   # resource -> {"level": int, "progress": float donated toward next level}
+## island_id -> resource -> {"level": int, "progress": float donated toward next level}
+var island_sites: Dictionary = {}
+var ships := 0
+## [{"id", "kind": "transport"|"colonize", "from", "to", "island", "spot", "cargo", "ships",
+##   "depart", "arrive", "back", "phase": "out"|"back"}]
+var missions: Array[Dictionary] = []
+var _next_id := 1
+
+var city: Dictionary:
+	get: return cities[current] if current < cities.size() else {}
+var plots: Dictionary:
+	get: return city.get("plots", {})
+var queue: Array:
+	get: return city.get("queue", [])
+var resources: Dictionary:
+	get: return city.get("resources", {})
+var population: float:
+	get: return float(city.get("population", 0.0))
+	set(value): city["population"] = value
+var workers: Dictionary:
+	get: return city.get("workers", {})
+## The current city's island sites, keyed by resource.
+var sites: Dictionary:
+	get: return island_sites.get(city.get("island", ""), {})
 var created_at := 0.0
 var last_tick := 0.0
 var _dirty := false
@@ -67,29 +91,91 @@ func now() -> float:
 # --- State -----------------------------------------------------------------
 
 func new_game() -> void:
-	plots.clear()
-	queue.clear()
+	cities.clear()
+	island_sites.clear()
+	missions.clear()
+	current = 0
+	ships = 0
+	_next_id = 1
 	created_at = now()
 	last_tick = created_at
-	for p in GameData.plots:
-		var start: Dictionary = p.get("start", {})
-		plots[p["id"]] = {"building": start.get("building", ""), "level": int(start.get("level", 0))}
-	var start_res: Dictionary = GameData.econ("start", {})
-	resources.clear()
-	for res in GameData.econ("resources", []):
-		resources[res] = float(start_res.get(res, 0))
-	population = float(start_res.get("nufus", 0))
-	var start_workers: Dictionary = start_res.get("workers", {})
-	workers.clear()
-	sites.clear()
-	for res in WORKER_KEYS:
-		workers[res] = int(start_workers.get(res, 0))
-	for res in SITE_RESOURCES:
-		sites[res] = {"level": 1, "progress": 0.0}
 	ilim = 0.0
 	researched.clear()
+	var start_res: Dictionary = GameData.econ("start", {})
+	var capital := _make_city(GameData.world.get("home_city", "Payitaht"), GameData.home_island(), GameData.world.get("home_spot", ""))
+	for res in capital["resources"]:
+		capital["resources"][res] = float(start_res.get(res, 0))
+	capital["population"] = float(start_res.get("nufus", 0))
+	var start_workers: Dictionary = start_res.get("workers", {})
+	for res in capital["workers"]:
+		capital["workers"][res] = int(start_workers.get(res, 0))
+	for p in GameData.plots:
+		var start: Dictionary = p.get("start", {})
+		capital["plots"][p["id"]] = {"building": start.get("building", ""), "level": int(start.get("level", 0))}
+	cities.append(capital)
 	_dirty = true
 	_emit_all()
+
+## A city with empty plots except the starting Divan, no goods and no people.
+func _make_city(city_name: String, island_id: String, spot: String) -> Dictionary:
+	var c := {
+		"id": "city_%d" % _next_id, "name": city_name, "island": island_id, "spot": spot,
+		"plots": {}, "queue": [], "resources": {}, "population": 0.0, "workers": {},
+	}
+	_next_id += 1
+	for p in GameData.plots:
+		var start: Dictionary = p.get("start", {})
+		c["plots"][p["id"]] = {"building": start.get("building", ""), "level": int(start.get("level", 0))}
+	for res in GameData.econ("resources", []):
+		c["resources"][res] = 0.0
+	for res in island_resources(island_id):
+		c["workers"][res] = 0
+	c["workers"]["ilim"] = 0
+	_ensure_sites(island_id)
+	return c
+
+func _ensure_sites(island_id: String) -> void:
+	if island_sites.has(island_id):
+		return
+	island_sites[island_id] = {}
+	for res in island_resources(island_id):
+		island_sites[island_id][res] = {"level": 1, "progress": 0.0}
+
+## Resources an island's sites produce: the shared Koru and its special site.
+func island_resources(island_id: String) -> Array[String]:
+	var out: Array[String] = ["kereste"]
+	var special: String = GameData.island_data(island_id).get("resource", "")
+	if special != "":
+		out.append(special)
+	return out
+
+## Site resources of the current city's island.
+func city_sites() -> Array[String]:
+	return island_resources(city.get("island", ""))
+
+func switch_city(index: int) -> void:
+	if index < 0 or index >= cities.size() or index == current:
+		return
+	current = index
+	_dirty = true
+	_emit_all()
+	city_changed.emit()
+
+func city_index(city_id: String) -> int:
+	for i in range(cities.size()):
+		if cities[i]["id"] == city_id:
+			return i
+	return -1
+
+## City standing on an island spot, if any.
+func city_at(island_id: String, spot: String) -> Dictionary:
+	for c in cities:
+		if c["island"] == island_id and c["spot"] == spot:
+			return c
+	return {}
+
+func is_capital() -> bool:
+	return current == 0
 
 func building_of(plot_id: String) -> String:
 	return plots.get(plot_id, {}).get("building", "")
@@ -104,9 +190,13 @@ func plot_with(building_id: String) -> String:
 			return plot_id
 	return ""
 
-func building_level(building_id: String) -> int:
-	var plot_id := plot_with(building_id)
-	return 0 if plot_id == "" else level_of(plot_id)
+## Level of a building in the current city, or in city `index` when given.
+func building_level(building_id: String, index := -1) -> int:
+	var c: Dictionary = city if index < 0 else cities[index]
+	for plot_id in c.get("plots", {}):
+		if c["plots"][plot_id]["building"] == building_id:
+			return int(c["plots"][plot_id]["level"])
+	return 0
 
 func job_for(plot_id: String) -> Dictionary:
 	for job in queue:
@@ -139,8 +229,11 @@ func housing_cap() -> float:
 
 func happiness() -> float:
 	var total := float(GameData.econ("base_happiness", 150)) + bonus("happiness")
-	for building_id in ["palace", "kahvehane", "hamam"]:
+	for building_id in ["kahvehane", "hamam"]:
 		total += GameData.effect(building_id, "happiness", building_level(building_id))
+	# The palace only cheers the capital.
+	if is_capital():
+		total += GameData.effect("palace", "happiness", building_level("palace"))
 	return total - population * float(GameData.econ("happiness_per_citizen", 1.0))
 
 ## Citizens per hour; negative when the city is unhappy.
@@ -171,6 +264,8 @@ func rate_per_hour(res: String) -> float:
 			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0)
 		"ilim":
 			return int(workers.get("ilim", 0)) * float(GameData.econ("science_per_scholar_hour", 2.0)) * (1.0 + bonus("science_pct") / 100.0)
+	if not res in city_sites():
+		return 0.0
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
 	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else 0.0
 	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0)
@@ -232,31 +327,36 @@ func set_workers(res: String, count: int) -> void:
 # --- Island sites ----------------------------------------------------------
 
 func _site_table(res: String) -> Array:
-	return GameData.econ("site_levels", {}).get(res, [])
+	var tables: Dictionary = GameData.econ("site_levels", {})
+	return tables.get(res, tables.get("special", []))
 
-func site_level(res: String) -> int:
-	return int(sites.get(res, {}).get("level", 1))
+func _site(res: String, island_id := "") -> Dictionary:
+	var isl := island_id if island_id != "" else String(city.get("island", ""))
+	return island_sites.get(isl, {}).get(res, {})
+
+func site_level(res: String, island_id := "") -> int:
+	return int(_site(res, island_id).get("level", 1))
 
 func site_max_level(res: String) -> int:
 	return _site_table(res).size()
 
-func site_worker_cap(res: String) -> int:
+func site_worker_cap(res: String, island_id := "") -> int:
 	var table := _site_table(res)
 	if table.is_empty():
 		return 0
-	return int(table[clampi(site_level(res), 1, table.size()) - 1]["workers"])
+	return int(table[clampi(site_level(res, island_id), 1, table.size()) - 1]["workers"])
 
 ## Kereste still needed for the next site level, 0 at the top level.
-func site_next_need(res: String) -> int:
+func site_next_need(res: String, island_id := "") -> int:
 	var table := _site_table(res)
-	if site_level(res) >= table.size():
+	if site_level(res, island_id) >= table.size():
 		return 0
-	return int(table[site_level(res)]["donation"])
+	return int(table[site_level(res, island_id)]["donation"])
 
-func site_progress(res: String) -> float:
-	return float(sites.get(res, {}).get("progress", 0.0))
+func site_progress(res: String, island_id := "") -> float:
+	return float(_site(res, island_id).get("progress", 0.0))
 
-## The player gives kereste to an island site; returns the amount given.
+## The player gives kereste to a site on the current city's island.
 func donate(res: String, amount_wanted: int) -> int:
 	advance()
 	if not sites.has(res) or site_next_need(res) == 0:
@@ -271,14 +371,17 @@ func donate(res: String, amount_wanted: int) -> int:
 	return given
 
 func _add_site_progress(res: String, value: float) -> void:
-	var site: Dictionary = sites[res]
+	_add_site_progress_on(city.get("island", ""), res, value)
+
+func _add_site_progress_on(island_id: String, res: String, value: float) -> void:
+	var site: Dictionary = island_sites[island_id][res]
 	site["progress"] = float(site["progress"]) + value
 	var leveled := false
-	while site_next_need(res) > 0 and float(site["progress"]) >= site_next_need(res):
-		site["progress"] = float(site["progress"]) - site_next_need(res)
+	while site_next_need(res, island_id) > 0 and float(site["progress"]) >= site_next_need(res, island_id):
+		site["progress"] = float(site["progress"]) - site_next_need(res, island_id)
 		site["level"] = int(site["level"]) + 1
 		leveled = true
-	if site_next_need(res) == 0:
+	if site_next_need(res, island_id) == 0:
 		site["progress"] = 0.0
 	if leveled:
 		_dirty = true
@@ -290,25 +393,64 @@ func can_afford(cost: Dictionary) -> bool:
 			return false
 	return true
 
-## Moves the simulation to `to` (default: now), finishing jobs on the way so
-## that a level reached while the game was closed affects caps afterwards.
+## Moves the simulation to `to` (default: now) for every city, stopping at each
+## finished job and sea mission so their effects count from that moment on.
 func advance(to := -1.0) -> void:
 	var target := now() if to < 0.0 else to
 	if target <= last_tick:
-		_finish_jobs(last_tick)
+		_handle_events(last_tick)
 		return
 	while last_tick < target:
-		var segment_end := target
-		for job in queue:
-			segment_end = minf(segment_end, maxf(float(job["finish"]), last_tick))
+		var segment_end := minf(target, _next_event_after(last_tick))
 		while last_tick < segment_end:
 			var step := minf(MAX_STEP, segment_end - last_tick)
 			_simulate(step)
 			last_tick += step
-		_finish_jobs(last_tick)
+		_handle_events(last_tick)
+
+func _next_event_after(t: float) -> float:
+	var next := INF
+	for c in cities:
+		for job in c["queue"]:
+			next = minf(next, maxf(float(job["finish"]), t))
+	for m in missions:
+		next = minf(next, maxf(float(m["arrive"] if m["phase"] == "out" else m["back"]), t))
+	return next
+
+func _handle_events(t: float) -> void:
+	var keep := current
+	var done: Array[Dictionary] = []
+	for i in range(cities.size()):
+		current = i
+		for job in _finish_jobs(t):
+			job["city"] = cities[i]["name"]
+			job["city_index"] = i
+			done.append(job)
+	current = keep
+	# Signals go out only after the current city is restored, so screens
+	# never redraw with another city's data.
+	if not done.is_empty():
+		queue_changed.emit()
+	for job in done:
+		if job["city_index"] == current:
+			plot_changed.emit(job["plot"])
+		job_finished.emit(job)
+	_process_missions(t)
 
 func _simulate(seconds: float) -> void:
+	var keep := current
 	var hours := seconds / 3600.0
+	for i in range(cities.size()):
+		current = i
+		_simulate_city(hours)
+	current = keep
+	# Neighbours keep donating to the shared sites while the player is away.
+	var neighbour := float(GameData.econ("neighbor_donation_per_hour", 0.0)) * hours
+	for island_id in island_sites:
+		for res in island_sites[island_id]:
+			_add_site_progress_on(island_id, res, neighbour)
+
+func _simulate_city(hours: float) -> void:
 	var cap := storage_cap()
 	for res in resources:
 		var value: float = resources[res] + rate_per_hour(res) * hours
@@ -317,35 +459,27 @@ func _simulate(seconds: float) -> void:
 	ilim += rate_per_hour("ilim") * hours
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
-	# Neighbours keep donating to the shared sites while the player is away.
-	var neighbour := float(GameData.econ("neighbor_donation_per_hour", 0.0)) * hours
-	for res in sites:
-		_add_site_progress(res, neighbour)
-	# A shrinking town loses workers first from the last site in the list.
+	# A shrinking town loses scholars first, then site workers.
 	var excess := total_workers() - floori(population)
-	for i in range(WORKER_KEYS.size() - 1, -1, -1):
+	var order: Array = ["ilim"] + city_sites()
+	for res in order:
 		if excess <= 0:
 			break
-		var res: String = WORKER_KEYS[i]
-		var cut := mini(excess, int(workers[res]))
-		workers[res] = int(workers[res]) - cut
+		var cut := mini(excess, int(workers.get(res, 0)))
+		workers[res] = int(workers.get(res, 0)) - cut
 		excess -= cut
 
-func _finish_jobs(t: float) -> void:
+## Applies the current city's finished jobs and returns them.
+func _finish_jobs(t: float) -> Array[Dictionary]:
 	var finished: Array[Dictionary] = []
 	for job in queue:
 		if float(job["finish"]) <= t:
 			finished.append(job)
-	if finished.is_empty():
-		return
 	for job in finished:
 		queue.erase(job)
 		plots[job["plot"]] = {"building": job["building"], "level": int(job["target_level"])}
-	_dirty = true
-	queue_changed.emit()
-	for job in finished:
-		plot_changed.emit(job["plot"])
-		job_finished.emit(job)
+		_dirty = true
+	return finished
 
 ## Kept for callers that only care about construction.
 func process_queue() -> void:
@@ -449,52 +583,293 @@ func cancel_job(plot_id: String) -> bool:
 func to_dict() -> Dictionary:
 	return {
 		"version": SAVE_VERSION, "saved_at": now(), "created_at": created_at, "last_tick": last_tick,
-		"plots": plots.duplicate(true), "queue": queue.duplicate(true),
-		"resources": resources.duplicate(), "population": population,
-		"workers": workers.duplicate(), "sites": sites.duplicate(true),
-		"ilim": ilim, "researched": researched.duplicate(),
+		"cities": cities.duplicate(true), "current": current, "island_sites": island_sites.duplicate(true),
+		"ilim": ilim, "researched": researched.duplicate(), "ships": ships,
+		"missions": missions.duplicate(true), "next_id": _next_id,
 	}
 
 func from_dict(data: Dictionary) -> bool:
 	var version := int(data.get("version", 0))
-	if version < 1 or version > SAVE_VERSION or typeof(data.get("plots")) != TYPE_DICTIONARY:
+	if version < 1 or version > SAVE_VERSION:
 		return false
+	if version >= 5:
+		if typeof(data.get("cities")) != TYPE_ARRAY or data["cities"].is_empty():
+			return false
+		_load_empire(data)
+	else:
+		if typeof(data.get("plots")) != TYPE_DICTIONARY:
+			return false
+		_load_single_city(data, version)
+	_emit_all()
+	advance()
+	return true
+
+func _load_empire(data: Dictionary) -> void:
 	new_game()
 	created_at = float(data.get("created_at", now()))
 	last_tick = float(data.get("last_tick", data.get("saved_at", now())))
-	for plot_id in data["plots"]:
-		if plots.has(plot_id):
-			var p: Dictionary = data["plots"][plot_id]
+	_next_id = int(data.get("next_id", 1))
+	ilim = float(data.get("ilim", 0.0))
+	for research_id in data.get("researched", []):
+		if not GameData.research_def(research_id).is_empty():
+			researched.append(research_id)
+	ships = int(data.get("ships", 0))
+	cities.clear()
+	island_sites.clear()
+	for raw in data["cities"]:
+		var island_id := String(raw.get("island", ""))
+		if GameData.island_data(island_id).is_empty():
+			continue
+		var c := _make_city(String(raw.get("name", "Şehir")), island_id, String(raw.get("spot", "")))
+		c["id"] = String(raw.get("id", c["id"]))
+		_read_city_into(c, raw)
+		cities.append(c)
+	if cities.is_empty():
+		new_game()
+		return
+	for island_id in data.get("island_sites", {}):
+		_ensure_sites(island_id)
+		for res in island_sites.get(island_id, {}):
+			var site: Dictionary = data["island_sites"][island_id].get(res, {})
+			island_sites[island_id][res] = {"level": clampi(int(site.get("level", 1)), 1, maxi(1, site_max_level(res))),
+				"progress": float(site.get("progress", 0.0))}
+	missions.clear()
+	for m in data.get("missions", []):
+		if typeof(m) == TYPE_DICTIONARY and m.has("arrive") and m.has("back"):
+			missions.append(m.duplicate(true))
+	current = clampi(int(data.get("current", 0)), 0, cities.size() - 1)
+
+func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
+	for plot_id in raw.get("plots", {}):
+		if c["plots"].has(plot_id):
+			var p: Dictionary = raw["plots"][plot_id]
 			var b := String(p.get("building", ""))
-			plots[plot_id] = {"building": b if GameData.has_building(b) else "", "level": int(p.get("level", 0)) if GameData.has_building(b) else 0}
-	queue.clear()
-	for job in data.get("queue", []):
-		if plots.has(job.get("plot", "")) and GameData.has_building(job.get("building", "")):
-			queue.append({
+			c["plots"][plot_id] = {"building": b if GameData.has_building(b) else "", "level": int(p.get("level", 0)) if GameData.has_building(b) else 0}
+	c["queue"].clear()
+	for job in raw.get("queue", []):
+		if c["plots"].has(job.get("plot", "")) and GameData.has_building(job.get("building", "")):
+			c["queue"].append({
 				"plot": job["plot"], "building": job["building"], "target_level": int(job["target_level"]),
 				"start": float(job["start"]), "finish": float(job["finish"]), "cost": job.get("cost", {}),
 			})
-	# Version 1 saves had no economy; they keep the starting values above.
-	if version >= 2:
-		for res in resources:
-			resources[res] = float(data.get("resources", {}).get(res, resources[res]))
-		population = float(data.get("population", population))
-	if version == 2:
-		workers["kereste"] = int(data.get("wood_workers", workers["kereste"]))
+	for res in c["resources"]:
+		c["resources"][res] = float(raw.get("resources", {}).get(res, c["resources"][res]))
+	c["population"] = float(raw.get("population", c["population"]))
+	for res in c["workers"]:
+		c["workers"][res] = int(raw.get("workers", {}).get(res, 0))
+
+## Saves before version 5 held one city at the top level.
+func _load_single_city(data: Dictionary, version: int) -> void:
+	new_game()
+	created_at = float(data.get("created_at", now()))
+	last_tick = float(data.get("last_tick", data.get("saved_at", now())))
+	var raw := data.duplicate(true)
+	if version < 2:
+		# Version 1 had no economy: keep the starting goods and people.
+		raw["resources"] = resources.duplicate()
+		raw["population"] = population
+		raw["workers"] = workers.duplicate()
+	elif version == 2:
+		raw["workers"] = {"kereste": int(data.get("wood_workers", workers.get("kereste", 0)))}
+	_read_city_into(city, raw)
 	if version >= 4:
 		ilim = float(data.get("ilim", 0.0))
 		for research_id in data.get("researched", []):
 			if not GameData.research_def(research_id).is_empty():
 				researched.append(research_id)
 	if version >= 3:
-		for res in WORKER_KEYS:
-			workers[res] = int(data.get("workers", {}).get(res, workers[res]))
-		for res in SITE_RESOURCES:
+		for res in sites:
 			var site: Dictionary = data.get("sites", {}).get(res, {})
 			sites[res] = {"level": clampi(int(site.get("level", 1)), 1, maxi(1, site_max_level(res))),
 				"progress": float(site.get("progress", 0.0))}
-	_emit_all()
+
+# --- Ships and sea missions -------------------------------------------------
+
+func ship_capacity() -> int:
+	return int(GameData.econ("ships", {}).get("capacity", 500))
+
+func ships_away() -> int:
+	var n := 0
+	for m in missions:
+		n += int(m["ships"])
+	return n
+
+func ships_free() -> int:
+	return ships - ships_away()
+
+func ship_price() -> int:
+	var rule: Dictionary = GameData.econ("ships", {})
+	return ceili(float(rule.get("base_price", 300)) * pow(float(rule.get("price_growth", 1.35)), ships) / 10.0) * 10
+
+## Ships are bought in a city with an İskele.
+func can_buy_ship() -> bool:
+	return building_level(GameData.econ("ships", {}).get("needs", "iskele")) > 0 and amount("akce") >= ship_price()
+
+func buy_ship() -> bool:
 	advance()
+	if not can_buy_ship():
+		return false
+	resources["akce"] -= ship_price()
+	ships += 1
+	_dirty = true
+	resources_changed.emit()
+	missions_changed.emit()
+	return true
+
+func ships_for(cargo: Dictionary) -> int:
+	var total := 0
+	for res in cargo:
+		total += int(cargo[res])
+	return ceili(float(total) / ship_capacity())
+
+## One-way sailing time between two islands, after research.
+func travel_seconds(from_island: String, to_island: String) -> int:
+	var rule: Dictionary = GameData.econ("travel", {})
+	var t := float(rule.get("same_island_seconds", 300))
+	if from_island != to_island:
+		t = float(rule.get("base_seconds", 480)) + float(rule.get("per_tile_seconds", 420)) * GameData.island_distance(from_island, to_island)
+	return maxi(30, roundi(t * (1.0 + bonus("travel_pct") / 100.0)))
+
+func check_transport(to_index: int, cargo: Dictionary) -> Mission:
+	if to_index < 0 or to_index >= cities.size() or to_index == current:
+		return Mission.BAD_TARGET
+	var total := 0
+	for res in cargo:
+		if int(cargo[res]) < 0 or amount(res) < int(cargo[res]):
+			return Mission.NOT_ENOUGH
+		total += int(cargo[res])
+	if total <= 0:
+		return Mission.NO_CARGO
+	if ships_for(cargo) > ships_free():
+		return Mission.NO_SHIPS
+	return Mission.OK
+
+## Loads goods from the current city and sails them to another of the player's cities.
+func send_transport(to_index: int, cargo: Dictionary) -> Mission:
+	advance()
+	var result := check_transport(to_index, cargo)
+	if result != Mission.OK:
+		return result
+	for res in cargo:
+		resources[res] -= int(cargo[res])
+	var target: Dictionary = cities[to_index]
+	_launch("transport", target["island"], target["spot"], cargo, ships_for(cargo), target["id"])
+	return Mission.OK
+
+## Most cities the empire may hold: the capital plus one per Payitaht Sarayı level.
+func max_cities() -> int:
+	return 1 + int(cities[0]["plots"].values().reduce(func(acc, p): return acc + (int(p["level"]) if p["building"] == "palace" else 0), 0))
+
+func colony_cost() -> Dictionary:
+	return GameData.econ("colony", {}).get("cost", {})
+
+func check_colony(island_id: String, spot: String) -> Mission:
+	var isl := GameData.island_data(island_id)
+	if isl.is_empty() or not isl["spots"].any(func(s): return s["id"] == spot):
+		return Mission.BAD_TARGET
+	if not city_at(island_id, spot).is_empty() or isl["neighbors"].any(func(n): return n["spot"] == spot):
+		return Mission.SPOT_TAKEN
+	for m in missions:
+		if m["kind"] == "colonize" and m["island"] == island_id and m["spot"] == spot:
+			return Mission.SPOT_TAKEN
+	if building_level("palace", 0) < 1:
+		return Mission.NO_PALACE
+	var pending := missions.filter(func(m): return m["kind"] == "colonize").size()
+	if cities.size() + pending >= max_cities():
+		return Mission.MAX_CITIES
+	var people := int(GameData.econ("colony", {}).get("population", 40))
+	if floori(population) - total_workers() < people:
+		return Mission.NO_POPULATION
+	if not can_afford(colony_cost()):
+		return Mission.NOT_ENOUGH
+	if ships_free() < int(GameData.econ("colony", {}).get("ships", 1)):
+		return Mission.NO_SHIPS
+	return Mission.OK
+
+## Sends settlers, goods and a ship to found a new city on an empty spot.
+func found_colony(island_id: String, spot: String) -> Mission:
+	advance()
+	var result := check_colony(island_id, spot)
+	if result != Mission.OK:
+		return result
+	var cost := colony_cost()
+	for res in cost:
+		resources[res] -= float(cost[res])
+	population -= float(GameData.econ("colony", {}).get("population", 40))
+	_launch("colonize", island_id, spot, {}, int(GameData.econ("colony", {}).get("ships", 1)), "")
+	return Mission.OK
+
+func _launch(kind: String, island_id: String, spot: String, cargo: Dictionary, ship_count: int, to_city: String) -> void:
+	var t := now()
+	var one_way := travel_seconds(city["island"], island_id)
+	missions.append({
+		"id": "m_%d" % _next_id, "kind": kind, "from": city["id"], "to": to_city, "island": island_id, "spot": spot,
+		"cargo": cargo.duplicate(), "ships": ship_count, "depart": t, "arrive": t + one_way, "back": t + 2 * one_way,
+		"phase": "out",
+	})
+	_next_id += 1
+	_dirty = true
+	resources_changed.emit()
+	missions_changed.emit()
+
+func _process_missions(t: float) -> void:
+	var changed := false
+	for m in missions.duplicate():
+		if m["phase"] == "out" and float(m["arrive"]) <= t:
+			_arrive(m)
+			m["phase"] = "back"
+			changed = true
+		if m["phase"] == "back" and float(m["back"]) <= t:
+			missions.erase(m)
+			changed = true
+	if changed:
+		_dirty = true
+		missions_changed.emit()
+
+func _arrive(m: Dictionary) -> void:
+	if m["kind"] == "transport":
+		var i := city_index(m["to"])
+		if i >= 0:
+			for res in m["cargo"]:
+				cities[i]["resources"][res] = float(cities[i]["resources"].get(res, 0.0)) + float(m["cargo"][res])
+	elif m["kind"] == "colonize" and city_at(m["island"], m["spot"]).is_empty():
+		var isl := GameData.island_data(m["island"])
+		var c := _make_city("Sancak %d" % cities.size(), m["island"], m["spot"])
+		c["population"] = float(GameData.econ("colony", {}).get("population", 40))
+		c["name"] = "%s Sancağı" % isl.get("name", "Yeni").replace(" Adası", "").replace(" Ada", "")
+		cities.append(c)
+	mission_arrived.emit(m)
+	resources_changed.emit()
+
+# --- Bedesten (merchant) ----------------------------------------------------
+
+func market_limit() -> int:
+	return building_level("bedesten") * int(GameData.econ("market", {}).get("units_per_level", 250))
+
+func buy_price(res: String) -> int:
+	return int(GameData.econ("market", {}).get("buy_price", {}).get(res, 0))
+
+func sell_price(res: String) -> float:
+	return buy_price(res) * float(GameData.econ("market", {}).get("sell_ratio", 0.6))
+
+## Buys (units > 0) or sells (units < 0) goods for akçe at the Bedesten.
+func trade(res: String, units: int) -> bool:
+	advance()
+	if buy_price(res) <= 0 or units == 0 or absi(units) > market_limit():
+		return false
+	if units > 0:
+		var price := units * buy_price(res)
+		if amount("akce") < price:
+			return false
+		resources["akce"] -= price
+		resources[res] = resources.get(res, 0.0) + units
+	else:
+		if amount(res) < -units:
+			return false
+		resources[res] += units
+		resources["akce"] += floorf(-units * sell_price(res))
+	_dirty = true
+	resources_changed.emit()
 	return true
 
 ## Writes to a temporary file first so a crash mid-write never corrupts the save.

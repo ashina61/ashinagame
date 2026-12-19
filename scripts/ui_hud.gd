@@ -3,6 +3,7 @@ extends Control
 signal selection_closed
 signal view_requested(view: String)
 signal focus_plot_requested(plot_id: String)
+signal island_requested(island_id: String)
 
 const PLOT_PREVIEW: Texture2D = preload("res://assets/ui/plot.svg")
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
@@ -30,7 +31,9 @@ var view_btn: Button
 var divan_btn: Button
 var medrese_btn: Button
 var nav: VBoxContainer
-var city_badge: Label
+var city_badge: Button
+var world_btn: Button
+var missions_btn: Button
 var queue_chip: PanelContainer
 var toast: PanelContainer
 var _queue_label: Label
@@ -62,6 +65,9 @@ func _ready() -> void:
 	GameState.job_finished.connect(_on_job_finished)
 	GameState.research_changed.connect(func(): _refresh_nav())
 	GameState.queue_changed.connect(_refresh_queue)
+	GameState.city_changed.connect(_on_city_changed)
+	GameState.missions_changed.connect(_refresh_nav)
+	GameState.mission_arrived.connect(_on_mission_arrived)
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_refresh_resources()
 	_refresh_queue()
@@ -91,11 +97,16 @@ func _build_chrome() -> void:
 		rate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(rate)
 		_rate_labels[chip.name] = rate
-	city_badge = UiTheme.title(GameData.island.get("player_city", "Payitaht"), 26)
+	city_badge = Button.new()
 	city_badge.name = "CityBadge"
-	city_badge.add_theme_color_override("font_color", UiTheme.C_ACCENT)
-	city_badge.position = Vector2(18, 10)
-	city_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	city_badge.flat = true
+	city_badge.focus_mode = Control.FOCUS_NONE
+	city_badge.add_theme_font_override("font", UiTheme.title_font())
+	city_badge.add_theme_font_size_override("font_size", 26)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		city_badge.add_theme_color_override(state, UiTheme.C_ACCENT)
+	city_badge.position = Vector2(10, 2)
+	city_badge.pressed.connect(func(): dialog.open_cities())
 	add_child(city_badge)
 
 	nav = VBoxContainer.new()
@@ -103,11 +114,15 @@ func _build_chrome() -> void:
 	nav.add_theme_constant_override("separation", 10)
 	add_child(nav)
 	view_btn = _nav_button("ViewButton", "Ada", true)
-	view_btn.pressed.connect(func(): view_requested.emit("city" if _view == "island" else "island"))
+	view_btn.pressed.connect(func(): view_requested.emit("island" if _view == "city" else "city"))
+	world_btn = _nav_button("WorldButton", "Dünya", false)
+	world_btn.pressed.connect(func(): view_requested.emit("world"))
 	divan_btn = _nav_button("DivanButton", "Divan", false)
 	divan_btn.pressed.connect(func(): dialog.open_divan())
 	medrese_btn = _nav_button("MedreseButton", "Medrese", false)
 	medrese_btn.pressed.connect(_on_medrese_nav)
+	missions_btn = _nav_button("MissionsButton", "Seferler", false)
+	missions_btn.pressed.connect(func(): dialog.open_missions())
 
 	queue_chip = PanelContainer.new()
 	queue_chip.name = "QueueChip"
@@ -170,7 +185,7 @@ func _apply_safe_area() -> void:
 	var bottom_margin: MarginContainer = $BottomPanel/Margin
 	bottom_margin.add_theme_constant_override("margin_left", int(left + 10))
 	bottom_margin.add_theme_constant_override("margin_right", int(right + 10))
-	city_badge.position = Vector2(left + 4, 10)
+	city_badge.position = Vector2(left - 4, 2)
 	nav.position = Vector2(left, 74)
 	queue_chip.position = Vector2(view.x - right - queue_chip.size.x, 72)
 
@@ -199,6 +214,22 @@ func _refresh_queue() -> void:
 
 func _refresh_nav() -> void:
 	medrese_btn.disabled = GameState.building_level("medrese") < 1
+	var away := GameState.missions.size()
+	missions_btn.text = "Seferler (%d)" % away if away > 0 else "Seferler"
+	city_badge.text = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
+
+func _on_city_changed() -> void:
+	_refresh_resources()
+	_refresh_queue()
+	_refresh_nav()
+	show_toast("%s şehrindesin" % GameState.city.get("name", ""))
+
+func _on_mission_arrived(m: Dictionary) -> void:
+	if m["kind"] == "colonize":
+		show_toast("Yeni şehir kuruldu: %s" % GameState.cities[-1]["name"])
+	else:
+		show_toast("Yük teslim edildi")
+	_refresh_nav()
 
 func _on_medrese_nav() -> void:
 	dialog.open_medrese()
@@ -243,7 +274,8 @@ func _refresh_resources() -> void:
 
 func set_view(view: String) -> void:
 	_view = view
-	view_btn.text = "Şehir" if view == "island" else "Ada"
+	view_btn.text = "Ada" if view == "city" else "Şehir"
+	world_btn.disabled = view == "world"
 
 func close_panel() -> void:
 	_on_close_pressed()
@@ -261,27 +293,49 @@ func show_island_info(info: Dictionary) -> void:
 	cost_label.text = ""
 	cost_label.add_theme_color_override("font_color", C_COST)
 	preview.texture = PLOT_PREVIEW
+	var here: bool = info.get("island", "") == GameState.city.get("island", "")
 	match info.get("kind"):
 		"player":
-			meta_label.text = "Senin şehrin  ·  %d bina" % _building_count()
-			upgrade_btn.text = "Şehre git"
+			if info["city_index"] == GameState.current:
+				meta_label.text = "Bu şehir  ·  %d bina" % _building_count()
+				upgrade_btn.text = "Şehre git"
+			else:
+				var other: Dictionary = GameState.cities[info["city_index"]]
+				meta_label.text = "Senin şehrin  ·  %s nüfus" % GameState.format_amount(floori(other["population"]))
+				upgrade_btn.text = "Şehre geç"
+				manage_btn.text = "Kaynak gönder"
+				manage_btn.visible = true
 		"neighbor":
 			meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
-			cost_label.text = "Komşu şehir. Ticaret ve diplomasi ileride açılacak."
+			cost_label.text = "Komşu şehir. Diplomasi ve savaş ileride açılacak."
 			upgrade_btn.visible = false
 		"site":
 			var res: String = info["resource"]
-			meta_label.text = "Ada ocağı  ·  Seviye %d  ·  %d işçi" % [GameState.site_level(res), int(GameState.workers[res])]
-			cost_label.text = "%s %s / saat" % [GameState.format_amount(roundi(GameState.rate_per_hour(res))), GameData.resource_name(res).to_lower()]
-			upgrade_btn.text = "Yönet"
+			meta_label.text = "Ada ocağı  ·  Seviye %d" % GameState.site_level(res, info["island"])
+			if here:
+				meta_label.text += "  ·  %d işçi" % int(GameState.workers.get(res, 0))
+				cost_label.text = "%s %s / saat" % [GameState.format_amount(roundi(GameState.rate_per_hour(res))), GameData.resource_name(res).to_lower()]
+				upgrade_btn.text = "Yönet"
+			else:
+				cost_label.text = "Bu adada şehrin yok; işçi gönderemezsin."
+				upgrade_btn.visible = false
 		"monument":
 			meta_label.text = "Ada abidesi"
-			cost_label.text = "Abide bağışları araştırmayla birlikte açılacak."
+			cost_label.text = "Abide bağışları ileride açılacak."
 			upgrade_btn.visible = false
+		"settling":
+			meta_label.text = "Yerleşimciler yolda"
+			upgrade_btn.visible = false
+		"island":
+			meta_label.text = "%s adası  ·  %d komşu şehir" % [GameData.resource_name(info["resource"]), info["neighbors"]]
+			cost_label.text = "Yolculuk %s" % GameState.format_duration(info["distance"])
+			if not info["own"].is_empty():
+				cost_label.text += "  ·  Şehirlerin: " + ", ".join(info["own"])
+			upgrade_btn.text = "Adaya git"
 		_:
 			meta_label.text = "Boş şehir yeri"
-			cost_label.text = "Yeni şehir (sancak) kurmak ileride mümkün olacak."
-			upgrade_btn.visible = false
+			cost_label.text = "Buraya yeni bir şehir (sancak) kurabilirsin."
+			upgrade_btn.text = "Sancak kur"
 	bottom_panel.show()
 
 func _building_count() -> int:
@@ -336,7 +390,8 @@ func _refresh_actions() -> void:
 	var plot_id: String = _active_slot.slot_id
 	var building_id: String = _active_slot.building_id
 	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id in ["divan", "medrese"] and _active_slot.building_level > 0
+	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten"] and _active_slot.building_level > 0
+	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	cost_label.text = ""
 	cost_label.add_theme_color_override("font_color", C_COST)
@@ -378,9 +433,17 @@ func _on_upgrade_pressed() -> void:
 	if not _island_info.is_empty():
 		match _island_info.get("kind"):
 			"player":
-				view_requested.emit("city")
+				if _island_info["city_index"] == GameState.current:
+					view_requested.emit("city")
+				else:
+					GameState.switch_city(_island_info["city_index"])
+					view_requested.emit("city")
 			"site":
 				dialog.open_site(_island_info["resource"])
+			"island":
+				island_requested.emit(_island_info["id"])
+			"empty":
+				dialog.open_colony(_island_info["island"], _island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):
 		return
@@ -401,10 +464,21 @@ func _report(result: int, building_id: String) -> void:
 			show_toast("Önce süren inşaat bitmeli", true)
 
 func _on_manage_pressed() -> void:
-	if is_instance_valid(_active_slot) and _active_slot.building_id == "medrese":
-		dialog.open_medrese()
-	else:
-		dialog.open_divan()
+	if not _island_info.is_empty():
+		if _island_info.get("kind") == "player":
+			dialog.open_transport(_island_info["city_index"])
+		return
+	if not is_instance_valid(_active_slot):
+		return
+	match _active_slot.building_id:
+		"medrese":
+			dialog.open_medrese()
+		"iskele":
+			dialog.open_iskele()
+		"bedesten":
+			dialog.open_market()
+		_:
+			dialog.open_divan()
 
 func _on_cancel_pressed() -> void:
 	if is_instance_valid(_active_slot):

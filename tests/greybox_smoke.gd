@@ -59,6 +59,8 @@ func _test() -> void:
 	var showcase := ["palace", "divan", "bedesten", "tersane", "kisla", "medrese", "ambar", "surlar"]
 	for i in range(showcase.size()):
 		gs.plots["slot_%02d" % (i + 1)] = {"building": showcase[i], "level": 1}
+	# Both coast buildings stand, so the last coast plot has nothing left to build.
+	gs.plots["slot_23"] = {"building": "iskele", "level": 1}
 	root.size = Vector2i(873, 393)
 	if "--desktop" in OS.get_cmdline_user_args():
 		root.size = Vector2i(1280, 720)

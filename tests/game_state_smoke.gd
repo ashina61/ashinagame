@@ -70,7 +70,7 @@ func _test() -> void:
 	gs.new_game()
 	var land: Array = gs.buildable_on("slot_02")
 	check(land.has("ambar") and land.has("palace") and not land.has("tersane") and not land.has("divan"), "land menu")
-	check(gs.buildable_on("slot_23") == ["tersane"], "coast plot offers the shipyard")
+	check(gs.buildable_on("slot_23") == ["tersane", "iskele"], "coast plot offers the shipyard and quay")
 	check(gs.buildable_on("slot_01").is_empty(), "built plot has no menu")
 	check(gs.check_upgrade("slot_02", "tersane") == gs.Result.WRONG_PLOT, "shipyard needs a coast plot")
 	check(gs.check_upgrade("nope") == gs.Result.UNKNOWN_PLOT, "unknown plot")
@@ -104,9 +104,11 @@ func _test() -> void:
 	check(gs.do_research("olcu_tarti") == gs.Research.OK and gs.amount("ilim") == 4, "research spends ilim")
 	check(absf(gs.rate_per_hour("akce") - tax_before * 1.1) < 0.01, "Ölçü ve Tartı adds 10% tax")
 	check(gs.do_research("olcu_tarti") == gs.Research.DONE, "no double research")
-	check(gs.check_research("pusula") == gs.Research.NEEDS_PREVIOUS, "locked research behind its parent")
+	check(gs.check_research("barut") == gs.Research.NEEDS_PREVIOUS, "locked research behind its parent")
+	gs.researched.append("talimhane")
+	check(gs.check_research("barut") == gs.Research.LOCKED, "later-stage research stays locked")
+	gs.researched.erase("talimhane")
 	gs.researched.append("kalafatcilik")
-	check(gs.check_research("pusula") == gs.Research.LOCKED, "later-stage research stays locked")
 	check(absf(gs.storage_cap() - 1650.0) < 0.01, "Kalafatçılık adds 10% storage")
 	gs.ilim = 1000.0
 	gs.do_research("kahve_ticareti")
@@ -120,6 +122,72 @@ func _test() -> void:
 	gs.save_game()
 	gs.new_game()
 	check(gs.load_game() and gs.has_research("mimarbasi") and gs.workers["ilim"] == 8, "research and scholars saved")
+
+	# World, ships, colonies, transport, market.
+	gs.new_game()
+	check(data.island_ids().size() == 14 and data.home_island() == "zeytinli", "world has 14 islands")
+	check(gs.city["island"] == "zeytinli" and gs.city_sites() == ["kereste", "mermer"], "capital on the marble island")
+	var coffee_island := ""
+	for id in data.island_ids():
+		if data.island_data(id)["resource"] == "kahve":
+			coffee_island = id
+			break
+	check(coffee_island != "" and gs.travel_seconds("zeytinli", coffee_island) > gs.travel_seconds("zeytinli", "zeytinli"), "farther islands take longer")
+	check(not gs.can_buy_ship(), "no ships without an İskele")
+	gs.plots["slot_23"] = {"building": "iskele", "level": 1}
+	gs.resources["akce"] = 5000.0
+	var price: int = gs.ship_price()
+	check(gs.buy_ship() and gs.ships == 1 and gs.amount("akce") == 5000 - price, "ship bought for akçe")
+	check(gs.ship_price() > price, "each ship costs more")
+	var free_spot := ""
+	for sp in data.island_data(coffee_island)["spots"]:
+		if gs.check_colony(coffee_island, sp["id"]) != gs.Mission.SPOT_TAKEN:
+			free_spot = sp["id"]
+			break
+	check(gs.check_colony(coffee_island, free_spot) == gs.Mission.NO_PALACE, "colonies need the palace")
+	gs.plots["slot_05"] = {"building": "palace", "level": 1}
+	gs.resources["kereste"] = 1500.0
+	gs.population = 60.0
+	check(gs.check_colony(coffee_island, free_spot) == gs.Mission.OK, "colony allowed")
+	check(gs.found_colony(coffee_island, free_spot) == gs.Mission.OK and gs.ships_free() == 0, "settlers sail")
+	check(gs.amount("nufus") == 20, "settlers leave the capital")
+	check(gs.check_colony(coffee_island, free_spot) != gs.Mission.OK, "spot reserved while sailing")
+	var trip: Dictionary = gs.missions[0]
+	gs.advance(float(trip["arrive"]) + 1.0)
+	check(gs.cities.size() == 2 and gs.cities[1]["island"] == coffee_island, "colony founded on arrival")
+	check(gs.ships_free() == 0 and gs.missions.size() == 1, "ship still sailing home")
+	gs.advance(float(trip["back"]) + 1.0)
+	check(gs.ships_free() == 1 and gs.missions.is_empty(), "ship back in port")
+	check(gs.max_cities() == 2 and gs.check_colony(coffee_island, "spot_16") != gs.Mission.OK, "palace level limits cities")
+	# Transport from the capital to the colony.
+	gs.resources["kereste"] = 800.0
+	check(gs.send_transport(1, {"kereste": 600}) == gs.Mission.NO_SHIPS, "600 needs two ships")
+	check(gs.send_transport(1, {"kereste": 400}) == gs.Mission.OK and gs.amount("kereste") == 400, "goods loaded")
+	gs.advance(float(gs.missions[0]["arrive"]) + 1.0)
+	check(gs.cities[1]["resources"]["kereste"] >= 400.0, "goods delivered")
+	# The colony works its own island: coffee.
+	gs.switch_city(1)
+	check(gs.city_sites() == ["kereste", "kahve"] and gs.workers.has("kahve"), "colony works coffee")
+	check(gs.building_of("slot_01") == "divan" and gs.amount("nufus") >= 40, "colony starts with a Divan and 40 people")
+	gs.set_workers("kahve", 10)
+	check(gs.rate_per_hour("kahve") == 10.0 and gs.rate_per_hour("mermer") == 0.0, "coffee produced, no marble")
+	check(gs.happiness() < 150.0 + 30.0, "palace cheer stays in the capital")
+	gs.switch_city(0)
+	# Market.
+	check(not gs.trade("kahve", 100), "no trade without a Bedesten")
+	gs.plots["slot_06"] = {"building": "bedesten", "level": 1}
+	var gold: int = gs.amount("akce")
+	check(gs.trade("kahve", 100) and gs.amount("kahve") == 100 and absi(gs.amount("akce") - (gold - 600)) <= 1, "buy coffee")
+	check(gs.trade("kahve", -100) and gs.amount("kahve") == 0 and absi(gs.amount("akce") - (gold - 600 + 360)) <= 1, "sell coffee")
+	check(not gs.trade("kahve", 300), "trade limited by Bedesten level")
+	# The whole empire survives a save.
+	gs.save_game()
+	gs.new_game()
+	check(gs.load_game() and gs.cities.size() == 2 and gs.ships == 1, "empire saved")
+	check(gs.cities[1]["workers"]["kahve"] == 10, "colony workers saved")
+	var v4 := {"version": 4, "plots": {"slot_01": {"building": "divan", "level": 4}}, "queue": [], "resources": {"kereste": 77}, "population": 50,
+		"workers": {"kereste": 12}, "sites": {"kereste": {"level": 3, "progress": 5}}, "ilim": 9, "researched": ["kutuphane"]}
+	check(gs.from_dict(v4) and gs.cities.size() == 1 and gs.level_of("slot_01") == 4 and gs.site_level("kereste") == 3, "v4 save becomes the capital")
 
 	# Close the game mid-build, stay away longer than the build, come back.
 	gs.clock_offset = 0.0

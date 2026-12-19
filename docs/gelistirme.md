@@ -50,6 +50,17 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
   `happiness`; bina kilidi `buildings.json` içindeki `requires` alanıyla.
 - Kahvehane ve Hamam memnuniyet verir; görselleri gelene kadar gri kutu olarak görünür.
 
+## Deniz ve sancaklar (Aşama 4)
+
+- Dünya `data/world.json` içinde: 9x9 ızgarada 14 ada, her adanın özel kaynağı (mermer, kahve, çini,
+  güherçile) ve yuva yerleşimi. Oyuncunun ilk şehri Zeytinli Ada'dadır.
+- Şayka İskele'den alınır (`economy.json` `ships`); her şayka 500 birim taşır, fiyatı her alımda artar.
+- Seferler: kaynak gönderme ve sancak kurma. Süre aynı adada `same_island`, başka adaya
+  `base + per_tile × uzaklık` saniye; Pusula araştırması süreyi kısaltır. Şaykalar dönüşte serbest kalır.
+- Sancak sayısı başkentteki Saray seviyesiyle sınırlıdır (1 + seviye). Yeni sancak 40 nüfusla başlar.
+- Bedesten: kaynak alım ve satımı; satış fiyatı alışın `sell_ratio` katı, işlem sınırı seviyeye bağlı.
+- Kayıt sürümü 5: birden çok şehir, gemiler ve seferler. Eski kayıtlar (v1–4) tek şehir olarak taşınır.
+
 ## Testler
 
 ```sh
@@ -60,6 +71,7 @@ godot --headless --path . -s tests/hud_smoke.gd -- --compact
 godot --headless --path . -s tests/visual_lock_smoke.gd
 godot --headless --path . -s tests/city_dialog_smoke.gd
 godot --headless --path . -s tests/island_smoke.gd
+godot --headless --path . -s tests/sea_smoke.gd
 ```
 
 Testler `user://test_*.json` kullanır, oyuncunun kaydına dokunmaz. Ekran görüntüsü

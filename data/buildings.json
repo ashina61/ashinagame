@@ -269,6 +269,33 @@
 			},
 			"requires": "vakif_usulu",
 			"summary": "Temizlik ve şifa yeri. Kalıcı memnuniyet sağlar."
+		},
+		"iskele": {
+			"name": "İskele",
+			"category": "Liman",
+			"plot": "coast",
+			"max_level": 20,
+			"base_seconds": 45,
+			"time_growth": 1.3,
+			"art": [],
+			"cost": {
+				"kereste": {
+					"base": 90,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 40,
+					"growth": 1.3,
+					"from_level": 5
+				}
+			},
+			"effects": {
+				"loading": [
+					300,
+					150
+				]
+			},
+			"summary": "Ticaret gemilerinin limanı. Şayka buradan alınır; seviyesi yükleme hızını artırır."
 		}
 	}
 }

@@ -1,16 +1,23 @@
 {
-	"version": 2,
+	"version": 3,
 	"resources": [
 		"akce",
 		"kereste",
-		"mermer"
+		"mermer",
+		"kahve",
+		"cini",
+		"guherchile"
 	],
 	"resource_names": {
 		"akce": "Akçe",
 		"kereste": "Kereste",
 		"mermer": "Mermer",
 		"nufus": "Nüfus",
-		"memnuniyet": "Memnuniyet"
+		"memnuniyet": "Memnuniyet",
+		"kahve": "Kahve",
+		"cini": "Çini",
+		"guherchile": "Güherçile",
+		"ilim": "İlim"
 	},
 	"start": {
 		"akce": 300,
@@ -31,7 +38,10 @@
 	"one_per_city": true,
 	"per_worker_hour": {
 		"kereste": 2.0,
-		"mermer": 1.0
+		"mermer": 1.0,
+		"kahve": 1.0,
+		"cini": 1.0,
+		"guherchile": 1.0
 	},
 	"site_levels": {
 		"kereste": [
@@ -68,7 +78,7 @@
 				"donation": 26000
 			}
 		],
-		"mermer": [
+		"special": [
 			{
 				"workers": 20,
 				"donation": 0
@@ -104,5 +114,35 @@
 		]
 	},
 	"neighbor_donation_per_hour": 25.0,
-	"science_per_scholar_hour": 2.0
+	"science_per_scholar_hour": 2.0,
+	"ships": {
+		"capacity": 500,
+		"base_price": 300,
+		"price_growth": 1.35,
+		"needs": "iskele"
+	},
+	"travel": {
+		"same_island_seconds": 300,
+		"base_seconds": 480,
+		"per_tile_seconds": 420
+	},
+	"colony": {
+		"population": 40,
+		"cost": {
+			"kereste": 600,
+			"akce": 1500
+		},
+		"ships": 1
+	},
+	"market": {
+		"buy_price": {
+			"kereste": 2,
+			"mermer": 4,
+			"kahve": 6,
+			"cini": 8,
+			"guherchile": 7
+		},
+		"sell_ratio": 0.6,
+		"units_per_level": 250
+	}
 }
