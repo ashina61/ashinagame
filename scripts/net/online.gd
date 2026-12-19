@@ -1,0 +1,276 @@
+extends Node
+## Supabase connection: anonymous account, cloud save and the shared island map.
+##
+## The game keeps running on GameState locally; this node mirrors it to the server
+## (save every minute and on pause) and fetches other players' cities for the islands
+## the player looks at. With no URL in data/online.json the game stays offline.
+##
+## Server side: supabase/migrations/*.sql and supabase/seed_world.sql.
+
+signal status_changed(status: int)
+signal remote_cities_changed(island_id: String)
+
+enum Status { OFFLINE, CONNECTING, ONLINE, ERROR }
+
+const CONFIG_PATH := "res://data/online.json"
+## A local file can point a build at another project (testing); it wins over CONFIG_PATH.
+const LOCAL_CONFIG_PATH := "user://online_config.json"
+const SESSION_PATH := "user://payitaht_online.json"
+const SYNC_SECONDS := 60.0
+const MAP_SECONDS := 30.0
+
+var url := ""
+var anon_key := ""
+var status := Status.OFFLINE
+var last_error := ""
+var user_id := ""
+var player_name := ""
+var access_token := ""
+var refresh_token := ""
+var expires_at := 0.0
+## Sends one HTTP request; tests replace it with a fake server.
+## Called as transport.call(method: String, path: String, body: Variant, headers: PackedStringArray)
+## and must return {"code": int, "data": Variant}, directly or after an await.
+var transport: Callable = _http
+var session_path := SESSION_PATH
+## The game this connection mirrors; tests point a second client at its own GameState.
+var game_state: Node
+## island_id -> {"at": unix time, "cities": {spot -> {"name", "level", "owner", "user_id"}}}
+var _map: Dictionary = {}
+var _sync_timer := 0.0
+var _busy := false
+
+func _ready() -> void:
+	_load_config()
+	if enabled():
+		connect_and_sync.call_deferred()
+
+func _process(delta: float) -> void:
+	if status != Status.ONLINE:
+		return
+	_sync_timer += delta
+	if _sync_timer >= SYNC_SECONDS:
+		_sync_timer = 0.0
+		push_state()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and status == Status.ONLINE:
+		push_state()
+
+func enabled() -> bool:
+	return url != "" and anon_key != ""
+
+func is_online() -> bool:
+	return status == Status.ONLINE
+
+func configure(new_url: String, key: String) -> void:
+	url = new_url.trim_suffix("/")
+	anon_key = key
+
+func _load_config() -> void:
+	for path in [LOCAL_CONFIG_PATH, CONFIG_PATH]:
+		if FileAccess.file_exists(path):
+			var cfg: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if typeof(cfg) == TYPE_DICTIONARY and String(cfg.get("url", "")) != "":
+				configure(String(cfg["url"]), String(cfg.get("anon_key", "")))
+				return
+
+# --- Start-up ------------------------------------------------------------------
+
+## Signs in, then either restores the cloud save or registers this game in the world.
+func connect_and_sync() -> bool:
+	if not enabled() or _busy:
+		return false
+	_busy = true
+	_set_status(Status.CONNECTING)
+	var ok := await _start()
+	_busy = false
+	_set_status(Status.ONLINE if ok else Status.ERROR)
+	return ok
+
+func _start() -> bool:
+	if not await sign_in():
+		return false
+	var gs := _gs()
+	var cloud := await download_save()
+	if not cloud.is_empty() and _cloud_is_newer(cloud):
+		if gs.from_dict(cloud):
+			gs.save_game()
+	if player_name == "":
+		player_name = "Paşa %s" % user_id.substr(0, 4).to_upper()
+	var home := await call_rpc("join_world", {"player_name": player_name})
+	if home["code"] >= 300 or typeof(home["data"]) != TYPE_ARRAY or home["data"].is_empty():
+		return _fail("Dünyaya katılınamadı", home)
+	var spot: Dictionary = home["data"][0]
+	gs.relocate_capital(String(spot["island_id"]), String(spot["spot"]))
+	_save_session()
+	await push_state()
+	await fetch_island(gs.city.get("island", ""))
+	return true
+
+## The cloud save replaces the local one when it is the same game played further on
+## another device, or when this device only holds a game that has not really started.
+func _cloud_is_newer(cloud: Dictionary) -> bool:
+	var gs := _gs()
+	if String(cloud.get("game_id", "")) == gs.game_id:
+		return float(cloud.get("last_tick", 0.0)) > gs.last_tick + 1.0
+	return gs.quest_step == 0 and gs.cities.size() == 1 and gs.reports.is_empty()
+
+func sign_in() -> bool:
+	_load_session()
+	if refresh_token != "":
+		var r := await _request("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": refresh_token}, false)
+		if r["code"] < 300 and _take_session(r["data"]):
+			return true
+	# Anonymous account: no e-mail needed to start playing ("Allow anonymous sign-ins" in Supabase).
+	var r := await _request("POST", "/auth/v1/signup", {"data": {}}, false)
+	if r["code"] >= 300 or not _take_session(r["data"]):
+		return _fail("Giriş yapılamadı", r)
+	_save_session()
+	return true
+
+func _take_session(data: Variant) -> bool:
+	if typeof(data) != TYPE_DICTIONARY or String(data.get("access_token", "")) == "":
+		return false
+	access_token = data["access_token"]
+	refresh_token = String(data.get("refresh_token", refresh_token))
+	expires_at = Time.get_unix_time_from_system() + float(data.get("expires_in", 3600))
+	user_id = String(data.get("user", {}).get("id", user_id))
+	return user_id != ""
+
+# --- Saves and map ----------------------------------------------------------------
+
+func download_save() -> Dictionary:
+	var r := await _request("GET", "/rest/v1/saves?select=data&user_id=eq.%s" % user_id, null)
+	if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY and not r["data"].is_empty():
+		return r["data"][0].get("data", {})
+	return {}
+
+## Uploads the save and the cities' names and sizes for the shared map.
+func push_state() -> bool:
+	var gs := _gs()
+	var save: Dictionary = gs.to_dict()
+	var r := await _request("POST", "/rest/v1/saves?on_conflict=user_id",
+		{"user_id": user_id, "version": int(save["version"]), "data": save}, true,
+		["Prefer: resolution=merge-duplicates,return=minimal"])
+	if r["code"] >= 300:
+		return _fail("Kayıt sunucuya gönderilemedi", r)
+	var report: Array = []
+	for i in range(gs.cities.size()):
+		var c: Dictionary = gs.cities[i]
+		report.append({"city_id": c["id"], "name": c["name"], "level": maxi(1, gs.building_level("divan", i))})
+	await call_rpc("report_cities", {"p_cities": report})
+	return true
+
+## Asks the server for an empty spot before settlers sail; false if another player holds it.
+func claim_spot(island_id: String, spot: String, city_id: String, city_name: String) -> bool:
+	var r := await call_rpc("claim_spot", {"p_island": island_id, "p_spot": spot, "p_city_id": city_id, "p_name": city_name})
+	return r["code"] < 300 and r["data"] == true
+
+## Other players' cities on an island, refreshed at most every MAP_SECONDS.
+func fetch_island(island_id: String, force := false) -> void:
+	if (not is_online() and status != Status.CONNECTING) or island_id == "":
+		return
+	var cached: Dictionary = _map.get(island_id, {})
+	if not force and not cached.is_empty() and Time.get_unix_time_from_system() - float(cached["at"]) < MAP_SECONDS:
+		return
+	var r := await _request("GET", "/rest/v1/cities?select=spot,name,level,user_id,profiles(name)&island_id=eq.%s" % island_id.uri_encode(), null)
+	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
+		return
+	var found := {}
+	for row in r["data"]:
+		if String(row.get("user_id", "")) == user_id:
+			continue
+		var owner: Variant = row.get("profiles", {})
+		found[row["spot"]] = {"name": row.get("name", ""), "level": int(row.get("level", 1)),
+			"owner": owner.get("name", "") if typeof(owner) == TYPE_DICTIONARY else "", "user_id": row.get("user_id", "")}
+	_map[island_id] = {"at": Time.get_unix_time_from_system(), "cities": found}
+	remote_cities_changed.emit(island_id)
+
+## Another player's city on this spot, as last fetched, or {}.
+func remote_city(island_id: String, spot: String) -> Dictionary:
+	return _map.get(island_id, {}).get("cities", {}).get(spot, {})
+
+func remote_cities(island_id: String) -> Dictionary:
+	return _map.get(island_id, {}).get("cities", {})
+
+# --- HTTP ------------------------------------------------------------------------
+
+func call_rpc(fn: String, args: Dictionary) -> Dictionary:
+	return await _request("POST", "/rest/v1/rpc/" + fn, args)
+
+func _request(method: String, path: String, body: Variant, auth := true, extra: Array = []) -> Dictionary:
+	if auth and access_token != "" and Time.get_unix_time_from_system() > expires_at - 60.0 and refresh_token != "":
+		var r: Dictionary = await transport.call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": refresh_token},
+			_headers(false, []))
+		if r["code"] < 300:
+			_take_session(r["data"])
+			_save_session()
+	return await transport.call(method, path, body, _headers(auth, extra))
+
+func _headers(auth: bool, extra: Array) -> PackedStringArray:
+	var h := PackedStringArray(["apikey: " + anon_key, "Content-Type: application/json"])
+	h.append("Authorization: Bearer " + (access_token if auth and access_token != "" else anon_key))
+	for line in extra:
+		h.append(line)
+	return h
+
+func _http(method: String, path: String, body: Variant, headers: PackedStringArray) -> Dictionary:
+	var http := HTTPRequest.new()
+	http.timeout = 15.0
+	add_child(http)
+	var m := HTTPClient.METHOD_GET
+	match method:
+		"POST": m = HTTPClient.METHOD_POST
+		"PATCH": m = HTTPClient.METHOD_PATCH
+		"DELETE": m = HTTPClient.METHOD_DELETE
+	var err := http.request(url + path, headers, m, "" if body == null else JSON.stringify(body))
+	if err != OK:
+		http.queue_free()
+		return {"code": 0, "data": null}
+	var res: Array = await http.request_completed
+	http.queue_free()
+	var text: String = (res[3] as PackedByteArray).get_string_from_utf8()
+	return {"code": int(res[1]), "data": JSON.parse_string(text) if text != "" else null}
+
+# --- Helpers ---------------------------------------------------------------------
+
+func _gs() -> Node:
+	return game_state if game_state else get_node("/root/GameState")
+
+func _set_status(s: Status) -> void:
+	if s != status:
+		status = s
+		status_changed.emit(s)
+
+func _fail(what: String, r: Dictionary) -> bool:
+	var detail := ""
+	if typeof(r.get("data")) == TYPE_DICTIONARY:
+		detail = String(r["data"].get("message", r["data"].get("msg", r["data"].get("error_description", ""))))
+	last_error = "%s (%d) %s" % [what, int(r.get("code", 0)), detail]
+	push_warning(last_error)
+	return false
+
+func _load_session() -> void:
+	if not FileAccess.file_exists(session_path):
+		return
+	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(session_path))
+	if typeof(s) == TYPE_DICTIONARY and String(s.get("url", "")) == url:
+		refresh_token = String(s.get("refresh_token", ""))
+		user_id = String(s.get("user_id", ""))
+		player_name = String(s.get("name", ""))
+
+func _save_session() -> void:
+	var f := FileAccess.open(session_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"url": url, "refresh_token": refresh_token, "user_id": user_id, "name": player_name}))
+
+func forget_session() -> void:
+	access_token = ""
+	refresh_token = ""
+	user_id = ""
+	player_name = ""
+	_map.clear()
+	if FileAccess.file_exists(session_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(session_path))
+	_set_status(Status.OFFLINE)

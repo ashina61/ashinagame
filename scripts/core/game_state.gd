@@ -18,6 +18,7 @@ signal reports_changed
 signal quest_changed
 signal treaties_changed
 signal attack_incoming(mission: Dictionary)
+signal city_renamed(index: int)
 
 const SAVE_VERSION := 7
 const Battle := preload("res://scripts/core/battle.gd")
@@ -61,6 +62,8 @@ var ai_cities: Dictionary = {}
 var reports: Array[Dictionary] = []
 ## Index into GameData.quests of the Vezir's current advice.
 var quest_step := 0
+## Random id of this playthrough; tells a cloud save of the same game from another game.
+var game_id := ""
 ## Counters for quests: "raids_won".
 var stats: Dictionary = {}
 ## Governors (neighbour owners) with a culture treaty.
@@ -121,6 +124,7 @@ func new_game() -> void:
 	ai_cities.clear()
 	reports.clear()
 	quest_step = 0
+	game_id = "%08x%08x" % [randi(), randi()]
 	stats.clear()
 	treaties.clear()
 	grudges.clear()
@@ -204,6 +208,42 @@ func city_at(island_id: String, spot: String) -> Dictionary:
 		if c["island"] == island_id and c["spot"] == spot:
 			return c
 	return {}
+
+## Moves the capital to the spot the online world gave this player. Buildings and
+## goods stay; workers of the old island's special site go home.
+func relocate_capital(island_id: String, spot: String) -> void:
+	if cities.is_empty() or GameData.island_data(island_id).is_empty():
+		return
+	var capital: Dictionary = cities[0]
+	if capital["island"] == island_id and capital["spot"] == spot:
+		return
+	capital["island"] = island_id
+	capital["spot"] = spot
+	_ensure_sites(island_id)
+	var old: Dictionary = capital["workers"]
+	var fresh := {}
+	for res in island_resources(island_id):
+		fresh[res] = int(old.get(res, 0))
+	fresh["ilim"] = int(old.get("ilim", 0))
+	capital["workers"] = fresh
+	_dirty = true
+	_emit_all()
+	city_changed.emit()
+
+## True when another online player's city stands on this spot.
+func _remote_taken(island_id: String, spot: String) -> bool:
+	var online := get_node_or_null("/root/Online")
+	return online != null and not online.remote_city(island_id, spot).is_empty()
+
+## Renames a city; 2 to 24 characters after trimming. Returns false if refused.
+func rename_city(index: int, new_name: String) -> bool:
+	var clean := new_name.strip_edges()
+	if index < 0 or index >= cities.size() or clean.length() < 2 or clean.length() > 24:
+		return false
+	cities[index]["name"] = clean
+	_dirty = true
+	city_renamed.emit(index)
+	return true
 
 func is_capital() -> bool:
 	return current == 0
@@ -626,7 +666,7 @@ func to_dict() -> Dictionary:
 		"ilim": ilim, "researched": researched.duplicate(), "ships": ships,
 		"missions": missions.duplicate(true), "next_id": _next_id,
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
-		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
+		"game_id": game_id, "quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -684,6 +724,7 @@ func _load_empire(data: Dictionary) -> void:
 		if typeof(r) == TYPE_DICTIONARY:
 			reports.append(r.duplicate(true))
 	quest_step = clampi(int(data.get("quest_step", 0)), 0, GameData.quests.size())
+	game_id = String(data.get("game_id", game_id))
 	if typeof(data.get("stats")) == TYPE_DICTIONARY:
 		stats = data["stats"].duplicate()
 	for owner in data.get("treaties", []):
@@ -826,7 +867,7 @@ func check_colony(island_id: String, spot: String) -> Mission:
 	var isl := GameData.island_data(island_id)
 	if isl.is_empty() or not isl["spots"].any(func(s): return s["id"] == spot):
 		return Mission.BAD_TARGET
-	if not city_at(island_id, spot).is_empty() or isl["neighbors"].any(func(n): return n["spot"] == spot):
+	if not city_at(island_id, spot).is_empty() or isl["neighbors"].any(func(n): return n["spot"] == spot) or _remote_taken(island_id, spot):
 		return Mission.SPOT_TAKEN
 	for m in missions:
 		if m["kind"] == "colonize" and m["island"] == island_id and m["spot"] == spot:
@@ -845,8 +886,15 @@ func check_colony(island_id: String, spot: String) -> Mission:
 		return Mission.NO_SHIPS
 	return Mission.OK
 
+## A fresh city id, reserved so the server and the save agree on it.
+func reserve_city_id() -> String:
+	var id := "city_%d" % _next_id
+	_next_id += 1
+	return id
+
 ## Sends settlers, goods and a ship to found a new city on an empty spot.
-func found_colony(island_id: String, spot: String) -> Mission:
+## city_id: an id from reserve_city_id() when the spot was claimed online first.
+func found_colony(island_id: String, spot: String, city_id := "") -> Mission:
 	advance()
 	var result := check_colony(island_id, spot)
 	if result != Mission.OK:
@@ -856,6 +904,7 @@ func found_colony(island_id: String, spot: String) -> Mission:
 		resources[res] -= float(cost[res])
 	population -= float(GameData.econ("colony", {}).get("population", 40))
 	_launch("colonize", island_id, spot, {}, int(GameData.econ("colony", {}).get("ships", 1)), "")
+	missions[-1]["city_id"] = city_id if city_id != "" else reserve_city_id()
 	return Mission.OK
 
 func _launch(kind: String, island_id: String, spot: String, cargo: Dictionary, ship_count: int, to_city: String) -> void:
@@ -895,6 +944,8 @@ func _arrive(m: Dictionary) -> void:
 	elif m["kind"] == "colonize" and city_at(m["island"], m["spot"]).is_empty():
 		var isl := GameData.island_data(m["island"])
 		var c := _make_city("Sancak %d" % cities.size(), m["island"], m["spot"])
+		if String(m.get("city_id", "")) != "":
+			c["id"] = m["city_id"]
 		c["population"] = float(GameData.econ("colony", {}).get("population", 40))
 		c["name"] = "%s Sancağı" % isl.get("name", "Yeni").replace(" Adası", "").replace(" Ada", "")
 		cities.append(c)

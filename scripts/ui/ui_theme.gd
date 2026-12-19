@@ -77,6 +77,18 @@ static func build() -> Theme:
 	t.set_icon("grabber_highlight", "HSlider", _knob(40, Color("fff0cf")))
 	t.set_stylebox("background", "ProgressBar", box(Color("1b1410"), Color("5d4532"), 1, 5))
 	t.set_stylebox("fill", "ProgressBar", box(Color("d9a54f"), Color("d9a54f"), 0, 5))
+	# Text fields: dark inset with a gold edge when focused.
+	var field := box(Color("1b1410"), Color("5d4532"), 1, 6)
+	field.content_margin_left = 12
+	field.content_margin_right = 12
+	t.set_stylebox("normal", "LineEdit", field)
+	var field_focus := field.duplicate()
+	field_focus.border_color = Color("d9a54f")
+	field_focus.set_border_width_all(2)
+	t.set_stylebox("focus", "LineEdit", field_focus)
+	t.set_color("font_color", "LineEdit", C_TEXT)
+	t.set_color("font_placeholder_color", "LineEdit", Color("8f7b5f"))
+	t.set_color("caret_color", "LineEdit", Color("f0d29b"))
 	# Wider scroll bar that a thumb can catch.
 	t.set_stylebox("scroll", "VScrollBar", box(Color("1b141080"), Color(0, 0, 0, 0), 0, 6))
 	t.set_stylebox("grabber", "VScrollBar", box(Color("8a6845"), Color(0, 0, 0, 0), 0, 6))

@@ -95,6 +95,10 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
   ve 24 saat küslük bırakır.
 - Raporlar listesi savaş, hafiye raporlarını ve mektupları birlikte tutar. Kayıt sürümü 7.
 
+## Çevrimiçi (Aşama 7)
+
+Supabase kurulumu ve sunucu kuralları: [cevrimici.md](cevrimici.md). Kayıt sürümü 7 kaldı; `game_id` eklendi.
+
 ## Testler
 
 ```sh
@@ -110,6 +114,7 @@ godot --headless --path . -s tests/army_smoke.gd
 godot --headless --path . -s tests/war_smoke.gd
 godot --headless --path . -s tests/diplomacy_smoke.gd
 godot --headless --path . -s tests/vezir_smoke.gd
+godot --headless --path . -s tests/online_smoke.gd
 ```
 
 Testler `user://test_*.json` kullanır, oyuncunun kaydına dokunmaz. Ekran görüntüsü
