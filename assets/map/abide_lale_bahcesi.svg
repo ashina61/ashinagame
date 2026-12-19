@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="225" viewBox="-60 -120 120 150">
+<polygon points="-44.0,0.0 0.0,-22.0 44.0,0.0 0.0,22.0" fill="#cbbd9c" stroke="#8f8065" stroke-width="2"/>
+<path d="M -30 -2 Q 0 -50 30 -2" fill="none" stroke="#8b6a3e" stroke-width="5"/>
+<line x1="-26" y1="2" x2="-26" y2="-12" stroke="#4f6b3a" stroke-width="2"/><path d="M -31 -12 Q -26 -24 -21 -12 Z" fill="#d23a3a"/>
+<line x1="-12" y1="-6" x2="-12" y2="-20" stroke="#4f6b3a" stroke-width="2"/><path d="M -17 -20 Q -12 -32 -7 -20 Z" fill="#d23a3a"/>
+<line x1="0" y1="6" x2="0" y2="-8" stroke="#4f6b3a" stroke-width="2"/><path d="M -5 -8 Q 0 -20 5 -8 Z" fill="#d23a3a"/>
+<line x1="12" y1="-6" x2="12" y2="-20" stroke="#4f6b3a" stroke-width="2"/><path d="M 7 -20 Q 12 -32 17 -20 Z" fill="#d23a3a"/>
+<line x1="26" y1="2" x2="26" y2="-12" stroke="#4f6b3a" stroke-width="2"/><path d="M 21 -12 Q 26 -24 31 -12 Z" fill="#d23a3a"/>
+<line x1="-18" y1="12" x2="-18" y2="-2" stroke="#4f6b3a" stroke-width="2"/><path d="M -23 -2 Q -18 -14 -13 -2 Z" fill="#d23a3a"/>
+<line x1="18" y1="12" x2="18" y2="-2" stroke="#4f6b3a" stroke-width="2"/><path d="M 13 -2 Q 18 -14 23 -2 Z" fill="#d23a3a"/>
+</svg>

@@ -1,11 +1,14 @@
 extends Node2D
 ## The island around the player's city: 16 city spots, the shared Koru and
-## the island's special site, and the monument. Drawn with placeholder shapes
-## until the island art arrives (asset list, stage 2).
+## the island's special site, and the monument. The ground is an SVG made by
+## tools/art/island_plan.py around the same coordinates as data/world.json.
 
 signal element_selected(info: Dictionary)
 
-const ISLAND_ART: Texture2D = preload("res://assets/map/island_ground.webp")
+## Ground SVGs are rasterised at 1.5x for sharp zooming.
+const GROUND_SCALE := 1.0 / 1.5
+const TOWN_RECT := Rect2(-80, -90, 160, 130)
+const MONUMENT_RECT := Rect2(-60, -120, 120, 150)
 const HIT_RADIUS := 62.0
 const INK := Color("4a3a26")
 const C_PLAYER := Color("a0523a")
@@ -15,6 +18,9 @@ var elements: Array[Dictionary] = []   # {"kind", "id", "pos", ...}
 var island_id := ""
 var selected_id := ""
 var _font: Font
+var _ground: Sprite2D
+var _towns: Array[Texture2D] = []
+var _monuments: Dictionary = {}
 
 func _ready() -> void:
 	_font = preload("res://scripts/ui/ui_theme.gd").bold_font()
@@ -26,13 +32,15 @@ func _ready() -> void:
 	ocean.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ocean.show_behind_parent = true
 	add_child(ocean)
-	var ground := Sprite2D.new()
-	ground.name = "Ground"
-	ground.texture = ISLAND_ART
-	ground.modulate = Color(0.93, 1.0, 0.9)
-	ground.show_behind_parent = true
-	add_child(ground)
+	_ground = Sprite2D.new()
+	_ground.name = "Ground"
+	_ground.scale = Vector2.ONE * GROUND_SCALE
+	_ground.show_behind_parent = true
+	add_child(_ground)
+	for size in range(1, 5):
+		_towns.append(load("res://assets/map/town_%d.svg" % size))
 	island_id = GameData.home_island()
+	_apply_ground()
 	_build_elements()
 	GameState.site_changed.connect(func(_r): queue_redraw())
 	GameState.abide_changed.connect(func(_i): queue_redraw())
@@ -46,7 +54,21 @@ func show_island(id: String) -> void:
 		return
 	island_id = id
 	selected_id = ""
+	_apply_ground()
 	_rebuild()
+
+## Each special resource has its own ground: quarry, coffee garden, clay pits or saltpetre flats.
+func _apply_ground() -> void:
+	var res: String = GameData.island_data(island_id).get("resource", "mermer")
+	var path := "res://assets/map/island_%s.svg" % res
+	_ground.texture = load(path if ResourceLoader.exists(path) else "res://assets/map/island_mermer.svg")
+
+func _monument_texture() -> Texture2D:
+	var id: String = GameData.island_abide(island_id).get("id", "")
+	if not _monuments.has(id):
+		var path := "res://assets/map/abide_%s.svg" % id
+		_monuments[id] = load(path) if ResourceLoader.exists(path) else null
+	return _monuments[id]
 
 func _rebuild() -> void:
 	_build_elements()
@@ -111,83 +133,71 @@ func screen_point(id: String) -> Vector2:
 	return get_global_transform_with_canvas() * Vector2(element(id).get("pos", Vector2.ZERO))
 
 func _draw() -> void:
-	for e in elements:
+	# Back to front so nearer towns overlap the ones behind them.
+	var order := elements.duplicate()
+	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)
+	for e in order:
 		var p: Vector2 = e["pos"]
 		if e["id"] == selected_id:
-			_diamond(p + Vector2(0, 8), Vector2(150, 75), Color("e5b76d55"), Color("e5b76d"), 2.5)
+			_ring(p + Vector2(0, 4), Vector2(84, 42))
 		match e["kind"]:
 			"player":
-				_town(p, 4, C_PLAYER)
-				_caption(p, e["name"], "Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin")
+				_town(p, 4 if e["city_index"] == 0 else 3, C_PLAYER)
 			"settling":
-				_diamond(p, Vector2(96, 48), Color("e5b76d40"), Color("e5b76d"), 2.0)
-				_caption(p, e["name"], "Sancak kuruluyor")
+				_tent(p)
 			"neighbor":
 				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_NEIGHBOR)
-				_caption(p, e["name"], "%s · Sv. %d" % [e["owner"], e["level"]])
-			"empty":
-				_diamond(p, Vector2(96, 48), Color("d4bd8e30"), Color("66563bb0"), 1.6)
-			"site":
-				_site(p, e["resource"])
-				_caption(p, e["name"], "Seviye %d" % GameState.site_level(e["resource"], island_id))
 			"monument":
 				if GameState.abide_active_left(island_id) > 0:
-					draw_circle(p + Vector2(0, -30), 58.0, Color("ffd76a40"))
-				_tower(p)
-				_caption(p, e["name"], "Abide · Sv. %d%s" % [GameState.abide_level(island_id), " · bereket" if GameState.abide_active_left(island_id) > 0 else ""])
+					draw_circle(p + Vector2(0, -40), 62.0, Color("ffd76a48"))
+				var tex := _monument_texture()
+				if tex:
+					draw_texture_rect(tex, Rect2(p + MONUMENT_RECT.position, MONUMENT_RECT.size), false)
+	# Names last, so no building covers them.
+	for e in order:
+		var p: Vector2 = e["pos"]
+		match e["kind"]:
+			"player":
+				_caption(p, e["name"], "Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin", C_PLAYER)
+			"settling":
+				_caption(p, e["name"], "Sancak kuruluyor", Color("e5b76d"))
+			"neighbor":
+				_caption(p, e["name"], "%s · Sv. %d" % [e["owner"], e["level"]], C_NEIGHBOR)
+			"site":
+				_caption(p + Vector2(0, -20), e["name"], "Seviye %d" % GameState.site_level(e["resource"], island_id), Color("8a6a3a"))
+			"monument":
+				_caption(p, e["name"], "Abide · Sv. %d%s" % [GameState.abide_level(island_id), " · bereket" if GameState.abide_active_left(island_id) > 0 else ""], Color("c9a04a"))
 
-func _diamond(c: Vector2, size: Vector2, fill: Color, line: Color, width: float) -> void:
-	var h := size * 0.5
-	var pts := PackedVector2Array([c + Vector2(-h.x, 0), c + Vector2(0, -h.y), c + Vector2(h.x, 0), c + Vector2(0, h.y)])
-	draw_colored_polygon(pts, fill)
-	pts.append(pts[0])
-	draw_polyline(pts, line, width, true)
+func _ring(c: Vector2, r: Vector2) -> void:
+	var pts := PackedVector2Array()
+	for i in range(41):
+		var a := TAU * i / 40.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	draw_colored_polygon(pts, Color("ffe7a040"))
+	draw_polyline(pts, Color("ffe7a0"), 3.0, true)
 
-## A cluster of small isometric houses; flag colour marks the owner.
-func _town(c: Vector2, houses: int, flag: Color) -> void:
-	_diamond(c + Vector2(0, 6), Vector2(120, 60), Color("cdb58a70"), Color("66563b80"), 1.2)
-	var offsets := [Vector2(0, -6), Vector2(-30, 8), Vector2(30, 8), Vector2(0, 20)]
-	for i in range(houses):
-		var o: Vector2 = c + offsets[i]
-		draw_colored_polygon(PackedVector2Array([o + Vector2(-14, 0), o + Vector2(0, 7), o + Vector2(14, 0), o + Vector2(14, -16), o + Vector2(0, -9), o + Vector2(-14, -16)]), Color("e6d6b4"))
-		draw_colored_polygon(PackedVector2Array([o + Vector2(-16, -15), o + Vector2(0, -26), o + Vector2(16, -15), o + Vector2(0, -7)]), Color("b4593c"))
-	draw_line(c + Vector2(0, -6), c + Vector2(0, -50), INK, 2.0, true)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -50), c + Vector2(22, -44), c + Vector2(0, -38)]), flag)
+## An SVG house cluster for the town's size and a flag in the owner's colour.
+func _town(c: Vector2, size: int, flag: Color) -> void:
+	draw_texture_rect(_towns[clampi(size, 1, 4) - 1], Rect2(c + TOWN_RECT.position, TOWN_RECT.size), false)
+	var top := c + Vector2(0, -62)
+	draw_line(top + Vector2(0, 30), top, INK, 2.5, true)
+	draw_colored_polygon(PackedVector2Array([top, top + Vector2(24, 6), top + Vector2(0, 13)]), flag)
 
-func _site(c: Vector2, res: String) -> void:
-	if res != "kereste" and res != "mermer":
-		_crop(c, res)
-		return
-	if res == "kereste":
-		for o in [Vector2(-26, -4), Vector2(0, -14), Vector2(24, -2), Vector2(-8, 12), Vector2(18, 14)]:
-			draw_rect(Rect2(c + o + Vector2(-2, 0), Vector2(4, 12)), Color("5a3f26"))
-			draw_circle(c + o, 14, Color("4f6b3a"), true, -1.0, true)
-			draw_circle(c + o + Vector2(-4, -4), 7, Color("6d8a4c"), true, -1.0, true)
-	else:
-		for o in [Vector2(-22, 4), Vector2(4, -8), Vector2(22, 8), Vector2(-4, 16)]:
-			var q: Vector2 = c + o
-			draw_colored_polygon(PackedVector2Array([q + Vector2(-14, 0), q + Vector2(0, -12), q + Vector2(14, 0), q + Vector2(0, 8)]), Color("e8e2d6"))
-			draw_colored_polygon(PackedVector2Array([q + Vector2(-14, 0), q + Vector2(0, 8), q + Vector2(0, 16), q + Vector2(-14, 8)]), Color("b7afa0"))
+func _tent(c: Vector2) -> void:
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-26, 10), c + Vector2(0, -22), c + Vector2(26, 10)]), Color("e8dcc0"))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -22), c + Vector2(26, 10), c + Vector2(6, 10)]), Color("c9b98f"))
+	draw_line(c + Vector2(0, -22), c + Vector2(0, -38), INK, 2.0, true)
 
-## Placeholder look for coffee, tile and saltpetre sites.
-func _crop(c: Vector2, res: String) -> void:
-	var col: Color = {"kahve": Color("6b3f2a"), "cini": Color("3d6f9c"), "guherchile": Color("d9d2c3")}.get(res, Color.GRAY)
-	for o in [Vector2(-24, 2), Vector2(0, -10), Vector2(24, 4), Vector2(-6, 16), Vector2(18, 18)]:
-		draw_circle(c + o, 11, col.darkened(0.25), true, -1.0, true)
-		draw_circle(c + o + Vector2(-3, -3), 6, col, true, -1.0, true)
-
-func _tower(c: Vector2) -> void:
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-12, 10), c + Vector2(-8, -44), c + Vector2(8, -44), c + Vector2(12, 10)]), Color("e6d6b4"))
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-12, -44), c + Vector2(0, -60), c + Vector2(12, -44)]), Color("8b6a3e"))
-	draw_circle(c + Vector2(0, -36), 4, Color("f3c86a"), true, -1.0, true)
-
-func _caption(c: Vector2, title: String, sub: String) -> void:
-	var y := c.y + 44
-	_text(Vector2(c.x, y), title, 22, Color("2d2216"))
-	_text(Vector2(c.x, y + 20), sub, 17, Color("5a4630"))
+func _caption(c: Vector2, title: String, sub: String, accent: Color) -> void:
+	var y := c.y + 46
+	var w := maxf(_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 22
+	var box := Rect2(c.x - w * 0.5, y - 20, w, 44)
+	draw_rect(Rect2(box.position + Vector2(0, 3), box.size), Color(0, 0, 0, 0.25))
+	draw_rect(box, Color("2a1f17e0"))
+	draw_rect(Rect2(box.position, Vector2(4, box.size.y)), accent)
+	_text(Vector2(c.x, y), title, 20, Color("f7e6c9"))
+	_text(Vector2(c.x, y + 17), sub, 15, Color("d3bf9c"))
 
 func _text(at: Vector2, text: String, size: int, color: Color) -> void:
 	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	# A soft light outline keeps names readable on any ground colour.
-	draw_string_outline(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0.93, 0.88, 0.74, 0.55))
 	draw_string(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
