@@ -35,6 +35,7 @@ var city_badge: Button
 var world_btn: Button
 var missions_btn: Button
 var reports_btn: Button
+var settings_btn: Button
 var queue_chip: PanelContainer
 var quest_chip: PanelContainer
 var _quest_title: Label
@@ -61,6 +62,7 @@ func _ready() -> void:
 	add_child(dialog)
 	dialog.notice.connect(show_toast)
 	move_child(toast, -1)
+	_offer_daily.call_deferred()
 	upgrade_btn.pressed.connect(_on_upgrade_pressed)
 	manage_btn.pressed.connect(_on_manage_pressed)
 	cancel_btn.pressed.connect(_on_cancel_pressed)
@@ -137,6 +139,8 @@ func _build_chrome() -> void:
 	missions_btn.pressed.connect(func(): dialog.open_missions())
 	reports_btn = _nav_button("ReportsButton", "Raporlar", false)
 	reports_btn.pressed.connect(func(): dialog.open_reports())
+	settings_btn = _nav_button("SettingsButton", "Ayarlar", false)
+	settings_btn.pressed.connect(func(): dialog.open_settings())
 
 	queue_chip = PanelContainer.new()
 	queue_chip.name = "QueueChip"
@@ -229,6 +233,16 @@ func _apply_safe_area() -> void:
 	city_badge.position = Vector2(left - 4, 2)
 	nav.position = Vector2(left, 74)
 	queue_chip.position = Vector2(view.x - right - queue_chip.size.x, 72)
+
+## Greets the player with the daily reward when the game opens or comes back,
+## once the first advice of the Vezir is done (no popup over the very first steps).
+func _offer_daily() -> void:
+	if GameState.quest_step >= 1 and GameState.can_claim_daily() and not dialog.visible:
+		dialog.open_daily()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		_offer_daily()
 
 func show_toast(text: String, warn := false) -> void:
 	_toast_label.text = text

@@ -151,5 +151,36 @@
 	},
 	"safe_storage": 100,
 	"corruption_per_missing_level": 0.25,
-	"max_discount_pct": 50
+	"max_discount_pct": 50,
+	"daily": {
+		"scale_per_divan_level": 0.2,
+		"rewards": [
+			{
+				"kereste": 300
+			},
+			{
+				"akce": 400
+			},
+			{
+				"mermer": 200
+			},
+			{
+				"kereste": 600,
+				"akce": 300
+			},
+			{
+				"kahve": 150,
+				"cini": 150
+			},
+			{
+				"akce": 1000,
+				"guherchile": 150
+			},
+			{
+				"kereste": 1000,
+				"mermer": 500,
+				"akce": 1000
+			}
+		]
+	}
 }

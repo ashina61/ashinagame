@@ -105,6 +105,7 @@ func _process(_delta: float) -> void:
 
 func close() -> void:
 	if visible:
+		Audio.play("close")
 		hide()
 		_mode = ""
 		closed.emit()
@@ -339,6 +340,8 @@ func open_colony(island_id: String, spot: String) -> void:
 	_open("colony")
 
 func _open(mode: String) -> void:
+	if not visible:
+		Audio.play("open")
 	_mode = mode
 	_rebuild()
 	show()
@@ -1087,6 +1090,76 @@ func open_diplomacy(island_id: String, spot: String) -> void:
 func open_treaties() -> void:
 	_open("treaties")
 
+func open_settings() -> void:
+	_open("settings")
+
+func open_daily() -> void:
+	_open("daily")
+
+func _fill_daily() -> void:
+	var today := GameState.daily_day()
+	var open := GameState.can_claim_daily()
+	title_label.text = "Günlük Ödül"
+	body.add_child(_label("Her gün gel, ödülün büyüsün. Bir gün kaçırırsan seri baştan başlar." if open
+		else "Bugünkü ödülünü aldın. Yarın yine bekleriz.", 18, C_MUTED))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	body.add_child(grid)
+	for i in range(GameState.daily_rewards().size()):
+		var day := i + 1
+		var card := PanelContainer.new()
+		card.name = "Day_%d" % day
+		card.custom_minimum_size = Vector2(196, 112)
+		var current := day == today
+		var taken := day < today or (day == today and not open)
+		card.add_theme_stylebox_override("panel", _box(C_PRIMARY if current and open else C_ROW, UiTheme.C_ACCENT if current else C_BORDER, 3 if current else 1, 10))
+		grid.add_child(card)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		card.add_child(v)
+		v.add_child(UiTheme.label("%d. gün%s" % [day, " · alındı" if taken else ""], 20, UiTheme.C_ACCENT if current else C_TEXT, UiTheme.bold_font()))
+		var r := _label(cost_text(GameState.daily_reward(day)), 16, C_MUTED if taken else C_TEXT)
+		r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		r.custom_minimum_size = Vector2(176, 0)
+		v.add_child(r)
+		if taken:
+			card.modulate = Color(1, 1, 1, 0.55)
+	var claim := _button("Ödülü al" if open else "Yarın gel", true)
+	claim.name = "ClaimDaily"
+	claim.disabled = not open
+	claim.custom_minimum_size = Vector2(260, 64)
+	claim.pressed.connect(func():
+		var reward := GameState.claim_daily()
+		if not reward.is_empty():
+			notice.emit("Ödül alındı: " + cost_text(reward), false)
+		close())
+	body.add_child(claim)
+
+func _fill_settings() -> void:
+	title_label.text = "Ayarlar"
+	for entry in [["Sfx", "Ses efektleri", Audio.sfx_on], ["Music", "Müzik ve liman sesi", Audio.music_on]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		body.add_child(row)
+		var l := UiTheme.label(entry[1], 23, C_TEXT, UiTheme.bold_font())
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var on: bool = entry[2]
+		var b := _button("Açık" if on else "Kapalı", on)
+		b.name = entry[0]
+		b.custom_minimum_size = Vector2(180, 60)
+		var key: String = entry[0]
+		b.pressed.connect(func():
+			if key == "Sfx":
+				Audio.set_sfx(not Audio.sfx_on)
+			else:
+				Audio.set_music(not Audio.music_on)
+			_rebuild())
+		row.add_child(b)
+	body.add_child(_label("Sesler şimdilik geçici; asıl sesler ve Osmanlı havası müzik eklenecek.", 16, C_MUTED))
+
 func _fill_quest() -> void:
 	var q := GameState.current_quest()
 	title_label.text = "Vezir'in tavsiyesi"
@@ -1769,6 +1842,10 @@ func _rebuild() -> void:
 		_fill_abide()
 	elif _mode == "tophane":
 		_fill_tophane()
+	elif _mode == "settings":
+		_fill_settings()
+	elif _mode == "daily":
+		_fill_daily()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)

@@ -23,6 +23,11 @@ signal abide_changed(island_id: String)
 signal forge_finished(job: Dictionary)
 signal cruise_finished(cruise: Dictionary)
 signal spies_changed
+## Player actions, for sounds and effects.
+signal upgrade_started(plot_id: String)
+signal training_started(unit_id: String)
+signal quest_claimed
+signal daily_claimed(reward: Dictionary)
 
 const SAVE_VERSION := 9
 const Battle := preload("res://scripts/core/battle.gd")
@@ -87,6 +92,8 @@ var upgrades: Dictionary = {}
 var forge_job: Dictionary = {}
 ## Spies planted in foreign towns: {"id", "from", "island", "spot", "since", "task", "task_end", "chance"}.
 var spies: Array = []
+## Daily reward streak: {"last": "YYYY-MM-DD", "streak": n}.
+var daily: Dictionary = {}
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
 var _in_simulation := false
 
@@ -151,6 +158,7 @@ func new_game() -> void:
 	upgrades.clear()
 	forge_job = {}
 	spies.clear()
+	daily = {}
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -703,6 +711,7 @@ func start_upgrade(plot_id: String, building_id := "") -> Result:
 	queue_changed.emit()
 	plot_changed.emit(plot_id)
 	resources_changed.emit()
+	upgrade_started.emit(plot_id)
 	return Result.OK
 
 ## Stops a running job and returns its full cost.
@@ -731,7 +740,7 @@ func to_dict() -> Dictionary:
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
-		"spies": spies.duplicate(true),
+		"spies": spies.duplicate(true), "daily": daily.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -806,6 +815,8 @@ func _load_empire(data: Dictionary) -> void:
 						upgrades[unit_id][kind] = n
 	if typeof(data.get("forge_job")) == TYPE_DICTIONARY and GameData.units.has(String(data["forge_job"].get("unit", ""))) and data["forge_job"].has("finish"):
 		forge_job = data["forge_job"].duplicate(true)
+	if typeof(data.get("daily")) == TYPE_DICTIONARY:
+		daily = {"last": String(data["daily"].get("last", "")), "streak": int(data["daily"].get("streak", 0))}
 	if typeof(data.get("spies")) == TYPE_ARRAY:
 		for s in data["spies"]:
 			if typeof(s) == TYPE_DICTIONARY and s.has("from") and s.has("island") and s.has("spot") and s.has("id"):
@@ -1163,6 +1174,7 @@ func train(unit_id: String, n: int) -> Army:
 	_dirty = true
 	resources_changed.emit()
 	army_changed.emit()
+	training_started.emit(unit_id)
 	return Army.OK
 
 ## Stops a batch and gives back its goods and people.
@@ -1478,7 +1490,64 @@ func claim_quest() -> bool:
 	_dirty = true
 	resources_changed.emit()
 	quest_changed.emit()
+	quest_claimed.emit()
 	return true
+
+# --- Günlük ödül: 7 günlük seri ------------------------------------------------
+
+## Local calendar day of a Unix time, as "YYYY-MM-DD".
+func day_key(t: float) -> String:
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var d := Time.get_datetime_dict_from_unix_time(int(t) + bias)
+	return "%04d-%02d-%02d" % [d["year"], d["month"], d["day"]]
+
+func daily_rewards() -> Array:
+	return GameData.econ("daily", {}).get("rewards", [])
+
+func can_claim_daily() -> bool:
+	return not daily_rewards().is_empty() and String(daily.get("last", "")) != day_key(now())
+
+## The day of the 7-day row that today pays (1-based); a missed day starts over.
+func daily_day() -> int:
+	var count := maxi(1, daily_rewards().size())
+	var streak := int(daily.get("streak", 0))
+	var last := String(daily.get("last", ""))
+	if last == day_key(now()):
+		return (streak - 1) % count + 1
+	if last == day_key(now() - 86400.0):
+		return streak % count + 1
+	return 1
+
+## Reward of a day, growing with the capital's Divan.
+func daily_reward(day: int) -> Dictionary:
+	var list := daily_rewards()
+	if list.is_empty():
+		return {}
+	var base: Dictionary = list[clampi(day - 1, 0, list.size() - 1)]
+	var divan := 0
+	if not cities.is_empty():
+		divan = building_level("divan", 0)
+	var scale := 1.0 + maxi(0, divan - 1) * float(GameData.econ("daily", {}).get("scale_per_divan_level", 0.2))
+	var out := {}
+	for res in base:
+		out[res] = roundi(float(base[res]) * scale)
+	return out
+
+## Pays today's reward into the current city; {} when already taken today.
+func claim_daily() -> Dictionary:
+	advance()
+	if not can_claim_daily():
+		return {}
+	var day := daily_day()
+	var reward := daily_reward(day)
+	for res in reward:
+		resources[res] = float(resources.get(res, 0.0)) + float(reward[res])
+	var streak := int(daily.get("streak", 0))
+	daily = {"last": day_key(now()), "streak": streak + 1 if day > 1 else 1}
+	_dirty = true
+	resources_changed.emit()
+	daily_claimed.emit(reward)
+	return reward
 
 func _empire_units(kind: String) -> int:
 	var total := 0

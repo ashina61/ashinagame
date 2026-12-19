@@ -94,11 +94,14 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Şehir düzeni: Divan ortada, eşit arsalar, sur kapısı, 3 liman yeri, korsan burnu (şimdilik SVG çizimler)
 - [x] Şehirde canlı görünüm: sokaklarda yürüyen halk (nüfusla artar), iskelede boştaki şaykalar, açıkta geçen tüccar gemileri
 - [x] SVG binalar PNG binaların tarzına getirildi: kalın kaide, taş sıraları, kemerli pencereler, kiremit çizgileri, kurşun kubbe ve alem
-- [ ] Ses ve müzik
+- [x] Ses sistemi: 15 efekt, liman ortam sesi, müzik klasörü, Ayarlar'dan aç/kapat (şimdilik geçici sesler; liste docs/SESLER.md)
+- [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın
 - [ ] Hazine (premium para), mağaza satın alımları, reklamsız
-- [ ] Günlük ödül, etkinlikler, bildirimler
+- [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
+- [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
+- [ ] Etkinlikler
 - [ ] Gizlilik politikası, yaş sınıflandırması, Play Console kaydı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 
