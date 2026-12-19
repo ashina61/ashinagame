@@ -1,6 +1,6 @@
 extends Area2D
 
-const FOOTPRINT := Vector2(130, 65)
+const FOOTPRINT := Vector2(169, 84.5)
 
 @export var slot_id: String = "slot_01"
 @export var building_name: String = "Boş Arsa"
@@ -8,6 +8,7 @@ const FOOTPRINT := Vector2(130, 65)
 @export var category: String = "Merkez"
 
 @export var art_texture: Texture2D
+@export var show_empty_footprint := true
 @export var art_anchor: Vector2 = Vector2(128, 186)
 @export var art_footprint_width: float = 180.0
 
@@ -28,7 +29,7 @@ func _ready() -> void:
 
 func hit_base(viewport_point: Vector2) -> bool:
 	var local := get_global_transform_with_canvas().affine_inverse() * viewport_point
-	if art.texture != null:
+	if art.texture != null or _is_open_plot():
 		var point := local.abs() / (FOOTPRINT * 0.5)
 		return point.x + point.y <= 1.0
 	var base := $CollisionShape2D.shape as RectangleShape2D
@@ -40,14 +41,30 @@ func hit_art(viewport_point: Vector2) -> bool:
 	var local := art.get_global_transform_with_canvas().affine_inverse() * viewport_point
 	return art.is_pixel_opaque(local)
 
+func _is_open_plot() -> bool:
+	return show_empty_footprint and building_level == 0 and art_texture == null
+
+func _diamond(size: Vector2) -> PackedVector2Array:
+	var edge := size * 0.5
+	return PackedVector2Array([
+		Vector2(-edge.x, 0), Vector2(0, -edge.y), Vector2(edge.x, 0), Vector2(0, edge.y)
+	])
+
 func _draw() -> void:
-	if is_selected and art_texture != null:
-		var x := FOOTPRINT.x * 0.5 + 3.0
-		var y := FOOTPRINT.y * 0.5 + 1.5
-		draw_polyline(PackedVector2Array([
-			Vector2(-x, 0), Vector2(0, -y), Vector2(x, 0),
-			Vector2(0, y), Vector2(-x, 0)
-		]), Color("#e5b76d"), 2.5, true)
+	if _is_open_plot():
+		var stone := _diamond(FOOTPRINT)
+		draw_colored_polygon(stone, Color("#d4bd8e28"))
+		draw_colored_polygon(_diamond(FOOTPRINT - Vector2(16, 8)), Color("#42392420"))
+		stone.append(stone[0])
+		draw_polyline(stone, Color("#e8ca93") if is_selected else Color("#66563bc4"), 2.8 if is_selected else 1.8, true)
+		var ink := Color("#614f33")
+		draw_circle(Vector2.ZERO, 11, Color("#ddc496dc"), true, -1.0, true)
+		draw_line(Vector2(-5.5, 0), Vector2(5.5, 0), ink, 2.7, true)
+		draw_line(Vector2(0, -5.5), Vector2(0, 5.5), ink, 2.7, true)
+	elif is_selected and art_texture != null:
+		var rim := _diamond(FOOTPRINT + Vector2(6, 3))
+		rim.append(rim[0])
+		draw_polyline(rim, Color("#e5b76d"), 2.5, true)
 
 func set_selected(selected: bool) -> void:
 	is_selected = selected
@@ -59,9 +76,9 @@ func upgrade_demo() -> void:
 
 func _update_visual() -> void:
 	var has_art := art.texture != null
-	box.visible = not has_art
-	border.visible = not has_art
-	label.visible = not has_art
+	box.visible = not has_art and not _is_open_plot()
+	border.visible = box.visible
+	label.visible = box.visible
 	queue_redraw()
 	if has_art:
 		return

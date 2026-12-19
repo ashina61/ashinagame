@@ -4,22 +4,28 @@ signal active_slot_changed(slot: Node2D)
 
 const BUILDING_SLOT_SCENE: PackedScene = preload("res://scenes/building_slot.tscn")
 
-@export var palace_art: Texture2D
-@export var palace_anchor: Vector2 = Vector2(128, 186)
-@export var palace_footprint_width: float = 180.0
+# Artwork is selected by building type, never by the lot coordinate.
+const BUILDING_ART := {
+	"palace": preload("res://assets/buildings/palace_lvl1.png"),
+	"divan": preload("res://assets/buildings/divan_lvl1.png"),
+	"bedesten": preload("res://assets/buildings/bedesten_lvl1.png"),
+	"kisla": preload("res://assets/buildings/kisla_lvl1.png"),
+	"medrese": preload("res://assets/buildings/medrese_lvl1.png"),
+	"ambar": preload("res://assets/buildings/ambar_lvl1.png"),
+}
 @onready var island_art: Sprite2D = $IslandArt
 @onready var slots_container: Node2D = $Slots
 var _current_selected: Node2D = null
 
 # 24 adet izometrik hissi veren yerleşim koordinatı ve başlangıç verisi
 const INITIAL_SLOTS: Array[Dictionary] = [
-	{"id": "slot_01", "name": "Payitaht Sarayı", "level": 1, "cat": "Yönetim", "pos": Vector2(0, -40)},
-	{"id": "slot_02", "name": "Divan-ı Hümayun", "level": 1, "cat": "Yönetim", "pos": Vector2(-180, -110)},
-	{"id": "slot_03", "name": "Bedesten", "level": 1, "cat": "Ekonomi", "pos": Vector2(180, -110)},
+	{"id": "slot_01", "name": "Payitaht Sarayı", "art": "palace", "level": 1, "cat": "Yönetim", "pos": Vector2(0, -40)},
+	{"id": "slot_02", "name": "Divan-ı Hümayun", "art": "divan", "level": 1, "cat": "Yönetim", "pos": Vector2(-180, -110)},
+	{"id": "slot_03", "name": "Bedesten", "art": "bedesten", "level": 1, "cat": "Ekonomi", "pos": Vector2(180, -110)},
 	{"id": "slot_04", "name": "Tersane", "level": 1, "cat": "Liman", "pos": Vector2(360, 140)},
-	{"id": "slot_05", "name": "Kışla", "level": 1, "cat": "Askeri", "pos": Vector2(-210, 70)},
-	{"id": "slot_06", "name": "Medrese", "level": 1, "cat": "Bilim", "pos": Vector2(190, 60)},
-	{"id": "slot_07", "name": "Ambar", "level": 1, "cat": "Ekonomi", "pos": Vector2(0, 120)},
+	{"id": "slot_05", "name": "Kışla", "art": "kisla", "level": 1, "cat": "Askeri", "pos": Vector2(-210, 70)},
+	{"id": "slot_06", "name": "Medrese", "art": "medrese", "level": 1, "cat": "Bilim", "pos": Vector2(190, 60)},
+	{"id": "slot_07", "name": "Ambar", "art": "ambar", "level": 1, "cat": "Ekonomi", "pos": Vector2(0, 120)},
 	{"id": "slot_08", "name": "Surlar", "level": 1, "cat": "Savunma", "pos": Vector2(-380, -10)},
 	{"id": "slot_09", "name": "Boş Arsa", "level": 0, "cat": "Genel", "pos": Vector2(-360, -180)},
 	{"id": "slot_10", "name": "Boş Arsa", "level": 0, "cat": "Genel", "pos": Vector2(-180, -260)},
@@ -53,10 +59,9 @@ func _spawn_slots() -> void:
 		slot.building_level = data["level"]
 		slot.category = data["cat"]
 		slot.position = data["pos"]
-		if slot.slot_id == "slot_01" and island_art.visible:
-			slot.art_texture = palace_art
-			slot.art_anchor = palace_anchor
-			slot.art_footprint_width = palace_footprint_width
+		slot.show_empty_footprint = island_art.visible
+		if island_art.visible:
+			slot.art_texture = BUILDING_ART.get(data.get("art", ""))
 		slots_container.add_child(slot)
 
 func _on_slot_selected(slot: Node2D) -> void:
