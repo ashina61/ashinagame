@@ -25,6 +25,21 @@ def shade(hex_color, f):
     return "#" + "".join(f"{max(0, min(255, int(v * f))):02x}" for v in c)
 
 
+STONE = "#d8c6a3"
+ROOF = "#a85e46"
+LEAD = "#4d4540"
+GOLD = "#d9a441"
+FACE_LEN = ((HW / 2) ** 2 + (HH / 2) ** 2) ** 0.5  # pixels per unit along a face
+
+
+def lerp(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def line(a, b, color, w=1.5, op=1.0):
+    return f'<line x1="{a[0]:.1f}" y1="{a[1]:.1f}" x2="{b[0]:.1f}" y2="{b[1]:.1f}" stroke="{color}" stroke-width="{w}" stroke-opacity="{op}" stroke-linecap="round"/>'
+
+
 class B:
     def __init__(self):
         self.parts = []
@@ -36,36 +51,157 @@ class B:
     def raw(self, s):
         self.parts.append(s)
 
-    def foundation(self, color="#d9ccb0"):
-        self.poly([P(-1, 1, -10), P(1, 1, -10), P(1, 1), P(-1, 1)], shade(color, 0.62))
-        self.poly([P(1, -1, -10), P(1, 1, -10), P(1, 1), P(1, -1)], shade(color, 0.75))
-        self.poly([P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], color, shade(color, 0.7), 3)
+    def foundation(self, color="#d6c7a6"):
+        """Gölgeli, kalın taş kaide ve üstünde döşeme çizgileri."""
+        sx, sy = P(0.12, 0.12, -14)
+        self.raw(f'<ellipse cx="{sx:.0f}" cy="{sy + 8:.0f}" rx="{HW + 14}" ry="{HH * 0.62:.0f}" fill="#000" fill-opacity="0.16"/>')
+        t = 14
+        self.poly([P(-1, 1, -t), P(1, 1, -t), P(1, 1), P(-1, 1)], shade(color, 0.66), shade(color, 0.5), 1.5)
+        self.poly([P(1, -1, -t), P(1, 1, -t), P(1, 1), P(1, -1)], shade(color, 0.78), shade(color, 0.55), 1.5)
+        self.poly([P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], color, shade(color, 0.72), 2)
+        for k in (-0.5, 0.0, 0.5):
+            self.raw(line(P(k, -1), P(k, 1), shade(color, 0.82), 1.2, 0.6))
+            self.raw(line(P(-1, k), P(1, k), shade(color, 0.82), 1.2, 0.6))
+        self.raw(line(P(-1, 1), P(1, 1), shade(color, 1.12), 2))
+        self.raw(line(P(1, -1), P(1, 1), shade(color, 1.08), 2))
 
-    def box(self, u0, v0, u1, v1, h, wall, z0=0.0):
-        """Duvar kutusu: ön iki yüz ve üst yüz."""
-        self.poly([P(u0, v1, z0), P(u1, v1, z0), P(u1, v1, z0 + h), P(u0, v1, z0 + h)], shade(wall, 0.82), shade(wall, 0.6), 2)
-        self.poly([P(u1, v0, z0), P(u1, v1, z0), P(u1, v1, z0 + h), P(u1, v0, z0 + h)], shade(wall, 0.66), shade(wall, 0.5), 2)
-        self.poly([P(u0, v0, z0 + h), P(u1, v0, z0 + h), P(u1, v1, z0 + h), P(u0, v1, z0 + h)], wall, shade(wall, 0.7), 2)
+    def box(self, u0, v0, u1, v1, h, wall=STONE, z0=0.0, courses=True):
+        """Duvar kutusu: ön iki yüz, üst yüz, taş sıraları ve saçak bandı."""
+        left = [P(u0, v1, z0), P(u1, v1, z0), P(u1, v1, z0 + h), P(u0, v1, z0 + h)]
+        right = [P(u1, v0, z0), P(u1, v1, z0), P(u1, v1, z0 + h), P(u1, v0, z0 + h)]
+        self.poly(left, shade(wall, 0.9), shade(wall, 0.62), 1.5)
+        self.poly(right, shade(wall, 0.72), shade(wall, 0.5), 1.5)
+        if courses and h >= 30:
+            z = z0 + 12
+            while z < z0 + h - 8:
+                self.raw(line(P(u0, v1, z), P(u1, v1, z), shade(wall, 0.72), 1, 0.45))
+                self.raw(line(P(u1, v0, z), P(u1, v1, z), shade(wall, 0.55), 1, 0.45))
+                z += 12
+            # saçak bandı
+            band = 6
+            self.poly([P(u0, v1, z0 + h - band), P(u1, v1, z0 + h - band), P(u1, v1, z0 + h), P(u0, v1, z0 + h)], shade(wall, 1.04))
+            self.poly([P(u1, v0, z0 + h - band), P(u1, v1, z0 + h - band), P(u1, v1, z0 + h), P(u1, v0, z0 + h)], shade(wall, 0.84))
+            # kaide bandı
+            self.poly([P(u0, v1, z0), P(u1, v1, z0), P(u1, v1, z0 + 5), P(u0, v1, z0 + 5)], shade(wall, 0.74))
+            self.poly([P(u1, v0, z0), P(u1, v1, z0), P(u1, v1, z0 + 5), P(u1, v0, z0 + 5)], shade(wall, 0.6))
+        self.poly([P(u0, v0, z0 + h), P(u1, v0, z0 + h), P(u1, v1, z0 + h), P(u0, v1, z0 + h)], shade(wall, 1.06), shade(wall, 0.7), 1.5)
 
-    def gable(self, u0, v0, u1, v1, z, rise, roof):
-        """Mahya v yönünde uzanan kırma çatı."""
+    def _tiles(self, eave_a, eave_b, top_a, top_b, roof_shade, n=4):
+        for i in range(1, n):
+            t = i / n
+            self.raw(line(lerp(eave_a, top_a, t), lerp(eave_b, top_b, t), shade(roof_shade, 0.7), 1.2, 0.55))
+        self.raw(line(eave_a, eave_b, shade(roof_shade, 0.55), 3))
+
+    def gable(self, u0, v0, u1, v1, z, rise, roof=ROOF):
+        """Mahya v yönünde uzanan beşik çatı, kiremit çizgileriyle."""
         um = (u0 + u1) / 2
-        self.poly([P(u0, v0, z), P(u0, v1, z), P(um, v1, z + rise), P(um, v0, z + rise)], shade(roof, 1.1), shade(roof, 0.6), 2)
-        self.poly([P(um, v0, z + rise), P(um, v1, z + rise), P(u1, v1, z), P(u1, v0, z)], shade(roof, 0.78), shade(roof, 0.55), 2)
-        self.poly([P(u0, v1, z), P(u1, v1, z), P(um, v1, z + rise)], shade(roof, 0.9), shade(roof, 0.55), 2)
+        self.poly([P(u0, v0, z), P(u0, v1, z), P(um, v1, z + rise), P(um, v0, z + rise)], shade(roof, 1.08), shade(roof, 0.6), 1.5)
+        right = [P(um, v0, z + rise), P(um, v1, z + rise), P(u1, v1, z), P(u1, v0, z)]
+        self.poly(right, shade(roof, 0.78), shade(roof, 0.55), 1.5)
+        self._tiles(P(u1, v0, z), P(u1, v1, z), P(um, v0, z + rise), P(um, v1, z + rise), shade(roof, 0.78))
+        self.poly([P(u0, v1, z), P(u1, v1, z), P(um, v1, z + rise)], shade(STONE, 0.86), shade(STONE, 0.6), 1.5)
+        self.raw(line(P(u0, v1, z), P(u1, v1, z), shade(roof, 0.5), 3))
+        self.raw(line(P(um, v0, z + rise), P(um, v1, z + rise), shade(roof, 0.55), 3))
 
-    def dome(self, u, v, z, r, color="#7d8590"):
+    def hip(self, u0, v0, u1, v1, z, rise, roof=ROOF):
+        """Kırma çatı: dört yüzlü, mahya uzun kenar boyunca."""
+        du, dv = u1 - u0, v1 - v0
+        um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+        if du >= dv:
+            r0, r1 = P(u0 + dv / 2, vm, z + rise), P(u1 - dv / 2, vm, z + rise)
+        else:
+            r0, r1 = P(um, v0 + du / 2, z + rise), P(um, v1 - du / 2, z + rise)
+        a, b_, c, d = P(u0, v0, z), P(u1, v0, z), P(u1, v1, z), P(u0, v1, z)
+        if du >= dv:
+            back, left_end, front, right_end = [a, b_, r1, r0], [a, d, r0], [d, c, r1, r0], [b_, c, r1]
+        else:
+            back, left_end, front, right_end = [a, d, r1, r0], [a, b_, r0], [b_, c, r1, r0], [d, c, r1]
+        self.poly(back, shade(roof, 1.1), shade(roof, 0.6), 1.5)
+        self.poly(left_end, shade(roof, 1.0), shade(roof, 0.6), 1.5)
+        if du >= dv:
+            self.poly(front, shade(roof, 0.92), shade(roof, 0.58), 1.5)
+            self._tiles(d, c, r0, r1, shade(roof, 0.92))
+            self.poly(right_end, shade(roof, 0.74), shade(roof, 0.55), 1.5)
+            self._tiles(b_, c, r1, r1, shade(roof, 0.74), 3)
+        else:
+            self.poly(right_end, shade(roof, 0.92), shade(roof, 0.58), 1.5)
+            self._tiles(d, c, r1, r1, shade(roof, 0.92), 3)
+            self.poly(front, shade(roof, 0.74), shade(roof, 0.55), 1.5)
+            self._tiles(b_, c, r0, r1, shade(roof, 0.74))
+        self.raw(line(r0, r1, shade(roof, 0.5), 3))
+
+    def dome(self, u, v, z, r, color=LEAD, drum=None):
+        """Kasnaklı kurşun kubbe, kaburgalar ve altın alem."""
         x, y = P(u, v, z)
+        dh = r * 0.28 if drum is None else drum
+        if dh > 0:
+            dr = r * 1.04
+            self.raw(f'<rect x="{x - dr:.1f}" y="{y - dh:.1f}" width="{2 * dr:.1f}" height="{dh:.1f}" fill="{shade(STONE, 0.86)}"/>')
+            self.raw(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{dr:.1f}" ry="{dr * 0.5:.1f}" fill="{shade(STONE, 0.78)}"/>')
+            self.raw(f'<rect x="{x:.1f}" y="{y - dh:.1f}" width="{dr:.1f}" height="{dh:.1f}" fill="{shade(STONE, 0.7)}"/>')
+            for k in (-0.6, -0.2, 0.2, 0.6):
+                self.raw(f'<rect x="{x + k * dr - 2.5:.1f}" y="{y - dh * 0.8:.1f}" width="5" height="{dh * 0.55:.1f}" rx="2.5" fill="#3b2f25" fill-opacity="0.7"/>')
+            y -= dh
         self.raw(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{r:.1f}" ry="{r * 0.5:.1f}" fill="{shade(color, 0.7)}"/>')
-        self.raw(f'<path d="M {x - r:.1f} {y:.1f} A {r:.1f} {r * 0.95:.1f} 0 0 1 {x + r:.1f} {y:.1f} A {r:.1f} {r * 0.5:.1f} 0 0 1 {x - r:.1f} {y:.1f} Z" fill="{color}" stroke="{shade(color, 0.6)}" stroke-width="2"/>')
-        self.raw(f'<path d="M {x - r * 0.55:.1f} {y - r * 0.55:.1f} A {r * 0.6:.1f} {r * 0.6:.1f} 0 0 1 {x - r * 0.05:.1f} {y - r * 0.9:.1f}" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/>')
+        self.raw(f'<path d="M {x - r:.1f} {y:.1f} A {r:.1f} {r * 0.95:.1f} 0 0 1 {x + r:.1f} {y:.1f} A {r:.1f} {r * 0.5:.1f} 0 0 1 {x - r:.1f} {y:.1f} Z" fill="{color}" stroke="{shade(color, 0.6)}" stroke-width="1.5"/>')
+        self.raw(f'<path d="M {x:.1f} {y - r * 0.95:.1f} A {r:.1f} {r * 0.95:.1f} 0 0 1 {x + r:.1f} {y:.1f} A {r:.1f} {r * 0.5:.1f} 0 0 1 {x:.1f} {y + r * 0.5:.1f} Z" fill="#000" fill-opacity="0.18"/>')
+        for k in (-0.55, 0.0, 0.55):
+            self.raw(f'<path d="M {x + k * r:.1f} {y + r * 0.42 * (1 - abs(k)):.1f} Q {x + k * r * 0.9:.1f} {y - r * 0.6:.1f} {x:.1f} {y - r * 0.95:.1f}" fill="none" stroke="{shade(color, 0.62)}" stroke-width="1.2"/>')
+        self.raw(f'<path d="M {x - r * 0.55:.1f} {y - r * 0.5:.1f} A {r * 0.6:.1f} {r * 0.6:.1f} 0 0 1 {x - r * 0.1:.1f} {y - r * 0.88:.1f}" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="3" stroke-linecap="round"/>')
+        top = y - r * 0.95
+        alem = max(8.0, r * 0.3)
+        self.raw(f'<line x1="{x:.1f}" y1="{top:.1f}" x2="{x:.1f}" y2="{top - alem:.1f}" stroke="{GOLD}" stroke-width="2.5"/>')
+        self.raw(f'<circle cx="{x:.1f}" cy="{top - alem * 0.55:.1f}" r="{max(2.5, r * 0.06):.1f}" fill="{GOLD}"/>')
+
+    def _arch(self, base, side, up, w_px, h, color, frame):
+        """Kemerli açıklık: base sol alt köşe, side yüz boyunca birim yön (piksel)."""
+        def at(s, z):
+            return (base[0] + side[0] * s, base[1] + side[1] * s - z)
+        rise = w_px / 2
+
+        def shape(pad):
+            ps = [at(-pad, -pad), at(w_px + pad, -pad), at(w_px + pad, h)]
+            for i in range(1, 8):
+                import math
+                t = math.pi * i / 8
+                ps.append(at(w_px / 2 + (w_px / 2 + pad) * math.cos(t), h + (rise + pad) * math.sin(t)))
+            ps.append(at(-pad, h))
+            return ps
+        if frame:
+            self.poly(shape(3), frame)
+        self.poly(shape(0), color)
+        self.raw(line(at(-4, -3), at(w_px + 4, -3), shade(STONE, 1.1), 2.5))
 
     def window_left(self, u, v, z, w=0.12, h=26, color="#3b2f25"):
-        """Sol (v=sabit) yüze pencere."""
-        self.poly([P(u, v, z), P(u + w, v, z), P(u + w, v, z + h), P(u, v, z + h)], color)
+        """Ön-sol (v sabit) yüze kemerli pencere."""
+        a, b_ = P(u, v, z), P(u + w, v, z)
+        wp = ((b_[0] - a[0]) ** 2 + (b_[1] - a[1]) ** 2) ** 0.5
+        side = ((b_[0] - a[0]) / wp, (b_[1] - a[1]) / wp)
+        self._arch(a, side, 1, wp, max(4, h - wp / 2), color, shade(STONE, 1.08))
 
     def window_right(self, u, v, z, w=0.12, h=26, color="#3b2f25"):
-        self.poly([P(u, v, z), P(u, v + w, z), P(u, v + w, z + h), P(u, v, z + h)], color)
+        """Ön-sağ (u sabit) yüze kemerli pencere."""
+        a, b_ = P(u, v, z), P(u, v + w, z)
+        wp = ((b_[0] - a[0]) ** 2 + (b_[1] - a[1]) ** 2) ** 0.5
+        side = ((b_[0] - a[0]) / wp, (b_[1] - a[1]) / wp)
+        self._arch(a, side, 1, wp, max(4, h - wp / 2), color, shade(STONE, 0.86))
+
+    def door_left(self, u, v, w=0.16, h=46, color="#5a3b24"):
+        self.window_left(u, v, 0, w, h, color)
+
+    def bush(self, u, v, z=0, s=1.0):
+        x, y = P(u, v, z)
+        self.raw(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{10 * s:.1f}" ry="{5 * s:.1f}" fill="#000" fill-opacity="0.15"/>')
+        self.raw(f'<rect x="{x - 6 * s:.1f}" y="{y - 9 * s:.1f}" width="{12 * s:.1f}" height="{9 * s:.1f}" fill="#9a6a48"/>')
+        for dx, dy, r in ((-4, -14, 7), (4, -15, 7), (0, -20, 7)):
+            self.raw(f'<circle cx="{x + dx * s:.1f}" cy="{y + dy * s:.1f}" r="{r * s:.1f}" fill="#5f7d3a"/>')
+        self.raw(f'<circle cx="{x - 2 * s:.1f}" cy="{y - 21 * s:.1f}" r="{3 * s:.1f}" fill="#86a352"/>')
+
+    def cypress(self, u, v, h=70):
+        x, y = P(u, v, 0)
+        self.raw(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="12" ry="5" fill="#000" fill-opacity="0.16"/>')
+        self.raw(f'<path d="M {x:.1f} {y - h:.1f} C {x + 13:.1f} {y - h * 0.6:.1f} {x + 12:.1f} {y - 6:.1f} {x:.1f} {y:.1f} C {x - 12:.1f} {y - 6:.1f} {x - 13:.1f} {y - h * 0.6:.1f} {x:.1f} {y - h:.1f} Z" fill="#3f5a2c"/>')
+        self.raw(f'<path d="M {x:.1f} {y - h:.1f} C {x - 9:.1f} {y - h * 0.6:.1f} {x - 9:.1f} {y - 10:.1f} {x - 2:.1f} {y - 2:.1f}" fill="none" stroke="#5e7d3c" stroke-width="3"/>')
 
     def svg(self):
         return ('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">\n'
@@ -96,8 +232,10 @@ def hamam():
         b.dome(u, v, 60, r)
     for u in (-0.6, -0.2, 0.2):
         b.window_left(u, 0.65, 18, 0.1, 24)
-    x, y = P(0.5, 0.5, 150)
-    b.raw(f'<ellipse cx="{x:.0f}" cy="{y - 20:.0f}" rx="22" ry="14" fill="#ffffff" fill-opacity="0.5"/>')
+    x, y = P(0.75, -0.75, 70)
+    for i, (dx, dy, r) in enumerate(((0, -10, 9), (8, -26, 12), (2, -46, 15))):
+        b.raw(f'<circle cx="{x + dx:.0f}" cy="{y + dy:.0f}" r="{r}" fill="#ffffff" fill-opacity="{0.55 - i * 0.15:.2f}"/>')
+    b.bush(0.88, 0.85)
     return b
 
 
@@ -153,21 +291,71 @@ def hafiyehane():
     return b
 
 
+def _crenels(b, u0, v0, u1, v1, z, wall, n=6, size=10):
+    """Mazgallı siper: ön iki kenar boyunca dişler."""
+    for i in range(n):
+        t0 = u0 + (u1 - u0) * (i + 0.25) / n
+        t1 = u0 + (u1 - u0) * (i + 0.75) / n
+        b.box(t0, v1 - 0.06, t1, v1, size, wall, z, courses=False)
+    for i in range(n):
+        t0 = v0 + (v1 - v0) * (i + 0.25) / n
+        t1 = v0 + (v1 - v0) * (i + 0.75) / n
+        b.box(u1 - 0.06, t0, u1, t1, size, wall, z, courses=False)
+
+
+def _tower(b, u, v, r, h, wall, roof=None):
+    """Yuvarlak kule: taş sıraları, mazgallar, isteğe bağlı konik çatı."""
+    x, y = P(u, v, 0)
+    top = y - h
+    b.raw(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{r:.1f}" ry="{r * 0.5:.1f}" fill="{shade(wall, 0.6)}"/>')
+    b.raw(f'<rect x="{x - r:.1f}" y="{top:.1f}" width="{2 * r:.1f}" height="{h:.1f}" fill="{shade(wall, 0.88)}"/>')
+    b.raw(f'<rect x="{x:.1f}" y="{top:.1f}" width="{r:.1f}" height="{h:.1f}" fill="{shade(wall, 0.7)}"/>')
+    b.raw(f'<path d="M {x - r:.1f} {y:.1f} A {r:.1f} {r * 0.5:.1f} 0 0 0 {x + r:.1f} {y:.1f}" fill="{shade(wall, 0.7)}" stroke="{shade(wall, 0.5)}" stroke-width="1.5"/>')
+    z = 12
+    while z < h - 10:
+        b.raw(f'<path d="M {x - r:.1f} {y - z:.1f} A {r:.1f} {r * 0.5:.1f} 0 0 0 {x + r:.1f} {y - z:.1f}" fill="none" stroke="{shade(wall, 0.55)}" stroke-width="1" stroke-opacity="0.5"/>')
+        z += 12
+    b.raw(f'<ellipse cx="{x:.1f}" cy="{top:.1f}" rx="{r + 3:.1f}" ry="{(r + 3) * 0.5:.1f}" fill="{shade(wall, 1.05)}" stroke="{shade(wall, 0.6)}" stroke-width="1.5"/>')
+    if roof:
+        b.raw(f'<path d="M {x - r - 5:.1f} {top:.1f} L {x:.1f} {top - r * 1.6:.1f} L {x + r + 5:.1f} {top:.1f} A {r + 5:.1f} {(r + 5) * 0.5:.1f} 0 0 1 {x - r - 5:.1f} {top:.1f} Z" fill="{roof}" stroke="{shade(roof, 0.55)}" stroke-width="1.5"/>')
+        b.raw(f'<path d="M {x:.1f} {top - r * 1.6:.1f} L {x + r + 5:.1f} {top:.1f} A {r + 5:.1f} {(r + 5) * 0.5:.1f} 0 0 1 {x:.1f} {top + (r + 5) * 0.5:.1f} Z" fill="#000" fill-opacity="0.2"/>')
+    else:
+        for k in (-0.75, -0.25, 0.25, 0.75):
+            cx = x + k * r
+            cy = top + r * 0.5 * (1 - k * k) ** 0.5
+            b.raw(f'<rect x="{cx - 4:.1f}" y="{cy - 11:.1f}" width="8" height="11" fill="{shade(wall, 0.95 if k < 0 else 0.75)}" stroke="{shade(wall, 0.55)}" stroke-width="1"/>')
+    for z in (h * 0.4, h * 0.7):
+        b.raw(f'<rect x="{x - r * 0.45:.1f}" y="{y - z - 12:.1f}" width="5" height="13" rx="2.5" fill="#2e2620"/>')
+    return x, top
+
+
 def korsan_kalesi():
-    b = B(); b.foundation("#8f8574")
-    stone = "#7d7568"
-    b.box(-0.85, -0.85, 0.75, -0.6, 70, stone)
-    b.box(-0.85, -0.6, -0.6, 0.75, 70, stone)
-    b.box(-0.3, -0.3, 0.45, 0.45, 110, "#6e675c")
-    x, y = P(0.45, 0.6, 0)
-    b.raw(f'<rect x="{x - 40:.0f}" y="{y - 150:.0f}" width="80" height="150" fill="#6a6358" stroke="#4a443c" stroke-width="2"/>')
-    b.raw(f'<ellipse cx="{x:.0f}" cy="{y - 150:.0f}" rx="40" ry="20" fill="#857d70" stroke="#4a443c" stroke-width="2"/>')
-    b.raw(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="40" ry="20" fill="#5a544b"/>')
-    b.raw(f'<rect x="{x - 40:.0f}" y="{y - 20:.0f}" width="80" height="20" fill="#5a544b"/>')
-    fx, fy = P(0.05, 0.05, 110)
-    b.raw(f'<line x1="{fx:.0f}" y1="{fy:.0f}" x2="{fx:.0f}" y2="{fy - 120:.0f}" stroke="#3b2f25" stroke-width="5"/>')
-    b.raw(f'<path d="M {fx:.0f} {fy - 120:.0f} L {fx + 70:.0f} {fy - 105:.0f} L {fx:.0f} {fy - 85:.0f} Z" fill="#1d1d1d"/>')
-    b.raw(f'<circle cx="{fx + 26:.0f}" cy="{fy - 104:.0f}" r="7" fill="#e8e0cc"/>')
+    b = B(); b.foundation("#a39886")
+    stone = "#9a8f7e"
+    b.box(-0.9, -0.9, 0.7, -0.62, 62, stone)
+    _crenels(b, -0.9, -0.9, 0.7, -0.62, 62, stone, 7)
+    b.box(-0.9, -0.62, -0.62, 0.7, 62, stone)
+    _crenels(b, -0.9, -0.62, -0.62, 0.7, 62, stone, 6)
+    # iç kale
+    b.box(-0.35, -0.4, 0.35, 0.3, 105, "#8c8272")
+    _crenels(b, -0.35, -0.4, 0.35, 0.3, 105, "#8c8272", 4)
+    b.window_left(-0.2, 0.3, 50, 0.1, 22, "#2e2620")
+    b.window_left(0.08, 0.3, 50, 0.1, 22, "#2e2620")
+    b.window_right(0.35, -0.25, 50, 0.1, 22, "#2e2620")
+    # ahşap kapı
+    b.door_left(-0.06, 0.3, 0.16, 46, "#5a3b24")
+    fx, fy = P(-0.0, -0.05, 115)
+    b.raw(f'<line x1="{fx:.0f}" y1="{fy:.0f}" x2="{fx:.0f}" y2="{fy - 110:.0f}" stroke="#3b2f25" stroke-width="4"/>')
+    b.raw(f'<path d="M {fx:.0f} {fy - 110:.0f} Q {fx + 35:.0f} {fy - 100:.0f} {fx + 66:.0f} {fy - 104:.0f} L {fx + 62:.0f} {fy - 78:.0f} Q {fx + 32:.0f} {fy - 74:.0f} {fx:.0f} {fy - 82:.0f} Z" fill="#1f1d1c"/>')
+    b.raw(f'<circle cx="{fx + 30:.0f}" cy="{fy - 94:.0f}" r="6" fill="#e8e0cc"/><path d="M {fx + 22:.0f} {fy - 84:.0f} L {fx + 38:.0f} {fy - 86:.0f}" stroke="#e8e0cc" stroke-width="3"/>')
+    # köşe kulesi ve top
+    _tower(b, 0.55, 0.55, 30, 120, stone, "#7a3b2c")
+    x0, y0 = P(0.2, 0.75, 8)
+    b.raw(f'<line x1="{x0 - 26:.0f}" y1="{y0 - 4:.0f}" x2="{x0 + 22:.0f}" y2="{y0 + 8:.0f}" stroke="#2b2b2b" stroke-width="11" stroke-linecap="round"/>'
+          f'<circle cx="{x0 - 6:.0f}" cy="{y0 + 8:.0f}" r="8" fill="#6b4a2e" stroke="#3b2f25" stroke-width="2"/>')
+    for u, v in ((-0.5, 0.82), (-0.36, 0.86), (-0.43, 0.94)):
+        x, y = P(u, v, 0)
+        b.raw(f'<circle cx="{x:.0f}" cy="{y - 6:.0f}" r="6" fill="#2b2b2b"/>')
     return b
 
 
@@ -199,6 +387,7 @@ def baltaci_ocagi():
     _logs(b, 0.45, -0.75, 2, 14)
     # testere tezgâhı ve kütük
     b.box(-0.6, 0.35, 0.2, 0.55, 22, "#8a5a34")
+    b.cypress(-0.85, 0.85, 56)
     x, y = P(0.6, 0.6, 0)
     b.raw(f'<ellipse cx="{x:.0f}" cy="{y - 18:.0f}" rx="26" ry="13" fill="#d7aa72" stroke="#5e3b20" stroke-width="2"/><rect x="{x - 26:.0f}" y="{y - 18:.0f}" width="52" height="18" fill="#8a5a34"/>')
     return b
@@ -222,6 +411,7 @@ def kahve_degirmeni():
         b.raw(f'<rect x="{x - 6:.0f}" y="{y - 95:.0f}" width="12" height="95" fill="#f2ead8" stroke="#6b4a2e" stroke-width="2" transform="rotate({ang} {x:.0f} {y:.0f})"/>')
     b.raw(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="9" fill="#6b4a2e"/>')
     b.window_left(-0.2, 0.35, 20, 0.16, 32)
+    b.bush(0.75, -0.75)
     for u, v in ((-0.8, 0.5), (-0.6, 0.65), (0.6, 0.6)):
         px, py = P(u, v, 0)
         b.raw(f'<ellipse cx="{px:.0f}" cy="{py - 16:.0f}" rx="18" ry="20" fill="#a07a50" stroke="#6b4a2e" stroke-width="2"/>')
@@ -301,6 +491,8 @@ def sancakbeyi_konagi():
     b.poly([P(-0.15, 0.5, 0), P(0.05, 0.5, 0), P(0.05, 0.5, 42), P(-0.15, 0.5, 42)], "#5a3b24")
     fx, fy = P(0.6, -0.7, 165)
     b.raw(f'<line x1="{fx:.0f}" y1="{fy:.0f}" x2="{fx:.0f}" y2="{fy - 70:.0f}" stroke="#3b2f25" stroke-width="4"/><path d="M {fx:.0f} {fy - 70:.0f} L {fx + 50:.0f} {fy - 60:.0f} L {fx:.0f} {fy - 48:.0f} Z" fill="#b8262b"/>')
+    b.bush(-0.85, 0.85)
+    b.bush(0.85, 0.85)
     return b
 
 
@@ -313,7 +505,9 @@ def cami():
     for u, v in ((-0.45, 0.45), (0.5, -0.45), (0.5, 0.45)):
         b.dome(u, v, 85, 24)
     for u in (-0.4, -0.1, 0.2, 0.45):
-        b.poly([P(u, 0.6, 20), P(u + 0.12, 0.6, 20), P(u + 0.12, 0.6, 52), P(u + 0.06, 0.6, 60), P(u, 0.6, 52)], "#3b4a5a")
+        b.window_left(u, 0.6, 18, 0.12, 40, "#3b4a5a")
+    b.cypress(-0.85, 0.85, 60)
+    b.cypress(0.85, 0.85, 66)
     return b
 
 

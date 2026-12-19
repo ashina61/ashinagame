@@ -13,6 +13,12 @@ func _ready() -> void:
 	if "--greybox" in OS.get_cmdline_user_args():
 		island_art.hide()
 	$IslandGround.visible = not island_art.visible
+	if island_art.visible:
+		var life := Node2D.new()
+		life.name = "CityLife"
+		life.set_script(load("res://scripts/city_life.gd"))
+		add_child(life)
+		move_child(life, slots_container.get_index())
 	_spawn_slots()
 	GameState.plot_changed.connect(_refresh_plot)
 	GameState.queue_changed.connect(_refresh_progress)

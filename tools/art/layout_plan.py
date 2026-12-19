@@ -298,8 +298,16 @@ def write_layout(path: str) -> None:
     plots += [{"id": i, "kind": "coast", "pos": world(p)} for i, p in zip(["slot_23", "slot_04", "slot_24"], HARBOR)]
     plots += [{"id": "slot_08", "kind": "wall", "pos": world(GATE)}, {"id": "slot_22", "kind": "pirate", "pos": world(PIRATE)}]
     plots.sort(key=lambda p: p["id"])
+    # canlı şehir: halkın yürüdüğü sokaklar ve gemilerin rotaları (dünya birimi)
+    streets = []
+    for st in STREETS:
+        line = catmull(st, 6)
+        streets.append([world(q) for q in line])
+    piers = [world((x + 105, 1280)) for x in (870, 1150, 1450, 1760)]
+    sea_lane = [world((x, 1360)) for x in range(-200, W + 201, 200)]
     data = {"version": 3, "ground": "res://assets/map/city_ground.svg", "ground_size": [round(W * SCALE), round(H * SCALE)],
-            "ground_scale": round(SCALE, 5), "plots": plots}
+            "ground_scale": round(SCALE, 5), "plots": plots,
+            "life": {"streets": streets, "piers": piers, "sea_lane": sea_lane}}
     with open(path, "w") as f:
         f.write(json.dumps(data, ensure_ascii=False, indent="\t") + "\n")
 

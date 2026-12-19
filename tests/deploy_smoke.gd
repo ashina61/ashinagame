@@ -1,5 +1,5 @@
 extends SceneTree
-## Moving troops and warships between own cities, and the spy-mission screens.
+## Moving troops and warships between own cities, the spy-mission screens and the living town.
 
 var errors := 0
 
@@ -18,6 +18,8 @@ func _test() -> void:
 	await process_frame
 	gs.new_game()
 	var hud: Control = game.get_node("UI/UiHud")
+	var life: Node2D = game.get_node_or_null("CityMap/CityLife")
+	check(life != null and life._walkers.size() >= 6 and life._streets.size() > 5, "townsfolk walk the streets")
 	var dialog: Control = hud.dialog
 
 	# A second city on another island.

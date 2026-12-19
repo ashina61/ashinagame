@@ -92,7 +92,8 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Dünya (deniz) haritası SVG: deniz haritası ızgarası, pusula, kayalıklar, her adanın küçük çizimi, rüzgârlı yelkenli gemiler
 - [ ] Korsanlığın gerçek oyuncularla oynanması (sunucu gelince)
 - [x] Şehir düzeni: Divan ortada, eşit arsalar, sur kapısı, 3 liman yeri, korsan burnu (şimdilik SVG çizimler)
-- [ ] Şehirde canlı görünüm: insanlar, gemiler
+- [x] Şehirde canlı görünüm: sokaklarda yürüyen halk (nüfusla artar), iskelede boştaki şaykalar, açıkta geçen tüccar gemileri
+- [x] SVG binalar PNG binaların tarzına getirildi: kalın kaide, taş sıraları, kemerli pencereler, kiremit çizgileri, kurşun kubbe ve alem
 - [ ] Ses ve müzik
 
 ### 5. Yayın

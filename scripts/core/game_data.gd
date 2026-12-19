@@ -33,6 +33,8 @@ var advisor := ""
 var piracy: Dictionary = {}
 ## Island monuments: levels, donations, blessings.
 var abides: Dictionary = {}
+## Streets, piers and the sea lane for the animated town (world units).
+var city_life: Dictionary = {}
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -54,7 +56,9 @@ func _init() -> void:
 	quests = quest_file.get("quests", [])
 	advisor = quest_file.get("advisor", "Vezir")
 	piracy = _read_json(PIRACY_PATH)
-	for raw in _read_json(LAYOUT_PATH).get("plots", []):
+	var layout := _read_json(LAYOUT_PATH)
+	city_life = layout.get("life", {})
+	for raw in layout.get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])
 		if plot.has("art_pos"):
