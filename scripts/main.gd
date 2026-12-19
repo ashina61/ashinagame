@@ -3,7 +3,7 @@ extends Node2D
 const BOUNDS := {
 	"city": Rect2(-983, -553, 1966, 1106),
 	"island": Rect2(-850, -500, 1700, 1000),
-	"world": Rect2(-1250, -850, 2500, 1700),
+	"world": Rect2(-1450, -1000, 2900, 2000),
 }
 
 @onready var city_map: Node2D = $CityMap

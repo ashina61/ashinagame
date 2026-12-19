@@ -85,7 +85,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme
 - [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü
 - [x] Ada haritası SVG: kıyı, iskeleli şehir yerleri, yollar, koru, her kaynağa özel ocak alanı, 8 abide çizimi, büyüklüğüne göre kasabalar
-- [ ] Dünya (deniz) haritası SVG
+- [x] Dünya (deniz) haritası SVG: deniz haritası ızgarası, pusula, kayalıklar, her adanın küçük çizimi, rüzgârlı yelkenli gemiler
 - [ ] Korsanlığın gerçek oyuncularla oynanması (sunucu gelince)
 - [x] Şehir düzeni: Divan ortada, eşit arsalar, sur kapısı, 3 liman yeri, korsan burnu (şimdilik SVG çizimler)
 - [ ] Şehirde canlı görünüm: insanlar, gemiler
