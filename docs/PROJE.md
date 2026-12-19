@@ -85,7 +85,12 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Lüks kaynak ekonomisi: Kahvehane kahve ikramı (basamaklı, saatlik harcama, biterse durur), Kilerhane, Medrese'de çiniyle tecrübe, güherçile asker ve gemi maliyetlerinde, Saray, Sancakbeyi Konağı, Cami, Medrese ve Tophane maliyetlerinde lüks kaynaklar, Nakkaşhane (çini) ve Fişekhane (güherçile) indirim binaları, üst çubukta lüks kaynaklar
 - [x] Hafiye görevleri: hafiye şehre sızıp orada kalır; ambar, garnizon, donanma ve valinin niyeti görevleri, yakalanma riski, geri çağırma
 - [x] Konuşlandırma: kendi şehirlerin arasında asker (şaykayla) ve savaş gemisi gönderme
-- [ ] Deniz ablukası (sunucu ve gerçek oyuncular gelince anlamlı)
+- [x] Derin savaş: şehir büyüklüğüne göre savaş alanı genişliği (3–7 saf), saflara sığmayanlar yedekte bekler; okçu, humbaracı ve topçuda cephane (bitince yakın dövüş); moral (kayıp ve sur düşüşüyle düşer, sıfırda kaçış ya da teslim)
+- [x] Kuşatma turlarla sürer: karaya çıkınca ilk tur, sonra her 10 dakikada bir tur (en çok 12); Seferler ekranında tur, moral ve "Geri çekil"
+- [x] Eşkıya Yatağı: her adada bir tane, uzak adalarda daha güçlü; her yenilgide bir seviye büyür, öç almaz, malının hepsi yağmalanabilir
+- [x] İşgal: kazanınca askerler şehirde kalır, vali öç alamaz, şehir toparlanamaz, saatlik haraç toplanır; "Geri çağır" ile haraçla döner
+- [x] Liman ablukası: savaş gemileri limanı kapatır; şehir yarı hızla toparlanır, yeni donanma kuramaz, öç ordusu çıkaramaz, yağmada deniz savaşı olmaz
+- [ ] Gerçek oyuncu şehirlerine işgal ve abluka (sunucu gelince)
 - [ ] Sefaret (ittifak; sunucu ister)
 - [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme
 - [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü

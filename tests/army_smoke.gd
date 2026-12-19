@@ -101,6 +101,8 @@ func _test() -> void:
 	var m: Dictionary = gs.missions[0]
 	gs.clock_offset += float(m["arrive"]) - gs.now() + 1.0
 	gs.advance()
+	check(m["phase"] == "siege" or m["phase"] == "back", "the siege starts on landing")
+	_finish_sieges(gs)
 	check(gs.reports.size() == 1 and gs.unread_reports() == 1, "battle report written")
 	var report: Dictionary = gs.reports[0]
 	check(report["won"], "big army beats a small town")
@@ -141,6 +143,7 @@ func _test() -> void:
 	check(gs.send_raid(weak["island"], weak["spot"], {"azap": 3}) == gs.Mission.OK, "small raid")
 	gs.clock_offset += float(gs.missions[0]["arrive"]) - gs.now() + 1.0
 	gs.advance()
+	_finish_sieges(gs)
 	check(not gs.reports[0]["won"], "a handful of Azaps lose")
 	check(gs.reports[0]["loot"].is_empty(), "no plunder after a defeat")
 	gs.clock_offset += float(gs.missions[0]["back"]) - gs.now() + 1.0
@@ -171,6 +174,18 @@ func _test() -> void:
 	gs.delete_save()
 	print("Army: %d failures" % errors)
 	quit(1 if errors > 0 else 0)
+
+## Plays every running siege to its end, round by round.
+func _finish_sieges(gs: Node) -> void:
+	for i in range(40):
+		var next := INF
+		for m in gs.missions:
+			if m["phase"] == "siege":
+				next = minf(next, float(m["next_round"]))
+		if next == INF:
+			return
+		gs.clock_offset += next - gs.now() + 1.0
+		gs.advance()
 
 ## First neighbour (on `island_id`, or anywhere when empty) whose level passes `test`.
 func _neighbour(gd: Node, island_id: String, test: Callable) -> Dictionary:

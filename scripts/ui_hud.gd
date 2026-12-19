@@ -314,7 +314,11 @@ func _on_report_added(r: Dictionary) -> void:
 		"pirate_defense":
 			show_toast("Kale savunuldu: %s" % r["target"] if r["won"] else "Kale yağmalandı: -%d puan" % r["stolen"], not r["won"])
 		_:
-			if r["won"]:
+			if r.get("mode", "") == "blockade":
+				show_toast(("Abluka kuruldu: %s" if r["won"] else "Abluka kırıldı: %s") % r["target"], not r["won"])
+			elif r.get("occupied", false):
+				show_toast("%s işgal edildi!" % r["target"])
+			elif r["won"]:
 				show_toast("Zafer! %s yağmalandı" % r["target"])
 			else:
 				show_toast("Sefer kaybedildi: %s" % r["target"], true)
@@ -478,6 +482,15 @@ func show_island_info(info: Dictionary) -> void:
 			manage_btn.visible = true
 			if GameState.has_treaty(info["owner"]):
 				cost_label.text += " · Anlaşmalı"
+			var held: Dictionary = GameState.stationed_at(info["island"], info["id"])
+			if not held.is_empty():
+				cost_label.text += " · " + ("Senin işgalinde" if held["kind"] == "occupy" else "Senin ablukanda")
+		"camp":
+			var band := GameState.ai_city(info["island"], info["id"])
+			meta_label.text = "Eşkıyalar  ·  Seviye %d" % band["level"]
+			cost_label.text = "~%d eşkıya · Çit %d · Ganimet ~%s akçe" % [
+				CityDialog.round_guess(GameState.Battle.count(band["units"])), band["wall"], GameState.format_amount(int(band["stock"].get("akce", 0)))]
+			upgrade_btn.text = "Saldır"
 		"site":
 			var res: String = info["resource"]
 			meta_label.text = "Ada ocağı  ·  Seviye %d" % GameState.site_level(res, info["island"])
@@ -641,7 +654,7 @@ func _on_upgrade_pressed() -> void:
 				island_requested.emit(_island_info["id"])
 			"empty":
 				dialog.open_colony(_island_info["island"], _island_info["id"])
-			"neighbor":
+			"neighbor", "camp":
 				dialog.open_raid(_island_info["island"], _island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):

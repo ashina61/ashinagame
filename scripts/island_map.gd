@@ -21,6 +21,7 @@ var _font: Font
 var _ground: Sprite2D
 var _towns: Array[Texture2D] = []
 var _monuments: Dictionary = {}
+var _camp: Texture2D
 
 func _ready() -> void:
 	_font = preload("res://scripts/ui/ui_theme.gd").bold_font()
@@ -39,6 +40,7 @@ func _ready() -> void:
 	add_child(_ground)
 	for size in range(1, 5):
 		_towns.append(load("res://assets/map/town_%d.svg" % size))
+	_camp = load("res://assets/map/eskiya.svg")
 	island_id = GameData.home_island()
 	_apply_ground()
 	_build_elements()
@@ -91,7 +93,8 @@ func _build_elements() -> void:
 			info.merge({"kind": "player", "name": own["name"], "city_index": GameState.city_index(own["id"])})
 		elif by_spot.has(spot["id"]):
 			var n: Dictionary = by_spot[spot["id"]]
-			info.merge({"kind": "neighbor", "name": n["city"], "owner": n["owner"], "level": int(n["level"])})
+			info.merge({"kind": "neighbor", "name": n["city"], "owner": n["owner"], "level": int(n["level"]),
+				"held": GameState.stationed_at(island_id, spot["id"]).get("kind", "")})
 		elif sailing.has(spot["id"]):
 			info.merge({"kind": "settling", "name": "Yerleşimciler yolda"})
 		else:
@@ -99,6 +102,10 @@ func _build_elements() -> void:
 		elements.append(info)
 	for site in island.get("sites", []):
 		elements.append({"kind": "site", "id": site["id"], "pos": site["pos"], "name": site["name"], "resource": site["resource"], "island": island_id})
+	var camp: Dictionary = island.get("camp", {})
+	if not camp.is_empty():
+		elements.append({"kind": "camp", "id": camp["id"], "pos": camp["pos"], "name": camp["name"], "island": island_id,
+			"level": GameState.camp_level(island_id)})
 	var m: Dictionary = island.get("monument", {})
 	if not m.is_empty():
 		elements.append({"kind": "monument", "id": m["id"], "pos": m["pos"], "name": m["name"], "island": island_id})
@@ -146,7 +153,9 @@ func _draw() -> void:
 			"settling":
 				_tent(p)
 			"neighbor":
-				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_NEIGHBOR)
+				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_PLAYER if e["held"] != "" else C_NEIGHBOR)
+			"camp":
+				draw_texture_rect(_camp, Rect2(p + TOWN_RECT.position, TOWN_RECT.size), false)
 			"monument":
 				if GameState.abide_active_left(island_id) > 0:
 					draw_circle(p + Vector2(0, -40), 62.0, Color("ffd76a48"))
@@ -162,7 +171,12 @@ func _draw() -> void:
 			"settling":
 				_caption(p, e["name"], "Sancak kuruluyor", Color("e5b76d"))
 			"neighbor":
-				_caption(p, e["name"], "%s · Sv. %d" % [e["owner"], e["level"]], C_NEIGHBOR)
+				var sub := "%s · Sv. %d" % [e["owner"], e["level"]]
+				if e["held"] != "":
+					sub += " · " + ("işgalde" if e["held"] == "occupy" else "ablukada")
+				_caption(p, e["name"], sub, C_PLAYER if e["held"] != "" else C_NEIGHBOR)
+			"camp":
+				_caption(p, e["name"], "Eşkıyalar · Sv. %d" % e["level"], Color("8c3b2c"))
 			"site":
 				_caption(p + Vector2(0, -20), e["name"], "Seviye %d" % GameState.site_level(e["resource"], island_id), Color("8a6a3a"))
 			"monument":

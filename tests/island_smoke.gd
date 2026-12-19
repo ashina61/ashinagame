@@ -26,7 +26,7 @@ func _test() -> void:
 	click(hud.view_btn.get_global_rect().get_center())
 	await process_frame
 	check(island.visible and not city.visible and hud.view_btn.text == "Şehir", "switches to the island")
-	check(island.elements.size() == 19, "16 spots, 2 sites, 1 monument")
+	check(island.elements.size() == 20, "16 spots, 2 sites, 1 monument, 1 bandit camp")
 
 	# Koru -> manage -> donate.
 	await _focus(camera, island, "koru")

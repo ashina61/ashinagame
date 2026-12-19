@@ -91,6 +91,16 @@ func _test() -> void:
 	check(gs.missions.size() == 1 and gs.missions[0]["kind"] == "raid", "raid at sea")
 	gs.clock_offset += float(gs.missions[0]["arrive"]) - gs.now() + 1.0
 	await frames()
+	check(gs.missions[0]["phase"] == "siege", "the siege goes on for a while")
+	if capture:
+		hud.dialog.open_missions()
+		await frames()
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("/tmp/Payitaht-Kusatma.png")
+		hud.close_panel()
+	while gs.missions[0]["phase"] == "siege":
+		gs.clock_offset += float(gs.missions[0]["next_round"]) - gs.now() + 1.0
+		await frames()
 	check(gs.reports.size() == 1, "report written")
 	check(hud.reports_btn.text == "Raporlar (1)", "unread report on the menu")
 

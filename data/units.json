@@ -17,7 +17,7 @@
 		"fleet"
 	],
 	"battle": {
-		"max_rounds": 8,
+		"max_rounds": 12,
 		"armor_scale": 10,
 		"wall_hp_per_level": 350,
 		"wall_cover_pct_per_level": 6,
@@ -26,7 +26,37 @@
 		"heal_max_share": 0.5,
 		"troops_per_ship": 25,
 		"upgrade_attack_pct": 10,
-		"upgrade_armor": 1
+		"upgrade_armor": 1,
+		"round_seconds": 600,
+		"field_base_width": 3,
+		"field_max_width": 7,
+		"field_levels_per_slot": 4,
+		"field_lines": {
+			"front": {
+				"size": 30,
+				"share": 1.0
+			},
+			"flank": {
+				"size": 20,
+				"share": 0.4
+			},
+			"ranged": {
+				"size": 30,
+				"share": 1.0
+			},
+			"artillery": {
+				"size": 10,
+				"share": 0.5
+			},
+			"fleet": {
+				"size": 10,
+				"share": 1.0
+			}
+		},
+		"morale_loss_factor": 1.6,
+		"morale_per_round": 2,
+		"defender_morale_factor": 0.5,
+		"morale_wall_fall": 20
 	},
 	"units": {
 		"azap": {
@@ -66,7 +96,9 @@
 			"attack": 14,
 			"armor": 0,
 			"hp": 40,
-			"text": "Okçu; ön saf ayakta kaldıkça korunur."
+			"text": "Okçu; ön saf ayakta kaldıkça korunur.",
+			"ammo": 3,
+			"melee": 4
 		},
 		"lagimci": {
 			"name": "Lağımcı",
@@ -129,7 +161,9 @@
 			"attack": 26,
 			"armor": 1,
 			"hp": 50,
-			"text": "Humbara atan bombacı; uzaktan ağır hasar verir."
+			"text": "Humbara atan bombacı; uzaktan ağır hasar verir.",
+			"ammo": 3,
+			"melee": 6
 		},
 		"sipahi": {
 			"name": "Sipahi",
@@ -194,7 +228,9 @@
 			"armor": 1,
 			"hp": 70,
 			"wall_damage": 30,
-			"text": "Balyemez topu; hem surları hem safları döver."
+			"text": "Balyemez topu; hem surları hem safları döver.",
+			"ammo": 4,
+			"melee": 3
 		},
 		"ates_kayigi": {
 			"name": "Ateş kayığı",
@@ -340,6 +376,42 @@
 			"delay_hours": 3,
 			"army_share": 0.6,
 			"loot_per_soldier": 15
+		},
+		"camp": {
+			"name": "Eşkıya Yatağı",
+			"start_level": 1,
+			"max_level": 30,
+			"levels_per_tile": 0.5,
+			"garrison_per_level": {
+				"azap": 10,
+				"kemankes": 4
+			},
+			"garrison_from_level": {
+				"yeniceri": [
+					5,
+					2
+				],
+				"sipahi": [
+					8,
+					1
+				],
+				"humbaraci": [
+					11,
+					1
+				]
+			},
+			"wall_per_level": 0.34,
+			"stock_per_level": {
+				"akce": 260,
+				"kereste": 220,
+				"mermer": 90,
+				"special": 70
+			},
+			"recover_hours": 6
+		},
+		"station": {
+			"tribute_per_level_hour": 25,
+			"blockade_recover_factor": 0.5
 		}
 	},
 	"spy": {

@@ -173,6 +173,7 @@ func _expand_island(raw: Dictionary) -> Dictionary:
 			{"id": "koru", "resource": "kereste", "name": site_name("kereste"), "pos": _vec(site_pos.get("kereste", [0, 0]))},
 			{"id": SPECIAL_SITE_IDS.get(special, special), "resource": special, "name": site_name(special), "pos": _vec(site_pos.get("special", [0, 0]))},
 		],
+		"camp": {"id": "eskiya", "name": army.get("ai", {}).get("camp", {}).get("name", "Eşkıya Yatağı"), "pos": _vec(world.get("camp_pos", [0, 150]))},
 		"monument": {"id": monument_id, "name": abide(monument_id).get("name", monument_id), "pos": _vec(world.get("monument_pos", [0, 0]))},
 		"player_spot": world.get("home_spot", "") if raw["id"] == world.get("home_island") else "",
 		"player_city": world.get("home_city", "Payitaht"),

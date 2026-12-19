@@ -141,6 +141,9 @@ func _test() -> void:
 	check(gs.send_raid("zeytinli", target["spot"], {"azap": 80}) == gs.Mission.OK, "raid a friend")
 	gs.clock_offset += float(gs.missions[0]["arrive"]) - gs.now() + 1.0
 	gs.advance()
+	while gs.missions[0]["phase"] == "siege":
+		gs.clock_offset += float(gs.missions[0]["next_round"]) - gs.now() + 1.0
+		gs.advance()
 	check(not gs.has_treaty(owner), "raid ends the treaty")
 	check(gs.grudge_left(owner) > 20 * 3600, "and leaves a long grudge")
 	check(gs.propose_treaty(owner) == gs.Diplo.GRUDGE, "governor refuses")
@@ -149,14 +152,14 @@ func _test() -> void:
 	gs.clock_offset += float(gs.missions[0]["back"]) - gs.now() + 1.0
 	gs.advance()
 
-	# Save v9.
+	# Save v10.
 	gs.cancel_treaty(owner)
 	gs.treaties.append(other)
 	var saved: Dictionary = gs.to_dict()
-	check(int(saved["version"]) == 9, "save version 9")
+	check(int(saved["version"]) == 10, "save version 10")
 	gs.new_game()
 	check(gs.quest_step == 0 and gs.treaties.is_empty(), "new game resets diplomacy")
-	check(gs.from_dict(JSON.parse_string(JSON.stringify(saved))), "v9 save loads")
+	check(gs.from_dict(JSON.parse_string(JSON.stringify(saved))), "v10 save loads")
 	check(gs.quest_step == 1, "quest step saved")
 	check(gs.has_treaty(other), "treaties saved")
 	check(gs.grudge_left(owner) > 0, "grudges saved")
