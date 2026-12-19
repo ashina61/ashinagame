@@ -1,14 +1,212 @@
 {
 	"version": 1,
-	"tier_levels": [1, 6, 13],
+	"tier_levels": [
+		1,
+		6,
+		13
+	],
 	"buildings": {
-		"palace": {"name": "Payitaht Sarayı", "category": "Yönetim", "plot": "land", "max_level": 20, "base_seconds": 60, "time_growth": 1.3, "art": ["res://assets/buildings/palace_lvl1.png"]},
-		"divan": {"name": "Divan-ı Hümayun", "category": "Yönetim", "plot": "land", "max_level": 30, "base_seconds": 30, "time_growth": 1.28, "art": ["res://assets/buildings/divan_lvl1.png"]},
-		"bedesten": {"name": "Bedesten", "category": "Ekonomi", "plot": "land", "max_level": 20, "base_seconds": 40, "time_growth": 1.3, "art": ["res://assets/buildings/bedesten_lvl1.png"]},
-		"tersane": {"name": "Tersane", "category": "Liman", "plot": "coast", "max_level": 20, "base_seconds": 50, "time_growth": 1.3, "art": ["res://assets/buildings/tersane_lvl1.png"]},
-		"kisla": {"name": "Kışla", "category": "Askerî", "plot": "land", "max_level": 20, "base_seconds": 45, "time_growth": 1.3, "art": ["res://assets/buildings/kisla_lvl1.png"]},
-		"medrese": {"name": "Medrese", "category": "İlim", "plot": "land", "max_level": 20, "base_seconds": 45, "time_growth": 1.3, "art": ["res://assets/buildings/medrese_lvl1.png"]},
-		"ambar": {"name": "Ambar", "category": "Ekonomi", "plot": "land", "max_level": 30, "base_seconds": 25, "time_growth": 1.27, "art": ["res://assets/buildings/ambar_lvl1.png"]},
-		"surlar": {"name": "Surlar", "category": "Savunma", "plot": "wall", "max_level": 20, "base_seconds": 50, "time_growth": 1.3, "art": ["res://assets/buildings/surlar_lvl1.png"]}
+		"palace": {
+			"name": "Payitaht Sarayı",
+			"category": "Yönetim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/palace_lvl1.png"
+			],
+			"cost": {
+				"kereste": {
+					"base": 160,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 70,
+					"growth": 1.3,
+					"from_level": 6
+				}
+			},
+			"effects": {
+				"happiness": [
+					30,
+					15
+				]
+			},
+			"summary": "Başkent sarayı. Halkın gönlünü kazanır, ileride sancak açmanı sağlar."
+		},
+		"divan": {
+			"name": "Divan-ı Hümayun",
+			"category": "Yönetim",
+			"plot": "land",
+			"max_level": 30,
+			"base_seconds": 30,
+			"time_growth": 1.28,
+			"art": [
+				"res://assets/buildings/divan_lvl1.png"
+			],
+			"cost": {
+				"kereste": {
+					"base": 70,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 40,
+					"growth": 1.3,
+					"from_level": 6
+				}
+			},
+			"effects": {
+				"housing": [
+					60,
+					40
+				]
+			},
+			"summary": "Şehrin yönetim merkezi. Seviyesi nüfus sınırını belirler, işçileri buradan dağıtırsın."
+		},
+		"bedesten": {
+			"name": "Bedesten",
+			"category": "Ekonomi",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 40,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/bedesten_lvl1.png"
+			],
+			"cost": {
+				"kereste": {
+					"base": 90,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 45,
+					"growth": 1.3,
+					"from_level": 6
+				}
+			},
+			"summary": "Kapalı çarşı. Ticaret ilanları burada açılacak."
+		},
+		"tersane": {
+			"name": "Tersane",
+			"category": "Liman",
+			"plot": "coast",
+			"max_level": 20,
+			"base_seconds": 50,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/tersane_lvl1.png"
+			],
+			"cost": {
+				"kereste": {
+					"base": 110,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 50,
+					"growth": 1.3,
+					"from_level": 6
+				}
+			},
+			"summary": "Kıyıda gemi yapım yeri. Donanma burada kurulacak."
+		},
+		"kisla": {
+			"name": "Kışla",
+			"category": "Askerî",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 45,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/kisla_lvl1.png"
+			],
+			"cost": {
+				"kereste": {
+					"base": 100,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 50,
+					"growth": 1.3,
+					"from_level": 6
+				}
+			},
+			"summary": "Askerlerin talim yeri. Kara ordusu burada yetişecek."
+		},
+		"medrese": {
+			"name": "Medrese",
+			"category": "İlim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 45,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/medrese_lvl1.png"
+			],
+			"cost": {
+				"kereste": {
+					"base": 100,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 55,
+					"growth": 1.3,
+					"from_level": 6
+				}
+			},
+			"summary": "İlim yuvası. Araştırmalar burada yapılacak."
+		},
+		"ambar": {
+			"name": "Ambar",
+			"category": "Ekonomi",
+			"plot": "land",
+			"max_level": 30,
+			"base_seconds": 25,
+			"time_growth": 1.27,
+			"art": [
+				"res://assets/buildings/ambar_lvl1.png"
+			],
+			"cost": {
+				"kereste": {
+					"base": 60,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 30,
+					"growth": 1.3,
+					"from_level": 6
+				}
+			},
+			"effects": {
+				"storage": [
+					1500,
+					1500
+				]
+			},
+			"summary": "Kaynakları saklar. Seviyesi depo sınırını yükseltir."
+		},
+		"surlar": {
+			"name": "Surlar",
+			"category": "Savunma",
+			"plot": "wall",
+			"max_level": 20,
+			"base_seconds": 50,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/surlar_lvl1.png"
+			],
+			"cost": {
+				"kereste": {
+					"base": 120,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 60,
+					"growth": 1.3,
+					"from_level": 6
+				}
+			},
+			"summary": "Şehrin savunma hattı."
+		}
 	}
 }

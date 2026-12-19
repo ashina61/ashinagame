@@ -1,5 +1,5 @@
 extends SceneTree
-## Saving, loading, offline progress and queue rules of GameState.
+## Economy, construction, saving and offline progress of GameState.
 
 var errors := 0
 
@@ -14,43 +14,92 @@ func _test() -> void:
 	gs.delete_save()
 	gs.new_game()
 
+	# Tables and formulas.
 	check(data.plots.size() == 24, "layout has 24 plots")
-	check(gs.building_of("slot_01") == "palace" and gs.level_of("slot_01") == 1, "palace starts at level 1")
-	check(gs.building_of("slot_09") == "" and gs.level_of("slot_09") == 0, "slot_09 starts empty")
+	check(gs.building_of("slot_01") == "divan" and gs.level_of("slot_01") == 1, "city starts with the Divan")
+	check(gs.building_of("slot_02") == "", "other plots start empty")
 	check(data.build_seconds("palace", 3) > data.build_seconds("palace", 2), "later levels take longer")
+	check(data.build_cost("divan", 2)["kereste"] > data.build_cost("divan", 1)["kereste"], "later levels cost more")
+	check(data.build_cost("divan", 5)["mermer"] == 0 and data.build_cost("divan", 6)["mermer"] > 0, "marble from level 6")
+	check(data.build_cost("ambar", 1)["kereste"] % 5 == 0, "prices are multiples of 5")
 	check(data.tier_for_level(5) == 0 and data.tier_for_level(6) == 1 and data.tier_for_level(13) == 2, "tiers 1-5, 6-12, 13+")
 	check(data.building_texture("palace", 15) != null, "missing tier falls back to drawn art")
 	check(gs.format_duration(65) == "1:05" and gs.format_duration(3725) == "1 sa 02 dk", "duration text")
+	check(gs.format_amount(1234567) == "1.234.567" and gs.format_amount(12) == "12", "thousands separator")
 
-	check(gs.start_upgrade("slot_01") == gs.Result.OK, "upgrade starts")
-	check(gs.start_upgrade("slot_02") == gs.Result.BUSY, "one construction at a time")
-	check(gs.check_upgrade("slot_09", "tersane") == gs.Result.WRONG_PLOT, "shipyard needs a coast plot")
+	# Economy rates.
+	check(gs.housing_cap() == 60.0, "Divan level 1 houses 60")
+	check(gs.storage_cap() == 1500.0, "base storage without Ambar")
+	check(gs.rate_per_hour("akce") == 60.0, "20 citizens pay 3 akçe each")
+	check(gs.rate_per_hour("kereste") == 40.0, "20 workers cut 2 kereste each")
+	gs.set_wood_workers(999)
+	check(gs.wood_workers == 40, "workers limited to the population")
+	gs.set_wood_workers(20)
+
+	# Time passes: resources and population grow, storage caps goods, not gold.
+	var t0: float = gs.last_tick
+	gs.advance(t0 + 3600.0)
+	check(absf(gs.resources["kereste"] - 440.0) < 1.0, "one hour adds 40 kereste")
+	check(gs.population > 40.0 and gs.population <= 60.0, "population grows toward housing")
+	gs.advance(t0 + 3600.0 * 200)
+	check(gs.amount("kereste") == 1500, "kereste stops at the Ambar limit")
+	check(gs.amount("akce") > 1500, "akçe is not capped")
+	check(gs.amount("nufus") == 60, "population stops at housing")
+
+	# Building on empty plots.
+	gs.new_game()
+	var land: Array = gs.buildable_on("slot_02")
+	check(land.has("ambar") and land.has("palace") and not land.has("tersane") and not land.has("divan"), "land menu")
+	check(gs.buildable_on("slot_23") == ["tersane"], "coast plot offers the shipyard")
+	check(gs.buildable_on("slot_01").is_empty(), "built plot has no menu")
+	check(gs.check_upgrade("slot_02", "tersane") == gs.Result.WRONG_PLOT, "shipyard needs a coast plot")
 	check(gs.check_upgrade("nope") == gs.Result.UNKNOWN_PLOT, "unknown plot")
-	gs.process_queue()
-	check(gs.level_of("slot_01") == 1, "not done before the timer")
+	var wood_before: float = gs.resources["kereste"]
+	check(gs.start_upgrade("slot_02", "ambar") == gs.Result.OK, "Ambar construction starts")
+	check(absf(gs.resources["kereste"] - (wood_before - data.build_cost("ambar", 1)["kereste"])) < 1.0, "cost is paid up front")
+	check(gs.check_upgrade("slot_03", "ambar") != gs.Result.OK, "one Ambar per city")
+	check(gs.start_upgrade("slot_01") == gs.Result.BUSY, "one construction at a time")
+	check(gs.cancel_job("slot_02") and absf(gs.resources["kereste"] - wood_before) < 1.0, "cancel refunds the cost")
+	gs.resources["kereste"] = 10.0
+	check(gs.check_upgrade("slot_01") == gs.Result.NOT_ENOUGH, "not enough kereste")
+	gs.resources["kereste"] = 1000.0
+	gs.start_upgrade("slot_02", "ambar")
+	gs.advance(float(gs.queue[0]["finish"]) + 1.0)
+	check(gs.building_of("slot_02") == "ambar" and gs.level_of("slot_02") == 1, "Ambar finished")
+	check(gs.storage_cap() == 3000.0, "Ambar raises storage")
 
 	# Close the game mid-build, stay away longer than the build, come back.
-	check(gs.save_game(), "save written")
-	var finish: float = gs.queue[0]["finish"]
-	gs.new_game()
-	check(gs.queue.is_empty(), "fresh state before load")
-	gs.clock_offset = finish - Time.get_unix_time_from_system() + 5.0
-	check(gs.load_game(), "save loads")
-	check(gs.level_of("slot_01") == 2 and gs.queue.is_empty(), "offline time finishes the job")
-
-	# Save and load keep a job that is still running.
 	gs.clock_offset = 0.0
 	gs.new_game()
-	gs.start_upgrade("slot_07")
+	check(gs.start_upgrade("slot_01") == gs.Result.OK, "Divan upgrade starts")
+	check(gs.save_game(), "save written")
+	var finish: float = gs.queue[0]["finish"]
+	var wood_at_save: float = gs.resources["kereste"]
+	gs.new_game()
+	gs.clock_offset = finish - Time.get_unix_time_from_system() + 7200.0
+	check(gs.load_game(), "save loads")
+	check(gs.level_of("slot_01") == 2 and gs.queue.is_empty(), "offline time finishes the job")
+	check(gs.housing_cap() == 100.0, "new level counts after the job")
+	check(gs.resources["kereste"] > wood_at_save + 70.0, "offline time produces kereste")
+
+	# Save and load keep a job that is still running and the economy.
+	gs.clock_offset = 0.0
+	gs.new_game()
+	gs.start_upgrade("slot_01")
+	gs.set_wood_workers(33)
 	gs.save_game()
 	gs.new_game()
-	check(gs.load_game() and gs.job_for("slot_07").get("target_level") == 2, "running job survives a reload")
-	check(gs.level_of("slot_07") == 1, "level unchanged while running")
+	check(gs.load_game() and gs.job_for("slot_01").get("target_level") == 2, "running job survives a reload")
+	check(gs.level_of("slot_01") == 1 and gs.wood_workers == 33, "level and workers kept")
+
+	# Version 1 saves (no economy) still load.
+	var v1 := {"version": 1, "plots": {"slot_01": {"building": "palace", "level": 3}}, "queue": []}
+	check(gs.from_dict(v1) and gs.level_of("slot_01") == 3 and gs.amount("kereste") == 400, "v1 save migrates")
 
 	# Max level and a broken save.
-	gs.plots["slot_02"]["level"] = data.max_level("divan")
-	gs.queue.clear()
-	check(gs.check_upgrade("slot_02") == gs.Result.MAX_LEVEL, "max level stops upgrades")
+	gs.new_game()
+	gs.plots["slot_01"]["level"] = data.max_level("divan")
+	check(gs.check_upgrade("slot_01") == gs.Result.MAX_LEVEL, "max level stops upgrades")
 	var file := FileAccess.open(gs.save_path, FileAccess.WRITE)
 	file.store_string("{bozuk")
 	file.close()

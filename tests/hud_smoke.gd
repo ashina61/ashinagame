@@ -10,6 +10,12 @@ func _test() -> void:
 	gs.save_path = "user://test_save.json"
 	gs.clock_offset = 0.0
 	gs.new_game()
+	# The art checks expect the eight-building showcase city of the prototype.
+	var showcase := ["palace", "divan", "bedesten", "tersane", "kisla", "medrese", "ambar", "surlar"]
+	for i in range(showcase.size()):
+		gs.plots["slot_%02d" % (i + 1)] = {"building": showcase[i], "level": 1}
+	gs.resources["kereste"] = 5000.0
+	gs.resources["mermer"] = 5000.0
 	var compact := "--compact" in OS.get_cmdline_user_args()
 	var capture := "--capture" in OS.get_cmdline_user_args()
 	root.size = Vector2i(740, 300) if compact else Vector2i(873, 393)
@@ -27,7 +33,7 @@ func _test() -> void:
 	for chip in row.get_children():
 		var item: HBoxContainer = chip.get_node("Margin/Row")
 		check(item.get_node("Icon").texture != null, "loaded icon: " + str(chip.name))
-		check(item.get_node("Value").text == "—", "unknown stays blank")
+		check(item.get_node("Value").text != "—", "economy fills every chip")
 		check(viewport_box.encloses(item.get_global_rect()), "resource stays in frame")
 	hud.set_resource_amounts({"wood": 0, "marble": 42})
 	check(row.get_node("Wood/Margin/Row/Value").text == "0", "zero is known")

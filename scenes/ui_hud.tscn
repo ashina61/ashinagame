@@ -194,7 +194,7 @@ mouse_filter = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8118, 0.7255, 0.5843, 1)
 theme_override_font_sizes/font_size = 17
-text = "Odun"
+text = "Kereste"
 
 [node name="Value" type="Label" parent="TopBar/Margin/HBox/Wood/Margin/Row"]
 layout_mode = 2
@@ -373,6 +373,13 @@ theme_override_font_sizes/font_size = 19
 text_overrun_behavior = 3
 text = "Yönetim · Seviye 1"
 
+[node name="CostLabel" type="Label" parent="BottomPanel/Margin/HBox/InfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.66, 0.51, 1)
+theme_override_font_sizes/font_size = 17
+text_overrun_behavior = 3
+text = ""
+
 [node name="ActionsHBox" type="HBoxContainer" parent="BottomPanel/Margin/HBox"]
 layout_mode = 2
 size_flags_vertical = 4
@@ -394,6 +401,36 @@ theme_override_colors/font_disabled_color = Color(0.8, 0.7216, 0.6, 1)
 theme_override_styles/disabled = SubResource("Disabled")
 theme_override_styles/focus = SubResource("Focus")
 text = "Yükselt"
+
+[node name="ManageButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
+visible = false
+custom_minimum_size = Vector2(129, 78)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_colors/font_hover_color = Color(1.0, 0.9569, 0.8941, 1)
+theme_override_colors/font_pressed_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("Secondary")
+theme_override_styles/hover = SubResource("SecondaryHover")
+theme_override_styles/pressed = SubResource("SecondaryPressed")
+theme_override_styles/focus = SubResource("Focus")
+text = "Yönet"
+
+[node name="CancelButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
+visible = false
+custom_minimum_size = Vector2(129, 78)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_colors/font_hover_color = Color(1.0, 0.9569, 0.8941, 1)
+theme_override_colors/font_pressed_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("Secondary")
+theme_override_styles/hover = SubResource("SecondaryHover")
+theme_override_styles/pressed = SubResource("SecondaryPressed")
+theme_override_styles/focus = SubResource("Focus")
+text = "İptal"
 
 [node name="CloseButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
 custom_minimum_size = Vector2(129, 78)

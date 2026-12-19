@@ -55,6 +55,10 @@ func _test() -> void:
 	gs.save_path = "user://test_save.json"
 	gs.clock_offset = 0.0
 	gs.new_game()
+	# The art checks expect the eight-building showcase city of the prototype.
+	var showcase := ["palace", "divan", "bedesten", "tersane", "kisla", "medrese", "ambar", "surlar"]
+	for i in range(showcase.size()):
+		gs.plots["slot_%02d" % (i + 1)] = {"building": showcase[i], "level": 1}
 	root.size = Vector2i(873, 393)
 	if "--desktop" in OS.get_cmdline_user_args():
 		root.size = Vector2i(1280, 720)

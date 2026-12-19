@@ -3,17 +3,20 @@ extends Node
 
 const BUILDINGS_PATH := "res://data/buildings.json"
 const LAYOUT_PATH := "res://data/city_layout.json"
+const ECONOMY_PATH := "res://data/economy.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Kıyı arsası", "wall": "Sur hattı"}
 
 var buildings: Dictionary = {}
 var plots: Array[Dictionary] = []
 var tier_levels: Array[int] = [1]
+var economy: Dictionary = {}
 var _textures: Dictionary = {}
 
 func _init() -> void:
 	var table: Dictionary = _read_json(BUILDINGS_PATH)
 	buildings = table.get("buildings", {})
 	tier_levels.assign(table.get("tier_levels", [1]))
+	economy = _read_json(ECONOMY_PATH)
 	for raw in _read_json(LAYOUT_PATH).get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])
@@ -41,6 +44,32 @@ func build_seconds(building_id: String, target_level: int) -> int:
 	var base := float(def.get("base_seconds", 30))
 	var growth := float(def.get("time_growth", 1.3))
 	return maxi(1, roundi(base * pow(growth, target_level - 1)))
+
+## Resources needed to reach target_level, e.g. {"kereste": 92, "mermer": 0}.
+## Every value is rounded up to a multiple of 5 so prices read cleanly.
+func build_cost(building_id: String, target_level: int) -> Dictionary:
+	var cost := {}
+	for res in building(building_id).get("cost", {}):
+		var rule: Dictionary = building(building_id)["cost"][res]
+		var from := int(rule.get("from_level", 1))
+		var amount := 0
+		if target_level >= from:
+			amount = ceili(float(rule["base"]) * pow(float(rule["growth"]), target_level - from) / 5.0) * 5
+		cost[res] = amount
+	return cost
+
+## Value of a building effect at a level: base + per_level * (level - 1); 0 when not built.
+func effect(building_id: String, key: String, level: int) -> float:
+	var rule: Array = building(building_id).get("effects", {}).get(key, [])
+	if rule.is_empty() or level < 1:
+		return 0.0
+	return float(rule[0]) + float(rule[1]) * (level - 1)
+
+func resource_name(res: String) -> String:
+	return economy.get("resource_names", {}).get(res, res)
+
+func econ(key: String, fallback: Variant = 0.0) -> Variant:
+	return economy.get(key, fallback)
 
 ## Visual tier index (0-based) for a level, e.g. 1-5 -> 0, 6-12 -> 1, 13+ -> 2.
 func tier_for_level(level: int) -> int:

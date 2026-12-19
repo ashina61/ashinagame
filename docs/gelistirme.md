@@ -8,7 +8,9 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
 | Yol | İçerik |
 | --- | --- |
 | `data/buildings.json` | Bina tanımları: ad, kategori, arsa türü, en üst seviye, süre formülü, kademe görselleri |
-| `data/city_layout.json` | 24 arsanın konumu, türü (`land`, `coast`, `wall`) ve başlangıç binası |
+| `data/city_layout.json` | 24 arsanın konumu, türü (`land`, `coast`, `wall`) ve başlangıç binası (yalnız Divan) |
+| `data/economy.json` | Başlangıç kaynakları, vergi, işçi üretimi, depo, memnuniyet ve nüfus artışı katsayıları |
+| `scripts/ui/city_dialog.gd` | İnşa menüsü ve Divan (nüfus, vergi, işçi) penceresi |
 | `scripts/core/game_data.gd` | `GameData` autoload'u: veri dosyalarını okur, değişmez |
 | `scripts/core/game_state.gd` | `GameState` autoload'u: şehir durumu, inşaat kuyruğu, kayıt |
 
@@ -23,6 +25,17 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
   yeniden adlandırılarak yapılır. Uygulama arka plana geçince ve kapanınca da kaydedilir.
 - Bozuk ya da eski sürüm kayıt yeni oyunla değiştirilir.
 
+## Ekonomi (Aşama 1)
+
+- Maliyet: `base × growth^(hedef − from_level)`, 5'in katına yuvarlanır; mermer 6. seviyeden itibaren.
+- Akçe: işçi olmayan her vatandaş saatte `tax_per_citizen_hour` öder; akçe depoya bağlı değildir.
+- Kereste: koruda çalışan her işçi saatte `wood_per_worker_hour` üretir (en çok `max_wood_workers`).
+- Depo: `base_storage` + Ambar etkisi; kereste ve mermer sınırı aşamaz.
+- Nüfus: Divan'ın `housing` etkisine kadar büyür; artış = memnuniyet × `growth_per_happiness_hour`.
+  Memnuniyet = `base_happiness` + Saray etkisi − nüfus.
+- Kapalıyken geçen süre 5 dakikalık adımlarla işlenir; aradaki inşaatlar bittiği anda devreye girer.
+- Her binadan şehirde bir tane olur. İnşaat iptal edilirse bedelin tamamı geri verilir.
+
 ## Testler
 
 ```sh
@@ -31,6 +44,7 @@ godot --headless --path . -s tests/greybox_smoke.gd
 godot --headless --path . -s tests/hud_smoke.gd
 godot --headless --path . -s tests/hud_smoke.gd -- --compact
 godot --headless --path . -s tests/visual_lock_smoke.gd
+godot --headless --path . -s tests/city_dialog_smoke.gd
 ```
 
 Testler `user://test_*.json` kullanır, oyuncunun kaydına dokunmaz. Ekran görüntüsü

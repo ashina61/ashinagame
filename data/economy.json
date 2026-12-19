@@ -1,0 +1,15 @@
+{
+	"version": 1,
+	"resources": ["akce", "kereste", "mermer"],
+	"resource_names": {"akce": "Akçe", "kereste": "Kereste", "mermer": "Mermer", "nufus": "Nüfus"},
+	"start": {"akce": 300, "kereste": 400, "mermer": 150, "nufus": 40, "workers": 20},
+	"tax_per_citizen_hour": 3.0,
+	"wood_per_worker_hour": 2.0,
+	"max_wood_workers": 60,
+	"base_storage": 1500,
+	"base_housing": 0,
+	"base_happiness": 150,
+	"happiness_per_citizen": 1.0,
+	"growth_per_happiness_hour": 0.1,
+	"one_per_city": true
+}
