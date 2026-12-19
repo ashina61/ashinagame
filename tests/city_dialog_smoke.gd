@@ -89,13 +89,18 @@ func _test() -> void:
 	var research_row: Control = dialog.body.get_node("Research_olcu_tarti")
 	var research_btn: Button = research_row.find_child("Research", true, false)
 	check(not research_btn.disabled and research_btn.text == "Araştır", "affordable research is offered")
-	check(dialog.body.get_node("Research_pusula").find_child("Research", true, false).disabled, "locked research disabled")
+	check(dialog.body.get_node_or_null("Research_pusula") == null, "other branches wait behind their tab")
+	check(dialog.body.get_node("Research_kahve_ticareti").find_child("Research", true, false).disabled, "locked research disabled")
 	if capture:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama3-Medrese.png") == OK, "medrese screenshot")
 	click(research_btn.get_global_rect().get_center())
 	await process_frame
 	check(gs.has_research("olcu_tarti") and research_btn.text == "Tamamlandı", "research done from the dialog")
+	click(dialog.body.find_child("Branch_denizcilik", true, false).get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	check(dialog.body.get_node_or_null("Research_pusula") != null, "branch tab shows its research")
 	dialog.close()
 	gs.delete_save()
 	print("Dialogs ", root.size, ": ", errors, " failures")

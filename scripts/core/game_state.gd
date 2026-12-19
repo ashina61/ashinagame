@@ -40,7 +40,7 @@ const MAX_STEP := 300.0
 
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH, LOCKED }
 
-enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
+enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS, NO_ACTIONS }
 enum SpyTask { OK, UNKNOWN, NO_SPY, BUSY, NOT_ENOUGH }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
@@ -350,7 +350,7 @@ func _site_rate(res: String) -> float:
 	if not res in city_sites():
 		return 0.0
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
-	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else 0.0
+	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else bonus("lux_pct")
 	pct += production_boost(res) + bonus("site_pct")
 	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0) * (1.0 - corruption())
 
@@ -378,7 +378,8 @@ func corruption(index := -1) -> float:
 		return 0.0
 	var colonies := cities.size() - 1
 	var level := building_level("palace" if i == 0 else "sancakbeyi_konagi", i)
-	return clampf((colonies - level) * float(GameData.econ("corruption_per_missing_level", 0.25)), 0.0, 1.0)
+	var share := (colonies - level) * float(GameData.econ("corruption_per_missing_level", 0.25))
+	return clampf(share * maxf(0.0, 1.0 + bonus("corruption_pct") / 100.0), 0.0, 1.0)
 
 ## Sum of one research effect, e.g. "tax_pct" -> 10.
 func bonus(key: String) -> float:
@@ -386,6 +387,18 @@ func bonus(key: String) -> float:
 	for research_id in researched:
 		total += float(GameData.research_def(research_id).get("effects", {}).get(key, 0.0))
 	return total + _abide_bonus(key)
+
+## Tophane upgrades plus research bonuses, as the battle engine takes them.
+func battle_bonus() -> Dictionary:
+	var up := upgrades.duplicate(true)
+	var extra := {}
+	for key in ["attack_pct", "armor", "naval_attack_pct", "naval_armor", "morale", "wall_damage_pct"]:
+		var v := bonus(key)
+		if v != 0.0:
+			extra[key] = v
+	if not extra.is_empty():
+		up["_bonus"] = extra
+	return up
 
 ## Construction time after research bonuses.
 func build_time(building_id: String, target_level: int) -> int:
@@ -655,7 +668,12 @@ func next_level_cost(plot_id: String, building_id := "") -> Dictionary:
 	var target := building_of(plot_id)
 	if target == "":
 		target = building_id
-	return discounted(GameData.build_cost(target, level_of(plot_id) + 1))
+	var cost := discounted(GameData.build_cost(target, level_of(plot_id) + 1))
+	var cut := clampf(-bonus("build_cost_pct"), 0.0, 60.0)
+	if cut > 0.0:
+		for res in cost:
+			cost[res] = int(cost[res]) - floori(int(cost[res]) * cut / 100.0)
+	return cost
 
 func discounted(cost: Dictionary) -> Dictionary:
 	var out := {}
@@ -908,8 +926,22 @@ func _load_single_city(data: Dictionary, version: int) -> void:
 
 # --- Ships and sea missions -------------------------------------------------
 
+## Hamle: how many missions a city may have under way at once (Divan level and research).
+func action_points(index := -1) -> int:
+	var rule: Dictionary = GameData.econ("actions", {})
+	var level := building_level("divan", index)
+	return int(rule.get("base", 2)) + floori(level / float(rule.get("divan_levels_per_point", 4))) + int(bonus("action_points"))
+
+## Missions this city has sent that are not home yet (enemy attacks do not count).
+func actions_used(index := -1) -> int:
+	var c: Dictionary = city if index < 0 else cities[index]
+	return missions.filter(func(m): return m.get("from", "") == c["id"] and m["kind"] != "attack_in").size()
+
+func actions_free(index := -1) -> int:
+	return action_points(index) - actions_used(index)
+
 func ship_capacity() -> int:
-	return int(GameData.econ("ships", {}).get("capacity", 500))
+	return roundi(int(GameData.econ("ships", {}).get("capacity", 500)) * (1.0 + bonus("ship_capacity_pct") / 100.0))
 
 func ships_away() -> int:
 	var n := 0
@@ -965,6 +997,8 @@ func check_transport(to_index: int, cargo: Dictionary) -> Mission:
 		return Mission.NO_CARGO
 	if ships_for(cargo) > ships_free():
 		return Mission.NO_SHIPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
 ## Loads goods from the current city and sails them to another of the player's cities.
@@ -1007,6 +1041,8 @@ func check_colony(island_id: String, spot: String) -> Mission:
 		return Mission.NOT_ENOUGH
 	if ships_free() < int(GameData.econ("colony", {}).get("ships", 1)):
 		return Mission.NO_SHIPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
 ## Sends settlers, goods and a ship to found a new city on an empty spot.
@@ -1148,13 +1184,17 @@ func unit_cost(unit_id: String, n: int) -> Dictionary:
 	# The Fişekhane saves güherçile on soldiers and ships too.
 	if cost.has("guherchile"):
 		cost["guherchile"] -= floori(cost["guherchile"] * cost_discount("guherchile") / 100.0)
+	var cut := clampf(-bonus("unit_cost_pct"), 0.0, 50.0)
+	if cut > 0.0:
+		for res in cost:
+			cost[res] = int(cost[res]) - floori(int(cost[res]) * cut / 100.0)
 	return cost
 
 ## Seconds for a batch; each building level above 1 trains 3 % faster.
 func train_seconds(unit_id: String, n: int) -> int:
 	var u := GameData.unit(unit_id)
 	var speed := maxf(0.4, 1.0 - 0.03 * (building_level(u.get("building", "")) - 1))
-	return maxi(1, roundi(float(u.get("seconds", 60)) * n * speed))
+	return maxi(1, roundi(float(u.get("seconds", 60)) * n * speed * maxf(0.3, 1.0 + bonus("train_time_pct") / 100.0)))
 
 ## Most units of this kind the city can pay for and man right now.
 func max_trainable(unit_id: String) -> int:
@@ -1347,6 +1387,8 @@ func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, 
 		return Mission.NO_TROOPS
 	if ships_for_troops(army) > ships_free():
 		return Mission.NO_SHIPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
 ## A port blockade: warships only. They beat the town's galleys and stay at anchor.
@@ -1359,7 +1401,9 @@ func check_blockade(island_id: String, spot: String, fleet: Dictionary) -> Missi
 		if n < 0 or n > unit_count(unit_id) or GameData.unit(unit_id).get("kind", "") != "sea":
 			return Mission.NOT_ENOUGH
 		total += n
-	return Mission.OK if total > 0 else Mission.NO_TROOPS
+	if total <= 0:
+		return Mission.NO_TROOPS
+	return Mission.NO_ACTIONS if actions_free() <= 0 else Mission.OK
 
 func send_blockade(island_id: String, spot: String, fleet: Dictionary) -> Mission:
 	advance()
@@ -1390,7 +1434,7 @@ func tribute_of(m: Dictionary, t := -1.0) -> int:
 	var room := int(m["ships"]) * ship_capacity()
 	for res in m.get("cargo", {}):
 		room -= int(m["cargo"][res])
-	var rate := float(GameData.army.get("ai", {}).get("station", {}).get("tribute_per_level_hour", 25))
+	var rate := float(GameData.army.get("ai", {}).get("station", {}).get("tribute_per_level_hour", 25)) * (1.0 + bonus("tribute_pct") / 100.0)
 	return clampi(floori(hours * level * rate), 0, maxi(room, 0))
 
 ## Brings a blockading fleet or an occupying army home. The haraç sails with it.
@@ -1458,6 +1502,8 @@ func check_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
 		return Mission.NO_TROOPS
 	if ships_for_troops(army) > ships_free():
 		return Mission.NO_SHIPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
 func send_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
@@ -1509,7 +1555,7 @@ func _resolve_raid(m: Dictionary) -> void:
 	_add_grudge(neighbor_at(m["island"], m["spot"]).get("owner", ""), t)
 	var held := stationed_at(m["island"], m["spot"])
 	if Battle.count(target["fleet"]) > 0 and held.is_empty():
-		var sea := Battle.fight(m.get("fleet", {}), target["fleet"], 0, upgrades)
+		var sea := Battle.fight(m.get("fleet", {}), target["fleet"], 0, battle_bonus())
 		m["sea"] = sea
 		m["fleet"] = sea["attacker"]["end"]
 		target["fleet"] = sea["defender"]["end"]
@@ -1519,14 +1565,14 @@ func _resolve_raid(m: Dictionary) -> void:
 	if not m["landed"]:
 		_finish_raid(m, t)
 		return
-	m["battle"] = Battle.start(m["units"], target["units"], int(target["wall"]), int(target["level"]))
+	m["battle"] = Battle.start(m["units"], target["units"], int(target["wall"]), int(target["level"]), battle_bonus())
 	m["phase"] = "siege"
 	m["next_round"] = t
 	_siege_round(m, t)
 
 ## One round of a siege. When the battle is over the army plunders and sails home.
 func _siege_round(m: Dictionary, t: float) -> void:
-	Battle.step(m["battle"], upgrades, {})
+	Battle.step(m["battle"], battle_bonus(), {})
 	if m["battle"]["over"]:
 		_finish_raid(m, t)
 	else:
@@ -1550,7 +1596,7 @@ func _finish_raid(m: Dictionary, t: float) -> void:
 		target["units"] = land["defender"]["end"]
 		report["won"] = land["won"]
 		if land["won"]:
-			var loot := _plunder(target, int(m["ships"]) * ship_capacity())
+			var loot := _plunder(target, roundi(int(m["ships"]) * ship_capacity() * (1.0 + bonus("loot_pct") / 100.0)))
 			report["loot"] = loot
 			m["cargo"] = loot
 		m.erase("battle")
@@ -1588,7 +1634,7 @@ func _resolve_blockade(m: Dictionary) -> void:
 		"won": true, "landed": false, "sea": {}, "land": {}, "loot": {},
 	})
 	if Battle.count(target["fleet"]) > 0:
-		var sea := Battle.fight(m["fleet"], target["fleet"], 0, upgrades)
+		var sea := Battle.fight(m["fleet"], target["fleet"], 0, battle_bonus())
 		report["sea"] = sea
 		report["won"] = sea["won"]
 		m["fleet"] = sea["attacker"]["end"]
@@ -1781,7 +1827,7 @@ func coffee_step(index := -1) -> int:
 
 ## Percent the Kilerhane saves on coffee.
 func coffee_save_pct(index := -1) -> float:
-	return minf(GameData.effect("kilerhane", "coffee_save_pct", building_level("kilerhane", index)),
+	return minf(GameData.effect("kilerhane", "coffee_save_pct", building_level("kilerhane", index)) + bonus("coffee_save_pct"),
 		float(GameData.econ("coffee", {}).get("max_save_pct", 50)))
 
 ## Coffee per hour a serving step needs.
@@ -1889,7 +1935,7 @@ func spy_chance(island_id: String, spot: String) -> float:
 	var rule: Dictionary = GameData.army.get("spy", {})
 	var level := int(neighbor_at(island_id, spot).get("level", 1))
 	var p := float(rule.get("base_success", 0.9)) - level * float(rule.get("per_target_level", 0.05)) \
-		+ (building_level("hafiyehane") - 1) * float(rule.get("per_hafiyehane_level", 0.04))
+		+ (building_level("hafiyehane") - 1) * float(rule.get("per_hafiyehane_level", 0.04)) + bonus("spy_pct") / 100.0
 	return clampf(p, float(rule.get("min_success", 0.25)), float(rule.get("max_success", 0.95)))
 
 func check_spy(island_id: String, spot: String) -> Mission:
@@ -1897,6 +1943,8 @@ func check_spy(island_id: String, spot: String) -> Mission:
 		return Mission.BAD_TARGET
 	if unit_count("hafiye") < 1:
 		return Mission.NO_TROOPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
 func send_spy(island_id: String, spot: String) -> Mission:
@@ -2739,7 +2787,8 @@ func _letter(sender: String, title: String, text: String) -> void:
 ## Goods per kind that raiders cannot carry off from city `index`.
 func safe_amount(index := -1) -> int:
 	var i := current if index < 0 else index
-	return int(GameData.econ("safe_storage", 100)) + int(GameData.effect("ambar", "safe", building_level("ambar", i)))
+	var safe := int(GameData.econ("safe_storage", 100)) + int(GameData.effect("ambar", "safe", building_level("ambar", i)))
+	return roundi(safe * (1.0 + bonus("safe_pct") / 100.0))
 
 func incoming_attacks() -> Array:
 	return missions.filter(func(m): return m["kind"] == "attack_in")
@@ -2788,7 +2837,7 @@ func _resolve_defense(m: Dictionary) -> void:
 		if GameData.unit(unit_id).get("kind", "") == "land":
 			defenders[unit_id] = int(home[unit_id])
 	var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
-	var fight := Battle.fight(m["units"], defenders, wall, {}, upgrades)
+	var fight := Battle.fight(m["units"], defenders, wall, {}, battle_bonus())
 	for unit_id in defenders:
 		var left := int(fight["defender"]["end"].get(unit_id, 0))
 		if left > 0:

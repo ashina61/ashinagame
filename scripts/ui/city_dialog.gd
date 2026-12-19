@@ -31,6 +31,8 @@ var _train_counts: Dictionary = {}
 var _raid: Dictionary = {}
 var _raid_counts: Dictionary = {}
 var _report_id := ""
+## Medrese tab: which research branch is shown.
+var _branch := ""
 
 
 func _ready() -> void:
@@ -187,10 +189,10 @@ func _fill_divan() -> void:
 	grid.add_theme_constant_override("h_separation", 40)
 	grid.add_theme_constant_override("v_separation", 6)
 	body.add_child(grid)
-	for key in ["nufus", "memnuniyet", "kahve", "buyume", "vergi", "yolsuzluk"]:
+	for key in ["nufus", "memnuniyet", "kahve", "buyume", "vergi", "yolsuzluk", "hamle"]:
 		var name_text: String = {
 			"nufus": "Nüfus", "memnuniyet": "Memnuniyet", "buyume": "Nüfus artışı",
-			"vergi": "Vergi geliri", "yolsuzluk": "Yolsuzluk", "kahve": "Kahve ikramı"}[key]
+			"vergi": "Vergi geliri", "yolsuzluk": "Yolsuzluk", "kahve": "Kahve ikramı", "hamle": "Hamle (aynı anda sefer)"}[key]
 		grid.add_child(_label(name_text, 21, C_MUTED))
 		var value := _label("", 21, C_TEXT)
 		value.name = "Stat_" + key
@@ -233,11 +235,38 @@ func _fill_medrese() -> void:
 			notice.emit("Yeterli çini yok", true))
 	exp_row.add_child(exp_btn)
 	_live_labels["experiment"] = exp_btn
+	if _branch == "":
+		_branch = GameData.branches[0]["id"]
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	body.add_child(tabs)
 	for branch in GameData.branches:
-		var header := UiTheme.label(branch["name"], 24, UiTheme.C_ACCENT, UiTheme.title_font())
-		body.add_child(header)
-		for r in GameData.research_in_branch(branch["id"]):
-			body.add_child(_research_row(r))
+		var list: Array = GameData.research_in_branch(branch["id"])
+		var done := list.filter(func(r): return GameState.has_research(r["id"])).size()
+		var tab := _button("%s %d/%d" % [branch["name"], done, list.size()], branch["id"] == _branch)
+		tab.name = "Branch_" + branch["id"]
+		tab.custom_minimum_size = Vector2(190, 54)
+		var id: String = branch["id"]
+		tab.pressed.connect(func():
+			_branch = id
+			_rebuild())
+		tabs.add_child(tab)
+	# What can be studied now first, then what waits for an earlier step, then what is done.
+	var rows: Array = GameData.research_in_branch(_branch)
+	rows.sort_custom(func(a, b):
+		var ka := _research_rank(a)
+		var kb := _research_rank(b)
+		return ka < kb if ka != kb else int(a["cost"]) < int(b["cost"]))
+	for r in rows:
+		body.add_child(_research_row(r))
+
+func _research_rank(r: Dictionary) -> int:
+	match GameState.check_research(r["id"]):
+		GameState.Research.OK, GameState.Research.NOT_ENOUGH:
+			return 0
+		GameState.Research.DONE:
+			return 2
+	return 1
 
 func _research_row(r: Dictionary) -> Control:
 	var row := PanelContainer.new()
@@ -254,7 +283,11 @@ func _research_row(r: Dictionary) -> Control:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(info)
 	info.add_child(UiTheme.label("%s  ·  %s ilim" % [r["name"], GameState.format_amount(int(r["cost"]))], 21, C_TEXT, UiTheme.bold_font()))
-	var text := _label(r.get("text", ""), 16, C_MUTED)
+	var desc: String = r.get("text", "")
+	var missing: Array = r.get("requires", []).filter(func(q): return not GameState.has_research(q))
+	if not missing.is_empty():
+		desc += "  Önce: " + ", ".join(missing.map(func(q): return GameData.research_def(q).get("name", q)))
+	var text := _label(desc, 16, C_MUTED)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(480, 0)
 	info.add_child(text)
@@ -487,7 +520,7 @@ func _fill_colony() -> void:
 	_live_labels["found"] = go
 
 func _fill_missions() -> void:
-	title_label.text = "Seferler"
+	title_label.text = "Seferler · Hamle %d / %d" % [GameState.actions_free(), GameState.action_points()]
 	var unread := GameState.unread_reports()
 	var to_reports := _button("Savaş raporları" + (" (%d yeni)" % unread if unread > 0 else ""), false)
 	to_reports.name = "Reports"
@@ -658,6 +691,7 @@ static func mission_text(result: int) -> String:
 		GameState.Mission.MAX_CITIES: "Daha çok şehir için Payitaht Sarayı'nı yükselt",
 		GameState.Mission.NO_POPULATION: "Yeterli boşta nüfus yok (40 gerekir)",
 		GameState.Mission.NO_TROOPS: "Savaşacak asker seç",
+		GameState.Mission.NO_ACTIONS: "Hamle kalmadı: bir seferin dönmesini bekle ya da Divan'ı yükselt",
 	}.get(result, "Yapılamıyor")
 
 # --- Army: Kışla, Tersane, raids, reports ----------------------------------
@@ -2050,6 +2084,7 @@ func _refresh_live() -> void:
 		_live_labels["yolsuzluk"].text = "Yok" if c <= 0.0 else "%%%d · %s" % [roundi(c * 100.0), "Saray'ı yükselt" if GameState.is_capital() else "Sancakbeyi Konağı'nı yükselt"]
 		_live_labels["yolsuzluk"].add_theme_color_override("font_color", C_TEXT if c <= 0.0 else C_WARN)
 		_live_labels["kahve"].text = coffee_text()
+		_live_labels["hamle"].text = "%d / %d boşta · Divan her 4 seviyede +1" % [GameState.actions_free(), GameState.action_points()]
 		_live_labels["kahve"].add_theme_color_override("font_color", C_WARN if GameState.coffee_step() > 0 and not GameState.coffee_serving() else C_TEXT)
 	if _mode == "site" and _live_labels.has("need"):
 		var need := GameState.site_next_need(_site)

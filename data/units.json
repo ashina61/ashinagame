@@ -56,7 +56,9 @@
 		"morale_loss_factor": 1.6,
 		"morale_per_round": 2,
 		"defender_morale_factor": 0.5,
-		"morale_wall_fall": 20
+		"morale_wall_fall": 20,
+		"morale_per_cook_pct": 2,
+		"cook_max_pct": 50
 	},
 	"units": {
 		"azap": {
@@ -332,6 +334,182 @@
 			"armor": 0,
 			"hp": 30,
 			"text": "Komşu şehre sızar; askerini, surunu ve ambarını öğrenir."
+		},
+		"asci": {
+			"name": "Aşçı",
+			"kind": "land",
+			"role": "support",
+			"building": "kisla",
+			"min_level": 4,
+			"research": "ocak_kazani",
+			"cost": {
+				"kereste": 30,
+				"akce": 60
+			},
+			"people": 1,
+			"upkeep": 2,
+			"seconds": 100,
+			"size": 1,
+			"attack": 0,
+			"armor": 0,
+			"hp": 40,
+			"morale": 2,
+			"text": "Kazanı kaynayan ordunun morali kolay bozulmaz; her aşçı moral kaybını azaltır."
+		},
+		"mancinik": {
+			"name": "Mancınık",
+			"kind": "land",
+			"role": "artillery",
+			"building": "kisla",
+			"min_level": 3,
+			"research": "mancinik_usulu",
+			"cost": {
+				"kereste": 150,
+				"akce": 60
+			},
+			"people": 3,
+			"upkeep": 3,
+			"seconds": 240,
+			"size": 4,
+			"attack": 22,
+			"armor": 0,
+			"hp": 60,
+			"wall_damage": 16,
+			"ammo": 3,
+			"melee": 1,
+			"text": "Barutsuz kuşatma aleti; taşlarıyla surları döver."
+		},
+		"deli": {
+			"name": "Deli",
+			"kind": "land",
+			"role": "flank",
+			"building": "kisla",
+			"min_level": 5,
+			"research": "deliler",
+			"cost": {
+				"kereste": 50,
+				"akce": 70
+			},
+			"people": 1,
+			"upkeep": 2,
+			"seconds": 110,
+			"size": 2,
+			"attack": 14,
+			"armor": 1,
+			"hp": 65,
+			"text": "Hafif ve ucuz süvari; kanattan saldırır."
+		},
+		"tufekci": {
+			"name": "Tüfekçi",
+			"kind": "land",
+			"role": "ranged",
+			"building": "kisla",
+			"min_level": 9,
+			"research": "tufek",
+			"cost": {
+				"kereste": 50,
+				"akce": 110,
+				"guherchile": 35
+			},
+			"people": 1,
+			"upkeep": 4,
+			"seconds": 170,
+			"size": 1,
+			"attack": 34,
+			"armor": 1,
+			"hp": 55,
+			"ammo": 4,
+			"melee": 6,
+			"text": "Tüfekli piyade; uzaktan çok güçlü vurur ama barutu tükenir."
+		},
+		"sahi": {
+			"name": "Şahi Topu",
+			"kind": "land",
+			"role": "artillery",
+			"building": "kisla",
+			"min_level": 12,
+			"research": "sahi_topu",
+			"cost": {
+				"kereste": 200,
+				"mermer": 160,
+				"guherchile": 90,
+				"akce": 260
+			},
+			"people": 5,
+			"upkeep": 12,
+			"seconds": 600,
+			"size": 8,
+			"attack": 90,
+			"armor": 2,
+			"hp": 120,
+			"wall_damage": 70,
+			"ammo": 3,
+			"melee": 2,
+			"text": "Dev kuşatma topu; en kalın surları bile yıkar."
+		},
+		"cektiri": {
+			"name": "Çektiri",
+			"kind": "sea",
+			"role": "fleet",
+			"building": "tersane",
+			"min_level": 2,
+			"research": "cektiri_insasi",
+			"cost": {
+				"kereste": 100,
+				"akce": 50
+			},
+			"people": 3,
+			"upkeep": 2,
+			"seconds": 150,
+			"size": 0,
+			"attack": 18,
+			"armor": 1,
+			"hp": 120,
+			"text": "Kürekli küçük savaş gemisi; ucuz ve çabuk yapılır."
+		},
+		"levazim": {
+			"name": "Levazım Gemisi",
+			"kind": "sea",
+			"role": "support",
+			"building": "tersane",
+			"min_level": 4,
+			"research": "levazim",
+			"cost": {
+				"kereste": 160,
+				"akce": 120,
+				"cini": 20
+			},
+			"people": 4,
+			"upkeep": 4,
+			"seconds": 300,
+			"size": 0,
+			"attack": 0,
+			"armor": 2,
+			"hp": 150,
+			"heal": true,
+			"text": "Savaşmaz; deniz savaşından sonra batmak üzere olan gemileri onarır."
+		},
+		"mavna": {
+			"name": "Mavna",
+			"kind": "sea",
+			"role": "fleet",
+			"building": "tersane",
+			"min_level": 7,
+			"research": "mavna_insasi",
+			"cost": {
+				"kereste": 400,
+				"mermer": 150,
+				"guherchile": 70,
+				"akce": 300
+			},
+			"people": 8,
+			"upkeep": 10,
+			"seconds": 720,
+			"size": 0,
+			"attack": 62,
+			"armor": 10,
+			"hp": 560,
+			"text": "Ağır toplu, kalın gövdeli savaş gemisi."
 		}
 	},
 	"ai": {

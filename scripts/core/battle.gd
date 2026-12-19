@@ -25,13 +25,14 @@ extends RefCounted
 ##  "attacker": {"start", "end", "lost", "healed"}, "defender": {...},
 ##  "wall_start", "wall_end", "fled": "attacker" | "defender" | "", "width"}
 static func fight(attacker: Dictionary, defender: Dictionary, wall_level := 0, att_up := {}, def_up := {}, town_level := -1) -> Dictionary:
-	var state := start(attacker, defender, wall_level, town_level)
+	var state := start(attacker, defender, wall_level, town_level, att_up, def_up)
 	while not state["over"]:
 		step(state, att_up, def_up)
 	return result(state)
 
 ## A fresh battle. town_level sets the width of the field (-1: from the armies' size).
-static func start(attacker: Dictionary, defender: Dictionary, wall_level := 0, town_level := -1) -> Dictionary:
+## att_up / def_up may carry "_bonus" (research): {"morale": starting morale above 100, ...}.
+static func start(attacker: Dictionary, defender: Dictionary, wall_level := 0, town_level := -1, att_up := {}, def_up := {}) -> Dictionary:
 	var att := _clean(attacker)
 	var def := _clean(defender)
 	var wall := float(wall_level) * float(_rule("wall_hp_per_level", 350))
@@ -41,7 +42,8 @@ static func start(attacker: Dictionary, defender: Dictionary, wall_level := 0, t
 		"att": att, "def": def, "att_start": att.duplicate(), "def_start": def.duplicate(),
 		"att_wounds": {}, "def_wounds": {}, "wall": wall, "wall_start": wall,
 		"cover": minf(wall_level * float(_rule("wall_cover_pct_per_level", 6)), float(_rule("wall_cover_max_pct", 60))),
-		"width": width_for(town_level), "morale": [100.0, 100.0],
+		"width": width_for(town_level),
+		"morale": [100.0 + float(att_up.get("_bonus", {}).get("morale", 0)), 100.0 + float(def_up.get("_bonus", {}).get("morale", 0))],
 		"ammo": [_ammo_of(att), _ammo_of(def)], "rounds": [], "over": false, "won": false, "fled": "",
 	}
 	_check_end(state)
@@ -59,7 +61,7 @@ static func step(state: Dictionary, att_up := {}, def_up := {}) -> void:
 	var att_damage := _field_damage(att_field, state["ammo"][0], att_up)
 	var def_damage := _field_damage(def_field, state["ammo"][1], def_up)
 	var wall_before := float(state["wall"])
-	state["wall"] = maxf(0.0, wall_before - _wall_damage(att, att_field, state["ammo"][0]))
+	state["wall"] = maxf(0.0, wall_before - _wall_damage(att, att_field, state["ammo"][0]) * (1.0 + float(att_up.get("_bonus", {}).get("wall_damage_pct", 0)) / 100.0))
 	_spend_ammo(att_field, state["ammo"][0])
 	_spend_ammo(def_field, state["ammo"][1])
 	# Morale weighs losses against the whole army: fresh reserves keep spirits up.
@@ -71,8 +73,8 @@ static func step(state: Dictionary, att_up := {}, def_up := {}) -> void:
 	# Morale: the share of the army lost this round, weighed.
 	var loss_factor := float(_rule("morale_loss_factor", 1.6))
 	var morale: Array = state["morale"]
-	morale[0] -= _share(att_lost, att_men) * 100.0 * loss_factor + float(_rule("morale_per_round", 4))
-	morale[1] -= _share(def_lost, def_men) * 100.0 * loss_factor * float(_rule("defender_morale_factor", 0.5))
+	morale[0] -= (_share(att_lost, att_men) * 100.0 * loss_factor + float(_rule("morale_per_round", 4))) * _steadiness(att)
+	morale[1] -= _share(def_lost, def_men) * 100.0 * loss_factor * float(_rule("defender_morale_factor", 0.5)) * _steadiness(def)
 	if wall_before > 0.0 and float(state["wall"]) <= 0.0:
 		morale[1] -= float(_rule("morale_wall_fall", 20))
 	morale[0] = maxf(morale[0], 0.0)
@@ -157,16 +159,26 @@ static func damage(army: Dictionary, up := {}) -> float:
 		total += int(army[unit_id]) * attack_of(unit_id, up)
 	return total
 
-## A unit's attack after its Tophane level.
+## A unit's attack after its Tophane level and research ("_bonus": attack_pct / naval_attack_pct).
 static func attack_of(unit_id: String, up := {}, melee := false) -> float:
 	var level := int(up.get(unit_id, {}).get("attack", 0))
 	var u: Dictionary = _gd().unit(unit_id)
 	var base := float(u.get("melee", u.get("attack", 0))) if melee else float(u.get("attack", 0))
-	return base * (1.0 + level * float(_rule("upgrade_attack_pct", 10)) / 100.0)
+	var extra := float(up.get("_bonus", {}).get("naval_attack_pct" if u.get("kind", "") == "sea" else "attack_pct", 0))
+	return base * (1.0 + (level * float(_rule("upgrade_attack_pct", 10)) + extra) / 100.0)
 
 static func armor_of(unit_id: String, up := {}) -> float:
 	var level := int(up.get(unit_id, {}).get("armor", 0))
-	return float(_gd().unit(unit_id).get("armor", 0)) + level * float(_rule("upgrade_armor", 1))
+	var u: Dictionary = _gd().unit(unit_id)
+	var extra := float(up.get("_bonus", {}).get("naval_armor" if u.get("kind", "") == "sea" else "armor", 0))
+	return float(u.get("armor", 0)) + level * float(_rule("upgrade_armor", 1)) + extra
+
+## Share of morale loss an army still feels: aşçılar keep spirits up.
+static func _steadiness(army: Dictionary) -> float:
+	var pct := 0.0
+	for unit_id in army:
+		pct += int(army[unit_id]) * float(_gd().unit(unit_id).get("morale", 0))
+	return 1.0 - minf(pct, float(_rule("cook_max_pct", 50))) / 100.0
 
 static func wall_damage(army: Dictionary) -> float:
 	var total := 0.0

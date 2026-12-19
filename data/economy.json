@@ -194,5 +194,9 @@
 		"cini_per_level": 40,
 		"ilim": 150,
 		"ilim_per_level": 40
+	},
+	"actions": {
+		"base": 2,
+		"divan_levels_per_point": 4
 	}
 }

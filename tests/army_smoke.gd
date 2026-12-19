@@ -15,8 +15,8 @@ func _test() -> void:
 	gs.new_game()
 
 	# Data.
-	check(gd.units_of("kisla").size() == 8, "eight land units")
-	check(gd.units_of("tersane").size() == 4, "four warships")
+	check(gd.units_of("kisla").size() == 13, "thirteen land units")
+	check(gd.units_of("tersane").size() == 7, "seven ships")
 	check(gd.units_of("kisla")[0] == "azap", "Azap unlocks first")
 	for unit_id in gd.units:
 		var u: Dictionary = gd.units[unit_id]

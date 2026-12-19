@@ -91,6 +91,9 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] İşgal: kazanınca askerler şehirde kalır, vali öç alamaz, şehir toparlanamaz, saatlik haraç toplanır; "Geri çağır" ile haraçla döner
 - [x] Liman ablukası: savaş gemileri limanı kapatır; şehir yarı hızla toparlanır, yeni donanma kuramaz, öç ordusu çıkaramaz, yağmada deniz savaşı olmaz
 - [ ] Gerçek oyuncu şehirlerine işgal ve abluka (sunucu gelince)
+- [x] Araştırma ağacı 87 adım (İktisat 23, İlim 21, Denizcilik 20, Harp 23): bina ve asker ucuzlatma, lüks kaynak, şayka yükü, ganimet, haraç, hafiye şansı, saldırı/zırh, moral, sur yıkma; Medrese'de dal sekmeleri
+- [x] Yeni birlikler: Aşçı (moral), Mancınık, Deli, Tüfekçi, Şahi Topu; Çektiri, Levazım Gemisi (gemi onarır), Mavna
+- [x] Hamle: her şehir aynı anda 2 sefer gönderir, Divan'ın her 4 seviyesi ve iki araştırma birer hamle ekler
 - [ ] Sefaret (ittifak; sunucu ister)
 - [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme
 - [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü
