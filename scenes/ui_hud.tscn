@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui_hud.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/ui/wood.svg" id="Wood"]
@@ -118,6 +118,18 @@ corner_radius_top_right = 7
 corner_radius_bottom_left = 7
 corner_radius_bottom_right = 7
 
+[sub_resource type="StyleBoxFlat" id="Disabled"]
+bg_color = Color(0.2196, 0.1765, 0.1451, 1)
+border_color = Color(0.4196, 0.3294, 0.2392, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_left = 7
+corner_radius_bottom_right = 7
+
 [sub_resource type="StyleBoxFlat" id="Focus"]
 draw_center = false
 border_color = Color(0.94, 0.77, 0.52, 1)
@@ -182,7 +194,7 @@ mouse_filter = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8118, 0.7255, 0.5843, 1)
 theme_override_font_sizes/font_size = 17
-text = "Odun"
+text = "Kereste"
 
 [node name="Value" type="Label" parent="TopBar/Margin/HBox/Wood/Margin/Row"]
 layout_mode = 2
@@ -361,6 +373,13 @@ theme_override_font_sizes/font_size = 19
 text_overrun_behavior = 3
 text = "Yönetim · Seviye 1"
 
+[node name="CostLabel" type="Label" parent="BottomPanel/Margin/HBox/InfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.66, 0.51, 1)
+theme_override_font_sizes/font_size = 17
+text_overrun_behavior = 3
+text = ""
+
 [node name="ActionsHBox" type="HBoxContainer" parent="BottomPanel/Margin/HBox"]
 layout_mode = 2
 size_flags_vertical = 4
@@ -378,8 +397,40 @@ theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("Primary")
 theme_override_styles/hover = SubResource("PrimaryHover")
 theme_override_styles/pressed = SubResource("PrimaryPressed")
+theme_override_colors/font_disabled_color = Color(0.8, 0.7216, 0.6, 1)
+theme_override_styles/disabled = SubResource("Disabled")
 theme_override_styles/focus = SubResource("Focus")
-text = "Yükselt (Demo)"
+text = "Yükselt"
+
+[node name="ManageButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
+visible = false
+custom_minimum_size = Vector2(129, 78)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_colors/font_hover_color = Color(1.0, 0.9569, 0.8941, 1)
+theme_override_colors/font_pressed_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("Secondary")
+theme_override_styles/hover = SubResource("SecondaryHover")
+theme_override_styles/pressed = SubResource("SecondaryPressed")
+theme_override_styles/focus = SubResource("Focus")
+text = "Yönet"
+
+[node name="CancelButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
+visible = false
+custom_minimum_size = Vector2(129, 78)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_colors/font_hover_color = Color(1.0, 0.9569, 0.8941, 1)
+theme_override_colors/font_pressed_color = Color(1.0, 0.9412, 0.8471, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("Secondary")
+theme_override_styles/hover = SubResource("SecondaryHover")
+theme_override_styles/pressed = SubResource("SecondaryPressed")
+theme_override_styles/focus = SubResource("Focus")
+text = "İptal"
 
 [node name="CloseButton" type="Button" parent="BottomPanel/Margin/HBox/ActionsHBox"]
 custom_minimum_size = Vector2(129, 78)

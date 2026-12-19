@@ -50,6 +50,15 @@ func drag(p: Vector2, rel: Vector2, index: int) -> void:
 	root.push_input(e, true)
 
 func _test() -> void:
+	# Each test starts from a fresh city and never touches the player's save.
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://test_save.json"
+	gs.clock_offset = 0.0
+	gs.new_game()
+	# The art checks expect the eight-building showcase city of the prototype.
+	var showcase := ["palace", "divan", "bedesten", "tersane", "kisla", "medrese", "ambar", "surlar"]
+	for i in range(showcase.size()):
+		gs.plots["slot_%02d" % (i + 1)] = {"building": showcase[i], "level": 1}
 	root.size = Vector2i(873, 393)
 	if "--desktop" in OS.get_cmdline_user_args():
 		root.size = Vector2i(1280, 720)
@@ -86,7 +95,8 @@ func _test() -> void:
 	button(p, MOUSE_BUTTON_LEFT, true)
 	button(p, MOUSE_BUTTON_LEFT, false)
 	await frames()
-	check(slots[-1].building_level == level + 1, "demo upgrades exactly one level")
+	check(slots[-1].building_level == level and upgrade.disabled, "empty plot has nothing to build yet")
+	check(gs.queue.is_empty(), "disabled button starts no job")
 	p = close.get_global_rect().get_center()
 	button(p, MOUSE_BUTTON_LEFT, true)
 	button(p, MOUSE_BUTTON_LEFT, false)

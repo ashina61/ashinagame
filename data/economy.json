@@ -1,0 +1,108 @@
+{
+	"version": 2,
+	"resources": [
+		"akce",
+		"kereste",
+		"mermer"
+	],
+	"resource_names": {
+		"akce": "Akçe",
+		"kereste": "Kereste",
+		"mermer": "Mermer",
+		"nufus": "Nüfus",
+		"memnuniyet": "Memnuniyet"
+	},
+	"start": {
+		"akce": 300,
+		"kereste": 400,
+		"mermer": 150,
+		"nufus": 40,
+		"workers": {
+			"kereste": 20,
+			"mermer": 0
+		}
+	},
+	"tax_per_citizen_hour": 3.0,
+	"base_storage": 1500,
+	"base_housing": 0,
+	"base_happiness": 150,
+	"happiness_per_citizen": 1.0,
+	"growth_per_happiness_hour": 0.1,
+	"one_per_city": true,
+	"per_worker_hour": {
+		"kereste": 2.0,
+		"mermer": 1.0
+	},
+	"site_levels": {
+		"kereste": [
+			{
+				"workers": 40,
+				"donation": 0
+			},
+			{
+				"workers": 60,
+				"donation": 600
+			},
+			{
+				"workers": 85,
+				"donation": 1500
+			},
+			{
+				"workers": 115,
+				"donation": 3200
+			},
+			{
+				"workers": 150,
+				"donation": 6000
+			},
+			{
+				"workers": 190,
+				"donation": 10500
+			},
+			{
+				"workers": 240,
+				"donation": 17000
+			},
+			{
+				"workers": 300,
+				"donation": 26000
+			}
+		],
+		"mermer": [
+			{
+				"workers": 20,
+				"donation": 0
+			},
+			{
+				"workers": 35,
+				"donation": 900
+			},
+			{
+				"workers": 55,
+				"donation": 2200
+			},
+			{
+				"workers": 80,
+				"donation": 4500
+			},
+			{
+				"workers": 110,
+				"donation": 8000
+			},
+			{
+				"workers": 145,
+				"donation": 13500
+			},
+			{
+				"workers": 185,
+				"donation": 21000
+			},
+			{
+				"workers": 230,
+				"donation": 31000
+			}
+		]
+	},
+	"neighbor_donation_per_hour": 25.0,
+	"science_per_scholar_hour": 2.0
+}

@@ -1,0 +1,151 @@
+{
+	"version": 1,
+	"branches": [
+		{
+			"id": "iktisat",
+			"name": "İktisat"
+		},
+		{
+			"id": "ilim",
+			"name": "İlim"
+		},
+		{
+			"id": "denizcilik",
+			"name": "Denizcilik"
+		},
+		{
+			"id": "harp",
+			"name": "Harp"
+		}
+	],
+	"research": [
+		{
+			"id": "olcu_tarti",
+			"branch": "iktisat",
+			"name": "Ölçü ve Tartı",
+			"cost": 60,
+			"effects": {
+				"tax_pct": 10
+			},
+			"text": "Vergi geliri %10 artar."
+		},
+		{
+			"id": "kahve_ticareti",
+			"branch": "iktisat",
+			"name": "Kahve Ticareti",
+			"cost": 180,
+			"requires": [
+				"olcu_tarti"
+			],
+			"unlocks": [
+				"kahvehane"
+			],
+			"text": "Kahvehane kurulabilir."
+		},
+		{
+			"id": "vakif_usulu",
+			"branch": "iktisat",
+			"name": "Vakıf Usulü",
+			"cost": 420,
+			"requires": [
+				"kahve_ticareti"
+			],
+			"unlocks": [
+				"hamam"
+			],
+			"text": "Hamam kurulabilir."
+		},
+		{
+			"id": "timar_defteri",
+			"branch": "iktisat",
+			"name": "Tımar Defteri",
+			"cost": 900,
+			"requires": [
+				"vakif_usulu"
+			],
+			"effects": {
+				"wood_pct": 10,
+				"marble_pct": 10
+			},
+			"text": "Kereste ve mermer üretimi %10 artar."
+		},
+		{
+			"id": "kutuphane",
+			"branch": "ilim",
+			"name": "Kütüphane",
+			"cost": 80,
+			"effects": {
+				"science_pct": 20
+			},
+			"text": "İlim üretimi %20 artar."
+		},
+		{
+			"id": "mimarbasi",
+			"branch": "ilim",
+			"name": "Mimarbaşı Ocağı",
+			"cost": 260,
+			"requires": [
+				"kutuphane"
+			],
+			"effects": {
+				"build_time_pct": -10
+			},
+			"text": "İnşaat süreleri %10 kısalır."
+		},
+		{
+			"id": "rasathane",
+			"branch": "ilim",
+			"name": "Rasathane",
+			"cost": 650,
+			"requires": [
+				"mimarbasi"
+			],
+			"effects": {
+				"science_pct": 25
+			},
+			"text": "İlim üretimi %25 daha artar."
+		},
+		{
+			"id": "kalafatcilik",
+			"branch": "denizcilik",
+			"name": "Kalafatçılık",
+			"cost": 150,
+			"effects": {
+				"storage_pct": 10
+			},
+			"text": "Ambar kapasitesi %10 artar; gemi yapımının temeli."
+		},
+		{
+			"id": "pusula",
+			"branch": "denizcilik",
+			"name": "Pusula",
+			"cost": 500,
+			"requires": [
+				"kalafatcilik"
+			],
+			"locked": "Deniz seferleri açılınca araştırılabilir.",
+			"text": "Sefer süreleri kısalır."
+		},
+		{
+			"id": "talimhane",
+			"branch": "harp",
+			"name": "Talimhane",
+			"cost": 150,
+			"effects": {
+				"happiness": 10
+			},
+			"text": "Düzenli talim halkı rahatlatır: memnuniyet +10."
+		},
+		{
+			"id": "barut",
+			"branch": "harp",
+			"name": "Barut Yapımı",
+			"cost": 500,
+			"requires": [
+				"talimhane"
+			],
+			"locked": "Ordu kurulunca araştırılabilir.",
+			"text": "Topçu ve tüfekli birlikler."
+		}
+	]
+}

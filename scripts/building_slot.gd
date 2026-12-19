@@ -7,10 +7,14 @@ const FOOTPRINT := Vector2(169, 84.5)
 @export var building_level: int = 0
 @export var category: String = "Merkez"
 
+@export var building_id: String = ""
 @export var art_texture: Texture2D
 @export var show_empty_footprint := true
-@export var art_anchor: Vector2 = Vector2(128, 186)
-@export var art_footprint_width: float = 180.0
+## Derived from the texture size so that 1x (256) and 2x (512) art both fit.
+var art_anchor: Vector2 = Vector2(128, 186)
+var art_footprint_width: float = 180.0
+## 0..1 while a construction job runs on this plot, otherwise -1.
+var build_progress := -1.0
 
 @onready var art: Sprite2D = $Art
 @onready var box: ColorRect = $Box
@@ -20,12 +24,37 @@ const FOOTPRINT := Vector2(169, 84.5)
 var is_selected: bool = false
 
 func _ready() -> void:
-	if art_texture != null:
-		art.texture = art_texture
-		var ratio := FOOTPRINT.x / art_footprint_width
-		art.scale = Vector2.ONE * ratio
-		art.position = -art_anchor * ratio
+	_apply_art()
 	_update_visual()
+
+## Shows a building (or an empty plot) at a level; called by the city map.
+func apply_state(new_building_id: String, level: int, display_name: String, new_category: String, texture: Texture2D) -> void:
+	building_id = new_building_id
+	building_level = level
+	building_name = display_name
+	category = new_category
+	if texture != art_texture:
+		art_texture = texture
+		if is_node_ready():
+			_apply_art()
+	if is_node_ready():
+		_update_visual()
+
+func set_build_progress(progress: float) -> void:
+	if not is_equal_approx(progress, build_progress):
+		build_progress = progress
+		queue_redraw()
+
+func _apply_art() -> void:
+	art.texture = art_texture
+	if art.texture == null:
+		return
+	var size := art.texture.get_size()
+	art_anchor = Vector2(size.x * 0.5, size.y * 186.0 / 256.0)
+	art_footprint_width = size.x * 180.0 / 256.0
+	var ratio := FOOTPRINT.x / art_footprint_width
+	art.scale = Vector2.ONE * ratio
+	art.position = -art_anchor * ratio
 
 func hit_base(viewport_point: Vector2) -> bool:
 	var local := get_global_transform_with_canvas().affine_inverse() * viewport_point
@@ -65,13 +94,18 @@ func _draw() -> void:
 		var rim := _diamond(FOOTPRINT + Vector2(6, 3))
 		rim.append(rim[0])
 		draw_polyline(rim, Color("#e5b76d"), 2.5, true)
+	if build_progress >= 0.0:
+		_draw_progress()
+
+## Bronze progress bar under the footprint while construction runs.
+func _draw_progress() -> void:
+	var bar := Rect2(-48, FOOTPRINT.y * 0.5 + 6, 96, 10)
+	draw_rect(bar.grow(2), Color("#2b2116e6"))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * build_progress, bar.size.y)), Color("#d9a54f"))
+	draw_rect(bar.grow(2), Color("#e8ca93"), false, 1.5)
 
 func set_selected(selected: bool) -> void:
 	is_selected = selected
-	_update_visual()
-
-func upgrade_demo() -> void:
-	building_level += 1
 	_update_visual()
 
 func _update_visual() -> void:

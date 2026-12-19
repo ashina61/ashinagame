@@ -1,0 +1,204 @@
+{
+	"version": 1,
+	"name": "Zeytinli Ada",
+	"player_spot": "spot_06",
+	"player_city": "Payitaht",
+	"spots": [
+		{
+			"id": "spot_01",
+			"pos": [
+				0,
+				-330
+			]
+		},
+		{
+			"id": "spot_02",
+			"pos": [
+				214,
+				-305
+			]
+		},
+		{
+			"id": "spot_03",
+			"pos": [
+				396,
+				-233
+			]
+		},
+		{
+			"id": "spot_04",
+			"pos": [
+				517,
+				-126
+			]
+		},
+		{
+			"id": "spot_05",
+			"pos": [
+				560,
+				0
+			]
+		},
+		{
+			"id": "spot_06",
+			"pos": [
+				517,
+				126
+			]
+		},
+		{
+			"id": "spot_07",
+			"pos": [
+				396,
+				233
+			]
+		},
+		{
+			"id": "spot_08",
+			"pos": [
+				214,
+				305
+			]
+		},
+		{
+			"id": "spot_09",
+			"pos": [
+				0,
+				330
+			]
+		},
+		{
+			"id": "spot_10",
+			"pos": [
+				-214,
+				305
+			]
+		},
+		{
+			"id": "spot_11",
+			"pos": [
+				-396,
+				233
+			]
+		},
+		{
+			"id": "spot_12",
+			"pos": [
+				-517,
+				126
+			]
+		},
+		{
+			"id": "spot_13",
+			"pos": [
+				-560,
+				0
+			]
+		},
+		{
+			"id": "spot_14",
+			"pos": [
+				-517,
+				-126
+			]
+		},
+		{
+			"id": "spot_15",
+			"pos": [
+				-396,
+				-233
+			]
+		},
+		{
+			"id": "spot_16",
+			"pos": [
+				-214,
+				-305
+			]
+		}
+	],
+	"neighbors": [
+		{
+			"spot": "spot_02",
+			"city": "Zeytinlik",
+			"owner": "Hasan Bey",
+			"level": 3
+		},
+		{
+			"spot": "spot_03",
+			"city": "Çamlıca",
+			"owner": "Mehmed Ağa",
+			"level": 5
+		},
+		{
+			"spot": "spot_05",
+			"city": "Karaburun",
+			"owner": "Ayşe Hatun",
+			"level": 2
+		},
+		{
+			"spot": "spot_07",
+			"city": "Yalıköy",
+			"owner": "Pîrî Efendi",
+			"level": 6
+		},
+		{
+			"spot": "spot_09",
+			"city": "Değirmendere",
+			"owner": "Selim Bey",
+			"level": 4
+		},
+		{
+			"spot": "spot_10",
+			"city": "Sarıkaya",
+			"owner": "Hüsnü Paşa",
+			"level": 7
+		},
+		{
+			"spot": "spot_12",
+			"city": "Ilıca",
+			"owner": "Fatma Hatun",
+			"level": 1
+		},
+		{
+			"spot": "spot_14",
+			"city": "Kumbağ",
+			"owner": "Kasım Reis",
+			"level": 3
+		},
+		{
+			"spot": "spot_16",
+			"city": "Narlıdere",
+			"owner": "Osman Ağa",
+			"level": 2
+		}
+	],
+	"sites": [
+		{
+			"id": "koru",
+			"resource": "kereste",
+			"name": "Koru",
+			"pos": [
+				-190,
+				-30
+			]
+		},
+		{
+			"id": "tas_ocagi",
+			"resource": "mermer",
+			"name": "Taş Ocağı",
+			"pos": [
+				200,
+				40
+			]
+		}
+	],
+	"monument": {
+		"id": "kandil_kulesi",
+		"name": "Kandil Kulesi",
+		"pos": [
+			0,
+			-150
+		]
+	}
+}

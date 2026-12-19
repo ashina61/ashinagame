@@ -1,0 +1,29 @@
+{
+	"version": 2,
+	"plots": [
+		{"id": "slot_01", "kind": "land", "pos": [0, -40], "start": {"building": "divan", "level": 1}},
+		{"id": "slot_02", "kind": "land", "pos": [-180, -110]},
+		{"id": "slot_03", "kind": "land", "pos": [180, -110]},
+		{"id": "slot_04", "kind": "coast", "pos": [360, 140], "art_pos": [545, 303]},
+		{"id": "slot_05", "kind": "land", "pos": [-210, 70]},
+		{"id": "slot_06", "kind": "land", "pos": [190, 60]},
+		{"id": "slot_07", "kind": "land", "pos": [0, 120]},
+		{"id": "slot_08", "kind": "wall", "pos": [-380, -10], "art_pos": [-535, 226]},
+		{"id": "slot_09", "kind": "land", "pos": [-360, -180]},
+		{"id": "slot_10", "kind": "land", "pos": [-180, -260]},
+		{"id": "slot_11", "kind": "land", "pos": [0, -210]},
+		{"id": "slot_12", "kind": "land", "pos": [180, -260]},
+		{"id": "slot_13", "kind": "land", "pos": [360, -180]},
+		{"id": "slot_14", "kind": "land", "pos": [390, -20]},
+		{"id": "slot_15", "kind": "land", "pos": [-390, 160]},
+		{"id": "slot_16", "kind": "land", "pos": [-210, 230]},
+		{"id": "slot_17", "kind": "land", "pos": [0, 280]},
+		{"id": "slot_18", "kind": "land", "pos": [190, 230]},
+		{"id": "slot_19", "kind": "land", "pos": [-540, -100]},
+		{"id": "slot_20", "kind": "land", "pos": [-540, 80]},
+		{"id": "slot_21", "kind": "land", "pos": [540, -100]},
+		{"id": "slot_22", "kind": "land", "pos": [540, 80]},
+		{"id": "slot_23", "kind": "coast", "pos": [-110, -390]},
+		{"id": "slot_24", "kind": "coast", "pos": [110, -390]}
+	]
+}
