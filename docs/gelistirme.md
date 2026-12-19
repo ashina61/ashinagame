@@ -79,6 +79,19 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
 - Her savaş bir rapor yazar (en çok 30). Kayıt sürümü 6: birlikler, talimler, raporlar ve yağmalanan şehirler.
 - İşgal (şehri ele geçirme) ve yapay zekânın saldırması sonraki aşamalara kaldı.
 
+## Diplomasi, hafiye ve Vezir (Aşama 6)
+
+- Vezir tavsiyeleri `data/quests.json` içinde sıralı bir zincir. Hedef türleri: `building`, `workers`,
+  `research_count`, `units`, `ships`, `raids_won`, `treaties`, `cities`. Hedef tutunca ödül
+  (o anki şehre) elle alınır; sağ üstteki göstergeden açılır.
+- Hafiyehane (Hafiye Teşkilatı araştırması) hafiye yetiştirir; yer sayısı binanın `spies` etkisi.
+  Hafiye gemisiz gider; başarı şansı hedef seviyesiyle düşer, Hafiyehane seviyesiyle artar.
+  Başarılı rapor 6 saat boyunca yağma penceresinde kesin bilgi verir. Yakalanan hafiye kaybolur, vali küser.
+- Kervansaray her seviyede bir kültür anlaşması yeri açar; her anlaşma bütün şehirlerde memnuniyet verir.
+  Valiler anlaşmayı hemen kabul eder, küslerse reddeder ve mektupla bildirir. Yağma anlaşmayı bozar
+  ve 24 saat küslük bırakır.
+- Raporlar listesi savaş, hafiye raporlarını ve mektupları birlikte tutar. Kayıt sürümü 7.
+
 ## Testler
 
 ```sh
@@ -92,6 +105,8 @@ godot --headless --path . -s tests/island_smoke.gd
 godot --headless --path . -s tests/sea_smoke.gd
 godot --headless --path . -s tests/army_smoke.gd
 godot --headless --path . -s tests/war_smoke.gd
+godot --headless --path . -s tests/diplomacy_smoke.gd
+godot --headless --path . -s tests/vezir_smoke.gd
 ```
 
 Testler `user://test_*.json` kullanır, oyuncunun kaydına dokunmaz. Ekran görüntüsü

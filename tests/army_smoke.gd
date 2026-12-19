@@ -141,7 +141,7 @@ func _test() -> void:
 	gs.units_home()["kadirga"] = 2
 	gs.train("azap", 1)
 	var saved: Dictionary = gs.to_dict()
-	check(int(saved["version"]) == 6, "save version 6")
+	check(int(saved["version"]) >= 6, "save version 6 or later")
 	gs.new_game()
 	check(gs.from_dict(JSON.parse_string(JSON.stringify(saved))), "v6 save loads")
 	check(gs.unit_count("kadirga") == 2, "units saved")

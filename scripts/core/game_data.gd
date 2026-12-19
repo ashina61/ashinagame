@@ -8,6 +8,7 @@ const WORLD_PATH := "res://data/world.json"
 const SPECIAL_SITE_IDS := {"mermer": "tas_ocagi", "kahve": "kahve_bahcesi", "cini": "cini_atolyesi", "guherchile": "guherchile_ocagi"}
 const RESEARCH_PATH := "res://data/research.json"
 const UNITS_PATH := "res://data/units.json"
+const QUESTS_PATH := "res://data/quests.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Kıyı arsası", "wall": "Sur hattı"}
 
 var buildings: Dictionary = {}
@@ -23,6 +24,9 @@ var research: Array = []
 ## Whole units.json: "units", "roles", "battle", "ai".
 var army: Dictionary = {}
 var units: Dictionary = {}
+## Vezir advice chain, in order.
+var quests: Array = []
+var advisor := ""
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -39,6 +43,9 @@ func _init() -> void:
 	research = tree.get("research", [])
 	army = _read_json(UNITS_PATH)
 	units = army.get("units", {})
+	var quest_file := _read_json(QUESTS_PATH)
+	quests = quest_file.get("quests", [])
+	advisor = quest_file.get("advisor", "Vezir")
 	for raw in _read_json(LAYOUT_PATH).get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])

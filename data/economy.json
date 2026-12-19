@@ -144,5 +144,9 @@
 		},
 		"sell_ratio": 0.6,
 		"units_per_level": 250
+	},
+	"diplomacy": {
+		"treaty_happiness": 12,
+		"grudge_hours": 24
 	}
 }

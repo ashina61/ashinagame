@@ -104,10 +104,13 @@ func _test() -> void:
 	check(gs.do_research("olcu_tarti") == gs.Research.OK and gs.amount("ilim") == 4, "research spends ilim")
 	check(absf(gs.rate_per_hour("akce") - tax_before * 1.1) < 0.01, "Ölçü ve Tartı adds 10% tax")
 	check(gs.do_research("olcu_tarti") == gs.Research.DONE, "no double research")
-	check(gs.check_research("hafiye_teskilati") == gs.Research.NEEDS_PREVIOUS, "locked research behind its parent")
+	var gd_research: Array = root.get_node("GameData").research
+	gd_research.append({"id": "zz_later", "branch": "harp", "name": "Sonra", "cost": 1, "requires": ["talimhane"], "locked": "Sonra"})
+	check(gs.check_research("zz_later") == gs.Research.NEEDS_PREVIOUS, "locked research behind its parent")
 	gs.researched.append("talimhane")
-	check(gs.check_research("hafiye_teskilati") == gs.Research.LOCKED, "later-stage research stays locked")
+	check(gs.check_research("zz_later") == gs.Research.LOCKED, "later-stage research stays locked")
 	gs.researched.erase("talimhane")
+	gd_research.pop_back()
 	gs.researched.append("kalafatcilik")
 	check(absf(gs.storage_cap() - 1650.0) < 0.01, "Kalafatçılık adds 10% storage")
 	gs.ilim = 1000.0

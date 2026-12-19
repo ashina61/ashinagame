@@ -172,12 +172,14 @@
 			"id": "hafiye_teskilati",
 			"branch": "harp",
 			"name": "Hafiye Teşkilatı",
-			"cost": 900,
+			"cost": 400,
 			"requires": [
 				"talimhane"
 			],
-			"locked": "Diplomasi ve hafiye aşamasında açılacak.",
-			"text": "Hafiyeler düşman şehirlerini gözetler."
+			"text": "Hafiyehane kurulabilir: hafiyeler komşu şehirleri gözetler.",
+			"unlocks": [
+				"hafiyehane"
+			]
 		}
 	]
 }

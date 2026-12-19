@@ -36,6 +36,10 @@ var world_btn: Button
 var missions_btn: Button
 var reports_btn: Button
 var queue_chip: PanelContainer
+var quest_chip: PanelContainer
+var _quest_title: Label
+var _quest_state: Label
+var _quest_style := -1
 var toast: PanelContainer
 var _queue_label: Label
 var _queue_time: Label
@@ -156,6 +160,33 @@ func _build_chrome() -> void:
 	_queue_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qv.add_child(_queue_bar)
 
+	quest_chip = PanelContainer.new()
+	quest_chip.name = "QuestChip"
+	quest_chip.custom_minimum_size = Vector2(270, 0)
+	quest_chip.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and not e.pressed:
+			dialog.open_quest())
+	add_child(quest_chip)
+	var qm := MarginContainer.new()
+	qm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right"]:
+		qm.add_theme_constant_override("margin_" + side, 8)
+	for side in ["top", "bottom"]:
+		qm.add_theme_constant_override("margin_" + side, 4)
+	quest_chip.add_child(qm)
+	var qc := VBoxContainer.new()
+	qc.add_theme_constant_override("separation", 2)
+	qc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qm.add_child(qc)
+	_quest_state = UiTheme.label("", 17, UiTheme.C_ACCENT, UiTheme.bold_font())
+	_quest_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qc.add_child(_quest_state)
+	_quest_title = UiTheme.label("", 21, UiTheme.C_TEXT, UiTheme.bold_font())
+	_quest_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_title.custom_minimum_size = Vector2(250, 0)
+	qc.add_child(_quest_title)
+
 	toast = PanelContainer.new()
 	toast.name = "Toast"
 	toast.add_theme_stylebox_override("panel", UiTheme.box(Color("1d1511f2"), UiTheme.C_ACCENT, 1, 10))
@@ -239,10 +270,16 @@ func _on_mission_arrived(m: Dictionary) -> void:
 	_refresh_nav()
 
 func _on_report_added(r: Dictionary) -> void:
-	if r["won"]:
-		show_toast("Zafer! %s yağmalandı" % r["target"])
-	else:
-		show_toast("Sefer kaybedildi: %s" % r["target"], true)
+	match r.get("kind", "raid"):
+		"spy":
+			show_toast("Hafiye döndü: %s" % r["target"] if r["won"] else "Hafiye yakalandı: %s" % r["target"], not r["won"])
+		"letter":
+			show_toast("Mektup: %s" % r["title"])
+		_:
+			if r["won"]:
+				show_toast("Zafer! %s yağmalandı" % r["target"])
+			else:
+				show_toast("Sefer kaybedildi: %s" % r["target"], true)
 	_refresh_nav()
 
 func _on_medrese_nav() -> void:
@@ -258,6 +295,25 @@ func _process(_delta: float) -> void:
 		_refresh_actions()
 	if queue_chip.visible:
 		_refresh_queue()
+	_refresh_quest()
+
+## The Vezir's current advice under the construction chip; glows when the reward is ready.
+func _refresh_quest() -> void:
+	var q := GameState.current_quest()
+	quest_chip.visible = not q.is_empty() and not dialog.visible
+	if q.is_empty():
+		return
+	var p := GameState.quest_progress(q)
+	var ready := p[0] >= p[1]
+	_quest_title.text = q["title"]
+	_quest_state.text = "Vezir · Ödül hazır! Dokun" if ready else "Vezir'in tavsiyesi · %d / %d" % [p[0], p[1]]
+	if int(ready) != _quest_style:
+		_quest_style = int(ready)
+		quest_chip.add_theme_stylebox_override("panel", UiTheme.box(Color("3a2a1cf2") if ready else UiTheme.C_BG, UiTheme.C_ACCENT if ready else UiTheme.C_BORDER, 2 if ready else 1, 8))
+	var view := get_viewport_rect().size
+	var right := maxf(view.x - _safe.end.x, 0.0) + 14.0
+	var top := 72.0 + (queue_chip.size.y + 8.0 if queue_chip.visible else 0.0)
+	quest_chip.position = Vector2(view.x - right - quest_chip.size.x, top)
 
 # Only display values supplied by the economy. A real zero must not look unknown.
 func set_resource_amounts(snapshot: Dictionary) -> void:
@@ -326,6 +382,10 @@ func show_island_info(info: Dictionary) -> void:
 				CityDialog.round_guess(GameState.Battle.count(town["units"])), town["wall"],
 				" · Donanması var" if GameState.Battle.count(town["fleet"]) > 0 else ""]
 			upgrade_btn.text = "Yağma et"
+			manage_btn.text = "Diplomasi"
+			manage_btn.visible = true
+			if GameState.has_treaty(info["owner"]):
+				cost_label.text += " · Anlaşmalı"
 		"site":
 			var res: String = info["resource"]
 			meta_label.text = "Ada ocağı  ·  Seviye %d" % GameState.site_level(res, info["island"])
@@ -407,7 +467,7 @@ func _refresh_actions() -> void:
 	var plot_id: String = _active_slot.slot_id
 	var building_id: String = _active_slot.building_id
 	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane"] and _active_slot.building_level > 0
+	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray"] and _active_slot.building_level > 0
 	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	cost_label.text = ""
@@ -486,6 +546,8 @@ func _on_manage_pressed() -> void:
 	if not _island_info.is_empty():
 		if _island_info.get("kind") == "player":
 			dialog.open_transport(_island_info["city_index"])
+		elif _island_info.get("kind") == "neighbor":
+			dialog.open_diplomacy(_island_info["island"], _island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):
 		return
@@ -496,8 +558,10 @@ func _on_manage_pressed() -> void:
 			dialog.open_iskele()
 		"bedesten":
 			dialog.open_market()
-		"kisla", "tersane":
+		"kisla", "tersane", "hafiyehane":
 			dialog.open_army(_active_slot.building_id)
+		"kervansaray":
+			dialog.open_treaties()
 		_:
 			dialog.open_divan()
 
