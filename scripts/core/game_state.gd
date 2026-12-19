@@ -17,6 +17,7 @@ signal report_added(report: Dictionary)
 signal reports_changed
 signal quest_changed
 signal treaties_changed
+signal attack_incoming(mission: Dictionary)
 
 const SAVE_VERSION := 7
 const Battle := preload("res://scripts/core/battle.gd")
@@ -901,6 +902,8 @@ func _arrive(m: Dictionary) -> void:
 		_resolve_raid(m)
 	elif m["kind"] == "spy":
 		_resolve_spy(m)
+	elif m["kind"] == "attack_in":
+		_resolve_defense(m)
 	mission_arrived.emit(m)
 	resources_changed.emit()
 
@@ -1186,6 +1189,8 @@ func _resolve_raid(m: Dictionary) -> void:
 	if report["won"]:
 		stats["raids_won"] = int(stats.get("raids_won", 0)) + 1
 	_add_grudge(n.get("owner", ""), t)
+	if report["won"]:
+		report["revenge_at"] = _schedule_revenge(n, m["island"], m["spot"], m["from"], t)
 	_add_report(report)
 
 ## Takes goods above the protected amount, as much as the ships hold, evenly by stock.
@@ -1296,6 +1301,8 @@ func _empire_units(kind: String) -> int:
 			if GameData.unit(unit_id).get("kind", "") == kind:
 				total += int(c["units"][unit_id])
 	for m in missions:
+		if m["kind"] == "attack_in":
+			continue
 		for key in ["units", "fleet"]:
 			for unit_id in m.get(key, {}):
 				if GameData.unit(unit_id).get("kind", "") == kind:
@@ -1450,6 +1457,89 @@ func _add_report(report: Dictionary) -> void:
 
 func _letter(sender: String, title: String, text: String) -> void:
 	_add_report(_new_report("letter", now(), {"from": sender, "title": title, "text": text, "won": true}))
+
+# --- Neighbours strike back ----------------------------------------------------
+
+## Goods per kind that raiders cannot carry off from city `index`.
+func safe_amount(index := -1) -> int:
+	var i := current if index < 0 else index
+	return int(GameData.econ("safe_storage", 100)) + int(GameData.effect("ambar", "safe", building_level("ambar", i)))
+
+func incoming_attacks() -> Array:
+	return missions.filter(func(m): return m["kind"] == "attack_in")
+
+## After a lost raid the governor gathers men and sails on the city that raided him.
+## Returns the arrival time, or 0 when no attack was planned.
+func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: String, t: float) -> float:
+	var owner: String = n.get("owner", "")
+	var i := city_index(city_id)
+	if owner == "" or i < 0 or incoming_attacks().any(func(m): return m["owner"] == owner):
+		return 0.0
+	var rule: Dictionary = GameData.army.get("ai", {}).get("revenge", {})
+	var army := {}
+	var base: Dictionary = _ai_base(island_id, int(n.get("level", 1)))["units"]
+	for unit_id in base:
+		var count := ceili(int(base[unit_id]) * float(rule.get("army_share", 0.6)))
+		if count > 0:
+			army[unit_id] = count
+	if army.is_empty():
+		army["azap"] = 1
+	var target: Dictionary = cities[i]
+	var arrive := t + float(rule.get("delay_hours", 3)) * 3600.0 + travel_seconds(island_id, target["island"])
+	missions.append({
+		"id": "m_%d" % _next_id, "kind": "attack_in", "from": "", "owner": owner, "town": n.get("city", ""),
+		"origin": island_id, "origin_spot": spot, "to": city_id, "island": target["island"], "spot": target["spot"],
+		"units": army, "cargo": {}, "ships": 0, "depart": t, "arrive": arrive, "back": arrive, "phase": "out",
+	})
+	_next_id += 1
+	_dirty = true
+	missions_changed.emit()
+	attack_incoming.emit(missions[-1])
+	return arrive
+
+## The governor's men meet the garrison and walls of the city they came for.
+func _resolve_defense(m: Dictionary) -> void:
+	var i := city_index(m["to"])
+	if i < 0:
+		return
+	var c: Dictionary = cities[i]
+	var home: Dictionary = c["units"]
+	var defenders := {}
+	for unit_id in home:
+		if GameData.unit(unit_id).get("kind", "") == "land":
+			defenders[unit_id] = int(home[unit_id])
+	var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
+	var fight := Battle.fight(m["units"], defenders, wall)
+	for unit_id in defenders:
+		var left := int(fight["defender"]["end"].get(unit_id, 0))
+		if left > 0:
+			home[unit_id] = left
+		else:
+			home.erase(unit_id)
+	var report := _new_report("defense", float(m["arrive"]), {
+		"island": m["island"], "spot": m["spot"], "target": c["name"], "owner": m.get("owner", ""),
+		"from": m.get("town", ""), "won": not fight["won"], "land": fight, "loot": {},
+	})
+	if fight["won"]:
+		var capacity := Battle.count(fight["attacker"]["end"]) * int(GameData.army.get("ai", {}).get("revenge", {}).get("loot_per_soldier", 15))
+		var safe := safe_amount(i)
+		var open := {}
+		var total := 0
+		for res in c["resources"]:
+			var free := maxi(0, floori(c["resources"][res]) - safe)
+			if free > 0:
+				open[res] = free
+				total += free
+		if total > 0 and capacity > 0:
+			var ratio := minf(1.0, float(capacity) / total)
+			for res in open:
+				var take := floori(open[res] * ratio)
+				if take > 0:
+					report["loot"][res] = take
+					c["resources"][res] -= float(take)
+	_add_report(report)
+	army_changed.emit()
+	resources_changed.emit()
 
 # --- Bedesten (merchant) ----------------------------------------------------
 

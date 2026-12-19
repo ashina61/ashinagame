@@ -75,6 +75,9 @@ func _ready() -> void:
 	GameState.mission_arrived.connect(_on_mission_arrived)
 	GameState.reports_changed.connect(_refresh_nav)
 	GameState.report_added.connect(_on_report_added)
+	GameState.attack_incoming.connect(func(m: Dictionary):
+		show_toast("%s öç almak için yola çıktı!" % m.get("owner", ""), true)
+		_refresh_nav())
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_refresh_resources()
 	_refresh_queue()
@@ -252,6 +255,12 @@ func _refresh_nav() -> void:
 	medrese_btn.disabled = GameState.building_level("medrese") < 1
 	var away := GameState.missions.size()
 	missions_btn.text = "Seferler (%d)" % away if away > 0 else "Seferler"
+	var threat := not GameState.incoming_attacks().is_empty()
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		if threat:
+			missions_btn.add_theme_color_override(state, UiTheme.C_WARN)
+		else:
+			missions_btn.remove_theme_color_override(state)
 	var unread := GameState.unread_reports()
 	reports_btn.text = "Raporlar (%d)" % unread if unread > 0 else "Raporlar"
 	city_badge.text = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
@@ -273,6 +282,8 @@ func _on_report_added(r: Dictionary) -> void:
 	match r.get("kind", "raid"):
 		"spy":
 			show_toast("Hafiye döndü: %s" % r["target"] if r["won"] else "Hafiye yakalandı: %s" % r["target"], not r["won"])
+		"defense":
+			show_toast("%s savunuldu!" % r["target"] if r["won"] else "%s yağmalandı!" % r["target"], not r["won"])
 		"letter":
 			show_toast("Mektup: %s" % r["title"])
 		_:

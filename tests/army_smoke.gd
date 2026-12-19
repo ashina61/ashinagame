@@ -106,17 +106,35 @@ func _test() -> void:
 	check(report["won"], "big army beats a small town")
 	check(not report["loot"].is_empty(), "plunder taken")
 	check(gs.amount("kereste") == kereste_before or gs.amount("kereste") <= gs.storage_cap(), "plunder not home yet")
+	check(gs.incoming_attacks().size() == 1, "the governor sails for revenge")
+	check(float(report.get("revenge_at", 0.0)) > float(m["arrive"]) + 3 * 3600.0 - 1.0, "revenge comes hours later")
 	var raided: Dictionary = gs.ai_city(weak["island"], weak["spot"])
 	check(Battle.count(raided["units"]) < Battle.count(weak_town["units"]), "town lost its garrison")
 	gs.clock_offset += float(m["back"]) - gs.now() + 1.0
 	gs.advance()
-	check(gs.missions.is_empty(), "raid came home")
+	check(gs.missions.filter(func(x): return x["kind"] == "raid").is_empty(), "raid came home")
 	check(gs.unit_count("azap") > 0 and gs.unit_count("azap") <= 120, "survivors are back")
 	var loot_kereste := int(report["loot"].get("kereste", 0))
 	check(loot_kereste > 0 and gs.amount("kereste") >= kereste_before, "plunder unloaded")
 	gs.clock_offset += 9 * 3600.0
 	gs.advance()
 	check(Battle.count(gs.ai_city(weak["island"], weak["spot"])["units"]) == Battle.count(weak_town["units"]), "town rebuilds in 8 hours")
+	check(gs.missions.is_empty(), "revenge attack arrived")
+	check(gs.reports[0]["kind"] == "defense" and gs.reports[0]["won"], "a strong garrison holds the city")
+
+	# An empty city is plundered, but the Ambar keeps a safe share.
+	var keep_units: Dictionary = gs.units_home().duplicate()
+	gs.units_home().clear()
+	gs.resources["kereste"] = 1200.0
+	gs.resources["mermer"] = 50.0
+	var n_info: Dictionary = gs.neighbor_at(weak["island"], weak["spot"])
+	gs._schedule_revenge(n_info, weak["island"], weak["spot"], gs.city["id"], gs.now())
+	gs.clock_offset += float(gs.incoming_attacks()[0]["arrive"]) - gs.now() + 1.0
+	gs.advance()
+	check(not gs.reports[0]["won"] and gs.reports[0]["loot"].has("kereste"), "undefended city loses goods")
+	check(not gs.reports[0]["loot"].has("mermer"), "goods under the safe amount stay")
+	check(gs.amount("kereste") >= gs.safe_amount(), "safe share kept")
+	gs.units_home().merge(keep_units)
 
 	# A tiny force loses, and galleys stop a landing.
 	gs.units_home()["azap"] = 3
@@ -146,9 +164,9 @@ func _test() -> void:
 	check(gs.from_dict(JSON.parse_string(JSON.stringify(saved))), "v6 save loads")
 	check(gs.unit_count("kadirga") == 2, "units saved")
 	check(not gs.training_in("kisla").is_empty(), "training saved")
-	check(gs.reports.size() == 3, "reports saved")
+	check(gs.reports.size() == 5, "reports saved (%d)" % gs.reports.size())
 	check(not gs.ai_cities.is_empty(), "raided towns saved")
-	check(gs.unread_reports() == 2, "read marks saved")
+	check(gs.unread_reports() == 4, "read marks saved")
 
 	gs.delete_save()
 	print("Army: %d failures" % errors)

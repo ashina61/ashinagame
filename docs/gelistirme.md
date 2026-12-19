@@ -77,7 +77,10 @@ Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanı
   kadar alınır ve dönüşte şehre eklenir.
 - Komşu şehirlerin gücü seviyelerinden hesaplanır; yağmalanan şehir 8 saatte toparlanır.
 - Her savaş bir rapor yazar (en çok 30). Kayıt sürümü 6: birlikler, talimler, raporlar ve yağmalanan şehirler.
-- İşgal (şehri ele geçirme) ve yapay zekânın saldırması sonraki aşamalara kaldı.
+- Öç seferi: başarıyla yağmalanan vali, gücünün %60'ıyla 3 saat (artı yolculuk) sonra yağmalayan şehre saldırır.
+  Savunmada şehirdeki kara askerleri ve Surlar (`wall` etkisi) savaşır. Düşman kazanırsa her askeri 15 birim
+  mal taşır; `safe_storage` + Ambar'ın `safe` etkisi kadar mal korunur. Aynı validen aynı anda tek saldırı gelir.
+- İşgal (şehri ele geçirme) sonraki aşamalara kaldı.
 
 ## Diplomasi, hafiye ve Vezir (Aşama 6)
 

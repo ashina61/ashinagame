@@ -327,7 +327,12 @@
 			"special": 60
 		},
 		"protected_per_level": 40,
-		"recover_hours": 8
+		"recover_hours": 8,
+		"revenge": {
+			"delay_hours": 3,
+			"army_share": 0.6,
+			"loot_per_soldier": 15
+		}
 	},
 	"spy": {
 		"base_success": 0.9,

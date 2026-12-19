@@ -476,8 +476,16 @@ func _fill_missions() -> void:
 		row.add_theme_constant_override("separation", 12)
 		body.add_child(row)
 		var isl := GameData.island_data(m["island"])
-		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma"}.get(m["kind"], "Sefer")
-		var l := UiTheme.label("%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]], 21, C_TEXT, UiTheme.bold_font())
+		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "spy": "Hafiye"}.get(m["kind"], "Sefer")
+		var text := "%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]]
+		var color := C_TEXT
+		if m["kind"] == "spy":
+			text = "Hafiye · %s" % isl.get("name", "")
+		elif m["kind"] == "attack_in":
+			var c := GameState.city_index(m["to"])
+			text = "Düşman saldırısı · %s → %s · %d asker" % [m.get("owner", ""), GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["units"])]
+			color = C_WARN
+		var l := UiTheme.label(text, 21, color, UiTheme.bold_font())
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		var t := _label("", 21, UiTheme.C_ACCENT)
@@ -796,6 +804,9 @@ func _fill_report() -> void:
 	if r.get("kind") == "spy":
 		_fill_spy_report(r)
 		return
+	if r.get("kind") == "defense":
+		_fill_defense_report(r)
+		return
 	_back_row("Yağma seferi · Çıkış: %s · Hedef: %s (%s, seviye %d)" % [r.get("from", ""), r["target"], r.get("owner", ""), int(r.get("level", 1))])
 	if not r["sea"].is_empty():
 		body.add_child(UiTheme.label("Deniz savaşı · %d tur" % r["sea"]["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
@@ -815,6 +826,9 @@ func _fill_report() -> void:
 		body.add_child(_label("Ganimet: " + cost_text(r["loot"]), 21, UiTheme.C_ACCENT))
 	elif r["won"]:
 		body.add_child(_label("Şehrin ambarında alınacak mal kalmamıştı.", 20, C_MUTED))
+	if float(r.get("revenge_at", 0.0)) > 0.0:
+		body.add_child(_label("%s öç almak için asker topluyor. Saldırı %s içinde şehrine varacak; Kışla ve Surlar'ı hazırla." % [
+			r.get("owner", ""), GameState.format_duration(maxi(0, int(float(r["revenge_at"]) - GameState.now())))], 18, C_WARN))
 
 static func report_title(r: Dictionary) -> String:
 	match r.get("kind", "raid"):
@@ -822,6 +836,8 @@ static func report_title(r: Dictionary) -> String:
 			return r.get("title", "Mektup")
 		"spy":
 			return ("Hafiye raporu · %s" if r["won"] else "Hafiye yakalandı · %s") % r["target"]
+		"defense":
+			return ("Savunma zaferi · %s" if r["won"] else "Şehir yağmalandı · %s") % r["target"]
 	return "%s · %s" % ["Zafer" if r["won"] else "Yenilgi", r["target"]]
 
 func _back_row(text: String) -> void:
@@ -866,14 +882,27 @@ func _fill_spy_report(r: Dictionary) -> void:
 		v.custom_minimum_size = Vector2(600, 0)
 		grid.add_child(v)
 
-func _battle_table(fight: Dictionary) -> Control:
+func _fill_defense_report(r: Dictionary) -> void:
+	_back_row("%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]])
+	var land: Dictionary = r["land"]
+	body.add_child(UiTheme.label("Sur önünde savunma · %d tur" % land["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	if int(land["wall_start"]) > 0:
+		body.add_child(_label("Sur dayanıklılığı: %d → %d" % [land["wall_start"], land["wall_end"]], 18, C_MUTED))
+	body.add_child(_battle_table(land, ["Düşman", "Senin"]))
+	if not r["loot"].is_empty():
+		body.add_child(_label("Kaybedilen mal: " + cost_text(r["loot"]), 21, C_WARN))
+		body.add_child(_label("Ambar seviyesi arttıkça yağmadan korunan mal da artar.", 16, C_MUTED))
+	elif r["won"]:
+		body.add_child(_label("Askerlerin şehri korudu.", 20, UiTheme.C_ACCENT))
+
+func _battle_table(fight: Dictionary, names := ["Senin", "Düşman"]) -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 28)
 	grid.add_theme_constant_override("v_separation", 4)
 	for head in ["", "Birlik", "Vardı", "Kayıp"]:
 		grid.add_child(_label(head, 16, C_MUTED))
-	for side in [["attacker", "Senin"], ["defender", "Düşman"]]:
+	for side in [["attacker", names[0]], ["defender", names[1]]]:
 		var data: Dictionary = fight[side[0]]
 		var first := true
 		for unit_id in data["start"]:
