@@ -451,7 +451,19 @@ func _fill_colony() -> void:
 	go.name = "Found"
 	go.custom_minimum_size = Vector2(240, 64)
 	go.pressed.connect(func():
-		var result := GameState.found_colony(_colony["island"], _colony["spot"])
+		var city_id := ""
+		var online := get_node_or_null("/root/Online")
+		if online and online.is_online() and GameState.check_colony(_colony["island"], _colony["spot"]) == GameState.Mission.OK:
+			# Online the spot must be ours on the server before settlers sail.
+			go.disabled = true
+			city_id = GameState.reserve_city_id()
+			var claimed: bool = await online.claim_spot(_colony["island"], _colony["spot"], city_id, "Yeni Sancak")
+			if not claimed:
+				notice.emit("Bu yeri başka bir oyuncu aldı", true)
+				online.fetch_island(_colony["island"], true)
+				close()
+				return
+		var result := GameState.found_colony(_colony["island"], _colony["spot"], city_id)
 		if result == GameState.Mission.OK:
 			notice.emit("Yerleşimciler yola çıktı", false)
 			close()
@@ -514,6 +526,28 @@ func _fill_cities() -> void:
 			GameState.switch_city(index)
 			close())
 		row.add_child(go)
+	var rename_row := HBoxContainer.new()
+	rename_row.add_theme_constant_override("separation", 12)
+	body.add_child(rename_row)
+	var field := LineEdit.new()
+	field.name = "NameField"
+	field.text = GameState.city.get("name", "")
+	field.max_length = 24
+	field.placeholder_text = "Şehrin adı"
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.custom_minimum_size = Vector2(0, 56)
+	field.add_theme_font_size_override("font_size", 22)
+	rename_row.add_child(field)
+	var save := _button("Adını değiştir", false)
+	save.name = "Rename"
+	save.custom_minimum_size = Vector2(220, 56)
+	save.pressed.connect(func():
+		if GameState.rename_city(GameState.current, field.text):
+			notice.emit("Şehrin yeni adı: %s" % GameState.city["name"], false)
+			_rebuild()
+		else:
+			notice.emit("Ad 2 ile 24 harf arasında olmalı", true))
+	rename_row.add_child(save)
 	if GameState.cities.size() < GameState.max_cities():
 		body.add_child(_label("Yeni şehir için adada boş bir yere dokun ve \"Sancak kur\" de.", UiTheme.SIZE_SMALL, C_MUTED))
 	else:

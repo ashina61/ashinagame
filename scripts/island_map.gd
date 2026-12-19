@@ -10,6 +10,7 @@ const HIT_RADIUS := 62.0
 const INK := Color("4a3a26")
 const C_PLAYER := Color("a0523a")
 const C_NEIGHBOR := Color("6f7f8c")
+const C_REMOTE := Color("3f7a5a")
 
 var elements: Array[Dictionary] = []   # {"kind", "id", "pos", ...}
 var island_id := ""
@@ -37,7 +38,18 @@ func _ready() -> void:
 	GameState.site_changed.connect(func(_r): queue_redraw())
 	GameState.missions_changed.connect(_rebuild)
 	GameState.city_changed.connect(_rebuild)
+	var online := get_node_or_null("/root/Online")
+	if online:
+		online.remote_cities_changed.connect(func(id: String):
+			if id == island_id:
+				_rebuild())
 	queue_redraw()
+
+## Asks the server for other players on this island (no-op offline).
+func _fetch_remote() -> void:
+	var online := get_node_or_null("/root/Online")
+	if online and online.is_online():
+		online.fetch_island(island_id)
 
 ## Shows another island; the map keeps the same layout for every island.
 func show_island(id: String) -> void:
@@ -46,6 +58,11 @@ func show_island(id: String) -> void:
 	island_id = id
 	selected_id = ""
 	_rebuild()
+	_fetch_remote()
+
+func _remote(spot: String) -> Dictionary:
+	var online := get_node_or_null("/root/Online")
+	return online.remote_city(island_id, spot) if online else {}
 
 func _rebuild() -> void:
 	_build_elements()
@@ -69,6 +86,9 @@ func _build_elements() -> void:
 		elif by_spot.has(spot["id"]):
 			var n: Dictionary = by_spot[spot["id"]]
 			info.merge({"kind": "neighbor", "name": n["city"], "owner": n["owner"], "level": int(n["level"])})
+		elif not _remote(spot["id"]).is_empty():
+			var r := _remote(spot["id"])
+			info.merge({"kind": "remote", "name": r["name"], "owner": r["owner"], "level": int(r["level"])})
 		elif sailing.has(spot["id"]):
 			info.merge({"kind": "settling", "name": "Yerleşimciler yolda"})
 		else:
@@ -118,6 +138,9 @@ func _draw() -> void:
 			"player":
 				_town(p, 4, C_PLAYER)
 				_caption(p, e["name"], "Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin")
+			"remote":
+				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_REMOTE)
+				_caption(p, e["name"], "%s · Oyuncu" % e["owner"])
 			"settling":
 				_diamond(p, Vector2(96, 48), Color("e5b76d40"), Color("e5b76d"), 2.0)
 				_caption(p, e["name"], "Sancak kuruluyor")

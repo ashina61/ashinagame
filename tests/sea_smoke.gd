@@ -113,6 +113,16 @@ func _test() -> void:
 	await frames()
 	check(gs.current == 1 and hud.city_badge.text.begins_with(gs.cities[1]["name"]), "switched to the colony")
 	check(gs.city_sites().size() == 2 and gs.city_sites()[0] == "kereste", "colony uses its own island")
+	# Rename the colony.
+	click(hud.city_badge.get_global_rect().get_center())
+	await frames()
+	var field: LineEdit = hud.dialog.body.find_child("NameField", true, false)
+	field.text = "Yeni Bursa"
+	click(hud.dialog.body.find_child("Rename", true, false).get_global_rect().get_center())
+	await frames()
+	check(gs.city["name"] == "Yeni Bursa" and hud.city_badge.text.begins_with("Yeni Bursa"), "city renamed")
+	check(not gs.rename_city(gs.current, " x "), "too short name refused")
+	hud.dialog.close()
 	gs.delete_save()
 	print("Sea ", root.size, ": ", errors, " failures")
 	quit(1 if errors else 0)
