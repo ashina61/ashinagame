@@ -62,7 +62,11 @@ func _test() -> void:
 	check(hud.info_btn.visible, "? shows for a building")
 	hud.info_btn.pressed.emit()
 	await frames()
-	check(hud.dialog.visible and hud.dialog._help_item == "divan", "? opens the building's page")
+	check(hud.dialog.visible and hud.dialog._mode == "building", "? opens the building's window")
+	var more: Button = hud.dialog.body.find_child("Encyclopedia", true, false)
+	more.pressed.emit()
+	await frames()
+	check(hud.dialog.visible and hud.dialog._help_item == "divan", "the window leads to the encyclopedia page")
 
 	gs.delete_save()
 	print("Help: %d failures" % errors)

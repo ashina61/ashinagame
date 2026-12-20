@@ -324,11 +324,14 @@ def write_svg(path: str, stage: int = 3) -> None:
     def pad(c, w, h, fill):
         x, y = c
         out.append(f'<polygon points="{_pts([(x - w / 2, y), (x, y + h / 2), (x + w / 2, y), (x + w / 2, y + 10), (x, y + h / 2 + 10), (x - w / 2, y + 10)])}" fill="#8f8268"/>')
-        out.append(f'<polygon points="{_pts(diamond(c, w, h))}" fill="{fill}" stroke="#a5977c" stroke-width="3"/>')
-        out.append(f'<polygon points="{_pts(diamond(c, w * 0.8, h * 0.8))}" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="2"/>')
+        out.append(f'<polygon points="{_pts(diamond(c, w, h))}" fill="{fill}" stroke="#a08a63" stroke-width="3"/>')
+        # pegs and a builder's string mark the free ground instead of a bright slab
+        out.append(f'<polygon points="{_pts(diamond(c, w * 0.82, h * 0.82))}" fill="none" stroke="#7a5f3c" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="10 8"/>')
+        for px, py in diamond(c, w * 0.82, h * 0.82):
+            out.append(f'<circle cx="{px:.0f}" cy="{py:.0f}" r="4" fill="#6b4a2c"/>')
     pad(DIVAN, DIVAN_W, DIVAN_H, "#e9dfc6")
     for p in PLOTS:
-        pad(p, PLOT_W, PLOT_H, "#e2d6bb")
+        pad(p, PLOT_W, PLOT_H, "#cdb88f")
     for p in HARBOR:
         pad(p, PLOT_W, PLOT_H, "#d9d3c2")
     pad(GATE, PLOT_W, PLOT_H, "#d2c3a3")

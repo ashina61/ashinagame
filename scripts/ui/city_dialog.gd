@@ -10,8 +10,8 @@ signal view_wanted(view: String)
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
 const Ornament := preload("res://scripts/ui/ornament.gd")
-const C_BG := Color("241a14fa")
-const C_ROW := Color("33251cf5")
+const C_BG := Color("13233ffa")
+const C_ROW := Color("1d3157f5")
 const C_BORDER := Color("b6885a")
 const C_TEXT := Color("f7e6c9")
 const C_MUTED := Color("cfb995")
@@ -63,6 +63,18 @@ func _ready() -> void:
 	card.custom_minimum_size = Vector2(840, 0)
 	card.add_theme_stylebox_override("panel", UiTheme.card())
 	center.add_child(card)
+	# A pointed arch rises over the title, like the crest of a tiled gate.
+	var crest := TextureRect.new()
+	crest.name = "Crest"
+	crest.texture = load(UiTheme.art_path(UiTheme.FRAME_DIR + "crest.svg"))
+	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.size = Vector2(180, 60)
+	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(crest)
+	move_child(crest, center.get_index())
+	var lift := func(): crest.position = card.global_position + Vector2((card.size.x - crest.size.x) * 0.5, -34)
+	card.resized.connect(lift)
+	card.item_rect_changed.connect(lift)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 8)
@@ -141,68 +153,95 @@ func close() -> void:
 		_mode = ""
 		closed.emit()
 
-# --- Build menu ------------------------------------------------------------
+# --- A building, side by side: its picture left, what the next level brings right ---
 
-func open_build_menu(plot_id: String) -> void:
+func open_building(plot_id: String) -> void:
 	_plot_id = plot_id
-	_mode = "build"
-	_rebuild()
-	show()
+	_open("building")
 
-func _fill_build_menu() -> void:
-	var kind: String = GameData.plot(_plot_id).get("kind", "land")
-	title_label.text = "İnşa Et · %s" % GameData.plot_kind_name(kind)
-	var options := GameState.buildable_on(_plot_id)
-	if options.is_empty():
-		body.add_child(_label("Bu arsaya kurulabilecek yeni bina yok.", 20, C_MUTED))
-		return
-	for building_id in options:
-		body.add_child(_build_row(building_id))
-
-func _build_row(building_id: String) -> Control:
-	var row := PanelContainer.new()
-	row.name = "Row_" + building_id
-	row.add_theme_stylebox_override("panel", UiTheme.frame("row"))
-	var m := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 10)
-	row.add_child(m)
+func _fill_building() -> void:
+	var id := GameState.building_of(_plot_id)
+	var level := int(GameState.plots.get(_plot_id, {}).get("level", 0))
+	var def := GameData.building(id)
+	title_label.text = GameData.building_name(id)
+	var top := int(def.get("max_level", 20))
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
-	m.add_child(h)
-	var thumb := TextureRect.new()
-	thumb.custom_minimum_size = Vector2(84, 68)
-	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var tex := GameData.building_texture(building_id, 1)
+	h.name = "Sides"
+	h.add_theme_constant_override("separation", 18)
+	body.add_child(h)
+	# Left: the building, large, on a cream tile with "Sv. 6 > 7".
+	var art := PanelContainer.new()
+	art.name = "Art"
+	var tile := UiTheme.box(Color("f6ecd6"), Color("c89a4a"), 3, 14)
+	art.add_theme_stylebox_override("panel", tile)
+	art.custom_minimum_size = Vector2(250, 170)
+	h.add_child(art)
+	var av := VBoxContainer.new()
+	av.alignment = BoxContainer.ALIGNMENT_END
+	art.add_child(av)
+	var pic := TextureRect.new()
+	var tex := GameData.building_texture(id, mini(level + 1, top))
 	if tex:
-		var atlas := AtlasTexture.new()
-		atlas.atlas = tex
-		atlas.region = Rect2(tex.get_size() * Vector2(0.11, 0.33), tex.get_size() * Vector2(0.78, 0.62))
-		thumb.texture = atlas
-	h.add_child(thumb)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_child(info)
-	info.add_child(UiTheme.label(GameData.building_name(building_id), 23, C_TEXT, UiTheme.bold_font()))
-	var summary := _label(GameData.building(building_id).get("summary", ""), 16, C_MUTED)
-	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.custom_minimum_size = Vector2(440, 0)
-	info.add_child(summary)
-	var cost := GameState.next_level_cost(_plot_id, building_id)
-	var cost_label := _label("", 17, C_MUTED)
-	info.add_child(cost_label)
-	var btn := _button("Kur", true)
-	btn.name = "Build"
-	btn.custom_minimum_size = Vector2(150, 64)
-	btn.pressed.connect(func():
-		if GameState.start_upgrade(_plot_id, building_id) == GameState.Result.OK:
-			notice.emit("%s inşaatı başladı" % GameData.building_name(building_id), false)
-			close())
-	h.add_child(btn)
-	_live_labels[building_id] = {"cost": cost_label, "button": btn, "price": cost}
-	return row
+		var crop := AtlasTexture.new()
+		crop.atlas = tex
+		crop.region = Rect2(tex.get_size() * Vector2(0.04, 0.2), tex.get_size() * Vector2(0.92, 0.72))
+		pic.texture = crop
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	av.add_child(pic)
+	var step := UiTheme.label("Sv. %d  ➜  %d" % [level, level + 1] if level < top else "Sv. %d · en üst" % level, 26, UiTheme.C_INK, UiTheme.title_font())
+	step.name = "Step"
+	step.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	av.add_child(step)
+	# Right: what it gives now and next, the price, one big button.
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	h.add_child(right)
+	var about := _label(def.get("summary", ""), 18, C_MUTED)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(400, 0)
+	right.add_child(about)
+	var gains := HFlowContainer.new()
+	gains.add_theme_constant_override("h_separation", 8)
+	gains.add_theme_constant_override("v_separation", 6)
+	right.add_child(gains)
+	var effects: Dictionary = def.get("effects", {})
+	for key in effects:
+		var now := roundi(GameData.effect(id, key, level))
+		var after := roundi(GameData.effect(id, key, mini(level + 1, top)))
+		var chip := UiTheme.label("%s %s%s" % [EFFECT_NAMES.get(key, key), GameState.format_amount(now),
+			"  ➜  %s" % GameState.format_amount(after) if level < top and after != now else ""], 20, C_TEXT, UiTheme.bold_font())
+		chip.add_theme_stylebox_override("normal", UiTheme.box(Color("0b1629"), Color("2a9d9f"), 2, 16))
+		gains.add_child(chip)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	if level < top:
+		var cost := GameState.next_level_cost(_plot_id)
+		var price := UiTheme.cost_row(cost, 22, GameState.build_time(id, level + 1))
+		price.add_theme_constant_override("separation", 16)
+		var heading := UiTheme.label("Bedel", 22, UiTheme.C_ACCENT, UiTheme.title_font())
+		price.add_child(heading)
+		price.move_child(heading, 0)
+		right.add_child(price)
+		var up := _button("Yükselt", true)
+		up.name = "Upgrade"
+		up.custom_minimum_size = Vector2(230, 66)
+		up.pressed.connect(func():
+			var result := GameState.start_upgrade(_plot_id)
+			if result == GameState.Result.OK:
+				notice.emit("%s inşaatı başladı" % GameData.building_name(id), false)
+				close()
+			else:
+				notice.emit({GameState.Result.NOT_ENOUGH: "Kaynak yetmiyor", GameState.Result.BUSY: "Önce süren inşaat bitmeli"}.get(result, "Şimdi yükseltilemez"), true))
+		actions.add_child(up)
+		_live_labels["upgrade"] = up
+	right.add_child(actions)
+	var more := _button("Ansiklopedi", false)
+	more.name = "Encyclopedia"
+	more.pressed.connect(func(): open_help("buildings", id))
+	actions.add_child(more)
 
 # --- Divan -----------------------------------------------------------------
 
@@ -350,7 +389,7 @@ func _fill_site() -> void:
 	bar.name = "SiteProgress"
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 22)
-	bar.add_theme_stylebox_override("background", _box(Color("1b1410"), Color("5d4532"), 1, 5))
+	bar.add_theme_stylebox_override("background", _box(Color("0b1629"), Color("3d557d"), 1, 5))
 	bar.add_theme_stylebox_override("fill", _box(Color("d9a54f"), Color("d9a54f"), 0, 5))
 	_live_labels["bar"] = bar
 	body.add_child(bar)
@@ -777,7 +816,7 @@ func _fill_army() -> void:
 		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(0, 16)
 		bar.max_value = 1.0
-		bar.add_theme_stylebox_override("background", _box(Color("1b1410"), Color("5d4532"), 1, 5))
+		bar.add_theme_stylebox_override("background", _box(Color("0b1629"), Color("3d557d"), 1, 5))
 		bar.add_theme_stylebox_override("fill", _box(Color("d9a54f"), Color("d9a54f"), 0, 5))
 		v.add_child(bar)
 		var cancel := _button("İptal", false)
@@ -2317,7 +2356,7 @@ func _fill_abide() -> void:
 	bar.name = "AbideProgress"
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 22)
-	bar.add_theme_stylebox_override("background", _box(Color("1b1410"), Color("5d4532"), 1, 5))
+	bar.add_theme_stylebox_override("background", _box(Color("0b1629"), Color("3d557d"), 1, 5))
 	bar.add_theme_stylebox_override("fill", _box(Color("d9a54f"), Color("d9a54f"), 0, 5))
 	_live_labels["a_bar"] = bar
 	body.add_child(bar)
@@ -2586,8 +2625,8 @@ func _rebuild() -> void:
 		child.queue_free()
 	_live_labels.clear()
 	_worker_rows.clear()
-	if _mode == "build":
-		_fill_build_menu()
+	if _mode == "building":
+		_fill_building()
 	elif _mode == "divan":
 		_fill_divan()
 	elif _mode == "site":
@@ -2644,26 +2683,23 @@ func _rebuild() -> void:
 		_fill_daily()
 	_refresh_live()
 	_decorate()
-	# Scroll only when the content is taller than the screen allows.
+	_fit_scroll()
+	# Wrapped text knows its height only after one layout pass.
+	_fit_scroll.call_deferred()
+
+## Scroll only when the content is taller than the screen allows.
+func _fit_scroll() -> void:
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 222.0)
 
 func _refresh_live() -> void:
 	if not visible and _mode == "":
 		return
 	_redecorate()
-	if _mode == "build":
-		for building_id in _live_labels:
-			var entry: Dictionary = _live_labels[building_id]
-			var price: Dictionary = entry["price"]
-			entry["cost"].text = "%s  ·  %s" % [
-				cost_text(price), GameState.format_duration(GameState.build_time(building_id, 1))]
-			entry["cost"].add_theme_color_override("font_color", C_MUTED if GameState.can_afford(price) else C_WARN)
-			var result := GameState.check_upgrade(_plot_id, building_id)
-			entry["button"].disabled = result != GameState.Result.OK
-			entry["button"].text = {GameState.Result.BUSY: "Sıra dolu", GameState.Result.NOT_ENOUGH: "Yetersiz", GameState.Result.LOCKED: "Kilitli"}.get(result, "Kur")
-			if result == GameState.Result.LOCKED:
-				entry["cost"].text = GameState.lock_reason(building_id)
-				entry["cost"].add_theme_color_override("font_color", C_WARN)
+	if _mode == "building" and _live_labels.has("upgrade"):
+		var up: Button = _live_labels["upgrade"]
+		var result := GameState.check_upgrade(_plot_id)
+		up.disabled = result != GameState.Result.OK
+		up.text = {GameState.Result.BUSY: "Sıra dolu", GameState.Result.NOT_ENOUGH: "Kaynak yetmiyor"}.get(result, "Yükselt")
 	elif _mode == "divan" and _live_labels.has("nufus"):
 		var growth := GameState.growth_per_hour()
 		_live_labels["nufus"].text = "%s / %s" % [

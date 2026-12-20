@@ -1,0 +1,220 @@
+extends Control
+## The build menu of an empty plot: a strip that slides up from the bottom
+## with picture cards that scroll sideways. The city stays in view above it,
+## so you see which plot you are building on. Locked buildings stay in the
+## row, greyed, with the reason on the card.
+
+signal notice(text: String, warn: bool)
+signal closed
+
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const CARD := Vector2(158, 170)
+
+var plot_id := ""
+var sheet: PanelContainer
+var cards: HBoxContainer
+var scroll: ScrollContainer
+var title_label: Label
+var close_btn: Button
+var _entries: Dictionary = {}   # building_id -> {"card", "cost", "result"}
+var _tween: Tween
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hide()
+	sheet = PanelContainer.new()
+	sheet.name = "Sheet"
+	sheet.add_theme_stylebox_override("panel", UiTheme.frame("sheet"))
+	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(sheet)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	sheet.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	title_label = UiTheme.title("", 26)
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label.add_theme_color_override("font_color", UiTheme.C_CREAM)
+	UiTheme.outline(title_label, 6)
+	head.add_child(title_label)
+	close_btn = Button.new()
+	close_btn.name = "CloseButton"
+	close_btn.tooltip_text = "Kapat"
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.icon = UiTheme.icon("kapat")
+	close_btn.expand_icon = true
+	close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close_btn.add_theme_constant_override("icon_max_width", 26)
+	close_btn.custom_minimum_size = Vector2(54, 54)
+	for state in ["normal", "hover", "pressed"]:
+		close_btn.add_theme_stylebox_override(state, UiTheme.frame("medallion_dark", true))
+	close_btn.pressed.connect(close)
+	head.add_child(close_btn)
+	scroll = ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(0, CARD.y + 8)
+	v.add_child(scroll)
+	cards = HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 12)
+	scroll.add_child(cards)
+	get_viewport().size_changed.connect(_place)
+	GameState.resources_changed.connect(_refresh)
+	GameState.queue_changed.connect(_refresh)
+
+func open(plot: String) -> void:
+	plot_id = plot
+	var kind: String = GameData.plot(plot).get("kind", "land")
+	title_label.text = "%s · ne kuralım?" % GameData.plot_kind_name(kind)
+	for c in cards.get_children():
+		cards.remove_child(c)
+		c.queue_free()
+	_entries.clear()
+	var options := GameState.buildable_on(plot)
+	if options.is_empty():
+		cards.add_child(UiTheme.label("Bu arsaya kurulabilecek yeni bina yok.", 22, UiTheme.C_MUTED))
+	for building_id in options:
+		cards.add_child(_card(building_id))
+	# Open buildings first, then the ones still locked.
+	var order := cards.get_children()
+	order.sort_custom(func(a, b): return int(a.get_meta("locked", false)) < int(b.get_meta("locked", false)))
+	for i in order.size():
+		cards.move_child(order[i], i)
+	_refresh()
+	scroll.scroll_horizontal = 0
+	if not visible:
+		Audio.play("open")
+	show()
+	_place()
+	var to := sheet.position.y
+	sheet.position.y = to + 80.0
+	sheet.modulate.a = 0.0
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(sheet, "position:y", to, 0.22)
+	_tween.tween_property(sheet, "modulate:a", 1.0, 0.15)
+
+func close() -> void:
+	if visible:
+		Audio.play("close")
+		hide()
+		plot_id = ""
+		closed.emit()
+
+## Full width along the bottom edge; the height follows the cards.
+func _place() -> void:
+	if not visible:
+		return
+	var view := get_viewport_rect().size
+	sheet.reset_size()
+	sheet.size = Vector2(view.x, sheet.get_combined_minimum_size().y)
+	sheet.position = Vector2(0, floorf(view.y - sheet.size.y))
+
+func _card(building_id: String) -> Control:
+	var card := Button.new()
+	card.name = "Row_" + building_id
+	card.focus_mode = Control.FOCUS_NONE
+	card.custom_minimum_size = CARD
+	card.clip_contents = true
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	var locked := GameState.check_upgrade(plot_id, building_id) == GameState.Result.LOCKED
+	card.set_meta("locked", locked)
+	var face := UiTheme.frame("card_locked" if locked else "card")
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		card.add_theme_stylebox_override(state, face)
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 6
+	v.offset_right = -6
+	v.offset_top = 4
+	v.offset_bottom = -8
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(v)
+	var pic := TextureRect.new()
+	pic.custom_minimum_size = Vector2(0, 78)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tex := GameData.building_texture(building_id, 1)
+	if tex:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(tex.get_size() * Vector2(0.06, 0.26), tex.get_size() * Vector2(0.88, 0.66))
+		pic.texture = atlas
+	if locked:
+		pic.modulate = Color(0.55, 0.57, 0.62)
+		var lock := TextureRect.new()
+		lock.texture = UiTheme.icon("kilit")
+		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		lock.custom_minimum_size = Vector2(44, 44)
+		lock.position = Vector2(-22, -22)
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.add_child(lock)
+	v.add_child(pic)
+	var name_label := UiTheme.label(GameData.building_name(building_id), 21, UiTheme.C_INK, UiTheme.title_font())
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.clip_text = true
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(name_label)
+	var price := VBoxContainer.new()
+	price.name = "Price"
+	price.alignment = BoxContainer.ALIGNMENT_CENTER
+	price.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(price)
+	var b := building_id
+	card.pressed.connect(func(): _build(b))
+	_entries[building_id] = {"card": card, "price": price}
+	return card
+
+func _build(building_id: String) -> void:
+	var result := GameState.start_upgrade(plot_id, building_id)
+	match result:
+		GameState.Result.OK:
+			notice.emit("%s inşaatı başladı" % GameData.building_name(building_id), false)
+			close()
+		GameState.Result.NOT_ENOUGH:
+			notice.emit("Kaynak yetmiyor", true)
+		GameState.Result.BUSY:
+			notice.emit("Önce süren inşaat bitmeli", true)
+		GameState.Result.LOCKED:
+			notice.emit(GameState.lock_reason(building_id), true)
+
+## Price lines follow the treasury: a cost you cannot pay turns coral.
+func _refresh() -> void:
+	if not visible and plot_id == "":
+		return
+	for building_id in _entries:
+		var e: Dictionary = _entries[building_id]
+		var result := GameState.check_upgrade(plot_id, building_id)
+		if e.get("result", -99) == result and result != GameState.Result.OK and result != GameState.Result.NOT_ENOUGH:
+			continue
+		e["result"] = result
+		var price: VBoxContainer = e["price"]
+		for c in price.get_children():
+			price.remove_child(c)
+			c.queue_free()
+		if result == GameState.Result.LOCKED:
+			var why := UiTheme.label(GameState.lock_reason(building_id), 17, Color("3a3f4c"))
+			why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			why.custom_minimum_size = Vector2(CARD.x - 16, 0)
+			price.add_child(why)
+			continue
+		var cost := GameState.next_level_cost(plot_id, building_id)
+		var row := UiTheme.cost_row(cost, 18, -1, false)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 6)
+		price.add_child(row)
+		var time := UiTheme.cost_row({}, 18, GameState.build_time(building_id, 1), false)
+		time.alignment = BoxContainer.ALIGNMENT_CENTER
+		price.add_child(time)
+		if result == GameState.Result.BUSY:
+			var busy := UiTheme.label("Sıra dolu", 17, UiTheme.C_CORAL, UiTheme.bold_font())
+			busy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			price.add_child(busy)

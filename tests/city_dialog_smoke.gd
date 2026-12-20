@@ -22,27 +22,27 @@ func _test() -> void:
 	var dialog: Control = hud.dialog
 	var view := root.get_visible_rect()
 
-	# Empty plot -> build menu -> Ambar.
+	# Empty plot -> picture cards along the bottom -> Ambar.
+	var sheet: Control = hud.build_sheet
 	var plot: Node2D = map.slot_by_id("slot_07")
 	await _tap(camera, plot)
-	check(hud.upgrade_btn.text == "İnşa Et" and not hud.upgrade_btn.disabled, "empty land plot offers building")
-	click(hud.upgrade_btn.get_global_rect().get_center())
 	await process_frame
-	await process_frame
-	check(dialog.visible, "build menu opens")
-	var row: Control = dialog.body.get_node_or_null("Row_ambar")
-	check(row != null and dialog.body.get_node_or_null("Row_tersane") == null, "land menu lists Ambar, not Tersane")
-	check(dialog.body.get_node_or_null("Row_divan") == null, "existing Divan is not offered again")
-	check(view.encloses(dialog.card.get_global_rect()), "build menu fits on screen")
+	await create_timer(0.35).timeout   # the strip slides up
+	check(sheet.visible and not hud.bottom_panel.visible, "empty land plot opens the build cards")
+	var row: Control = sheet.cards.get_node_or_null("Row_ambar")
+	check(row != null and sheet.cards.get_node_or_null("Row_tersane") == null, "land menu lists Ambar, not Tersane")
+	check(sheet.cards.get_node_or_null("Row_divan") == null, "existing Divan is not offered again")
+	check(view.grow(1.0).encloses(sheet.sheet.get_global_rect()), "build cards fit on screen")
+	check(sheet.sheet.get_global_rect().size.y <= view.size.y * 0.55, "the city stays in view above the cards")
+	check(row.find_child("Need_kereste", true, false) != null, "price shown as pictures")
 	if capture:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama1-InsaMenusu.png") == OK, "menu screenshot")
-	var build: Button = row.find_child("Build", true, false)
-	dialog.scroll.ensure_control_visible(row)
+	sheet.scroll.ensure_control_visible(row)
 	await process_frame
-	click(build.get_global_rect().get_center())
+	click(row.get_global_rect().get_center())
 	await process_frame
-	check(not dialog.visible, "menu closes after building")
+	check(not sheet.visible, "cards close after building")
 	check(gs.job_for("slot_07").get("building") == "ambar", "Ambar construction queued")
 	check(hud.cancel_btn.visible and hud.upgrade_btn.disabled, "cancel offered while building")
 	var wood_after: int = gs.amount("kereste")
@@ -56,7 +56,7 @@ func _test() -> void:
 	await _tap(camera, map.slot_by_id("slot_01"))
 	check(hud.manage_btn.visible and hud.title_label.text == "Divan-ı Hümayun", "Divan shows manage button")
 	check(hud.meta_label.text.contains("Nüfus sınırı 60"), "Divan shows housing")
-	check(hud.cost_label.text.begins_with("Gerekli: "), "upgrade cost shown")
+	check(hud.cost_row.find_child("Need_kereste", true, false) != null and hud.cost_row.find_child("Time", true, false) != null, "upgrade cost shown as pictures")
 	click(hud.manage_btn.get_global_rect().get_center())
 	await process_frame
 	await process_frame

@@ -57,7 +57,11 @@ func _test() -> void:
 	hud.dialog.close()
 	hud.close_panel()
 
-	# World map -> another island -> found a colony.
+	# World map (from the island) -> another island -> found a colony.
+	check(not hud.world_btn.visible, "the city menu keeps three medallions")
+	click(hud.view_btn.get_global_rect().get_center())
+	await frames()
+	check(hud.world_btn.visible, "the island offers the world map")
 	click(hud.world_btn.get_global_rect().get_center())
 	await frames()
 	check(world.visible and not island.visible and not city.visible, "world view")

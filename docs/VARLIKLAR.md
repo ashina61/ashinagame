@@ -121,16 +121,16 @@ Kare (1:1), göğüsten yukarı, yuvarlak madalyona sığacak biçimde ortada, d
 
 Bunlar düz yüzeyli, tekrarlanabilir parçalar; ben dokuz parçaya bölüp esnetirim. Yatay ya da kare,
 **ortası boş ve sade** olsun ki üstüne yazı yazılabilsin. Kalıp:
-`Mobile strategy game UI element, <PARÇA>, Ottoman ornament style, carved dark walnut wood and gilded brass trim, subtle Iznik tile pattern, flat front view, no perspective, centered, flat solid magenta (#FF00FF) background, no text. [TARZ]`
+`Mobile strategy game UI element, <PARÇA>, Ottoman Iznik style: deep navy blue enamel, turquoise and coral red tile border, gilded gold rim, tulip ornaments in the corners, flat front view, no perspective, centered, flat solid magenta (#FF00FF) background, no text. [TARZ]`
 
 | Dosya adı | Parça | Açıklama |
 | --- | --- | --- |
-| `ui_topbar` | Üst bar | `a long thin horizontal top bar banner, 8:1 wide, plain dark wood center, brass corners` |
-| `ui_chip` | Kaynak kutusu | `a small rounded horizontal plaque for a resource counter, 3:1 wide, plain dark center` |
-| `ui_panel` | Pencere | `a large window frame with a plain parchment paper center and an ornate wooden border with gilded corners, 16:10` |
-| `ui_bottom` | Alt panel | `a wide bottom info panel, 6:1 wide, plain dark wood center, brass trim` |
+| `ui_plaque` | Oyuncu levhası | `a small horizontal name plaque, 2:1 wide, plain navy center, turquoise and coral stripe at the bottom` |
+| `ui_chip` | Kaynak kutusu | `a small rounded horizontal pill for a resource counter, 3:1 wide, plain navy center, gold rim` |
+| `ui_panel` | Pencere | `a large window frame with a plain navy center and an Iznik tile border, gilded rim, tulips in the corners, 16:10` |
+| `ui_sheet` | İnşa şeridi | `a wide bottom strip, 6:1 wide, plain navy center, gold and turquoise tile band along the top edge` |
 | `ui_button` | Düğme | `a rectangular game button, 3:1 wide, red lacquer with a gold border, plain center` |
-| `ui_button_dark` | İkinci düğme | `the same button in dark walnut wood with a brass border` |
+| `ui_button_dark` | İkinci düğme | `the same button in turquoise and navy enamel with a gold border` |
 | `ui_medallion` | Danışman çerçevesi | `an empty round gold medallion frame with a transparent-looking plain center` |
 | `ui_tab` | Sekme | `a tab button shaped like a small banner, 3:1 wide, plain center` |
 

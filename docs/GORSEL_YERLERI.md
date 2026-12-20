@@ -76,7 +76,7 @@ Divan seviyesine göre 4 aşama:
 | `seferler.png` | Sol menü: Seferler | çapraz iki kılıç |
 | `raporlar.png` | Sol menü: Raporlar, Diplomasi | mühürlü ferman tomarı |
 | `ayarlar.png` | Sol menü: Profil ve ayarlar | pirinç çark |
-| `kapat.png` | Pencereleri ve alt paneli kapatır | çarpı işareti |
+| `kapat.png` | Pencereleri ve seçimi kapatır | çarpı işareti |
 | `bilgi.png` | Seçili binanın ansiklopedi sayfası | soru işareti |
 | `yukselt.png` | Yükselt düğmesi | yukarı bakan altın ok |
 | `insa.png` | İnşa Et düğmesi | çekiç |
@@ -104,13 +104,16 @@ Divan seviyesine göre 4 aşama:
 | `ses.png` | Ses ayarı | hoparlör / dalga |
 | `sancak.png` | Sancak kur | hilalli kırmızı sancak |
 | `anlasma.png` | Anlaşmalar, diplomasi, mektup | mühürlü iki tomar |
+| `sure.png` | Bedellerde süre, süren inşaat | kum saati |
+| `el.png` | Vezir'in yol gösteren eli (aşağıyı gösterir) | işaret parmağı aşağıda, beyaz eldivenli el |
 
 ## 4. Kaynak simgeleri ve danışmanlar — `assets/ui/`
 
 | Dosya | Boyut | Nerede |
 |---|---|---|
-| `wood.png`, `marble.png`, `gold.png`, `population.png` | 128×128 | üst bar |
-| `kahve.png`, `cini.png`, `guherchile.png` | 128×128 | üst bar, lüks kaynaklar |
+| `wood.png`, `marble.png`, `gold.png`, `population.png` | 128×128 | sağ üst kaynaklar, bedeller |
+| `kahve.png`, `cini.png`, `guherchile.png` | 128×128 | sağ üst (şehirde varsa), bedeller |
+| `vezir.png` | 256×256, yuvarlak çerçeveye sığacak | sol alt, tavsiye veren Vezir (sarıklı, ak sakallı) |
 | `advisor_kethuda.png`, `advisor_serasker.png`, `advisor_muderris.png`, `advisor_reisulkuttap.png` | 256×256, yuvarlak çerçeveye sığacak | sağ üst danışmanlar |
 
 ## 5. Ada ve dünya — `assets/map/`
@@ -159,15 +162,19 @@ Kenar süsleri köşelerde kalmalı; orta kısım düz olmalı çünkü uzatıl�
 
 | Dosya | Boyut (2x) | Nerede | Ne çizilecek |
 |---|---|---|---|
-| `topbar.png` | 256×140 | üst bar | koyu cilalı ahşap, altta altın şerit |
-| `capsule.png` | 240×84 | üst bardaki kaynaklar, inşaat sırası | altın çerçeveli koyu hap |
-| `medallion.png` | 192×192 | alttaki menü düğmeleri | altın halka, çini mavisi mine, perçinler |
-| `medallion_active.png` | 192×192 | seçili/ana düğme | aynı halka, kırmızı mine |
-| `medallion_dark.png` | 192×192 | kapat, bilgi, danışmanların arkası | aynı halka, koyu kahve mine |
-| `panel.png` | 256×256 | pencereler, alttaki bina paneli | koyu deri, çift altın çerçeve, köşelerde rumi süs |
-| `row.png` | 96×80 | pencerelerdeki liste satırları | ince kenarlı koyu kutu |
-| `button.png`, `button_pressed.png` | 120×96 | sıradan düğmeler | altın kenarlı ahşap düğme (basılı: içe gömük) |
-| `button_primary.png`, `button_primary_pressed.png` | 120×96 | Yükselt gibi ana düğmeler | altın kenarlı kırmızı düğme |
-| `button_disabled.png` | 120×96 | kullanılamayan düğmeler | soluk gri-kahve |
+| `capsule.png` | 240×84 | sağ üst kaynaklar, inşaat sırası | altın çerçeveli lacivert hap, ince turkuaz iç çizgi |
+| `plaque.png` | 200×100 | sol üst oyuncu levhası | lacivert levha, altın kenar, altta turkuaz ve mercan şerit |
+| `medallion.png` | 192×192 | menü düğmeleri | altın halka, çini mavisi mine, perçinler |
+| `medallion_active.png` | 192×192 | Yükselt gibi ana düğme | aynı halka, mercan kırmızısı mine |
+| `medallion_teal.png` | 192×192 | Yönet/Araştır, Ada | aynı halka, turkuaz mine |
+| `medallion_dark.png` | 192×192 | kapat, bilgi, ayarlar, Vezir ve danışmanların arkası | aynı halka, lacivert mine |
+| `panel.png` | 256×256 | pencereler | lacivert zemin, turkuaz ve mercan çini bordür, altın kenar, köşelerde lale |
+| `crest.png` | 360×120 | pencere başlığının arkasındaki sivri kemer (tek parça) | altın kenarlı sivri kemer, ortada lale |
+| `row.png` | 96×80 | pencerelerdeki liste satırları | lacivert kutu, altın ince kenar, altta turkuaz çizgi |
+| `sheet.png` | 128×128 | alttan açılan inşa şeridi | lacivert zemin, üstte altın-turkuaz-mercan çini bandı |
+| `card.png`, `card_locked.png` | 120×160 | inşa şeridindeki resimli kartlar | krem kart, altın kenar (kilitli: gri) |
+| `button.png`, `button_pressed.png` | 120×96 | sıradan düğmeler | altın kenarlı turkuaz-lacivert düğme (basılı: içe gömük) |
+| `button_primary.png`, `button_primary_pressed.png` | 120×96 | Yükselt gibi ana düğmeler | altın kenarlı mercan kırmızısı düğme |
+| `button_disabled.png` | 120×96 | kullanılamayan düğmeler | soluk gri-lacivert |
 | `ribbon.png` | 480×96 | pencere başlıkları, bildirimler | uçları katlı kırmızı kurdele, altın kenar |
 | `scroll.png` | 200×120 | Vezir'in tavsiyesi | açık parşömen tomar, iki yanda altın sap |

@@ -32,6 +32,7 @@ var dress: Node2D
 var tier := 0
 
 func _ready() -> void:
+	set_process(false)
 	dress = Node2D.new()
 	dress.name = "Dress"
 	dress.set_script(preload("res://scripts/building_dress.gd"))
@@ -104,16 +105,25 @@ func _draw() -> void:
 			draw_colored_polygon(rim, Color("#f3d28a30"))
 			rim.append(rim[0])
 			draw_polyline(rim, Color("#f3d28a"), 3.0, true)
-		var ink := Color("#5a4126")
-		draw_circle(Vector2(0, 2), 15, Color("#00000040"), true, -1.0, true)
-		draw_circle(Vector2.ZERO, 14, Color("#f0dcae"), true, -1.0, true)
-		draw_circle(Vector2.ZERO, 14, Color("#b0833f"), false, 2.0, true)
-		draw_line(Vector2(-6.5, 0), Vector2(6.5, 0), ink, 3.0, true)
-		draw_line(Vector2(0, -6.5), Vector2(0, 6.5), ink, 3.0, true)
+		# A builder's stake with a gilded "+" disc: a free plot, small and clear.
+		var ink := Color("#3b2412")
+		draw_line(Vector2(0, 2), Vector2(0, -22), Color("#00000040"), 6.0, true)
+		draw_line(Vector2(0, 0), Vector2(0, -22), Color("#7a5232"), 4.0, true)
+		var c := Vector2(0, -30)
+		draw_circle(c + Vector2(0, 2), 14, Color("#00000050"), true, -1.0, true)
+		draw_circle(c, 13, Color("#e2b456"), true, -1.0, true)
+		draw_circle(c, 13, Color("#6b4519"), false, 2.0, true)
+		draw_circle(c, 9.5, Color("#13233f"), true, -1.0, true)
+		draw_line(c + Vector2(-5.5, 0), c + Vector2(5.5, 0), Color("#f3d58a"), 3.0, true)
+		draw_line(c + Vector2(0, -5.5), c + Vector2(0, 5.5), Color("#f3d58a"), 3.0, true)
 	elif is_selected and art_texture != null:
-		var rim := _diamond(footprint() + Vector2(6, 3))
-		rim.append(rim[0])
-		draw_polyline(rim, Color("#e5b76d"), 2.5, true)
+		# A golden halo on the ground around the chosen building.
+		var t := Time.get_ticks_msec() * 0.004
+		var glow := 0.55 + 0.25 * sin(t)
+		for k in 3:
+			var rim := _diamond(footprint() * (1.18 + 0.05 * k))
+			rim.append(rim[0])
+			draw_polyline(rim, Color(1.0, 0.86, 0.45, glow / (k + 1.0)), 7.0 - 2.0 * k, true)
 	if build_progress >= 0.0:
 		_draw_progress()
 
@@ -151,7 +161,12 @@ func _draw_progress() -> void:
 
 func set_selected(selected: bool) -> void:
 	is_selected = selected
+	set_process(selected)
 	_update_visual()
+
+## The halo of a selected building breathes.
+func _process(_delta: float) -> void:
+	queue_redraw()
 
 func _update_visual() -> void:
 	var has_art := art.texture != null

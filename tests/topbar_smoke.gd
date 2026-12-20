@@ -42,6 +42,16 @@ func _test() -> void:
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Kaynak.png")
 	hud.dialog.close()
 	await frames()
+	gs.resources["kahve"] = 0.0
+	gs.resources["cini"] = 0.0
+	gs.resources["guherchile"] = 0.0
+	hud._refresh_resources()
+	await frames()
+	check(not row.get_node("Luxury").visible, "no luxury chip before the city has any")
+	gs.resources["kahve"] = 40.0
+	hud._refresh_resources()
+	await frames()
+	check(row.get_node("Luxury").visible and row.get_node("Luxury/Margin/Row/Lux_kahve").visible and not row.get_node("Luxury/Margin/Row/Lux_cini").visible, "only owned luxuries show")
 	click(row.get_node("Luxury").get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.title_label.text.begins_with("Lüks"), "luxury chip opens all three")

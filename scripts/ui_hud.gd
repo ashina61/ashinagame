@@ -1,45 +1,53 @@
 extends Control
+## Everything drawn over the map. The middle of the screen belongs to the city:
+## the player's plaque and construction pill sit top-left, the goods the city
+## owns top-right, the Vezir bottom-left and three medallions bottom-right.
+## A tapped building gets its name above it and round action buttons under it.
 
 signal selection_closed
 signal view_requested(view: String)
 signal focus_plot_requested(plot_id: String)
 signal island_requested(island_id: String)
 
-const PLOT_PREVIEW: Texture2D = preload("res://assets/ui/plot.svg")
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
+const BuildSheet := preload("res://scripts/ui/build_sheet.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
-const ART_THUMBNAIL := Rect2(28, 84, 200, 160)
 const RESOURCE_NODES := {
 	"wood": "Wood", "marble": "Marble", "gold": "Gold", "population": "Population"
 }
-const C_COST := Color(0.78, 0.66, 0.51, 1)
+const C_COST := Color("f6ecd6")
 const C_WARN := Color(0.88, 0.54, 0.42, 1)
+const C_VALUE := Color("fff3df")
+## Round buttons under a building: logical size (disc + caption).
+const ACTION_TILE := Vector2(80, 100)
 
-@onready var bottom_panel: PanelContainer = $BottomPanel
 @onready var resource_row: HBoxContainer = $TopBar/Margin/HBox
-@onready var title_label: Label = $BottomPanel/Margin/HBox/InfoVBox/TitleLabel
-@onready var meta_label: Label = $BottomPanel/Margin/HBox/InfoVBox/MetaLabel
-@onready var cost_label: Label = $BottomPanel/Margin/HBox/InfoVBox/CostLabel
-@onready var preview: TextureRect = $BottomPanel/Margin/HBox/Portrait/Inset/Preview
-@onready var upgrade_btn: Button = $BottomPanel/Margin/HBox/ActionsHBox/UpgradeButton
-@onready var manage_btn: Button = $BottomPanel/Margin/HBox/ActionsHBox/ManageButton
-@onready var cancel_btn: Button = $BottomPanel/Margin/HBox/ActionsHBox/CancelButton
-@onready var close_btn: Button = $BottomPanel/Margin/HBox/ActionsHBox/CloseButton
 
 var dialog: Control
+var build_sheet: Control
+## The actions of what is selected: round buttons and the price under them.
+var bottom_panel: PanelContainer
+## Name and level above the selected building.
+var ribbon: VBoxContainer
+var title_label: Label
+var meta_label: Label
+var cost_label: Label
+var cost_row: HBoxContainer
+var upgrade_btn: IconButton
+var manage_btn: IconButton
+var cancel_btn: IconButton
+var info_btn: IconButton
+var close_btn: IconButton
 var view_btn: IconButton
-var divan_btn: IconButton
-var medrese_btn: IconButton
 var nav: GridContainer
 var city_badge: Button
 var world_btn: IconButton
 var missions_btn: IconButton
 var reports_btn: IconButton
 var settings_btn: IconButton
-var info_btn: Button
-## The four advisors in the top right corner: {id: {"button", "badge", "glow"}}.
+## The four advisors; only those with news are shown: {id: {"button", "badge", "glow"}}.
 var advisors: Dictionary = {}
 var advisor_bar: VBoxContainer
 var _advisor_pulse := 0.0
@@ -47,7 +55,8 @@ var queue_chip: PanelContainer
 var quest_chip: PanelContainer
 var _quest_title: Label
 var _quest_state: Label
-var _quest_style := -1
+## The Vezir's pointing hand: shows where the current advice is done.
+var hand: TextureRect
 var toast: PanelContainer
 var _queue_label: Label
 var _queue_time: Label
@@ -59,23 +68,40 @@ var _fills: Dictionary = {}
 var _safe := Rect2()
 var _active_slot: Node2D = null
 var _island_info: Dictionary = {}
+## Screen point the island or world selection was tapped at.
+var _tap_point := Vector2.ZERO
+var _cost_key := ""
+## True while one selection replaces another (closing the cards must not drop it).
+var _switching := false
 var _view := "city"
+var _time := 0.0
+## Set by main: where the Vezir's hand looks for plots.
+var city_map: Node2D
 
 func _ready() -> void:
-	bottom_panel.hide()
 	theme = UiTheme.build()
 	_build_chrome()
+	_build_context()
 	dialog = CityDialog.new()
 	dialog.name = "Dialog"
 	add_child(dialog)
 	dialog.notice.connect(show_toast)
 	dialog.view_wanted.connect(func(v: String): view_requested.emit(v))
+	build_sheet = BuildSheet.new()
+	build_sheet.name = "BuildSheet"
+	add_child(build_sheet)
+	build_sheet.notice.connect(show_toast)
+	# Closing the cards drops the plot; after a build its countdown and İptal show.
+	build_sheet.closed.connect(func():
+		if _switching or not is_instance_valid(_active_slot) or bottom_panel.visible:
+			return
+		if GameState.job_for(_active_slot.slot_id).is_empty():
+			_on_close_pressed()
+		else:
+			_refresh_panel()
+			_open_panel())
 	move_child(toast, -1)
 	_offer_daily.call_deferred()
-	upgrade_btn.pressed.connect(_on_upgrade_pressed)
-	manage_btn.pressed.connect(_on_manage_pressed)
-	cancel_btn.pressed.connect(_on_cancel_pressed)
-	close_btn.pressed.connect(_on_close_pressed)
 	GameState.plot_changed.connect(_on_plot_changed)
 	GameState.resources_changed.connect(_refresh_resources)
 	GameState.job_finished.connect(_on_job_finished)
@@ -97,67 +123,43 @@ func _ready() -> void:
 	_refresh_resources()
 	_refresh_queue()
 	_refresh_nav()
+	_refresh_advisors()
 	_apply_safe_area()
 
-## Everything around the map that is not in the scene file: city name, left
-## navigation, construction chip and toasts.
+## The corners: goods top-right, plaque and settings top-left, menu medallions
+## bottom-right, the construction pill, the Vezir and the toast.
 func _build_chrome() -> void:
-	var panel_style: StyleBox = UiTheme.frame("panel")
-	panel_style.content_margin_top = 10
-	panel_style.content_margin_bottom = 8
-	panel_style.content_margin_left = 10
-	panel_style.content_margin_right = 10
-	bottom_panel.add_theme_stylebox_override("panel", panel_style)
-	$BottomPanel/Margin/HBox/Portrait.add_theme_stylebox_override("panel", UiTheme.frame("row"))
-	title_label.add_theme_color_override("font_color", Color("f3d58a"))
-	UiTheme.outline(title_label, 6)
-	UiTheme.outline(meta_label, 4)
-	UiTheme.outline(cost_label, 4)
-	upgrade_btn.add_theme_stylebox_override("normal", UiTheme.frame("button_primary"))
-	upgrade_btn.add_theme_stylebox_override("hover", UiTheme.frame("button_primary"))
-	upgrade_btn.add_theme_stylebox_override("pressed", UiTheme.frame("button_primary_pressed"))
-	upgrade_btn.add_theme_stylebox_override("disabled", UiTheme.frame("button_disabled"))
-	for b in [manage_btn, cancel_btn]:
-		b.add_theme_stylebox_override("normal", UiTheme.frame("button"))
-		b.add_theme_stylebox_override("hover", UiTheme.frame("button"))
-		b.add_theme_stylebox_override("pressed", UiTheme.frame("button_pressed"))
-		b.add_theme_stylebox_override("disabled", UiTheme.frame("button_disabled"))
-	for b in [upgrade_btn, manage_btn, cancel_btn, close_btn]:
-		UiTheme.outline(b, 5)
-	title_label.add_theme_font_override("font", UiTheme.title_font())
-	title_label.add_theme_font_size_override("font_size", 30)
-	meta_label.add_theme_font_size_override("font_size", 22)
-	cost_label.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL)
-	for b in [upgrade_btn, manage_btn, cancel_btn, close_btn]:
-		b.add_theme_font_override("font", UiTheme.bold_font())
-		b.add_theme_font_size_override("font_size", UiTheme.SIZE_BUTTON)
 	var top_bar: PanelContainer = $TopBar
-	top_bar.add_theme_stylebox_override("panel", UiTheme.frame("topbar"))
-	top_bar.offset_bottom = 70.0
-	resource_row.add_theme_constant_override("separation", 8)
+	top_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	top_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var margin: MarginContainer = $TopBar/Margin
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 0)
+	resource_row.add_theme_constant_override("separation", 6)
+	resource_row.alignment = BoxContainer.ALIGNMENT_END
 	for chip in resource_row.get_children():
 		var row: HBoxContainer = chip.get_node("Margin/Row")
 		row.get_node("Name").hide()
 		chip.add_theme_stylebox_override("panel", UiTheme.frame("capsule"))
-		chip.custom_minimum_size.y = 46
-		row.add_theme_constant_override("separation", 6)
-		var big_icon := row.get_node_or_null("Icon") as Control
-		if big_icon:
-			big_icon.custom_minimum_size = Vector2(36, 36)
-		# A delivered painted icon (same name, .png) replaces the SVG.
+		chip.custom_minimum_size = Vector2(0, 44)
+		row.add_theme_constant_override("separation", 5)
 		var chip_icon := row.get_node_or_null("Icon") as TextureRect
-		if chip_icon and chip_icon.texture:
-			var painted := UiTheme.art_path(chip_icon.texture.resource_path)
-			if painted != chip_icon.texture.resource_path:
-				chip_icon.texture = load(painted)
+		if chip_icon:
+			chip_icon.custom_minimum_size = Vector2(34, 34)
+			# A delivered painted icon (same name, .png) replaces the SVG.
+			if chip_icon.texture:
+				var painted := UiTheme.art_path(chip_icon.texture.resource_path)
+				if painted != chip_icon.texture.resource_path:
+					chip_icon.texture = load(painted)
 		var value: Label = row.get_node("Value")
 		value.size_flags_horizontal = 0
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		value.add_theme_font_override("font", UiTheme.bold_font())
-		value.add_theme_font_size_override("font_size", 25)
-		value.add_theme_color_override("font_color", Color("fff3df"))
+		value.add_theme_font_size_override("font_size", 23)
+		value.add_theme_color_override("font_color", C_VALUE)
 		UiTheme.outline(value, 6)
-		var rate := UiTheme.label("", 17, Color("9fd17a"))
+		var rate := UiTheme.label("", 17, Color("8fe0b0"))
 		UiTheme.outline(rate, 4)
 		rate.name = "Rate"
 		rate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -179,77 +181,66 @@ func _build_chrome() -> void:
 			var fill := ProgressBar.new()
 			fill.name = "Fill"
 			fill.show_percentage = false
-			fill.custom_minimum_size = Vector2(0, 5)
+			fill.custom_minimum_size = Vector2(0, 4)
 			fill.size_flags_vertical = Control.SIZE_SHRINK_END
 			fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			fill.max_value = 1.0
+			fill.modulate.a = 0.85
 			chip.add_child(fill)
 			_fills[target] = fill
-	# "?" next to the bottom panel's buttons: the encyclopedia page of what is selected.
-	info_btn = UiTheme.button("?", false)
-	info_btn.name = "InfoButton"
-	info_btn.custom_minimum_size = Vector2(62, 0)
-	info_btn.add_theme_font_override("font", UiTheme.bold_font())
-	info_btn.add_theme_font_size_override("font_size", UiTheme.SIZE_BUTTON)
-	info_btn.pressed.connect(func():
-		if is_instance_valid(_active_slot) and _active_slot.building_id != "":
-			dialog.open_help("buildings", _active_slot.building_id))
-	_make_round(info_btn, "bilgi")
-	_make_round(close_btn, "kapat")
-	for b in [upgrade_btn, manage_btn, cancel_btn]:
-		b.expand_icon = false
-		b.add_theme_constant_override("icon_max_width", 34)
-		b.add_theme_constant_override("h_separation", 8)
-	close_btn.get_parent().add_child(info_btn)
-	close_btn.get_parent().move_child(info_btn, close_btn.get_index())
+
+	# The player's plaque: banner and city name; tap for the city list.
 	city_badge = Button.new()
 	city_badge.name = "CityBadge"
-	city_badge.flat = true
 	city_badge.focus_mode = Control.FOCUS_NONE
 	city_badge.add_theme_font_override("font", UiTheme.title_font())
-	city_badge.add_theme_font_size_override("font_size", 28)
+	city_badge.add_theme_font_size_override("font_size", 26)
 	city_badge.icon = UiTheme.icon("sancak")
 	city_badge.expand_icon = false
 	city_badge.add_theme_constant_override("icon_max_width", 34)
+	city_badge.add_theme_constant_override("h_separation", 8)
 	UiTheme.outline(city_badge, 6)
-	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-		city_badge.add_theme_color_override(state, UiTheme.C_ACCENT)
-	city_badge.position = Vector2(10, 2)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		city_badge.add_theme_stylebox_override(state, UiTheme.frame("plaque"))
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		city_badge.add_theme_color_override(state, Color("f3d58a"))
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	add_child(city_badge)
+	settings_btn = IconButton.make("SettingsButton", "ayarlar", "Ayarlar", Vector2(56, 56))
+	settings_btn.show_caption = false
+	settings_btn.tone = "dark"
+	settings_btn.pressed.connect(func(): dialog.open_settings())
+	add_child(settings_btn)
 
-	# Main menu: a dock of round medallions in the bottom-right corner.
+	# Main menu: three medallions in the bottom-right corner; the World map
+	# joins them once you are on the island or the sea.
 	nav = GridContainer.new()
 	nav.name = "Nav"
-	nav.columns = 7
-	nav.add_theme_constant_override("h_separation", 2)
+	nav.columns = 3
+	nav.add_theme_constant_override("h_separation", 4)
 	nav.add_theme_constant_override("v_separation", 2)
 	add_child(nav)
-	view_btn = _nav_button("ViewButton", "Ada", "ada", true)
-	view_btn.pressed.connect(func(): view_requested.emit("island" if _view == "city" else "city"))
-	world_btn = _nav_button("WorldButton", "Dünya", "dunya", false)
-	world_btn.pressed.connect(func(): view_requested.emit("world"))
-	divan_btn = _nav_button("DivanButton", "Divan", "divan", false)
-	divan_btn.pressed.connect(func(): dialog.open_divan())
-	medrese_btn = _nav_button("MedreseButton", "Medrese", "medrese", false)
-	medrese_btn.pressed.connect(_on_medrese_nav)
-	missions_btn = _nav_button("MissionsButton", "Seferler", "seferler", false)
+	missions_btn = _nav_button("MissionsButton", "Seferler", "seferler")
 	missions_btn.pressed.connect(func(): dialog.open_missions())
-	reports_btn = _nav_button("ReportsButton", "Raporlar", "raporlar", false)
+	reports_btn = _nav_button("ReportsButton", "Raporlar", "raporlar")
 	reports_btn.pressed.connect(func(): dialog.open_reports())
-	settings_btn = _nav_button("SettingsButton", "Ayarlar", "ayarlar", false)
-	settings_btn.pressed.connect(func(): dialog.open_settings())
+	world_btn = _nav_button("WorldButton", "Dünya", "dunya")
+	world_btn.pressed.connect(func(): view_requested.emit("world"))
+	world_btn.hide()
+	view_btn = _nav_button("ViewButton", "Ada", "ada")
+	view_btn.tone = "teal"
+	view_btn.pressed.connect(func(): view_requested.emit("island" if _view == "city" else "city"))
 
 	queue_chip = PanelContainer.new()
 	queue_chip.name = "QueueChip"
 	queue_chip.add_theme_stylebox_override("panel", UiTheme.frame("capsule"))
-	queue_chip.custom_minimum_size = Vector2(270, 0)
+	queue_chip.custom_minimum_size = Vector2(250, 0)
 	queue_chip.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and not e.pressed and not GameState.queue.is_empty():
 			focus_plot_requested.emit(GameState.queue[0]["plot"]))
 	add_child(queue_chip)
 	var qv := VBoxContainer.new()
-	qv.add_theme_constant_override("separation", 4)
+	qv.add_theme_constant_override("separation", 3)
 	qv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_chip.add_child(qv)
 	var qh := HBoxContainer.new()
@@ -265,46 +256,19 @@ func _build_chrome() -> void:
 	qh.add_child(hammer)
 	_queue_label = UiTheme.label("", UiTheme.SIZE_SMALL, UiTheme.C_TEXT, UiTheme.bold_font())
 	_queue_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.outline(_queue_label, 4)
 	qh.add_child(_queue_label)
 	_queue_time = UiTheme.label("", UiTheme.SIZE_SMALL, UiTheme.C_ACCENT, UiTheme.bold_font())
+	UiTheme.outline(_queue_time, 4)
 	qh.add_child(_queue_time)
 	_queue_bar = ProgressBar.new()
 	_queue_bar.show_percentage = false
-	_queue_bar.custom_minimum_size = Vector2(0, 12)
+	_queue_bar.custom_minimum_size = Vector2(0, 8)
 	_queue_bar.max_value = 1.0
 	_queue_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qv.add_child(_queue_bar)
 
-	quest_chip = PanelContainer.new()
-	quest_chip.name = "QuestChip"
-	quest_chip.custom_minimum_size = Vector2(270, 0)
-	quest_chip.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and not e.pressed:
-			dialog.open_quest())
-	add_child(quest_chip)
-	var qm := MarginContainer.new()
-	qm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right"]:
-		qm.add_theme_constant_override("margin_" + side, 8)
-	for side in ["top", "bottom"]:
-		qm.add_theme_constant_override("margin_" + side, 4)
-	quest_chip.add_child(qm)
-	var qc := VBoxContainer.new()
-	qc.add_theme_constant_override("separation", 2)
-	qc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	qm.add_child(qc)
-	quest_chip.add_theme_stylebox_override("panel", UiTheme.frame("scroll"))
-	_quest_state = UiTheme.label("", 17, Color("8a2a1b"), UiTheme.bold_font())
-	UiTheme.outline(_quest_state, 0)
-	_quest_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	qc.add_child(_quest_state)
-	_quest_title = UiTheme.label("", 21, Color("3b2412"), UiTheme.bold_font())
-	UiTheme.outline(_quest_title, 0)
-	_quest_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quest_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_title.custom_minimum_size = Vector2(250, 0)
-	qc.add_child(_quest_title)
-
+	_build_vezir()
 	_build_advisors()
 
 	toast = PanelContainer.new()
@@ -317,18 +281,82 @@ func _build_chrome() -> void:
 	UiTheme.outline(_toast_label, 5)
 	toast.add_child(_toast_label)
 
-## Four round portraits; a gold ring when there is news, a red pulsing ring when something is urgent.
+## The Vezir in the bottom-left corner: his portrait and his advice on a scroll.
+## A pointing hand shows on the map where the advice is carried out.
+func _build_vezir() -> void:
+	quest_chip = PanelContainer.new()
+	quest_chip.name = "QuestChip"
+	quest_chip.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	quest_chip.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and not e.pressed:
+			dialog.open_quest())
+	add_child(quest_chip)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", -10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quest_chip.add_child(h)
+	var face := Panel.new()
+	face.name = "Portrait"
+	face.custom_minimum_size = Vector2(78, 78)
+	face.size_flags_vertical = Control.SIZE_SHRINK_END
+	face.add_theme_stylebox_override("panel", UiTheme.frame("medallion_dark", true))
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(face)
+	var pic := TextureRect.new()
+	pic.texture = load(UiTheme.art_path("res://assets/ui/vezir.svg"))
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pic.offset_left = 9
+	pic.offset_top = 7
+	pic.offset_right = -9
+	pic.offset_bottom = -9
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(pic)
+	var bubble := PanelContainer.new()
+	bubble.name = "Bubble"
+	bubble.add_theme_stylebox_override("panel", UiTheme.frame("scroll"))
+	bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(bubble)
+	var qc := VBoxContainer.new()
+	qc.add_theme_constant_override("separation", 0)
+	qc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.add_child(qc)
+	_quest_state = UiTheme.label("", 17, Color("1f6a78"), UiTheme.bold_font())
+	UiTheme.outline(_quest_state, 0)
+	_quest_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qc.add_child(_quest_state)
+	_quest_title = UiTheme.label("", 20, UiTheme.C_INK, UiTheme.bold_font())
+	UiTheme.outline(_quest_title, 0)
+	_quest_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_title.custom_minimum_size = Vector2(230, 0)
+	qc.add_child(_quest_title)
+	hand = TextureRect.new()
+	hand.name = "Hand"
+	hand.texture = UiTheme.icon("el")
+	hand.custom_minimum_size = Vector2(58, 58)
+	hand.size = Vector2(58, 58)
+	hand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hand.hide()
+	add_child(hand)
+
+## Round portraits on the right edge; only an advisor with news shows up,
+## with a gold ring (news) or a pulsing red ring (urgent).
 func _build_advisors() -> void:
 	advisor_bar = VBoxContainer.new()
 	advisor_bar.name = "Advisors"
-	advisor_bar.add_theme_constant_override("separation", 8)
+	advisor_bar.add_theme_constant_override("separation", 6)
 	add_child(advisor_bar)
 	for id in GameState.ADVISORS:
 		var b := Button.new()
 		b.name = "Advisor_" + id
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(66, 66)
+		b.custom_minimum_size = Vector2(62, 62)
 		var disc := Panel.new()
 		disc.add_theme_stylebox_override("panel", UiTheme.frame("medallion_dark", true))
 		disc.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -339,7 +367,7 @@ func _build_advisors() -> void:
 		glow.name = "Glow"
 		var ring := StyleBoxFlat.new()
 		ring.bg_color = Color(0, 0, 0, 0)
-		ring.set_corner_radius_all(33)
+		ring.set_corner_radius_all(31)
 		ring.set_border_width_all(4)
 		ring.border_color = UiTheme.C_ACCENT
 		glow.add_theme_stylebox_override("panel", ring)
@@ -361,7 +389,7 @@ func _build_advisors() -> void:
 		var badge := UiTheme.label("", 15, Color.WHITE, UiTheme.bold_font())
 		badge.name = "Badge"
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge.add_theme_stylebox_override("normal", UiTheme.box(Color("b3261e"), Color("f3d9a0"), 1, 10))
+		badge.add_theme_stylebox_override("normal", UiTheme.box(Color("c8442c"), Color("f3d9a0"), 1, 10))
 		badge.position = Vector2(-8, -2)
 		badge.custom_minimum_size = Vector2(26, 22)
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -373,6 +401,7 @@ func _build_advisors() -> void:
 		advisors[id] = {"button": b, "badge": badge, "glow": glow, "level": 0}
 
 func _refresh_advisors() -> void:
+	var changed := false
 	for id in advisors:
 		var entry: Dictionary = advisors[id]
 		var level := Advisors.alert(id)
@@ -383,6 +412,12 @@ func _refresh_advisors() -> void:
 		entry["glow"].visible = level > 0
 		var ring: StyleBoxFlat = entry["glow"].get_theme_stylebox("panel")
 		ring.border_color = C_WARN if level == 2 else UiTheme.C_ACCENT
+		var show: bool = level > 0 or n > 0
+		if entry["button"].visible != show:
+			entry["button"].visible = show
+			changed = true
+	if changed:
+		advisor_bar.reset_size()
 
 func _tick_advisors(delta: float) -> void:
 	# The advisors are read once a second; urgent rings pulse every frame.
@@ -393,29 +428,101 @@ func _tick_advisors(delta: float) -> void:
 		var entry: Dictionary = advisors[id]
 		entry["glow"].modulate.a = 0.55 + 0.45 * sin(_advisor_pulse * 5.0) if entry["level"] == 2 else 1.0
 
-## An icon-only square button (close, help) that springs when pressed.
-func _make_round(b: Button, icon_id: String) -> void:
-	b.text = ""
-	b.icon = UiTheme.icon(icon_id)
-	b.expand_icon = true
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.add_theme_constant_override("icon_max_width", 34)
-	b.custom_minimum_size = Vector2(70, 70)
-	b.tooltip_text = "Kapat" if icon_id == "kapat" else "Bilgi"
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(state, UiTheme.frame("medallion_dark", true))
-	b.add_theme_constant_override("icon_max_width", 30)
-	b.resized.connect(func(): b.pivot_offset = b.size * 0.5)
-	b.button_down.connect(func(): create_tween().tween_property(b, "scale", Vector2.ONE * 0.88, 0.07))
-	b.button_up.connect(func(): create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(b, "scale", Vector2.ONE, 0.28))
-
-func _nav_button(node_name: String, text: String, icon_id: String, primary: bool) -> IconButton:
+func _nav_button(node_name: String, text: String, icon_id: String) -> IconButton:
 	var b: IconButton = IconButton.make(node_name, icon_id, text, Vector2(84, 102))
-	b.active = primary
 	nav.add_child(b)
 	return b
 
-## Keeps controls out of notches and rounded corners on phones.
+## The selection: a ribbon with the name over the building and round action
+## buttons with the price under it. Nothing covers the rest of the city.
+func _build_context() -> void:
+	ribbon = VBoxContainer.new()
+	ribbon.name = "Ribbon"
+	ribbon.alignment = BoxContainer.ALIGNMENT_END
+	ribbon.add_theme_constant_override("separation", 0)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.hide()
+	add_child(ribbon)
+	title_label = UiTheme.title("", 26)
+	title_label.name = "TitleLabel"
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_stylebox_override("normal", UiTheme.frame("ribbon"))
+	title_label.add_theme_color_override("font_color", Color("fff3df"))
+	UiTheme.outline(title_label, 7, Color("3a1008"))
+	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(title_label)
+	meta_label = UiTheme.label("", 18, Color("f3d58a"), UiTheme.bold_font())
+	meta_label.name = "MetaLabel"
+	meta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta_label.add_theme_stylebox_override("normal", UiTheme.box(Color("0b1629d9"), Color("c89a4a"), 1, 10))
+	UiTheme.outline(meta_label, 4)
+	meta_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	meta_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(meta_label)
+
+	bottom_panel = PanelContainer.new()
+	bottom_panel.name = "BottomPanel"
+	bottom_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	bottom_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_panel.hide()
+	add_child(bottom_panel)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_BEGIN
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_panel.add_child(v)
+	var actions := HBoxContainer.new()
+	actions.name = "Actions"
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 6)
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(actions)
+	upgrade_btn = _action("UpgradeButton", "yukselt", "Yükselt", actions)
+	upgrade_btn.pressed.connect(_on_upgrade_pressed)
+	manage_btn = _action("ManageButton", "yonet", "Yönet", actions)
+	manage_btn.tone = "teal"
+	manage_btn.pressed.connect(_on_manage_pressed)
+	cancel_btn = _action("CancelButton", "iptal", "İptal", actions)
+	cancel_btn.tone = "dark"
+	cancel_btn.pressed.connect(_on_cancel_pressed)
+	info_btn = _action("InfoButton", "bilgi", "Bilgi", actions)
+	info_btn.tone = "dark"
+	info_btn.pressed.connect(func():
+		if is_instance_valid(_active_slot) and _active_slot.building_id != "":
+			dialog.open_building(_active_slot.slot_id))
+	close_btn = _action("CloseButton", "kapat", "Kapat", actions)
+	close_btn.tone = "dark"
+	close_btn.pressed.connect(_on_close_pressed)
+	var price := PanelContainer.new()
+	price.name = "Price"
+	price.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var pill := UiTheme.box(Color("0b1629e6"), Color("c89a4a"), 2, 18)
+	pill.content_margin_left = 14
+	pill.content_margin_right = 14
+	pill.content_margin_top = 3
+	pill.content_margin_bottom = 3
+	price.add_theme_stylebox_override("panel", pill)
+	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(price)
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 10)
+	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	price.add_child(ph)
+	cost_row = HBoxContainer.new()
+	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ph.add_child(cost_row)
+	cost_label = UiTheme.label("", 19, C_COST, UiTheme.bold_font())
+	cost_label.name = "CostLabel"
+	UiTheme.outline(cost_label, 4)
+	cost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ph.add_child(cost_label)
+
+func _action(node_name: String, icon_id: String, caption: String, parent: Control) -> IconButton:
+	var b: IconButton = IconButton.make(node_name, icon_id, caption, ACTION_TILE)
+	parent.add_child(b)
+	return b
+
+## Keeps every corner piece out of notches and rounded screen corners.
 func _apply_safe_area() -> void:
 	var view := get_viewport_rect().size
 	var screen := Vector2(DisplayServer.screen_get_size())
@@ -425,29 +532,31 @@ func _apply_safe_area() -> void:
 		var k := view / screen
 		safe = Rect2(Vector2(s.position) * k, Vector2(s.size) * k)
 	_safe = safe
-	var left := maxf(safe.position.x, 0.0) + 14.0
-	var right := maxf(view.x - safe.end.x, 0.0) + 14.0
-	var margin: MarginContainer = $TopBar/Margin
-	margin.add_theme_constant_override("margin_left", int(left + city_badge.get_combined_minimum_size().x + 4.0))
-	margin.add_theme_constant_override("margin_right", int(right))
-	var bottom_margin: MarginContainer = $BottomPanel/Margin
-	bottom_margin.add_theme_constant_override("margin_left", int(left + 4))
-	bottom_margin.add_theme_constant_override("margin_right", int(right + 4))
-	city_badge.position = Vector2(left - 4, 6)
-	# Narrow phones: drop the "+40/sa" rates (they are one tap away) before chips overlap the city name.
+	var left := maxf(safe.position.x, 0.0) + 12.0
+	var right := maxf(view.x - safe.end.x, 0.0) + 12.0
+	var bottom := maxf(view.y - safe.end.y, 0.0) + 4.0
+	city_badge.reset_size()
+	city_badge.position = Vector2(left, 6)
+	settings_btn.reset_size()
+	settings_btn.position = Vector2(city_badge.position.x + city_badge.size.x + 6, 6)
+	# Narrow phones: drop the "+40/sa" rates (one tap away) before the goods reach the plaque.
+	var top_bar: PanelContainer = $TopBar
 	for rate in _rate_labels.values():
 		rate.show()
-	var room := view.x - left - right - 10.0 - city_badge.get_combined_minimum_size().x
+	var room := view.x - right - (settings_btn.position.x + settings_btn.size.x) - 12.0
 	if resource_row.get_combined_minimum_size().x > room:
 		for rate in _rate_labels.values():
 			rate.hide()
-	var bottom := maxf(view.y - safe.end.y, 0.0) + 4.0
+	top_bar.reset_size()
+	top_bar.position = Vector2(view.x - right - top_bar.size.x, 6)
+	queue_chip.reset_size()
+	queue_chip.position = Vector2(left, city_badge.position.y + city_badge.size.y + 8)
+	advisor_bar.reset_size()
+	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, top_bar.position.y + top_bar.size.y + 8)
 	nav.reset_size()
 	nav.position = Vector2(view.x - right - nav.size.x, view.y - bottom - nav.size.y)
-	queue_chip.position = Vector2(left, 78)
-	advisor_bar.reset_size()
-	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, 78)
 	_place_quest()
+	_place_context()
 
 ## Greets the player with the daily reward when the game opens or comes back,
 ## once the first advice of the Vezir is done (no popup over the very first steps).
@@ -463,7 +572,7 @@ func show_toast(text: String, warn := false) -> void:
 	_toast_label.text = text
 	_toast_label.add_theme_color_override("font_color", UiTheme.C_WARN if warn else UiTheme.C_TEXT)
 	toast.reset_size()
-	toast.position = Vector2((get_viewport_rect().size.x - toast.size.x) * 0.5, 80)
+	toast.position = Vector2((get_viewport_rect().size.x - toast.size.x) * 0.5, 64)
 	toast.modulate.a = 1.0
 	toast.show()
 	if _toast_tween:
@@ -480,10 +589,8 @@ func _refresh_queue() -> void:
 		_queue_label.text = "%s · Sv. %d" % [GameData.building_name(job["building"]), job["target_level"]]
 		_queue_time.text = GameState.format_duration(GameState.seconds_left(job))
 		_queue_bar.value = GameState.job_progress(job)
-		queue_chip.position.x = get_viewport_rect().size.x - maxf(get_viewport_rect().size.x - _safe.end.x, 0.0) - 14.0 - queue_chip.size.x
 
 func _refresh_nav() -> void:
-	medrese_btn.disabled = GameState.building_level("medrese") < 1
 	# Hamle: missions this city has under way / how many it may have.
 	missions_btn.badge = "%d/%d" % [GameState.actions_used(), GameState.action_points()]
 	missions_btn.badge_gold = true
@@ -538,68 +645,136 @@ func _on_report_added(r: Dictionary) -> void:
 				show_toast("Sefer kaybedildi: %s" % r["target"], true)
 	_refresh_nav()
 
-func _on_medrese_nav() -> void:
-	dialog.open_medrese()
-
 func _on_job_finished(job: Dictionary) -> void:
 	var name := GameData.building_name(job["building"])
 	show_toast("%s tamamlandı" % name if int(job["target_level"]) == 1 else "%s seviye %d oldu" % [name, job["target_level"]])
 	_refresh_nav()
 
 func _process(delta: float) -> void:
+	_time += delta
 	_tick_advisors(delta)
 	if bottom_panel.visible:
 		_refresh_actions()
-		_refresh_action_icons()
+		_place_context()
 	if queue_chip.visible:
 		_refresh_queue()
 	_refresh_quest()
+	_point_hand()
 
-## Every action button carries a picture that matches what it does.
+## What each action does, as a picture and one short word under it. The
+## button text keeps the whole sentence ("Yükselt · 18 dk") for the tooltip.
 const ACTION_ICONS := {
-	"Yükselt": "yukselt", "İnşa": "insa", "Kurulacak": "insa", "Yönet": "yonet", "Diplomasi": "raporlar",
-	"Adaya git": "git", "Şehre git": "sehir", "Şehre geç": "sehir", "Kaynak gönder": "git", "Sancak kur": "git",
-	"Saldır": "saldir", "Yağma et": "saldir", "İptal": "iptal",
+	"Yükselt": ["yukselt", "Yükselt"], "İnşa ediliyor": ["sure", ""], "İnşa": ["insa", "İnşa Et"],
+	"Kurulacak": ["insa", "Kur"], "Yönet": ["yonet", "Yönet"], "Diplomasi": ["anlasma", "Diplomasi"],
+	"Adaya git": ["git", "Adaya git"], "Şehre git": ["sehir", "Şehre git"], "Şehre geç": ["sehir", "Şehre geç"],
+	"Kaynak gönder": ["git", "Gönder"], "Sancak kur": ["sancak", "Sancak kur"],
+	"Saldır": ["saldir", "Saldır"], "Yağma et": ["saldir", "Yağma et"], "İptal": ["iptal", "İptal"],
+	"İnşaat sırası dolu": ["sure", "Sıra dolu"], "En üst seviye": ["onay", "En üst"], "Yükseltilemez": ["kilit", "Kapalı"],
+}
+## What "Yönet" opens, by building: its own picture and word.
+const MANAGE := {
+	"medrese": ["medrese", "Araştır"], "iskele": ["gemi", "Liman"], "bedesten": ["iktisat", "Pazar"],
+	"kisla": ["piyade", "Asker"], "tersane": ["gemi", "Donanma"], "hafiyehane": ["hafiye", "Hafiye"],
+	"kervansaray": ["anlasma", "Anlaşma"], "korsan_kalesi": ["saldir", "Korsan"], "kahvehane": ["odul", "İkram"],
+	"cami": ["destek", "Abide"], "tophane": ["topcu", "Tophane"], "divan": ["divan", "Divan"],
 }
 
-func _refresh_action_icons() -> void:
-	for b in [upgrade_btn, manage_btn, cancel_btn]:
-		if b.get_meta("icon_for", "") == b.text:
-			continue
-		b.set_meta("icon_for", b.text)
-		var id := ""
-		for key in ACTION_ICONS:
-			if b.text.begins_with(key):
-				id = ACTION_ICONS[key]
-				break
-		b.icon = UiTheme.icon(id) if id != "" else null
+func _dress_action(b: IconButton) -> void:
+	if b == manage_btn and is_instance_valid(_active_slot):
+		return   # its picture and word come from the building (MANAGE)
+	var key := b.text
+	if b.get_meta("dressed_for", "") == key + str(b.disabled):
+		return
+	b.set_meta("dressed_for", key + str(b.disabled))
+	b.tooltip_text = b.text
+	for prefix in ACTION_ICONS:
+		if key.begins_with(prefix):
+			var pair: Array = ACTION_ICONS[prefix]
+			b.set_icon_name(pair[0])
+			b.caption = pair[1] if pair[1] != "" else key.get_slice("·", 1).strip_edges()
+			break
+	if b == upgrade_btn:
+		b.active = not b.disabled
 
-## The Vezir's current advice under the construction chip; glows when the reward is ready.
+## The Vezir's current advice in the bottom-left corner; glows when the reward is ready.
 func _refresh_quest() -> void:
 	var q := GameState.current_quest()
-	quest_chip.visible = not q.is_empty() and not dialog.visible
+	quest_chip.visible = not q.is_empty() and not dialog.visible and not build_sheet.visible
 	if q.is_empty():
 		return
 	var p := GameState.quest_progress(q)
 	var ready := p[0] >= p[1]
 	_quest_title.text = q["title"]
-	_quest_state.text = "Vezir · Ödül hazır! Dokun" if ready else "Vezir'in tavsiyesi · %d / %d" % [p[0], p[1]]
+	_quest_state.text = "Vezir · Ödül hazır! Dokun" if ready else "Vezir · %d / %d" % [p[0], p[1]]
 	# A ready reward makes the scroll glow gently.
 	quest_chip.self_modulate = Color(1.0, 1.0, 1.0) if not ready else Color(1.0, 0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.006), 0.75)
 	_place_quest()
 
-## The Vezir's scroll sits in the bottom-left corner, above the building panel when one is open.
+## The Vezir sits in the bottom-left corner; while a building is selected he
+## stays clear of its buttons.
 func _place_quest() -> void:
 	var view := get_viewport_rect().size
-	var left := maxf(_safe.position.x, 0.0) + 14.0
-	var floor_y := view.y - maxf(view.y - _safe.end.y, 0.0) - 6.0
-	if bottom_panel.visible:
-		floor_y = bottom_panel.get_global_rect().position.y - 8.0
+	var left := maxf(_safe.position.x, 0.0) + 8.0
+	var floor_y := view.y - maxf(view.y - _safe.end.y, 0.0) - 4.0
 	quest_chip.reset_size()
 	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
+	if bottom_panel.visible and quest_chip.get_global_rect().intersects(bottom_panel.get_global_rect().grow(4)):
+		quest_chip.position.y = minf(quest_chip.position.y, bottom_panel.position.y - quest_chip.size.y - 6.0)
+
+## The plot or button that carries out the Vezir's advice: a building goal
+## points at that building (or a free plot for it), workers at the Divan.
+func _hand_target() -> Rect2:
+	var q := GameState.current_quest()
+	if q.is_empty() or _view != "city" or dialog.visible or build_sheet.visible:
+		return Rect2()
+	var p := GameState.quest_progress(q)
+	if p[0] >= p[1]:
+		return Rect2()
+	var goal: Dictionary = q.get("goal", {})
+	var plot := ""
+	var press: Control = null
+	match goal.get("type", ""):
+		"building":
+			var want: String = goal.get("building", "")
+			for plot_id in GameState.plots:
+				if GameState.building_of(plot_id) == want:
+					plot = plot_id
+					press = upgrade_btn
+					break
+			if plot == "":
+				for plot_id in GameState.plots:
+					if want in GameState.buildable_on(plot_id):
+						plot = plot_id
+						break
+		"workers":
+			for plot_id in GameState.plots:
+				if GameState.building_of(plot_id) == "divan":
+					plot = plot_id
+					press = manage_btn
+					break
+	if plot == "":
+		return Rect2()
+	if not GameState.job_for(plot).is_empty():
+		return Rect2()
+	if bottom_panel.visible:
+		if is_instance_valid(_active_slot) and _active_slot.slot_id == plot and press and press.visible and not press.disabled:
+			return press.get_global_rect()
+		return Rect2()
+	var slot: Node2D = city_map.slot_by_id(plot) if city_map else null
+	if slot == null or not slot.is_visible_in_tree():
+		return Rect2()
+	var at := slot.get_global_transform_with_canvas().origin
+	return Rect2(at - Vector2(30, 40), Vector2(60, 40))
+
+func _point_hand() -> void:
+	var target := _hand_target()
+	hand.visible = target.size != Vector2.ZERO and get_viewport_rect().has_point(target.get_center())
+	if hand.visible:
+		var bob := 6.0 * sin(_time * 5.0)
+		hand.position = Vector2(target.get_center().x - hand.size.x * 0.5, target.position.y - hand.size.y + 6.0 + bob)
 
 # Only display values supplied by the economy. A real zero must not look unknown.
-## Kahve, çini and güherçile share one chip in the top bar, like the other goods.
+## Kahve, çini and güherçile share one chip, and only the ones the city has show.
 var _lux_values: Dictionary = {}
 const LUXURIES := ["kahve", "cini", "guherchile"]
 
@@ -607,7 +782,7 @@ func _build_luxury_chip() -> void:
 	var template: PanelContainer = resource_row.get_node("Marble")
 	var chip := PanelContainer.new()
 	chip.name = "Luxury"
-	chip.custom_minimum_size = Vector2(0, 40)
+	chip.custom_minimum_size = Vector2(0, 44)
 	chip.add_theme_stylebox_override("panel", template.get_theme_stylebox("panel"))
 	chip.mouse_filter = Control.MOUSE_FILTER_STOP
 	chip.gui_input.connect(func(e: InputEvent):
@@ -617,8 +792,8 @@ func _build_luxury_chip() -> void:
 	resource_row.move_child(chip, template.get_index() + 1)
 	var margin := MarginContainer.new()
 	margin.name = "Margin"
-	margin.add_theme_constant_override("margin_left", 8)
-	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_left", 4)
+	margin.add_theme_constant_override("margin_right", 6)
 	chip.add_child(margin)
 	var row := HBoxContainer.new()
 	row.name = "Row"
@@ -626,15 +801,16 @@ func _build_luxury_chip() -> void:
 	margin.add_child(row)
 	for res in LUXURIES:
 		var icon := TextureRect.new()
+		icon.name = "Pic_" + res
 		icon.texture = load(UiTheme.art_path("res://assets/ui/%s.svg" % res))
-		icon.custom_minimum_size = Vector2(27, 27)
+		icon.custom_minimum_size = Vector2(30, 30)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
-		var value := UiTheme.label("", 21, Color(0.9529, 0.8941, 0.8, 1), UiTheme.bold_font())
+		var value := UiTheme.label("", 21, C_VALUE, UiTheme.bold_font())
 		value.name = "Lux_" + res
-		value.custom_minimum_size = Vector2(46, 0)
+		UiTheme.outline(value, 5)
 		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(value)
 		_lux_values[res] = value
@@ -664,20 +840,33 @@ func _refresh_resources() -> void:
 	var rates := {"Wood": "kereste", "Marble": "mermer", "Gold": "akce"}
 	for chip in rates:
 		var r := roundi(GameState.rate_per_hour(rates[chip]))
-		_rate_labels[chip].text = "+%s/sa" % GameState.format_amount(r) if r > 0 else ""
+		_rate_labels[chip].text = "+%s" % GameState.format_amount(r) if r > 0 else ""
+	# Marble shows once the city has some (or makes some): no unexplained zeros.
+	var marble: Control = resource_row.get_node("Marble")
+	var owns_marble := GameState.amount("mermer") >= 1.0 or GameState.rate_per_hour("mermer") > 0.0
+	var luxury: Control = resource_row.get_node("Luxury")
+	var any_lux := false
 	var cap_lux := GameState.storage_cap()
 	for res in _lux_values:
 		var v: Label = _lux_values[res]
 		v.text = GameState.format_amount(GameState.amount(res))
 		var falling := GameState.rate_per_hour(res) < 0.0
-		v.add_theme_color_override("font_color", C_WARN if falling or GameState.amount(res) >= cap_lux else Color(0.9529, 0.8941, 0.8, 1))
+		v.add_theme_color_override("font_color", C_WARN if falling or GameState.amount(res) >= cap_lux else C_VALUE)
+		var owned := GameState.amount(res) >= 1.0 or absf(GameState.rate_per_hour(res)) > 0.0
+		v.visible = owned
+		v.get_parent().get_node("Pic_" + res).visible = owned
+		any_lux = any_lux or owned
 	var growth := GameState.growth_per_hour()
-	_rate_labels["Population"].text = ("%+d/sa" % roundi(growth)) if absf(growth) >= 0.5 else ""
+	_rate_labels["Population"].text = ("%+d" % roundi(growth)) if absf(growth) >= 0.5 else ""
+	if marble.visible != owns_marble or luxury.visible != any_lux:
+		marble.visible = owns_marble
+		luxury.visible = any_lux
+		_apply_safe_area.call_deferred()
 	# Goods at the Ambar limit turn amber so the player knows production is wasted.
 	for pair in [["Wood", "kereste"], ["Marble", "mermer"]]:
 		var value: Label = resource_row.get_node(pair[0] + "/Margin/Row/Value")
 		var full: bool = GameState.amount(pair[1]) >= cap
-		value.add_theme_color_override("font_color", C_WARN if full else Color(0.9529, 0.8941, 0.8, 1))
+		value.add_theme_color_override("font_color", C_WARN if full else C_VALUE)
 		if _fills.has(pair[1]):
 			var share := clampf(GameState.amount(pair[1]) / maxf(1.0, float(cap)), 0.0, 1.0)
 			_fills[pair[1]].value = share
@@ -687,15 +876,23 @@ func set_view(view: String) -> void:
 	_view = view
 	view_btn.text = "Ada" if view == "city" else "Şehir"
 	view_btn.set_icon_name("ada" if view == "city" else "sehir")
+	world_btn.visible = view != "city"
 	world_btn.disabled = view == "world"
+	nav.columns = 4 if world_btn.visible else 3
+	_apply_safe_area.call_deferred()
 
 func close_panel() -> void:
 	_on_close_pressed()
 	dialog.close()
+	build_sheet.close()
 
-## Bottom panel for something tapped on the island.
+## Name and buttons for something tapped on the island or the world map.
 func show_island_info(info: Dictionary) -> void:
 	_active_slot = null
+	_tap_point = get_viewport().get_mouse_position()
+	_switching = true
+	build_sheet.close()
+	_switching = false
 	info_btn.visible = false
 	_island_info = info
 	title_label.text = info.get("name", "")
@@ -705,7 +902,6 @@ func show_island_info(info: Dictionary) -> void:
 	upgrade_btn.disabled = false
 	cost_label.text = ""
 	cost_label.add_theme_color_override("font_color", C_COST)
-	preview.texture = PLOT_PREVIEW
 	var here: bool = info.get("island", "") == GameState.city.get("island", "")
 	match info.get("kind"):
 		"player":
@@ -773,6 +969,7 @@ func show_island_info(info: Dictionary) -> void:
 			meta_label.text = "Boş şehir yeri"
 			cost_label.text = "Buraya yeni bir şehir (sancak) kurabilirsin."
 			upgrade_btn.text = "Sancak kur"
+	_show_cost({}, -1, cost_label.text)
 	_open_panel()
 
 func _building_count() -> int:
@@ -784,25 +981,74 @@ func _building_count() -> int:
 
 func show_slot_info(slot: Node2D) -> void:
 	_island_info = {}
-	upgrade_btn.visible = true
 	_active_slot = slot
+	_switching = true
+	# An empty plot goes straight to the picture cards of what can be built on it.
+	if slot.building_id == "" and GameState.job_for(slot.slot_id).is_empty() and not GameState.buildable_on(slot.slot_id).is_empty():
+		_close_context()
+		build_sheet.open(slot.slot_id)
+		_switching = false
+		return
+	build_sheet.close()
+	_switching = false
+	upgrade_btn.visible = true
 	_refresh_panel()
 	_open_panel()
 
-## The building panel slides up from the bottom; the menu dock steps aside.
+## Name over the selection, buttons under it; the menu medallions step aside.
 func _open_panel() -> void:
 	var was_open := bottom_panel.visible
 	bottom_panel.show()
+	ribbon.show()
 	nav.hide()
+	for b in [upgrade_btn, manage_btn, cancel_btn, info_btn, close_btn]:
+		_dress_action(b)
+	_place_context()
 	_place_quest.call_deferred()
 	if was_open:
 		return
-	var margin: MarginContainer = $BottomPanel/Margin
-	margin.position.y = 60.0
+	bottom_panel.scale = Vector2.ONE * 0.6
 	bottom_panel.modulate.a = 0.0
-	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(margin, "position:y", 0.0, 0.22)
-	tw.tween_property(bottom_panel, "modulate:a", 1.0, 0.15)
+	ribbon.modulate.a = 0.0
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(bottom_panel, "scale", Vector2.ONE, 0.25)
+	tw.tween_property(bottom_panel, "modulate:a", 1.0, 0.12)
+	tw.tween_property(ribbon, "modulate:a", 1.0, 0.12)
+
+## Where the selection is on screen: its ground point, top and bottom edge.
+func _anchor() -> Array:
+	if is_instance_valid(_active_slot):
+		var xf: Transform2D = _active_slot.get_global_transform_with_canvas()
+		var k := xf.get_scale().x
+		var at := xf.origin
+		var foot: Vector2 = _active_slot.footprint()
+		var rise: float = 100.0 * float(_active_slot.size_scale) if _active_slot.art_texture else 50.0
+		return [at, at.y - rise * k, at.y + foot.y * 0.5 * k + 4.0]
+	return [_tap_point, _tap_point.y - 40.0, _tap_point.y + 34.0]
+
+## Follows the building while the map moves; stays inside the screen.
+func _place_context() -> void:
+	if not bottom_panel.visible:
+		return
+	var view := get_viewport_rect().size
+	var left := maxf(_safe.position.x, 0.0) + 6.0
+	var right := view.x - maxf(view.x - _safe.end.x, 0.0) - 6.0
+	var a := _anchor()
+	var at: Vector2 = a[0]
+	ribbon.reset_size()
+	bottom_panel.reset_size()
+	bottom_panel.pivot_offset = Vector2(bottom_panel.size.x * 0.5, 0)
+	var px := clampf(at.x - bottom_panel.size.x * 0.5, left, right - bottom_panel.size.x)
+	var py := clampf(float(a[2]), 70.0, view.y - bottom_panel.size.y - 4.0)
+	bottom_panel.position = Vector2(px, py)
+	var rx := clampf(at.x - ribbon.size.x * 0.5, left, right - ribbon.size.x)
+	var ry := clampf(float(a[1]) - ribbon.size.y, 52.0, py - ribbon.size.y - 4.0)
+	ribbon.position = Vector2(rx, ry)
+
+func _close_context() -> void:
+	bottom_panel.hide()
+	ribbon.hide()
+	nav.show()
 
 func _refresh_panel() -> void:
 	if not is_instance_valid(_active_slot):
@@ -810,19 +1056,78 @@ func _refresh_panel() -> void:
 	var level: int = _active_slot.building_level
 	info_btn.visible = _active_slot.building_id != ""
 	title_label.text = _active_slot.building_name
-	meta_label.text = "%s  ·  %s" % [_active_slot.category, "Boş yuva" if level == 0 else "Seviye %d" % level]
+	meta_label.text = "Boş arsa" if level == 0 else "Seviye %d" % level
 	var effect := _effect_text(_active_slot.building_id, level)
 	if effect != "":
 		meta_label.text += "  ·  " + effect
+	var manage: Array = MANAGE.get(_active_slot.building_id, ["yonet", "Yönet"])
+	manage_btn.set_icon_name(manage[0])
+	manage_btn.caption = manage[1]
 	_refresh_actions()
-	preview.texture = PLOT_PREVIEW
-	if _active_slot.art_texture:
-		var thumb := AtlasTexture.new()
-		var tex: Texture2D = _active_slot.art_texture
-		thumb.atlas = tex
-		thumb.region = Rect2(ART_THUMBNAIL.position * tex.get_size() / 256.0, ART_THUMBNAIL.size * tex.get_size() / 256.0)
-		thumb.filter_clip = true
-		preview.texture = thumb
+
+## The price under the buttons as pictures; a plain sentence for anything else.
+func _show_cost(cost: Dictionary, seconds: int, text: String) -> void:
+	var key := "%s|%d|%s|%s" % [str(cost), seconds, text, str(GameState.can_afford(cost))]
+	if key == _cost_key:
+		return
+	_cost_key = key
+	for c in cost_row.get_children():
+		cost_row.remove_child(c)
+		c.queue_free()
+	if not cost.is_empty():
+		var row := UiTheme.cost_row(cost, 20, seconds)
+		for c in row.get_children():
+			row.remove_child(c)
+			cost_row.add_child(c)
+		row.free()
+	cost_row.add_theme_constant_override("separation", 10)
+	cost_row.visible = cost_row.get_child_count() > 0
+	cost_label.text = text
+	cost_label.visible = text != ""
+	cost_row.get_parent().get_parent().visible = cost_row.visible or cost_label.visible
+
+## Button text and state follow GameState: cost, duration, running job, queue, max level.
+func _refresh_actions() -> void:
+	if not is_instance_valid(_active_slot):
+		return
+	var plot_id: String = _active_slot.slot_id
+	var building_id: String = _active_slot.building_id
+	var job := GameState.job_for(plot_id)
+	manage_btn.visible = building_id in MANAGE and _active_slot.building_level > 0
+	manage_btn.text = "Yönet"
+	cancel_btn.visible = not job.is_empty()
+	cost_label.add_theme_color_override("font_color", C_COST)
+	if not job.is_empty():
+		upgrade_btn.text = "İnşa ediliyor · %s" % GameState.format_duration(GameState.seconds_left(job))
+		upgrade_btn.disabled = true
+		_show_cost({}, -1, "%s, seviye %d oluyor" % [GameData.building_name(job["building"]), job["target_level"]])
+		_dress_action(upgrade_btn)
+		return
+	if building_id == "":
+		var options := GameState.buildable_on(plot_id)
+		upgrade_btn.text = "İnşa Et" if not options.is_empty() else "Kurulacak bina yok"
+		upgrade_btn.disabled = options.is_empty()
+		_show_cost({}, -1, "%d bina kurulabilir" % options.size() if not options.is_empty() else "Medrese'de yeni bina araştır")
+		_dress_action(upgrade_btn)
+		return
+	var result := GameState.check_upgrade(plot_id)
+	var cost := GameState.next_level_cost(plot_id)
+	var seconds := GameState.build_time(building_id, _active_slot.building_level + 1)
+	match result:
+		GameState.Result.OK, GameState.Result.NOT_ENOUGH:
+			upgrade_btn.text = "Yükselt · %s" % GameState.format_duration(seconds)
+		GameState.Result.BUSY:
+			upgrade_btn.text = "İnşaat sırası dolu"
+		GameState.Result.MAX_LEVEL:
+			upgrade_btn.text = "En üst seviye"
+		_:
+			upgrade_btn.text = "Yükseltilemez"
+	upgrade_btn.disabled = result != GameState.Result.OK
+	if result == GameState.Result.MAX_LEVEL:
+		_show_cost({}, -1, "")
+	else:
+		_show_cost(cost, seconds, "")
+	_dress_action(upgrade_btn)
 
 func _effect_text(building_id: String, level: int) -> String:
 	match building_id:
@@ -854,48 +1159,6 @@ func _effect_text(building_id: String, level: int) -> String:
 			return "Yolsuzluk %%%d" % roundi(GameState.corruption() * 100.0)
 	return ""
 
-## Button text and state follow GameState: cost, duration, running job, queue, max level.
-func _refresh_actions() -> void:
-	if not is_instance_valid(_active_slot):
-		return
-	var plot_id: String = _active_slot.slot_id
-	var building_id: String = _active_slot.building_id
-	var job := GameState.job_for(plot_id)
-	manage_btn.visible = building_id in ["divan", "medrese", "iskele", "bedesten", "kisla", "tersane", "hafiyehane", "kervansaray", "korsan_kalesi", "cami", "tophane", "kahvehane"] and _active_slot.building_level > 0
-	manage_btn.text = "Yönet"
-	cancel_btn.visible = not job.is_empty()
-	cost_label.text = ""
-	cost_label.add_theme_color_override("font_color", C_COST)
-	if not job.is_empty():
-		upgrade_btn.text = "İnşa ediliyor · %s" % GameState.format_duration(GameState.seconds_left(job))
-		upgrade_btn.disabled = true
-		cost_label.text = "%s, seviye %d oluyor" % [GameData.building_name(job["building"]), job["target_level"]]
-		return
-	if building_id == "":
-		var options := GameState.buildable_on(plot_id)
-		upgrade_btn.text = "İnşa Et" if not options.is_empty() else "Kurulacak bina yok"
-		upgrade_btn.disabled = options.is_empty()
-		if not options.is_empty():
-			cost_label.text = "%d bina kurulabilir" % options.size()
-		return
-	var result := GameState.check_upgrade(plot_id)
-	var cost := GameState.next_level_cost(plot_id)
-	if result != GameState.Result.MAX_LEVEL:
-		cost_label.text = "Gerekli: " + CityDialog.cost_text(cost)
-		if not GameState.can_afford(cost):
-			cost_label.add_theme_color_override("font_color", C_WARN)
-	match result:
-		GameState.Result.OK, GameState.Result.NOT_ENOUGH:
-			var seconds := GameState.build_time(building_id, _active_slot.building_level + 1)
-			upgrade_btn.text = "Yükselt · %s" % GameState.format_duration(seconds)
-		GameState.Result.BUSY:
-			upgrade_btn.text = "İnşaat sırası dolu"
-		GameState.Result.MAX_LEVEL:
-			upgrade_btn.text = "En üst seviye"
-		_:
-			upgrade_btn.text = "Yükseltilemez"
-	upgrade_btn.disabled = result != GameState.Result.OK
-
 func _on_plot_changed(plot_id: String) -> void:
 	if is_instance_valid(_active_slot) and _active_slot.slot_id == plot_id:
 		_refresh_panel()
@@ -923,7 +1186,7 @@ func _on_upgrade_pressed() -> void:
 	if not is_instance_valid(_active_slot):
 		return
 	if _active_slot.building_id == "":
-		dialog.open_build_menu(_active_slot.slot_id)
+		build_sheet.open(_active_slot.slot_id)
 	else:
 		_report(GameState.start_upgrade(_active_slot.slot_id), _active_slot.building_id)
 	_refresh_actions()
@@ -979,7 +1242,5 @@ func _on_close_pressed() -> void:
 		selection_closed.emit()
 	_active_slot = null
 	_island_info = {}
-	preview.texture = null
-	bottom_panel.hide()
-	nav.show()
+	_close_context()
 	_place_quest.call_deferred()

@@ -24,6 +24,22 @@ var active := false:
 	set(v):
 		active = v
 		queue_redraw()
+## Ring colour: "" (blue, or red when active), "teal" or "dark" (lacivert).
+var tone := "":
+	set(v):
+		tone = v
+		queue_redraw()
+## Short word under the disc; empty means the Button text. The full text
+## (e.g. "Yükselt · 18 dk") stays in text for code and the tooltip.
+var caption := "":
+	set(v):
+		caption = v
+		queue_redraw()
+## Off for a lone round button (settings) that needs no word under it.
+var show_caption := true:
+	set(v):
+		show_caption = v
+		queue_redraw()
 var icon_name := ""
 var _icon: Texture2D
 var _time := 0.0
@@ -31,6 +47,7 @@ var _tween: Tween
 var _ring: Texture2D
 var _ring_active: Texture2D
 var _ring_dark: Texture2D
+var _ring_teal: Texture2D
 
 static func make(node_name: String, icon_id: String, caption: String, tile := Vector2(84, 100)) -> Button:
 	var b: Button = new()
@@ -54,6 +71,7 @@ func _ready() -> void:
 	_ring = _frame_tex("medallion")
 	_ring_active = _frame_tex("medallion_active")
 	_ring_dark = _frame_tex("medallion_dark")
+	_ring_teal = _frame_tex("medallion_teal")
 	resized.connect(func(): pivot_offset = Vector2(size.x * 0.5, _disc() * 0.5))
 	pivot_offset = Vector2(size.x * 0.5, _disc() * 0.5)
 	button_down.connect(func(): _spring(0.86, 0.07))
@@ -81,7 +99,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _disc() -> float:
-	return minf(size.x, size.y - CAPTION_H)
+	return minf(size.x, size.y - (CAPTION_H if show_caption else 0.0))
 
 func _draw() -> void:
 	var d := _disc()
@@ -90,20 +108,31 @@ func _draw() -> void:
 	if attention:
 		var a := 0.5 + 0.5 * sin(_time * 4.5)
 		draw_circle(c, d * 0.52 + 3.0 * a, Color(1.0, 0.45, 0.25, 0.25 + 0.35 * a), true, -1.0, true)
-	var ring := _ring_dark if disabled else (_ring_active if active else _ring)
+	var ring := _ring
+	if active:
+		ring = _ring_active
+	elif tone == "teal":
+		ring = _ring_teal
+	elif tone == "dark":
+		ring = _ring_dark
+	if disabled:
+		ring = _ring_dark
 	if ring:
 		draw_texture_rect(ring, disc, false)
 	if _icon:
 		var s := d * 0.5
 		var tint := Color(1, 1, 1, 0.45) if disabled else Color.WHITE
 		draw_texture_rect(_icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, tint)
-	# caption under the disc, outlined
 	var font := UiTheme.bold_font()
+	if not show_caption:
+		return
+	# caption under the disc, outlined
 	var fs := 18
 	var y := d + CAPTION_H - 4.0
 	var col := Color("cdb999") if disabled else Color("fff3df")
-	draw_string_outline(font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 6, Color("140c07"))
-	draw_string(font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, col)
+	var words := caption if caption != "" else text
+	draw_string_outline(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, 6, Color("140c07"))
+	draw_string(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, col)
 	if badge != "":
 		var bfs := 17
 		var w := maxf(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x + 14.0, 26.0)

@@ -102,7 +102,11 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Arayüz çerçeveleri ve danışman portreleri için asıl görseller (docs/VARLIKLAR.md 6b ve 6c)
 - [x] Şehir büyüdükçe zemin değişir (Divan 1/5/10/16): az ev ve toprak yol → taş sokak ve rıhtım → kuleli sur → bayraklı sur, servili çeşme meydanı; boş yerlerde bostanlar
 - [x] Binalar seviyeyle görünür büyür: 6. seviyede taş avlu ve sancaklar, 13. seviyede yaldızlı kenar, lale tarhları, çatal sancaklar ve fenerler; her binanın önünde seviye madalyonu
-- [x] Telefon rahatlığı: kısa ekranlarda arayüz 1,2 kat büyür (yazı ~15 dp), pencereler şehrin iki yanını açık bırakır, Kapat hep ekranda; dar ekranda üst bardaki "/sa" yazıları gizlenir, sol menü alt panelin üstünde kalır
+- [x] Telefon rahatlığı: kısa ekranlarda arayüz 1,2 kat büyür (yazı ~15 dp), pencereler şehrin iki yanını açık bırakır, Kapat hep ekranda; dar ekranda "+40" üretim yazıları gizlenir
+- [x] Köşe düzeni (yatay oyun): ortası şehre kalır; sol üstte oyuncu levhası ve ayarlar, sağ üstte yalnız şehirde olan kaynaklar (lüks kaynak eline geçince belirir), haberi olan danışmanlar, sol altta Vezir ve yol gösteren eli, sağ altta Seferler / Raporlar / Ada (adada Dünya da çıkar); şehir açılışta bütün olarak görünür
+- [x] Binaya dokununca: altın hale, binanın üstünde ad kurdelesi, altında yuvarlak Yükselt / Araştır (binaya göre) / Bilgi / Kapat ve simgeli bedel; kenardaki bina ortaya kayar
+- [x] Bina penceresi yatay: solda büyük resim ve "Sv. 6 ➜ 7", sağda kazanç, simgeli bedel ve tek büyük düğme; boş arsaya dokununca alttan resimli, yana kayan inşa kartları açılır
+- [x] İznik görünümü: lacivert pencereler, turkuaz-mercan çini bordür, köşelerde lale, başlık arkasında sivri kemer; boş arsalarda kazık ve altın "+" işareti
 - [x] Arayüz cilası: gölgeli pencere, yaldızlı iç çerçeve ve köşe elmasları, başlık altı süslü çizgi, kabartmalı (basınca çöken) düğmeler
 - [ ] Sefaret (ittifak; sunucu ister)
 - [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme

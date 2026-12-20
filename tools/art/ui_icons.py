@@ -143,6 +143,13 @@ ICONS = {
     # anlaşma: el sıkışma yerine mühürlü iki tomar
     "anlasma": f'<path d="M12 30h44v44H12z" fill="{CREAM}"/><path d="M40 22h44v44H40z" fill="#e8d6ad"/>'
                f'<path d="M48 34h28M48 44h28M48 54h18" fill="none" stroke-width="2.5"/><circle cx="30" cy="66" r="10" fill="{RED}"/>',
+    # süre: kum saati
+    "sure": f'<path d="M26 12h44v8H26zM26 76h44v8H26z" fill="{GOLD}"/>'
+            f'<path d="M30 20h36c0 18-14 22-14 28s14 10 14 28H30c0-18 14-22 14-28S30 38 30 20z" fill="{CREAM}"/>'
+            f'<path d="M36 30h24c-2 8-12 10-12 14 0-4-10-6-12-14zM34 74c2-10 14-12 14-18 0 6 12 8 14 18z" fill="#d9a54f" stroke="none"/>',
+    # el: tutorial için işaret eden el (aşağıyı gösterir)
+    "el": f'<path d="M40 86V50c0-6 10-6 10 0V32c0-6 10-6 10 0v6c0-6 10-6 10 0v6c0-6 10-6 10 0v22c0 12-8 20-20 20z" transform="rotate(180 56 59)" fill="{CREAM}"/>'
+          f'<path d="M50 40v-10M60 40v-6M70 40v-4" transform="rotate(180 56 59)" fill="none" stroke-width="2"/>',
 }
 
 

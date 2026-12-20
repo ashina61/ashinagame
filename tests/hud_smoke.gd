@@ -56,12 +56,14 @@ func _test() -> void:
 	click(p)
 	await process_frame
 	check(panel.visible and hud.title_label.text == "Payitaht Sarayı", "building opens real inspector")
-	var thumb := hud.preview.texture as AtlasTexture
-	check(thumb != null and thumb.atlas == slots[0].art_texture, "building's own atlas shown")
+	await process_frame
+	var ground: Vector2 = slots[0].get_global_transform_with_canvas().origin
+	check(hud.ribbon.visible and hud.ribbon.get_global_rect().end.y <= ground.y, "name ribbon rides above the building")
+	check(panel.get_global_rect().position.y >= ground.y - 4.0 or panel.get_global_rect().end.y >= viewport_box.end.y - 6.0, "buttons sit under the building")
 	check(hud.meta_label.text.contains("Seviye 1"), "current level shown")
-	# Phones get a 1.2x content scale (UiTheme.phone_scale), so the same
-	# physical panel takes a larger share of the logical height.
-	check(panel.get_global_rect().size.y <= viewport_box.size.y * 0.24, "inspector is below 24% of height")
+	# No band across the screen: the actions take a small patch next to the building.
+	check(panel.get_global_rect().size.y <= viewport_box.size.y * 0.3, "actions are below 30% of height")
+	check(panel.get_global_rect().size.x <= viewport_box.size.x * 0.6, "actions are below 60% of width")
 	for button in [hud.upgrade_btn, hud.close_btn]:
 		check(viewport_box.encloses(button.get_global_rect()), "buttons fit completely")
 		check(button.get_global_rect().size.y >= 76, "logical button height has touch room")
@@ -84,6 +86,8 @@ func _test() -> void:
 	check(not hud.city_badge.get_global_rect().intersects(row.get_child(0).get_global_rect()), "city name clears the resources")
 	check(not hud.queue_chip.get_global_rect().intersects(top.get_global_rect()), "chip sits below the top bar")
 	for b in hud.nav.get_children():
+		if not b.visible:
+			continue
 		# 52 logical px at the phone scale is the same ~34 dp as 62 px used to be.
 		check(b.get_global_rect().size.y >= 52, "menu buttons are thumb sized")
 	if capture and not compact:
@@ -103,7 +107,6 @@ func _test() -> void:
 	click(p)
 	await process_frame
 	check(panel.visible and hud.title_label.text == "Boş Arsa", "empty plot opens the inspector")
-	check(hud.preview.texture.resource_path.ends_with("plot.svg"), "empty plot icon")
 	check(hud.upgrade_btn.text == "Kurulacak bina yok" and hud.upgrade_btn.disabled, "empty plot has no build yet")
 	if capture and compact:
 		await RenderingServer.frame_post_draw
