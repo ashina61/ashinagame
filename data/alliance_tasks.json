@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"note": "Haftalık ittifak görevleri. Hedef = per_member × üye sayısı (en az 3). Ödül, payını yapan her üyeye ayrı ayrı verilir.",
+	"min_share": 0.25,
+	"always": "hazine",
+	"hazine_steps": [500, 2000],
+	"tasks": [
+		{"key": "hazine", "title": "İttifak hazinesi", "text": "Hazineye akçe bağışla", "per_member": 3000, "unit": "akçe", "icon": "hazine", "reward": {"kereste": 700, "mermer": 350}},
+		{"key": "builds", "title": "Ustalar seferberliği", "text": "İnşaat ya da yükseltme başlat", "per_member": 5, "unit": "inşaat", "icon": "insa", "reward": {"akce": 1200, "kereste": 300}},
+		{"key": "trained", "title": "Ortak talim", "text": "Asker yetiştir", "per_member": 30, "unit": "asker", "icon": "piyade", "reward": {"akce": 900, "kereste": 500}},
+		{"key": "researched", "title": "İlim meclisi", "text": "Medresede araştırma tamamla", "per_member": 2, "unit": "araştırma", "icon": "ilim", "reward": {"akce": 1500}},
+		{"key": "donated", "title": "Ada ocakları", "text": "Adadaki ocaklara bağış yap", "per_member": 1500, "unit": "birim", "icon": "kaynaklar", "reward": {"akce": 900, "mermer": 300}},
+		{"key": "trades", "title": "Bedesten kervanı", "text": "Bedestende alım satım yap", "per_member": 4, "unit": "alışveriş", "icon": "iktisat", "reward": {"akce": 1100}},
+		{"key": "raids_won", "title": "Korsan avı", "text": "Seferde zafer kazan", "per_member": 2, "unit": "zafer", "icon": "saldir", "reward": {"akce": 1400, "kereste": 400}}
+	],
+	"bonus": {"akce": 2500, "mermer": 600, "kahve": 300}
+}

@@ -73,8 +73,11 @@ func _process(delta: float) -> void:
 		return
 	_tick = 0.0
 	if remote():
-		if Time.get_ticks_msec() / 1000.0 - _remote_at > REMOTE_REFRESH and not mine().is_empty():
+		var clock := Time.get_ticks_msec() / 1000.0
+		if clock - _remote_at > REMOTE_REFRESH and not mine().is_empty():
 			refresh()
+		if clock - _flush_at > TASK_FLUSH and not mine().is_empty():
+			_flush_tasks()
 	elif _gs().cities.size() > 0:
 		_local_tick()
 
@@ -668,3 +671,280 @@ static func _time(iso: String) -> float:
 	if iso == "":
 		return 0.0
 	return Time.get_unix_time_from_datetime_string(iso.left(19))
+
+# --- Haftalık ittifak görevleri ----------------------------------------------------
+# Every week the alliance gets three goals from data/alliance_tasks.json: the treasury
+# goal and two more picked from the alliance and the week. Members' deeds (builds,
+# training, research, donations, trade, victories) add up toward each goal; when a goal
+# is reached, everyone who did at least a quarter of one member's share takes the reward.
+# Offline the sample members work at their own pace through the week.
+# Online the totals and claims live in supabase/migrations/0006_alliance_tasks.sql.
+
+const TASKS_PATH := "res://data/alliance_tasks.json"
+## Fixed order the second and third goals are picked from; the server uses the same list.
+const TASK_POOL := ["builds", "trained", "researched", "donated", "trades", "raids_won"]
+const TASK_FLUSH := 60.0
+const TASK_ERRORS := {
+	"task not done": "Bu görev henüz tamamlanmadı.",
+	"share too small": "Ödül için önce kendi payını yap.",
+	"already claimed": "Bu ödülü zaten aldın.",
+	"wrong week": "Hafta değişti, görevler yenilendi.",
+}
+
+var _task_defs: Dictionary = {}
+var _flush_at := 0.0
+
+func _ready() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.counted.connect(_on_counted)
+
+func task_rules() -> Dictionary:
+	if _task_defs.is_empty():
+		var f := FileAccess.open(TASKS_PATH, FileAccess.READ)
+		var data: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
+		_task_defs = data if data is Dictionary else {"tasks": [], "bonus": {}, "min_share": 0.25}
+	return _task_defs
+
+func _task_def(key: String) -> Dictionary:
+	for t in task_rules().get("tasks", []):
+		if t["key"] == key:
+			return t
+	return {}
+
+## A number for any alliance id: "s3" → 3, the player's own "p2" → 102, online ids as they are.
+static func alliance_number(id: String) -> int:
+	var n := int(id.trim_prefix("s").trim_prefix("p"))
+	return n + 100 if id.begins_with("p") else n
+
+## This week's three task keys for an alliance.
+static func week_keys(id: String, week: int) -> Array:
+	var n := alliance_number(id)
+	var a := posmod(n * 7 + week * 3, TASK_POOL.size())
+	var b := (a + 1 + posmod(n + week, TASK_POOL.size() - 1)) % TASK_POOL.size()
+	return ["hazine", TASK_POOL[a], TASK_POOL[b]]
+
+## What the Görevler tab shows, or {} outside an alliance:
+## {week, left, list: [{key, title, text, unit, icon, reward, goal, total, mine, need, state}],
+##  bonus: {reward, state}, board: [{name, amount, me}]}. state: open, short, ready, claimed.
+func tasks() -> Dictionary:
+	var m := mine()
+	if m.is_empty():
+		return {}
+	var gs := _gs()
+	var week: int = gs.week_number()
+	var st := _task_state()
+	var count := maxi(3, int(m["members"].size()))
+	var rows: Dictionary = {}
+	var board: Array = []
+	if remote():
+		var r: Dictionary = _remote.get("tasks", {})
+		if int(r.get("week", -1)) == week:
+			rows = r.get("rows", {})
+			board = r.get("board", [])
+	else:
+		var pair := _sample_progress(m, week, count)
+		rows = pair[0]
+		board = pair[1]
+	var claimed: Array = st.get("claimed", [])
+	var out := {"week": week, "left": gs.week_left(), "list": [], "board": board}
+	var all_claimed := true
+	for key in week_keys(String(m["id"]), week):
+		var def := _task_def(key)
+		var goal := int(def.get("per_member", 1)) * count
+		var row: Dictionary = rows.get(key, {})
+		var unsent := int(st["unsent"].get(key, 0))
+		var own := int(row.get("mine", 0)) + unsent if remote() else int(st["mine"].get(key, 0))
+		var total := int(row.get("total", 0)) + unsent if remote() else int(row.get("others", 0)) + own
+		var need := ceili(float(def.get("per_member", 1)) * float(task_rules().get("min_share", 0.25)))
+		var state := "open"
+		if claimed.has(key):
+			state = "claimed"
+		elif total >= goal:
+			state = "ready" if own >= need else "short"
+		if state != "claimed":
+			all_claimed = false
+		out["list"].append({"key": key, "title": def.get("title", key), "text": def.get("text", ""), "unit": def.get("unit", ""),
+			"icon": def.get("icon", "gorev"), "reward": def.get("reward", {}), "goal": goal, "total": mini(total, goal),
+			"mine": own, "need": need})
+		out["list"][-1]["state"] = state
+	out["bonus"] = {"reward": task_rules().get("bonus", {}),
+		"state": "claimed" if claimed.has("bonus") else ("ready" if all_claimed else "open")}
+	return out
+
+## Offline: how far the other members have come this week, and their share each.
+func _sample_progress(m: Dictionary, week: int, count: int) -> Array:
+	var gs := _gs()
+	var others: Array = m["members"].filter(func(x): return not x["me"])
+	var weight := 0
+	for x in others:
+		weight += maxi(1, int(x["score"]))
+	var frac := clampf(1.0 - float(gs.week_left()) / 604800.0, 0.0, 1.0)
+	var n := alliance_number(String(m["id"]))
+	var rows := {}
+	var done_by := {}
+	var keys := week_keys(String(m["id"]), week)
+	for i in range(keys.size()):
+		var key: String = keys[i]
+		var goal := int(_task_def(key).get("per_member", 1)) * count
+		# Each alliance works at its own pace: 75%–102% of its share by the week's end.
+		var pace := 0.75 + 0.03 * float(posmod(n * 13 + week * 7 + i * 5, 10))
+		var share := float(others.size()) / float(count) if count > 0 else 0.0
+		var total := floori(goal * pace * share * frac)
+		rows[key] = {"others": total}
+		for x in others:
+			var part := floori(float(total) * maxi(1, int(x["score"])) / float(maxi(1, weight)))
+			var unit_value := maxf(1.0, float(_task_def(key).get("per_member", 1)) / 10.0)
+			done_by[x["name"]] = float(done_by.get(x["name"], 0.0)) + float(part) / unit_value
+	var board: Array = []
+	for name in done_by:
+		board.append({"name": name, "amount": roundi(done_by[name]), "me": false})
+	board.append({"name": _me_name(), "amount": _my_points(keys), "me": true})
+	board.sort_custom(func(x, y): return x["amount"] > y["amount"])
+	return [rows, board]
+
+## Contribution points: tenths of one member's share, summed over the week's goals.
+func _my_points(keys: Array) -> int:
+	var st := _task_state()
+	var total := 0.0
+	for key in keys:
+		total += float(st["mine"].get(key, 0)) / maxf(1.0, float(_task_def(key).get("per_member", 1)) / 10.0)
+	return roundi(total)
+
+func _task_state() -> Dictionary:
+	var s: Dictionary = _local() if not remote() else _gs().alliance
+	var week: int = _gs().week_number()
+	var id := String(mine().get("id", ""))
+	var st: Dictionary = s.get("tasks", {})
+	if int(st.get("week", -1)) != week:
+		st = {"week": week, "alliance": id, "mine": {}, "claimed": [], "unsent": {}}
+		s["tasks"] = st
+	elif String(st.get("alliance", "")) != id:
+		# A new alliance: earlier deeds stay with the old one; rewards taken stay taken.
+		st["alliance"] = id
+		st["mine"] = {}
+		st["unsent"] = {}
+	return st
+
+func _on_counted(key: String, n: int) -> void:
+	if n <= 0 or not (key in TASK_POOL):
+		return
+	_note_deed(key, n)
+
+func _note_deed(key: String, n: int) -> void:
+	var m := mine()
+	if m.is_empty() or not (key in week_keys(String(m["id"]), _gs().week_number())):
+		return
+	var before := _task_total(key)
+	var st := _task_state()
+	st["mine"][key] = int(st["mine"].get(key, 0)) + n
+	if remote():
+		st["unsent"][key] = int(st["unsent"].get(key, 0)) + n
+	var after := _task_total(key)
+	var goal := _task_goal(key)
+	if before < goal and after >= goal and not remote():
+		_notice(String(m["id"]), "Görev tamamlandı: %s. Payını yapan herkes ödülünü alabilir." % _task_def(key).get("title", key))
+	_done()
+
+func _task_total(key: String) -> int:
+	for t in tasks().get("list", []):
+		if t["key"] == key:
+			return int(t["total"])
+	return 0
+
+func _task_goal(key: String) -> int:
+	return int(_task_def(key).get("per_member", 1)) * maxi(3, int(mine().get("members", []).size()))
+
+## Gives akçe to the alliance treasury goal.
+func give_treasury(amount: int) -> String:
+	var m := mine()
+	if m.is_empty():
+		return ERRORS["not in an alliance"]
+	var gs := _gs()
+	if amount <= 0 or gs.amount("akce") < amount:
+		return "Hazinede o kadar akçe yok paşam."
+	gs.resources["akce"] = float(gs.resources["akce"]) - amount
+	gs.resources_changed.emit()
+	_note_deed("hazine", amount)
+	if remote():
+		await _flush_tasks()
+	return ""
+
+func claim_task(key: String) -> String:
+	var t := {}
+	for row in tasks().get("list", []):
+		if row["key"] == key:
+			t = row
+	if t.is_empty():
+		return TASK_ERRORS["wrong week"]
+	match String(t["state"]):
+		"claimed":
+			return TASK_ERRORS["already claimed"]
+		"short":
+			return TASK_ERRORS["share too small"]
+		"open":
+			return TASK_ERRORS["task not done"]
+	if remote():
+		await _flush_tasks()
+		var err := await _task_rpc("alliance_task_claim", {"p_week": int(_gs().week_number()), "p_key": key})
+		if err != "":
+			return err
+	return _take_reward(key, t["reward"])
+
+func claim_bonus() -> String:
+	var b: Dictionary = tasks().get("bonus", {})
+	if String(b.get("state", "")) != "ready":
+		return TASK_ERRORS["already claimed"] if String(b.get("state", "")) == "claimed" else "Önce haftanın üç görevini tamamla."
+	if remote():
+		var err := await _task_rpc("alliance_task_claim", {"p_week": int(_gs().week_number()), "p_key": "bonus"})
+		if err != "":
+			return err
+	return _take_reward("bonus", b["reward"])
+
+func _take_reward(key: String, reward: Dictionary) -> String:
+	_task_state()["claimed"].append(key)
+	_gs()._pay(reward)
+	return _done()
+
+func _task_rpc(fn: String, args: Dictionary) -> String:
+	var r: Dictionary = await get_node("/root/Online").call_rpc(fn, args)
+	if r["code"] >= 300:
+		var msg := ""
+		if typeof(r.get("data")) == TYPE_DICTIONARY:
+			msg = String(r["data"].get("message", ""))
+		for k in TASK_ERRORS:
+			if msg.contains(k):
+				return TASK_ERRORS[k]
+		return _error_text(r)
+	return ""
+
+## Online: sends this player's counted deeds, then reads the alliance's totals.
+func _flush_tasks() -> void:
+	if not remote() or mine().is_empty():
+		return
+	_flush_at = Time.get_ticks_msec() / 1000.0
+	var st := _task_state()
+	var week: int = _gs().week_number()
+	for key in st["unsent"].keys():
+		var n := int(st["unsent"][key])
+		if n <= 0:
+			continue
+		var r: Dictionary = await get_node("/root/Online").call_rpc("alliance_task_add", {"p_week": week, "p_key": key, "p_amount": n})
+		if r["code"] < 300:
+			st["unsent"].erase(key)
+	await _fetch_tasks()
+
+func _fetch_tasks() -> void:
+	var week: int = _gs().week_number()
+	var r: Dictionary = await get_node("/root/Online").call_rpc("alliance_tasks_state", {"p_week": week})
+	if r["code"] >= 300 or typeof(r.get("data")) != TYPE_DICTIONARY:
+		return
+	var rows := {}
+	for x in r["data"].get("rows", []):
+		rows[String(x["key"])] = {"total": int(x["total"]), "mine": int(x["mine"])}
+	var st := _task_state()
+	for key in r["data"].get("claimed", []):
+		if not st["claimed"].has(String(key)):
+			st["claimed"].append(String(key))
+	_remote["tasks"] = {"week": week, "rows": rows, "board": r["data"].get("board", []).map(func(x): return {"name": String(x["name"]), "amount": int(x["amount"]), "me": bool(x["me"])})}
+	changed.emit()
