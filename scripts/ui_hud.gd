@@ -341,13 +341,32 @@ func _apply_safe_area() -> void:
 	var left := maxf(safe.position.x, 0.0) + 14.0
 	var right := maxf(view.x - safe.end.x, 0.0) + 14.0
 	var margin: MarginContainer = $TopBar/Margin
-	margin.add_theme_constant_override("margin_left", int(left))
-	margin.add_theme_constant_override("margin_right", int(right))
+	margin.add_theme_constant_override("margin_left", int(left + city_badge.get_combined_minimum_size().x + 4.0))
+	# The advisor medallions sit at the right end of the bar: keep the chips clear of them.
+	advisor_bar.reset_size()
+	margin.add_theme_constant_override("margin_right", int(right + advisor_bar.size.x + 6.0))
 	var bottom_margin: MarginContainer = $BottomPanel/Margin
 	bottom_margin.add_theme_constant_override("margin_left", int(left + 10))
 	bottom_margin.add_theme_constant_override("margin_right", int(right + 10))
 	city_badge.position = Vector2(left - 4, 2)
-	nav.position = Vector2(left, 74)
+	# Narrow phones: drop the "+40/sa" rates (they are one tap away) before chips overlap the city name.
+	for rate in _rate_labels.values():
+		rate.show()
+	var room := view.x - left - right - advisor_bar.size.x - 10.0 - city_badge.get_combined_minimum_size().x
+	if resource_row.get_combined_minimum_size().x > room:
+		for rate in _rate_labels.values():
+			rate.hide()
+	nav.position = Vector2(left, 68)
+	# Short phone screens: the seven menu buttons shrink (not below thumb size)
+	# so that they end above the building panel.
+	var room_y := view.y - 68.0 - maxf(bottom_panel.size.y, bottom_panel.get_combined_minimum_size().y) - 12.0
+	var count := nav.get_child_count()
+	var sep := 10 if room_y >= count * 62.0 + (count - 1) * 10.0 else 6
+	nav.add_theme_constant_override("separation", sep)
+	var btn_h := clampf((room_y - (count - 1) * sep) / count, 52.0, 62.0)
+	for b in nav.get_children():
+		b.custom_minimum_size.y = btn_h
+	nav.reset_size()
 	queue_chip.position = Vector2(view.x - right - queue_chip.size.x, 72)
 	advisor_bar.reset_size()
 	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, 0)
@@ -397,7 +416,10 @@ func _refresh_nav() -> void:
 			missions_btn.remove_theme_color_override(state)
 	var unread := GameState.unread_reports()
 	reports_btn.text = "Raporlar (%d)" % unread if unread > 0 else "Raporlar"
-	city_badge.text = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
+	var badge: String = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
+	if badge != city_badge.text:
+		city_badge.text = badge
+		_apply_safe_area.call_deferred()
 
 func _on_city_changed() -> void:
 	_refresh_resources()

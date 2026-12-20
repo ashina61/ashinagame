@@ -181,9 +181,23 @@ def _inside(poly, x, y):
     return c
 
 
-def write_svg(path: str) -> None:
+# Şehir büyüdükçe zemin değişir (Divan seviyesine göre): az ev ve toprak yollardan,
+# taş sokaklı, kuleli surlu, çeşmeli meydanlı büyük şehre.
+STAGES = [
+    {"level": 1, "houses": 0.32, "paved": False, "wall": "palisade", "quay": False, "plaza": "dirt", "ground": "#b9a77c"},
+    {"level": 5, "houses": 0.58, "paved": True, "wall": "low", "quay": True, "plaza": "stone", "ground": "#c1a685"},
+    {"level": 10, "houses": 0.84, "paved": True, "wall": "towers", "quay": True, "plaza": "stone", "ground": "#c7a98a"},
+    {"level": 16, "houses": 1.0, "paved": True, "wall": "grand", "quay": True, "plaza": "grand", "ground": "#c9ab8c"},
+]
+
+
+def ground_path(stage: int) -> str:
+    return f"assets/map/city_ground_{stage + 1}.svg"
+
+
+def write_svg(path: str, stage: int = 3) -> None:
     import random
-    rnd = random.Random(1453)
+    st = STAGES[stage]
     inner = catmull(WALL + [WALL[0]], 10)
     shore = catmull(SHORE)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
@@ -191,6 +205,7 @@ def write_svg(path: str) -> None:
            '<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fa7b5"/><stop offset="1" stop-color="#145a78"/></linearGradient>',
            '<linearGradient id="grass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fa060"/><stop offset="1" stop-color="#a7a865"/></linearGradient>',
            '<radialGradient id="plaza"><stop offset="0" stop-color="#e6dcc6"/><stop offset="1" stop-color="#cfc3a8"/></radialGradient>',
+           '<radialGradient id="dirt"><stop offset="0" stop-color="#cdb48a"/><stop offset="1" stop-color="#b39a70"/></radialGradient>',
            '</defs>',
            f'<rect width="{W}" height="{H}" fill="url(#grass)"/>']
     for c, r in [((150, 150), 260), ((2450, 200), 240), ((1250, -120), 260), ((2480, 640), 160)]:
@@ -203,33 +218,51 @@ def write_svg(path: str) -> None:
     px, py = PIRATE
     out.append(f'<ellipse cx="{px}" cy="{py + 14}" rx="215" ry="120" fill="#6d6353"/>')
     out.append(f'<ellipse cx="{px}" cy="{py}" rx="205" ry="110" fill="#9a8e78"/>')
-    # ağaçlar: sur dışında, kıyıdan uzakta
+    # ağaçlar: sur dışında, kıyıdan uzakta (her aşamada aynı yerde)
+    rnd = random.Random(1453)
     for _ in range(420):
         x, y = rnd.uniform(0, W), rnd.uniform(0, H)
+        r = rnd.uniform(14, 24)
+        col = rnd.choice(["#5f7a3c", "#6b8444", "#56703a", "#7b8a50"])
         if _inside(inner, x, y) or _inside(shore + [(W, H), (0, H)], x, y - 40):
             continue
-        if abs(y - 540 - (x - 0) * 0.0) < 40 and x < 300:
+        if abs(y - 540) < 40 and x < 300:
             continue
-        r = rnd.uniform(14, 24)
-        out.append(f'<ellipse cx="{x + 6:.0f}" cy="{y + r * 0.6:.0f}" rx="{r:.0f}" ry="{r * 0.45:.0f}" fill="#000" fill-opacity="0.15"/>')
-        col = rnd.choice(["#5f7a3c", "#6b8444", "#56703a", "#7b8a50"])
-        out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="{col}"/>')
-        out.append(f'<circle cx="{x - r * 0.3:.0f}" cy="{y - r * 0.3:.0f}" r="{r * 0.45:.0f}" fill="#ffffff" fill-opacity="0.12"/>')
+        _tree(out, x, y, r, col)
     # şehir zemini
-    out.append(f'<polygon points="{_pts(inner)}" fill="#c7a98a"/>')
-    quay = [(780, 1030), (1880, 1030), (1880, 1150), (1700, 1190), (1300, 1225), (900, 1180), (780, 1120)]
-    out.append(f'<polygon points="{_pts([(x, y + 16) for x, y in quay])}" fill="#8c8270"/>')
-    out.append(f'<polygon points="{_pts(quay)}" fill="#d3cab6"/>')
-    for x in (870, 1150, 1450, 1760):
+    out.append(f'<polygon points="{_pts(inner)}" fill="{st["ground"]}"/>')
+    if st["quay"]:
+        quay = [(780, 1030), (1880, 1030), (1880, 1150), (1700, 1190), (1300, 1225), (900, 1180), (780, 1120)]
+        out.append(f'<polygon points="{_pts([(x, y + 16) for x, y in quay])}" fill="#8c8270"/>')
+        out.append(f'<polygon points="{_pts(quay)}" fill="#d3cab6"/>')
+        piers = (870, 1150, 1450, 1760)
+    else:
+        piers = (1150, 1450)
+    for x in piers:
         out.append(f'<polygon points="{_pts([(x, 1170), (x + 30, 1170), (x + 120, 1290), (x + 90, 1290)])}" fill="#7a5638"/>')
-    # sokaklar (önce koyu kenar, sonra taş)
+    # sokaklar (önce koyu kenar, sonra taş ya da toprak)
     lines = [catmull(s) for s in STREETS]
-    for width, col in ((84, "#9f927a"), (70, "#d6ccb6")):
+    widths = ((84, "#9f927a"), (70, "#d6ccb6")) if st["paved"] else ((74, "#a68d66"), (60, "#c9b088"))
+    for width, col in widths:
         for ln in lines:
             out.append(f'<polyline points="{_pts(ln)}" fill="none" stroke="{col}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>')
+    if st["paved"]:
+        for ln in lines:
+            out.append(f'<polyline points="{_pts(ln)}" fill="none" stroke="#b9ad95" stroke-width="2" stroke-dasharray="3 18" stroke-linecap="round"/>')
     dx, dy = DIVAN
-    out.append(f'<ellipse cx="{dx}" cy="{dy}" rx="300" ry="150" fill="url(#plaza)" stroke="#9f927a" stroke-width="8"/>')
-    # evler: boş kalan sur içi
+    if st["plaza"] == "dirt":
+        out.append(f'<ellipse cx="{dx}" cy="{dy}" rx="300" ry="150" fill="url(#dirt)" stroke="#a68d66" stroke-width="8"/>')
+    else:
+        out.append(f'<ellipse cx="{dx}" cy="{dy}" rx="300" ry="150" fill="url(#plaza)" stroke="#9f927a" stroke-width="8"/>')
+    if st["plaza"] == "grand":
+        out.append(f'<ellipse cx="{dx}" cy="{dy}" rx="282" ry="141" fill="none" stroke="#b7a37c" stroke-width="5" stroke-dasharray="20 12"/>')
+        for k in range(16):
+            a = k / 16 * 2 * math.pi
+            x, y = dx + 270 * math.cos(a), dy + 135 * math.sin(a)
+            if abs(y - dy) < 60 and x < dx:
+                continue
+            _cypress(out, x, y)
+    # evler: boş kalan sur içi; şehir büyüdükçe meydandan dışa doğru dolar
     pads = [(p, PLOT_W, PLOT_H) for p in PLOTS + HARBOR + [GATE]] + [(DIVAN, DIVAN_W, DIVAN_H)]
     def free(x, y):
         if not _inside(inner, x, y):
@@ -244,28 +277,49 @@ def write_svg(path: str) -> None:
                 if (x - lx) ** 2 + ((y - ly) * 1.2) ** 2 < 58 ** 2:
                     return False
         return True
+    hr = random.Random(1071)
     houses = []
     for y in range(80, 1060, 30):
         for x in range(260 + (y // 30) % 2 * 26, 2240, 52):
-            jx, jy = x + rnd.uniform(-6, 6), y + rnd.uniform(-4, 4)
+            jx, jy = x + hr.uniform(-6, 6), y + hr.uniform(-4, 4)
+            look = (hr.uniform(40, 48), hr.uniform(26, 30), hr.choice(["#efe4cc", "#e8d9b9", "#f2e8d5", "#e3d2b0"]),
+                    hr.choice(["#b65a3c", "#a9533a", "#c0674a", "#9e4c34"]), hr.random())
             if free(jx, jy):
-                houses.append((jy, jx))
-    for y, x in sorted(houses):
-        w, h = rnd.uniform(40, 48), rnd.uniform(26, 30)
-        wall_c = rnd.choice(["#efe4cc", "#e8d9b9", "#f2e8d5", "#e3d2b0"])
-        roof = rnd.choice(["#b65a3c", "#a9533a", "#c0674a", "#9e4c34"])
+                houses.append((jy, jx, look))
+    # meydana yakın olanlar önce; sıra küçük bir gürültüyle karışır ki halka gibi durmasın
+    ranked = sorted(houses, key=lambda h: math.hypot(h[1] - dx, (h[0] - dy) * 1.8) * (0.85 + 0.3 * h[2][4]))
+    keep = int(len(ranked) * st["houses"])
+    built, empty = ranked[:keep], ranked[keep:]
+    for y, x, look in sorted(empty):
+        if look[4] < 0.35:
+            _field(out, x, y, look[4])
+        elif look[4] < 0.55:
+            _tree(out, x, y, 15, "#6b8444")
+    for y, x, look in sorted(built):
+        w, h, wall_c, roof, _ = look
         top = y - 16
         out.append(f'<polygon points="{_pts([(x - w / 2, top + h / 2), (x, top + h), (x, top + h + 14), (x - w / 2, top + h / 2 + 14)])}" fill="{wall_c}"/>')
         out.append(f'<polygon points="{_pts([(x, top + h), (x + w / 2, top + h / 2), (x + w / 2, top + h / 2 + 14), (x, top + h + 14)])}" fill="#c9b48f"/>')
         out.append(f'<polygon points="{_pts([(x - w / 2, top + h / 2), (x, top), (x + w / 2, top + h / 2), (x, top + h)])}" fill="{roof}"/>')
         out.append(f'<polygon points="{_pts([(x, top), (x + w / 2, top + h / 2), (x, top + h)])}" fill="#000" fill-opacity="0.18"/>')
-    # surlar
-    out.append(f'<polyline points="{_pts([(x, y + 14) for x, y in inner])}" fill="none" stroke="#5e5040" stroke-width="30" stroke-linejoin="round"/>')
-    out.append(f'<polyline points="{_pts(inner)}" fill="none" stroke="#a38f70" stroke-width="28" stroke-linejoin="round"/>')
-    out.append(f'<polyline points="{_pts(inner)}" fill="none" stroke="#cdb894" stroke-width="10" stroke-dasharray="12 10" stroke-linejoin="round"/>')
-    for x, y in WALL[1:]:
-        out.append(f'<ellipse cx="{x}" cy="{y + 12}" rx="38" ry="24" fill="#5e5040"/>')
-        out.append(f'<ellipse cx="{x}" cy="{y}" rx="36" ry="22" fill="#b19c7b" stroke="#7d6a52" stroke-width="4"/>')
+    # surlar: çit, alçak taş duvar, kuleli sur, bayraklı büyük sur
+    if st["wall"] == "palisade":
+        out.append(f'<polyline points="{_pts([(x, y + 6) for x, y in inner])}" fill="none" stroke="#5a4330" stroke-width="12" stroke-linejoin="round"/>')
+        out.append(f'<polyline points="{_pts(inner)}" fill="none" stroke="#8a6a46" stroke-width="10" stroke-linejoin="round"/>')
+        out.append(f'<polyline points="{_pts(inner)}" fill="none" stroke="#b08a5c" stroke-width="6" stroke-dasharray="4 7" stroke-linejoin="round"/>')
+    else:
+        thick = 18 if st["wall"] == "low" else 28
+        out.append(f'<polyline points="{_pts([(x, y + thick // 2) for x, y in inner])}" fill="none" stroke="#5e5040" stroke-width="{thick + 2}" stroke-linejoin="round"/>')
+        out.append(f'<polyline points="{_pts(inner)}" fill="none" stroke="#a38f70" stroke-width="{thick}" stroke-linejoin="round"/>')
+        out.append(f'<polyline points="{_pts(inner)}" fill="none" stroke="#cdb894" stroke-width="{thick // 3}" stroke-dasharray="12 10" stroke-linejoin="round"/>')
+    if st["wall"] in ("towers", "grand"):
+        for x, y in WALL[1:]:
+            out.append(f'<ellipse cx="{x}" cy="{y + 12}" rx="38" ry="24" fill="#5e5040"/>')
+            out.append(f'<ellipse cx="{x}" cy="{y}" rx="36" ry="22" fill="#b19c7b" stroke="#7d6a52" stroke-width="4"/>')
+            if st["wall"] == "grand":
+                out.append(f'<ellipse cx="{x}" cy="{y - 2}" rx="22" ry="13" fill="#8b6f4f"/>')
+                out.append(f'<line x1="{x}" y1="{y - 4}" x2="{x}" y2="{y - 64}" stroke="#4a3a2a" stroke-width="4" stroke-linecap="round"/>')
+                out.append(f'<polygon points="{_pts([(x + 2, y - 64), (x + 40, y - 56), (x + 2, y - 46)])}" fill="#b8262b"/>')
     # arsa taşları
     def pad(c, w, h, fill):
         x, y = c
@@ -282,6 +336,27 @@ def write_svg(path: str) -> None:
     out.append("</svg>")
     with open(path, "w") as f:
         f.write("\n".join(out))
+
+
+def _tree(out, x, y, r, col):
+    out.append(f'<ellipse cx="{x + 6:.0f}" cy="{y + r * 0.6:.0f}" rx="{r:.0f}" ry="{r * 0.45:.0f}" fill="#000" fill-opacity="0.15"/>')
+    out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="{col}"/>')
+    out.append(f'<circle cx="{x - r * 0.3:.0f}" cy="{y - r * 0.3:.0f}" r="{r * 0.45:.0f}" fill="#ffffff" fill-opacity="0.12"/>')
+
+
+def _cypress(out, x, y):
+    out.append(f'<ellipse cx="{x + 5:.0f}" cy="{y + 4:.0f}" rx="12" ry="5" fill="#000" fill-opacity="0.18"/>')
+    out.append(f'<ellipse cx="{x:.0f}" cy="{y - 22:.0f}" rx="9" ry="26" fill="#3f5a2e"/>')
+    out.append(f'<ellipse cx="{x - 3:.0f}" cy="{y - 28:.0f}" rx="4" ry="14" fill="#ffffff" fill-opacity="0.1"/>')
+
+
+def _field(out, x, y, seed):
+    """Boş arsalarda bostan: çizgili küçük tarla (şehir büyüyünce yerini eve bırakır)."""
+    col = "#9a9a55" if seed < 0.18 else "#a8945a"
+    out.append(f'<polygon points="{_pts(diamond((x, y), 46, 23))}" fill="{col}" stroke="#7d7440" stroke-width="1.5"/>')
+    for k in (-0.5, 0.0, 0.5):
+        a, b = (x - 23 * (0.5 - k * 0.5) + 0, y), (x + k * 23, y + 11.5 * (1 - abs(k)))
+        out.append(f'<line x1="{x + k * 23 - 11:.0f}" y1="{y - 5 + k * 0:.0f}" x2="{x + k * 23 + 6:.0f}" y2="{y + 4:.0f}" stroke="#6f6a3a" stroke-width="1.5" stroke-opacity="0.6"/>')
 
 
 SCALE = 169 / PLOT_W   # oyundaki arsa genişliği 169 birim
@@ -305,7 +380,8 @@ def write_layout(path: str) -> None:
         streets.append([world(q) for q in line])
     piers = [world((x + 105, 1280)) for x in (870, 1150, 1450, 1760)]
     sea_lane = [world((x, 1360)) for x in range(-200, W + 201, 200)]
-    data = {"version": 3, "ground": "res://assets/map/city_ground.svg", "ground_size": [round(W * SCALE), round(H * SCALE)],
+    stages = [{"level": st["level"], "art": "res://" + ground_path(i)} for i, st in enumerate(STAGES)]
+    data = {"version": 3, "ground": stages[0]["art"], "ground_stages": stages, "ground_size": [round(W * SCALE), round(H * SCALE)],
             "ground_scale": round(SCALE, 5), "plots": plots,
             "life": {"streets": streets, "piers": piers, "sea_lane": sea_lane}}
     with open(path, "w") as f:
@@ -313,5 +389,6 @@ def write_layout(path: str) -> None:
 
 
 if __name__ == "__main__":
-    write_svg("assets/map/city_ground.svg")
+    for i in range(len(STAGES)):
+        write_svg(ground_path(i), i)
     write_layout("data/city_layout.json")

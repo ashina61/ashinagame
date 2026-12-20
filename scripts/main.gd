@@ -1,5 +1,7 @@
 extends Node2D
 
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+
 const BOUNDS := {
 	"city": Rect2(-983, -553, 1966, 1106),
 	"island": Rect2(-850, -500, 1700, 1000),
@@ -17,6 +19,8 @@ var _camera_memory := {"city": Vector2(0, 0), "island": Vector2.ZERO, "world": V
 var _zoom_memory := {"city": 1.25, "island": 1.0, "world": 1.0}
 
 func _ready() -> void:
+	UiTheme.apply_phone_scale(get_window())
+	get_window().size_changed.connect(func(): UiTheme.apply_phone_scale(get_window()))
 	_center_island_camera()
 	camera.map_bounds = BOUNDS["city"]
 	camera.position = _camera_memory["city"]

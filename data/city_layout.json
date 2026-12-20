@@ -1,6 +1,24 @@
 {
 	"version": 3,
-	"ground": "res://assets/map/city_ground.svg",
+	"ground": "res://assets/map/city_ground_1.svg",
+	"ground_stages": [
+		{
+			"level": 1,
+			"art": "res://assets/map/city_ground_1.svg"
+		},
+		{
+			"level": 5,
+			"art": "res://assets/map/city_ground_2.svg"
+		},
+		{
+			"level": 10,
+			"art": "res://assets/map/city_ground_3.svg"
+		},
+		{
+			"level": 16,
+			"art": "res://assets/map/city_ground_4.svg"
+		}
+	],
 	"ground_size": [
 		1967,
 		1106

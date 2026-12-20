@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2yecab67om82"
-path="res://.godot/imported/city_ground.svg-249d0d3c277afbb2888333304ed3a275.ctex"
+uid="uid://pgs6ucdircyu"
+path="res://.godot/imported/city_ground_3.svg-1fdc4c660646188d20a414ebd84e2693.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map/city_ground.svg"
-dest_files=["res://.godot/imported/city_ground.svg-249d0d3c277afbb2888333304ed3a275.ctex"]
+source_file="res://assets/map/city_ground_3.svg"
+dest_files=["res://.godot/imported/city_ground_3.svg-1fdc4c660646188d20a414ebd84e2693.ctex"]
 
 [params]
 

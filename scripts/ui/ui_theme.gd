@@ -88,11 +88,36 @@ static func build() -> Theme:
 	return t
 
 static func _style_button(t: Theme, type: String, base: Color, border: Color) -> void:
-	t.set_stylebox("normal", type, box(base, border, 1, 8))
-	t.set_stylebox("hover", type, box(base.lightened(0.08), border.lightened(0.2), 1, 8))
-	t.set_stylebox("pressed", type, box(base.darkened(0.15), border, 1, 8))
+	t.set_stylebox("normal", type, raised(base, border))
+	t.set_stylebox("hover", type, raised(base.lightened(0.08), border.lightened(0.2)))
+	t.set_stylebox("pressed", type, raised(base.darkened(0.15), border, true))
 	t.set_stylebox("disabled", type, box(Color("382d25"), Color("6b543d"), 1, 8))
 	t.set_stylebox("focus", type, StyleBoxEmpty.new())
+
+## A button that stands up from the panel: a darker lip under it, a light top
+## edge, and pressed it sinks (the lip moves to the top).
+static func raised(base: Color, border: Color, pressed := false) -> StyleBoxFlat:
+	var b := box(base, border, 1, 8)
+	if pressed:
+		b.border_width_top = 3
+		b.border_color = base.darkened(0.45)
+		b.content_margin_top = 8
+		b.content_margin_bottom = 4
+	else:
+		b.border_width_bottom = 3
+		b.border_color = border
+		b.shadow_color = Color(0, 0, 0, 0.28)
+		b.shadow_size = 3
+		b.shadow_offset = Vector2(0, 2)
+	return b
+
+## The window style: dark wood-brown card with a bronze edge and a soft shadow.
+static func card() -> StyleBoxFlat:
+	var b := box(C_BG, C_BORDER, 2, 12)
+	b.shadow_color = Color(0, 0, 0, 0.5)
+	b.shadow_size = 18
+	b.shadow_offset = Vector2(0, 6)
+	return b
 
 static func box(bg: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
@@ -124,10 +149,34 @@ static func button(text: String, primary: bool) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	if primary:
-		b.add_theme_stylebox_override("normal", box(C_PRIMARY, Color("d7a371"), 1, 8))
-		b.add_theme_stylebox_override("hover", box(C_PRIMARY.lightened(0.08), Color("ecc49c"), 1, 8))
-		b.add_theme_stylebox_override("pressed", box(C_PRIMARY.darkened(0.15), Color("d7a371"), 1, 8))
+		b.add_theme_stylebox_override("normal", raised(C_PRIMARY, Color("6e3424")))
+		b.add_theme_stylebox_override("hover", raised(C_PRIMARY.lightened(0.08), Color("7e3c2a")))
+		b.add_theme_stylebox_override("pressed", raised(C_PRIMARY.darkened(0.15), Color("6e3424"), true))
 	return b
+
+## Phones: the 1280x720 design is shrunk to fit a ~390 dp tall screen, which makes
+## text about 12 dp. A short screen gets a larger content scale instead, so body
+## text stays near 15 dp and buttons near 40 dp; tablets and desktops keep 1.0.
+const PHONE_TARGET_DP := 470.0
+const PHONE_MAX_SCALE := 1.3
+
+static func screen_height_dp(win: Window) -> float:
+	var px := float(win.size.y)
+	if OS.has_feature("mobile"):
+		var dpi := float(DisplayServer.screen_get_dpi())
+		if dpi > 0.0:
+			return px * 160.0 / dpi
+	return px
+
+static func phone_scale(height_dp: float) -> float:
+	if height_dp <= 0.0:
+		return 1.0
+	return clampf(PHONE_TARGET_DP / height_dp, 1.0, PHONE_MAX_SCALE)
+
+static func apply_phone_scale(win: Window) -> void:
+	var f := phone_scale(screen_height_dp(win))
+	if not is_equal_approx(win.content_scale_factor, f):
+		win.content_scale_factor = f
 
 static func _knob(size: int, color: Color) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)

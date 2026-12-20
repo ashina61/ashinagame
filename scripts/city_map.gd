@@ -20,7 +20,10 @@ func _ready() -> void:
 		add_child(life)
 		move_child(life, slots_container.get_index())
 	_spawn_slots()
+	_refresh_ground()
 	GameState.plot_changed.connect(_refresh_plot)
+	GameState.plot_changed.connect(func(_p): _refresh_ground())
+	GameState.city_changed.connect(_refresh_ground)
 	GameState.queue_changed.connect(_refresh_progress)
 
 func _process(_delta: float) -> void:
@@ -40,6 +43,12 @@ func _spawn_slots() -> void:
 		_refresh_plot(slot.slot_id)
 		slots_container.add_child(slot)
 	_refresh_progress()
+
+## The town grows with its Divan: more houses, paved streets, walls and towers.
+func _refresh_ground() -> void:
+	var tex := GameData.ground_texture(GameState.building_level("divan"))
+	if tex and island_art.texture != tex:
+		island_art.texture = tex
 
 func slot_by_id(plot_id: String) -> Node2D:
 	return _slots.get(plot_id)

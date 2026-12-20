@@ -100,6 +100,10 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Genel bakış: bütün şehirlerin kaynakları, binaları (seviye ve inşaat) ve ordusu tek pencerede
 - [x] Yardım ve ansiklopedi: oyun rehberi, her binanın seviye tablosu, her birliğin kartı; seçili binada "?" düğmesi
 - [ ] Arayüz çerçeveleri ve danışman portreleri için asıl görseller (docs/VARLIKLAR.md 6b ve 6c)
+- [x] Şehir büyüdükçe zemin değişir (Divan 1/5/10/16): az ev ve toprak yol → taş sokak ve rıhtım → kuleli sur → bayraklı sur, servili çeşme meydanı; boş yerlerde bostanlar
+- [x] Binalar seviyeyle görünür büyür: 6. seviyede taş avlu ve sancaklar, 13. seviyede yaldızlı kenar, lale tarhları, çatal sancaklar ve fenerler; her binanın önünde seviye madalyonu
+- [x] Telefon rahatlığı: kısa ekranlarda arayüz 1,2 kat büyür (yazı ~15 dp), pencereler şehrin iki yanını açık bırakır, Kapat hep ekranda; dar ekranda üst bardaki "/sa" yazıları gizlenir, sol menü alt panelin üstünde kalır
+- [x] Arayüz cilası: gölgeli pencere, yaldızlı iç çerçeve ve köşe elmasları, başlık altı süslü çizgi, kabartmalı (basınca çöken) düğmeler
 - [ ] Sefaret (ittifak; sunucu ister)
 - [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme
 - [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü

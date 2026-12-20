@@ -33,7 +33,7 @@ func _test() -> void:
 	check(absf(art.scale.x * slots[0].art_footprint_width - 169.0 * slots[0].size_scale) < 0.01, "standard on-map width")
 	check(not slots[0].get_node("Box").visible, "palace replaces cube")
 	var island: Sprite2D = map.get_node("IslandArt")
-	check(island.visible and island.texture.resource_path == "res://assets/map/city_ground.svg", "city ground art below slots")
+	check(island.visible and island.texture.resource_path.begins_with("res://assets/map/city_ground_"), "city ground art below slots")
 	var by_index := {0: "palace", 1: "divan", 2: "bedesten", 3: "tersane", 4: "kisla", 5: "medrese", 6: "ambar", 7: "surlar"}
 	for i in range(slots.size()):
 		var slot := slots[i]

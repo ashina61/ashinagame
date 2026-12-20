@@ -1,0 +1,64 @@
+extends SceneTree
+## Phone comfort: at a small landscape phone (873x393 dp) every window keeps
+## the town visible around it, the close button is reachable and text is big enough.
+
+var errors := 0
+var shots := 0
+
+func _initialize() -> void:
+	call_deferred("_test")
+
+func _test() -> void:
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://test_phone.json"
+	gs.clock_offset = 0.0
+	gs.new_game()
+	var capture := "--capture" in OS.get_cmdline_user_args()
+	for size in [Vector2i(873, 393), Vector2i(740, 340)]:
+		root.size = size
+		var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		root.add_child(game)
+		await frames()
+		var hud: Control = game.get_node("UI/UiHud")
+		var view := hud.get_viewport_rect().size
+		if capture and size.x == 873:
+			await snap("Telefon-Sehir")
+		var opens := {
+			"medrese": func(): hud.dialog.open_medrese(),
+			"settings": func(): hud.dialog.open_settings(),
+			"help": func(): hud.dialog.open_help("guide"),
+			"advisor": func(): hud.dialog.open_advisor("kethuda"),
+			"empire": func(): hud.dialog.open_empire(),
+		}
+		for key in opens:
+			opens[key].call()
+			await frames()
+			var card: Control = hud.dialog.card
+			var r := card.get_global_rect()
+			check(r.size.y <= view.y * 0.93 + 1.0, "%s fits the height at %s (%d of %d)" % [key, size, r.size.y, view.y])
+			check(r.size.x <= view.x * 0.8, "%s leaves the town visible at %s" % [key, size])
+			var close: Control = hud.dialog.find_child("CloseButton", true, false)
+			check(close != null and Rect2(Vector2.ZERO, view).encloses(close.get_global_rect()), "%s close button on screen" % key)
+			check(close.size.y >= 56.0, "%s close button is thumb sized" % key)
+			if capture and size.x == 873:
+				await snap("Telefon-" + key)
+			hud.dialog.close()
+			await frames()
+		game.queue_free()
+		await frames()
+	gs.delete_save()
+	print("Phone: %d failures" % errors)
+	quit(1 if errors > 0 else 0)
+
+func snap(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("/tmp/Payitaht-%s.png" % name)
+
+func frames() -> void:
+	for i in 4:
+		await process_frame
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		errors += 1
+		printerr("FAIL: " + what)

@@ -27,8 +27,16 @@ var build_progress := -1.0
 @onready var label: Label = $Label
 
 var is_selected: bool = false
+## Flags, lanterns and the level medallion on top of the art (see building_dress.gd).
+var dress: Node2D
+var tier := 0
 
 func _ready() -> void:
+	dress = Node2D.new()
+	dress.name = "Dress"
+	dress.set_script(preload("res://scripts/building_dress.gd"))
+	add_child(dress)
+	move_child(dress, art.get_index() + 1)
 	_apply_art()
 	_update_visual()
 
@@ -36,6 +44,7 @@ func _ready() -> void:
 func apply_state(new_building_id: String, level: int, display_name: String, new_category: String, texture: Texture2D) -> void:
 	building_id = new_building_id
 	building_level = level
+	tier = GameData.tier_for_level(level) if level > 0 else 0
 	building_name = display_name
 	category = new_category
 	if texture != art_texture:
@@ -57,7 +66,8 @@ func _apply_art() -> void:
 	var size := art.texture.get_size()
 	art_anchor = Vector2(size.x * 0.5, size.y * 186.0 / 256.0)
 	art_footprint_width = size.x * 180.0 / 256.0
-	var ratio := footprint().x / art_footprint_width
+	# A building grows a little with its tier (level 6 and 13).
+	var ratio := footprint().x / art_footprint_width * (1.0 + 0.035 * tier)
 	art.scale = Vector2.ONE * ratio
 	art.position = -art_anchor * ratio
 
@@ -85,6 +95,8 @@ func _diamond(size: Vector2) -> PackedVector2Array:
 	])
 
 func _draw() -> void:
+	if art_texture != null and tier >= 1:
+		_draw_apron()
 	if _is_open_plot():
 		# The ground art already shows the paved plot; only a build badge sits on it.
 		if is_selected:
@@ -105,6 +117,31 @@ func _draw() -> void:
 	if build_progress >= 0.0:
 		_draw_progress()
 
+## A paved stone apron around a grown building; at tier 2 a gilded rim and tulip beds.
+func _draw_apron() -> void:
+	var outer := _diamond(footprint() * 1.16)
+	var lip := PackedVector2Array()
+	for p in outer:
+		lip.append(p + Vector2(0, 6))
+	draw_colored_polygon(lip, Color("8f8268"))
+	draw_colored_polygon(outer, Color("d9cdb1"))
+	var ring := outer.duplicate()
+	ring.append(ring[0])
+	draw_polyline(ring, Color("a5977c"), 2.0, true)
+	if tier < 2:
+		return
+	var inner := _diamond(footprint() * 1.08)
+	inner.append(inner[0])
+	draw_polyline(inner, Color("d9a441"), 2.0, true)
+	var half := footprint() * 0.58
+	var colors := [Color("c62f33"), Color("f0c541"), Color("d9478a"), Color("f2ecdf")]
+	for side in [-1.0, 1.0]:
+		for k in 7:
+			var t := (k + 0.5) / 7.0
+			var p := Vector2(side * half.x * (1.0 - t), half.y * t) + Vector2(0, 2)
+			draw_circle(p + Vector2(0, 1.5), 4.0, Color("4f6b33"), true, -1.0, true)
+			draw_circle(p, 2.6, colors[k % colors.size()], true, -1.0, true)
+
 ## Bronze progress bar under the footprint while construction runs.
 func _draw_progress() -> void:
 	var bar := Rect2(-48, footprint().y * 0.5 + 6, 96, 10)
@@ -119,6 +156,9 @@ func set_selected(selected: bool) -> void:
 func _update_visual() -> void:
 	var has_art := art.texture != null
 	box.visible = not has_art and not _is_open_plot()
+	if dress:
+		dress.visible = has_art
+		dress.setup(tier, building_level, footprint())
 	border.visible = box.visible
 	label.visible = box.visible
 	queue_redraw()

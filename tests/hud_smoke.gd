@@ -59,7 +59,9 @@ func _test() -> void:
 	var thumb := hud.preview.texture as AtlasTexture
 	check(thumb != null and thumb.atlas == slots[0].art_texture, "building's own atlas shown")
 	check(hud.meta_label.text.contains("Seviye 1"), "current level shown")
-	check(panel.get_global_rect().size.y <= viewport_box.size.y * 0.17, "inspector is below 17% of height")
+	# Phones get a 1.2x content scale (UiTheme.phone_scale), so the same
+	# physical panel takes a larger share of the logical height.
+	check(panel.get_global_rect().size.y <= viewport_box.size.y * 0.21, "inspector is below 21% of height")
 	for button in [hud.upgrade_btn, hud.close_btn]:
 		check(viewport_box.encloses(button.get_global_rect()), "buttons fit completely")
 		check(button.get_global_rect().size.y >= 76, "logical button height has touch room")
@@ -81,7 +83,8 @@ func _test() -> void:
 	check(not hud.city_badge.get_global_rect().intersects(row.get_child(0).get_global_rect()), "city name clears the resources")
 	check(not hud.queue_chip.get_global_rect().intersects(top.get_global_rect()), "chip sits below the top bar")
 	for b in hud.nav.get_children():
-		check(b.get_global_rect().size.y >= 60, "menu buttons are thumb sized")
+		# 52 logical px at the phone scale is the same ~34 dp as 62 px used to be.
+		check(b.get_global_rect().size.y >= 52, "menu buttons are thumb sized")
 	if capture and not compact:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama0-Insaat.png") == OK, "construction screenshot")

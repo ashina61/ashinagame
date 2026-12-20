@@ -9,6 +9,7 @@ signal view_wanted(view: String)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
+const Ornament := preload("res://scripts/ui/ornament.gd")
 const C_BG := Color("241a14fa")
 const C_ROW := Color("33251cf5")
 const C_BORDER := Color("b6885a")
@@ -60,8 +61,12 @@ func _ready() -> void:
 	add_child(center)
 	card = PanelContainer.new()
 	card.custom_minimum_size = Vector2(840, 0)
-	card.add_theme_stylebox_override("panel", _box(C_BG, C_BORDER, 2, 10))
+	card.add_theme_stylebox_override("panel", UiTheme.card())
 	center.add_child(card)
+	var frame := Control.new()
+	frame.name = "Frame"
+	frame.set_script(Ornament)
+	card.add_child(frame)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 22)
@@ -79,6 +84,12 @@ func _ready() -> void:
 	close_btn.custom_minimum_size = Vector2(129, 64)
 	close_btn.pressed.connect(close)
 	header.add_child(close_btn)
+	var rule := Control.new()
+	rule.name = "TitleRule"
+	rule.set_script(Ornament)
+	rule.set("kind", "divider")
+	rule.custom_minimum_size = Vector2(0, 12)
+	outer.add_child(rule)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(scroll)
@@ -2617,7 +2628,7 @@ func _rebuild() -> void:
 		_fill_daily()
 	_refresh_live()
 	# Scroll only when the content is taller than the screen allows.
-	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 180.0)
+	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 214.0)
 
 func _refresh_live() -> void:
 	if not visible and _mode == "":

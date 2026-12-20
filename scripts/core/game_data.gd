@@ -35,6 +35,9 @@ var piracy: Dictionary = {}
 var abides: Dictionary = {}
 ## Streets, piers and the sea lane for the animated town (world units).
 var city_life: Dictionary = {}
+## The town's ground art by Divan level: few houses and dirt roads at first,
+## stone streets, then walls with towers, then a grand flagged city.
+var ground_stages: Array = []
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -58,6 +61,7 @@ func _init() -> void:
 	piracy = _read_json(PIRACY_PATH)
 	var layout := _read_json(LAYOUT_PATH)
 	city_life = layout.get("life", {})
+	ground_stages = layout.get("ground_stages", [])
 	for raw in layout.get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])
@@ -199,6 +203,22 @@ func building_texture(building_id: String, level: int) -> Texture2D:
 	if art.is_empty():
 		return null
 	var path: String = art[mini(tier_for_level(maxi(level, 1)), art.size() - 1)]
+	if not _textures.has(path):
+		_textures[path] = load(path)
+	return _textures[path]
+
+## 0-based ground stage for a Divan level.
+func ground_stage(divan_level: int) -> int:
+	var stage := 0
+	for i in ground_stages.size():
+		if divan_level >= int(ground_stages[i]["level"]):
+			stage = i
+	return stage
+
+func ground_texture(divan_level: int) -> Texture2D:
+	if ground_stages.is_empty():
+		return null
+	var path: String = ground_stages[ground_stage(divan_level)]["art"]
 	if not _textures.has(path):
 		_textures[path] = load(path)
 	return _textures[path]
