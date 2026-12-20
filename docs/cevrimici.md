@@ -10,6 +10,8 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
    Oyuncu e-postasız başlar; hesap bağlama ileride eklenecek.
 3. SQL Editor'de sırayla çalıştır:
    - `supabase/migrations/0001_payitaht_online.sql`
+   - `supabase/migrations/0002_alliances.sql` (ittifaklar)
+   - `supabase/migrations/0003_wallet.sql` (Tuğra cüzdanı ve VIP; ayrıntı `docs/VIP.md`)
    - `supabase/seed_world.sql` (dünya değişirse `python3 tools/make_world_seed.py` ile yeniden üret)
 4. Project Settings → API'den **Project URL** ve **anon public** anahtarını `data/online.json`
    dosyasına yaz. Anon anahtar herkese açık olacak şekilde tasarlanmıştır; güvenliği satır
@@ -26,13 +28,35 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
   oyuncuların şehirlerini 30 saniyede bir çeker ve yeşil bayrakla gösterir.
 - Sancak kurmadan önce yer `claim_spot` ile sunucuda ayrılır; başkası aldıysa sefer çıkmaz.
 
+## İttifaklar
+
+`Alliance` autoload'u (`scripts/net/alliance.gd`) iki dünyada aynı çağrılarla çalışır:
+
+- **Çevrimdışı:** adaların valilerinden oluşan 5 örnek ittifak (her oyunda farklı dağılır,
+  ekranda "örnek" yazar). Açık ittifaka katılınır, kapalısına başvurulur (90 sn sonra
+  mektupla cevap gelir), kendi ittifakını kurunca valiler başvurur, sohbette cevap verirler.
+  Durum `GameState.alliance` içinde kayıtla birlikte saklanır.
+- **Çevrimiçi:** aynı işler `alliance_*` SQL fonksiyonlarıyla yapılır; rütbeleri sunucu denetler.
+
+Kurallar: ittifak işleri Kervansaray'dan yürür (en az 1. seviye). En fazla 50 üye, oyuncu başına
+tek ittifak, aynı anda en fazla 3 başvuru. Rütbeler:
+
+| Rütbe | Yetki |
+| --- | --- |
+| Lider | Her şey: vekil atar, liderliği devreder, ittifakı dağıtır |
+| Vekil | Başvuruları kabul/ret, üye çıkarır, duyuru, tanıtım, kapı (açık/başvuruyla) |
+| Üye | Sohbet, ayrılma |
+
+Lider, başka üye varken ayrılamaz: önce liderliği devreder. Sohbeti yalnız üyeler, başvuruları
+yalnız başvuran ve vekiller görür (RLS). Sohbet iki saniyede bir mesajla sınırlı, son 200 satır tutulur.
+
 ## Güvenlik ve sınırlar
 
 - Her tabloda RLS var: harita herkese açık, kayıt yalnız sahibine. Şehir satırları yalnız
   güvenli fonksiyonlarla değişir.
 - Gelecekten gelen ya da geriye giden kayıtlar reddedilir (saat hilesine karşı basit önlem).
 - Ekonomi hâlâ telefonda hesaplanıyor; tam hile koruması için hesapların sunucuya taşınması
-  gerekir. Oyuncular arası ticaret, savaş ve mesajlaşma sonraki adımdır.
+  gerekir. Oyuncular arası ticaret ve savaş sonraki adımdır.
 
 ## Testler
 
@@ -40,5 +64,8 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
 godot --headless --path . -s tests/online_smoke.gd   # sahte sunucuyla iki oyuncu
 # SQL kuralları, yerel Postgres ile:
 psql -d test -f tests/sql/supabase_stub.sql -f supabase/migrations/0001_payitaht_online.sql \
-     -f supabase/seed_world.sql -f tests/sql/online_test.sql
+     -f supabase/migrations/0002_alliances.sql -f supabase/seed_world.sql -f tests/sql/online_test.sql
+# İttifak yetkileri (boş bir veritabanında, aynı dosyalardan sonra):
+#   ... -f tests/sql/alliance_test.sql
+godot --headless --path . -s tests/alliance_smoke.gd # çevrimdışı ittifak ve sayfası
 ```

@@ -1,7 +1,8 @@
 # Geliştirme notları
 
-Payitaht **Godot 4.3** ile açılır ve test edilir. Kod 4.3 API'lerini kullanır
-(`draw_circle` kenar yumuşatma, `InputEvent.DEVICE_ID_EMULATION`), 4.2 ile derlenmez.
+Payitaht **Godot 4.5.1** ile açılır ve test edilir (4.3'ten yükseltildi; her
+betiğin yanındaki `.uid` dosyaları 4.4+ gereğidir, depoda kalır). Android'de
+`AndroidRuntime` ve `JavaClassWrapper` (4.4+) çentik ayarı için kullanılır.
 
 ## Klasörler
 

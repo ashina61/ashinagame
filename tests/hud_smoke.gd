@@ -80,7 +80,7 @@ func _test() -> void:
 	var job: Dictionary = gs.job_for(slots[0].slot_id)
 	check(not job.is_empty() and job["target_level"] == 2, "upgrade queues a timed job")
 	check(slots[0].building_level == 1 and slots[0].build_progress >= 0.0, "level waits for the timer")
-	check(hud.upgrade_btn.disabled and hud.upgrade_btn.text.begins_with("İnşa ediliyor"), "running job disables the button")
+	check(hud.upgrade_btn.text.contains("Bitir") and not hud.upgrade_btn.text.begins_with("Yükselt"), "a running job offers to finish now")
 	check(viewport_box.encloses(hud.upgrade_btn.get_global_rect()), "countdown text fits")
 	await process_frame
 	check(hud.queue_chip.visible and viewport_box.encloses(hud.queue_chip.get_global_rect()), "construction chip on screen")

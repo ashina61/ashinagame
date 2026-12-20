@@ -16,7 +16,7 @@ riski doğar. Bu yüzden bütün isimler bize ait (Divan, Medrese, akçe, kerest
 | Konu | Karar | Neden |
 | --- | --- | --- |
 | Ekran | **Yatay** | Şehir, ada ve dünya haritası geniş; üst şeritte kaynaklar, solda menü rahat sığar |
-| Oyun motoru | **Godot 4.3** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
+| Oyun motoru | **Godot 4.5** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
 | Sunucu | **Nakama** (TypeScript) + PostgreSQL | Hazır hesap sistemi, sohbet, ittifak (grup), sıralama, bildirim. Hile olmasın diye kurallar sunucuda çalışır |
 | Görünüm | 2:1 izometrik, sıcak renkler | `docs/gorsel-standart.md` |
 | İlk platform | Android, sonra iOS | |
@@ -69,7 +69,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Gerçek oyuncuları yağmalama, savunma, uyarı bildirimi
 
 ### 3. Toplum
-- [ ] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Sefaret binası)
+- [x] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Kervansaray; çevrimdışı örnek ittifaklar, Supabase kuralları hazır — docs/cevrimici.md)
 - [ ] Oyuncular arası mektup, genel sohbet
 - [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, altın
 - [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al)
@@ -108,7 +108,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Bina penceresi yatay: solda büyük resim ve "Sv. 6 ➜ 7", sağda kazanç, simgeli bedel ve tek büyük düğme; boş arsaya dokununca alttan resimli, yana kayan inşa kartları açılır
 - [x] İznik görünümü: lacivert pencereler, turkuaz-mercan çini bordür, köşelerde lale, başlık arkasında sivri kemer; boş arsalarda kazık ve altın "+" işareti
 - [x] Arayüz cilası: gölgeli pencere, yaldızlı iç çerçeve ve köşe elmasları, başlık altı süslü çizgi, kabartmalı (basınca çöken) düğmeler
-- [ ] Sefaret (ittifak; sunucu ister)
+- [x] İttifak (Kervansaray üzerinden; sunucu kuralları `supabase/migrations/0002_alliances.sql`)
 - [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme
 - [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü
 - [x] Ada haritası SVG: kıyı, iskeleli şehir yerleri, yollar, koru, her kaynağa özel ocak alanı, 8 abide çizimi, büyüklüğüne göre kasabalar

@@ -54,6 +54,9 @@ var _ring: Texture2D
 var _ring_active: Texture2D
 var _ring_dark: Texture2D
 var _ring_teal: Texture2D
+## Wide-button frames, made once: a texture loaded inside _draw is not on the GPU
+## yet and the first frame drew a blank white box (the "white Yükselt" bug).
+var _wide_frames := {}
 
 static func make(node_name: String, icon_id: String, caption: String, tile := Vector2(84, 100)) -> Button:
 	var b: Button = new()
@@ -78,6 +81,8 @@ func _ready() -> void:
 	_ring_active = _frame_tex("medallion_active")
 	_ring_dark = _frame_tex("medallion_dark")
 	_ring_teal = _frame_tex("medallion_teal")
+	for f in ["button_primary", "button_primary_pressed", "button_disabled"]:
+		_wide_frames[f] = UiTheme.frame(f)
 	resized.connect(func(): pivot_offset = Vector2(size.x * 0.5, size.y * 0.5 if wide else _disc() * 0.5))
 	pivot_offset = Vector2(size.x * 0.5, size.y * 0.5 if wide else _disc() * 0.5)
 	button_down.connect(func(): _spring(0.86, 0.07))
@@ -107,7 +112,9 @@ func _process(delta: float) -> void:
 func _draw_wide() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var frame := "button_disabled" if disabled else ("button_primary_pressed" if button_pressed or is_pressed() else "button_primary")
-	draw_style_box(UiTheme.frame(frame), r)
+	if not _wide_frames.has(frame):
+		_wide_frames[frame] = UiTheme.frame(frame)
+	draw_style_box(_wide_frames[frame], r)
 	var font := UiTheme.title_font()
 	var fs := int(clampf(size.y * 0.4, 16.0, 26.0))
 	var words := text

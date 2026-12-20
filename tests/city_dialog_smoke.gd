@@ -44,7 +44,7 @@ func _test() -> void:
 	await process_frame
 	check(not sheet.visible, "cards close after building")
 	check(gs.job_for("slot_07").get("building") == "ambar", "Ambar construction queued")
-	check(hud.cancel_btn.visible and hud.upgrade_btn.disabled, "cancel offered while building")
+	check(hud.cancel_btn.visible and hud.upgrade_btn.text.contains("Bitir"), "cancel and finish-now offered while building")
 	var wood_after: int = gs.amount("kereste")
 	click(hud.cancel_btn.get_global_rect().get_center())
 	await process_frame

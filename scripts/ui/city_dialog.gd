@@ -185,6 +185,12 @@ func _ready() -> void:
 	GameState.treaties_changed.connect(func():
 		if _mode in ["treaties", "diplomacy"]:
 			_rebuild())
+	Vip.changed.connect(func():
+		if _mode in ["vip", "settings"]:
+			_rebuild())
+	Alliance.changed.connect(func():
+		if _mode == "alliance":
+			_rebuild())
 	GameState.pirate_changed.connect(_refresh_pirate)
 	GameState.spies_changed.connect(func():
 		if _mode == "diplomacy":
@@ -2159,6 +2165,28 @@ func open_settings(tab := "profile") -> void:
 	scroll.scroll_vertical = 0
 	_open("settings")
 
+# --- VIP: scripts/ui/vip_page.gd -------------------------------------------
+
+var _vip: RefCounted = preload("res://scripts/ui/vip_page.gd").new(self)
+
+func open_vip(tab := "") -> void:
+	if tab != "":
+		_vip.tab = tab
+	scroll.scroll_vertical = 0
+	_open("vip")
+
+# --- İttifak: scripts/ui/alliance_page.gd ----------------------------------
+
+var _alliance: RefCounted = preload("res://scripts/ui/alliance_page.gd").new(self)
+
+func open_alliance(tab := "") -> void:
+	if tab != "":
+		_alliance.tab = tab
+	scroll.scroll_vertical = 0
+	_open("alliance")
+	if Alliance.remote():
+		await Alliance.refresh()
+
 # --- Görevler: günün üç işi ve başarılar ------------------------------------
 
 var _tasks_tab := "gunluk"
@@ -2236,8 +2264,9 @@ func _fill_tasks() -> void:
 	open.pressed.connect(func():
 		var got := GameState.claim_tasks()
 		if not got.is_empty():
+			Vip.chest_opened()
 			Audio.play("reward")
-			notice.emit("Sandıktan çıkan: " + cost_text(got), false)
+			notice.emit("Sandıktan çıkan: %s, %d Tuğra" % [cost_text(got), GameState.chest_tugra()], false)
 			_rebuild())
 	h.add_child(open)
 	if not claimed and not GameState.can_claim_tasks():
@@ -2412,11 +2441,12 @@ func _fill_settings() -> void:
 	reward.name = "ClaimLevel"
 	reward.disabled = GameState.pending_tugra() == 0
 	reward.pressed.connect(func():
-		if GameState.claim_level_reward():
+		var err: String = await Vip.claim_level()
+		if err == "":
 			Audio.play("reward")
 			open_settings("ledger")
 		else:
-			notice.emit("Ödül kaydedilemedi", true))
+			notice.emit(err, true))
 	body.add_child(reward)
 	var score_help := _label("Puanın bina seviyeleri, araştırmalar, şehirler ve şehirdeki birliklerden hesaplanır. Ordu sefere çıktığında puanın düşebilir. Her seviyenin ödülü bir kez alınır.", 17, C_MUTED)
 	score_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2535,26 +2565,37 @@ func _profile_section(first: int, tab: String) -> void:
 		body.get_child(i).visible = _profile_tab == tab
 
 func _fill_ledger() -> void:
-	var purse := HBoxContainer.new()
-	purse.add_child(_thumb(preload("res://assets/ui/iznik_07/muhur.webp"), 74))
-	purse.add_child(_label("  %d Tuğra   ·   Deneme bakiyesi" % GameState.profile["tugra"], 24, UiTheme.C_ACCENT))
-	body.add_child(purse)
-	body.add_child(_label("Başlangıçta 20 Tuğra, her yeni seviyede 5 Tuğra. Gerçek ödeme kapalı.", 18, C_MUTED))
+	if _mode == "settings":
+		var go := _button("Hünkâr Beratı, fermanlar ve rütbe", true)
+		go.name = "OpenVip"
+		go.icon = UiTheme.icon("odul")
+		go.expand_icon = true
+		go.add_theme_constant_override("icon_max_width", 30)
+		go.custom_minimum_size = Vector2(0, 60)
+		go.pressed.connect(func(): open_vip("berat"))
+		body.add_child(go)
+	if _mode == "settings":
+		var purse := HBoxContainer.new()
+		purse.add_child(_thumb(preload("res://assets/ui/iznik_07/muhur.webp"), 74))
+		purse.add_child(_label("  %d Tuğra   ·   Deneme bakiyesi" % GameState.profile["tugra"], 24, UiTheme.C_ACCENT))
+		body.add_child(purse)
+		body.add_child(_label("Başlangıçta 20 Tuğra; her yeni seviyede 5, günün sandığında 2 Tuğra. Gerçek ödeme kapalı.", 18, C_MUTED))
 	body.add_child(UiTheme.title("Divan Defteri", 26))
 	var details := _label("Şehirlerinin saatlik net akçe, kereste ve mermer üretimini tek ekranda karşılaştır. Dolan depoları gör.", 20, C_TEXT)
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(details)
 	if not GameState.ledger_active():
-		var activate := _button("7 gün etkinleştir · %d Tuğra" % GameState.LEDGER_COST, true)
+		var activate := _button("7 gün aç · %d Tuğra  (Hünkâr Beratı'na dahil)" % GameState.LEDGER_COST, true)
 		activate.name = "ActivateLedger"
 		activate.disabled = int(GameState.profile["tugra"]) < GameState.LEDGER_COST
 		if activate.disabled:
 			activate.text = "Yetersiz Tuğra · Profildeki ödülleri kontrol et"
 		activate.pressed.connect(func():
-			if GameState.activate_ledger():
+			var err: String = await Vip.buy("ledger_7")
+			if err == "":
 				_rebuild()
 			else:
-				notice.emit("Defter etkinleştirilemedi", true))
+				notice.emit(err, true))
 		body.add_child(activate)
 		return
 	var timer := _label("", 19, UiTheme.C_TURQ)
@@ -2577,7 +2618,8 @@ func _refresh_ledger() -> void:
 	if not GameState.ledger_active():
 		_rebuild()
 		return
-	_live_labels["ledger_time"].text = "Etkin · Kalan süre " + GameState.format_duration(int(GameState.profile["ledger_until"]) - tick)
+	var left := GameState.ledger_left()
+	_live_labels["ledger_time"].text = "Etkin · Sadrazam rütbesiyle kalıcı" if left < 0 else "Etkin · Kalan süre " + GameState.format_span(left) + ("  (Berat ile)" if GameState.berat_active() else "")
 	for i in range(GameState.cities.size()):
 		var key := "ledger_%d" % i
 		if not _live_labels.has(key):
@@ -3369,6 +3411,12 @@ func _rebuild() -> void:
 		_fill_daily()
 	elif _mode == "tasks":
 		_fill_tasks()
+	elif _mode == "vip":
+		title_label.text = "Hünkâr Beratı ve Tuğra"
+		_vip.fill(body)
+	elif _mode == "alliance":
+		title_label.text = _alliance.title()
+		_alliance.fill(body)
 	_refresh_live()
 	_decorate()
 	if _phone():
@@ -3391,7 +3439,7 @@ func _fit_scroll() -> void:
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - (170.0 if _phone() else 222.0))
 
 func _refresh_live() -> void:
-	if _mode == "settings" and _live_labels.has("ledger_time"):
+	if _mode in ["settings", "vip"] and _live_labels.has("ledger_time"):
 		_refresh_ledger()
 	if _mode == "empire" and _empire_tab == "inventory":
 		for res in GameData.econ("resources", []):
@@ -3693,7 +3741,7 @@ const PAGE_MARKS := {
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
 	"colony": "sancak", "advisor": "divan", "diplomacy": "anlasma", "treaties": "anlasma", "kahvehane": "memnuniyet",
-	"pirate": "gemi", "tophane": "topcu", "abide": "destek", "raid": "saldir", "deploy": "seferler",
+	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
 ## A real full-length picture of the speaker has been delivered.
@@ -3803,7 +3851,7 @@ func _hero_id() -> String:
 			return "kaptan"
 		"market", "iskele", "transport":
 			return "tuccar"
-		"diplomacy", "treaties":
+		"diplomacy", "treaties", "alliance":
 			return "reisulkuttap"
 		"advisor":
 			return _advisor if HEROES.has(_advisor) else "vezir"
@@ -3842,6 +3890,8 @@ const HERO_LINES := {
 	"settings": "Arman ve sancağın, şanındır paşam.",
 	"advisor": "Buyurun paşam, arz edeyim.",
 	"tasks": "Günün işlerini bitir, sandık senin paşam!",
+	"alliance": "Birlikten kuvvet doğar paşam.",
+	"vip": "Padişahın beratı, devletin bereketidir paşam.",
 }
 
 func _hero_text() -> String:

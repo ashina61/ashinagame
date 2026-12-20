@@ -22,6 +22,7 @@ var _pan: Tween
 var _pan_at := Vector2.ZERO
 
 func _ready() -> void:
+	_use_cutout_area()
 	UiTheme.apply_phone_scale(get_window())
 	get_window().size_changed.connect(func(): UiTheme.apply_phone_scale(get_window()))
 	_center_island_camera()
@@ -36,7 +37,7 @@ func _ready() -> void:
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_badge, ui_hud.profile_btn, ui_hud.advisor_bar,
-		ui_hud.build_sheet.sheet, ui_hud.online_btn])
+		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip])
 	ui_hud.selection_closed.connect(_clear_selection)
 	ui_hud.selection_closed.connect(_release_card_room)
 	ui_hud.view_requested.connect(show_view)
@@ -53,6 +54,26 @@ func _ready() -> void:
 		camera.set_process_input(false)
 		opening.finished.connect(func(): camera.set_process_input(true))
 		opening.finished.connect(layer.queue_free)
+
+## Phones with a camera notch: draw behind it too, instead of leaving a black
+## strip on that side (Android 9+; on 15+ edge_to_edge in the export already does).
+## The HUD keeps its buttons inside the safe area.
+func _use_cutout_area() -> void:
+	if OS.get_name() != "Android" or not Engine.has_singleton("AndroidRuntime"):
+		return
+	var version = JavaClassWrapper.wrap("android.os.Build$VERSION")
+	if version == null or int(version.SDK_INT) < 28:
+		return
+	var runtime = Engine.get_singleton("AndroidRuntime")
+	var activity = runtime.getActivity()
+	if activity == null:
+		return
+	activity.runOnUiThread(runtime.createRunnableFromGodotCallable(func():
+		var window = activity.getWindow()
+		var params = window.getAttributes()
+		# LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES = 1; the field has no setter.
+		params.getClass().getField("layoutInDisplayCutoutMode").setInt(params, 1)
+		window.setAttributes(params)))
 
 ## Start between home and the island centre so the sites are in view too.
 func _center_island_camera() -> void:

@@ -1,0 +1,118 @@
+-- Run with: psql -v ON_ERROR_STOP=1 -f tests/sql/alliance_test.sql
+-- (after supabase_stub.sql, both migrations and seed_world.sql).
+-- Four players: a founds an alliance, b joins it, c applies, d is an outsider.
+grant all on all tables in schema public to authenticated, anon;
+insert into auth.users values
+	('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000b1'),
+	('00000000-0000-0000-0000-0000000000c1'), ('00000000-0000-0000-0000-0000000000d1');
+
+set role authenticated;
+create or replace function pg_temp.as_user(who text) returns void language sql as
+	$$ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000' || who, false) $$;
+-- Expects the statement to fail with the given message.
+create or replace function pg_temp.fails(stmt text, msg text) returns void language plpgsql as $$
+begin
+	begin
+		execute stmt;
+	exception when others then
+		if sqlerrm <> msg then raise exception 'expected "%" from %, got "%"', msg, stmt, sqlerrm; end if;
+		return;
+	end;
+	raise exception 'expected "%" from %', msg, stmt;
+end $$;
+
+select pg_temp.as_user('a1'); select public.join_world('Ayaz');
+select pg_temp.as_user('b1'); select public.join_world('Bulut');
+select pg_temp.as_user('c1'); select public.join_world('Cemre');
+select pg_temp.as_user('d1'); select public.join_world('Deniz');
+
+-- Founding.
+select pg_temp.as_user('a1');
+create temp table ids as select public.alliance_create('hlal', 'Hilal Yoldaşları', 'Ticaret ve barış', true) as a;
+grant all on ids to authenticated;
+select pg_temp.fails($$select public.alliance_create('XX', 'İkinci', '', true)$$, 'already in an alliance');
+do $$ begin
+	if (select tag from public.alliances) <> 'HLAL' then raise exception 'tag not upper-cased'; end if;
+	if public.my_alliance_rank() <> 'lider' then raise exception 'founder is not leader'; end if;
+end $$;
+
+-- Others cannot write the tables directly.
+select pg_temp.as_user('d1');
+select pg_temp.fails($$insert into public.alliance_members (user_id, alliance_id, rank) values ('00000000-0000-0000-0000-0000000000d1', (select a from ids), 'lider')$$,
+	'new row violates row-level security policy for table "alliance_members"');
+select pg_temp.fails($$select public.alliance_create('HLAL', 'Başka Ad', '', true)$$,
+	'duplicate key value violates unique constraint "alliances_tag_key"');
+
+-- Open door: b joins directly; members cannot manage.
+select pg_temp.as_user('b1');
+select public.alliance_join((select a from ids));
+select pg_temp.fails($$select public.alliance_update(null, 'Saldırın!', null)$$, 'not allowed');
+select pg_temp.fails($$select public.alliance_kick('00000000-0000-0000-0000-0000000000a1')$$, 'not allowed');
+select public.alliance_post('Selamün aleyküm');
+select pg_temp.fails($$select public.alliance_post('Hızlı')$$, 'too fast');
+
+-- The leader closes the door; c must apply.
+select pg_temp.as_user('a1');
+select public.alliance_update('Ticaret, barış ve ilim', 'Cuma günü toplanıyoruz', false);
+select pg_temp.as_user('c1');
+select pg_temp.fails($$select public.alliance_join((select a from ids))$$, 'alliance closed');
+select public.alliance_apply((select a from ids), 'Beni de alın');
+do $$ begin
+	if (select count(*) from public.alliance_messages) <> 0 then raise exception 'outsider reads the chat'; end if;
+	if (select count(*) from public.alliance_applications) <> 1 then raise exception 'applicant cannot see own application'; end if;
+end $$;
+
+-- Plain members see no applications and cannot decide.
+select pg_temp.as_user('b1');
+do $$ begin
+	if (select count(*) from public.alliance_applications) <> 0 then raise exception 'member sees applications'; end if;
+end $$;
+select pg_temp.fails($$select public.alliance_decide('00000000-0000-0000-0000-0000000000c1', true)$$, 'not allowed');
+
+-- The leader makes b an officer; b accepts c.
+select pg_temp.as_user('a1');
+select public.alliance_set_rank('00000000-0000-0000-0000-0000000000b1', 'vekil');
+select pg_temp.as_user('b1');
+do $$ begin
+	if (select count(*) from public.alliance_applications) <> 1 then raise exception 'officer cannot see applications'; end if;
+end $$;
+select public.alliance_decide('00000000-0000-0000-0000-0000000000c1', true);
+-- An officer cannot remove the leader or set ranks.
+select pg_temp.fails($$select public.alliance_kick('00000000-0000-0000-0000-0000000000a1')$$, 'not allowed');
+select pg_temp.fails($$select public.alliance_set_rank('00000000-0000-0000-0000-0000000000c1', 'vekil')$$, 'not allowed');
+
+-- Members read the chat; the outsider does not.
+select pg_temp.as_user('c1');
+do $$ begin
+	if (select count(*) from public.alliance_messages where kind = 'chat') <> 1 then raise exception 'member cannot read chat'; end if;
+	if (select announcement from public.alliances) <> 'Cuma günü toplanıyoruz' then raise exception 'announcement lost'; end if;
+end $$;
+select pg_temp.as_user('d1');
+do $$ begin
+	if (select count(*) from public.alliance_messages) <> 0 then raise exception 'outsider reads the chat'; end if;
+	if (select members from public.alliance_list('hilal')) <> 3 then raise exception 'list count wrong'; end if;
+	if (select count(*) from public.alliance_members_of((select a from ids))) <> 3 then raise exception 'members list wrong'; end if;
+end $$;
+
+-- The leader cannot leave while others remain; hands over instead.
+select pg_temp.as_user('a1');
+select pg_temp.fails($$select public.alliance_leave()$$, 'hand over first');
+select public.alliance_transfer('00000000-0000-0000-0000-0000000000c1');
+do $$ begin
+	if public.my_alliance_rank() <> 'vekil' then raise exception 'old leader should be officer'; end if;
+	if (select count(*) from public.alliance_members where rank = 'lider') <> 1 then raise exception 'two leaders'; end if;
+end $$;
+
+-- The new leader removes an officer; a leaves.
+select pg_temp.as_user('c1');
+select public.alliance_kick('00000000-0000-0000-0000-0000000000b1');
+select pg_temp.as_user('a1');
+select public.alliance_leave();
+-- Alone, the leader can close the alliance by leaving.
+select pg_temp.as_user('c1');
+select public.alliance_leave();
+do $$ begin
+	if (select count(*) from public.alliances) <> 0 then raise exception 'empty alliance left behind'; end if;
+end $$;
+reset role;
+select 'ALLIANCE SQL OK';
