@@ -2152,7 +2152,11 @@ func _refresh_kahvehane() -> void:
 	var save := GameState.coffee_save_pct()
 	_live_labels["coffee_next"].text = ("Kilerhane harcamayı %%%d azaltıyor." % roundi(save)) if save > 0.0 else "Kilerhane kurarsan kahve harcaması azalır."
 
-func open_settings() -> void:
+var _profile_tab := "profile"
+
+func open_settings(tab := "profile") -> void:
+	_profile_tab = tab
+	scroll.scroll_vertical = 0
 	_open("settings")
 
 # --- Görevler: günün üç işi ve başarılar ------------------------------------
@@ -2360,11 +2364,8 @@ func _fill_daily() -> void:
 
 func _fill_settings() -> void:
 	title_label.text = "Profil ve ayarlar"
-	var help := _button("Yardım ve ansiklopedi", true)
-	help.name = "Help"
-	help.custom_minimum_size = Vector2(320, 56)
-	help.pressed.connect(func(): open_help("guide"))
-	body.add_child(help)
+	body.add_child(_tab_row([["profile", "Profil"], ["crest", "Arma"], ["ledger", "Tuğra"], ["options", "Ayarlar"]], _profile_tab, open_settings))
+	var start := body.get_child_count()
 	# Profile: the medallion large, the level and where the points come from.
 	var lv := GameState.player_level()
 	var top := HBoxContainer.new()
@@ -2384,9 +2385,11 @@ func _fill_settings() -> void:
 	who.add_theme_constant_override("separation", 6)
 	top.add_child(who)
 	var name_label := UiTheme.title(String(GameState.profile["name"]), 30)
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.add_theme_color_override("font_color", Color("f3d58a"))
 	who.add_child(name_label)
-	who.add_child(_label("Seviye %d  ·  sonraki seviyeye %s puan" % [lv["level"], GameState.format_amount(maxi(0, int(lv["need"]) - int(lv["have"])))], 19, C_TEXT))
+	who.add_child(_label("Seviye 99 · En yüksek rütbe" if int(lv["level"]) >= 99 else "Seviye %d  ·  sonraki seviyeye %s puan" % [lv["level"], GameState.format_amount(maxi(0, int(lv["need"]) - int(lv["have"])))], 19, C_TEXT))
 	var bar := ProgressBar.new()
 	bar.name = "LevelBar"
 	bar.show_percentage = false
@@ -2402,10 +2405,38 @@ func _fill_settings() -> void:
 	who.add_child(tiles)
 	for entry in [["divan", "Binalar", score["buildings"]], ["ilim", "İlim", score["research"]], ["harp", "Ordu", score["army"]], ["sancak", "Şehirler", score["cities"]]]:
 		tiles.add_child(_stat_tile(entry[0], entry[1], GameState.format_amount(int(entry[2]))))
+	var progress := _label("Her yeni seviyede 5 Tuğra kazanırsın. 5. ve 10. seviyelerde Başarılar bölümünde ayrıca kaynak ödülü açılır.", 19, C_TEXT)
+	progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(progress)
+	var reward := _button("Ödülü al · %d Tuğra" % GameState.pending_tugra() if GameState.pending_tugra() > 0 else "Seviye ödülleri alındı", true)
+	reward.name = "ClaimLevel"
+	reward.disabled = GameState.pending_tugra() == 0
+	reward.pressed.connect(func():
+		if GameState.claim_level_reward():
+			Audio.play("reward")
+			open_settings("ledger")
+		else:
+			notice.emit("Ödül kaydedilemedi", true))
+	body.add_child(reward)
+	var score_help := _label("Puanın bina seviyeleri, araştırmalar, şehirler ve şehirdeki birliklerden hesaplanır. Ordu sefere çıktığında puanın düşebilir. Her seviyenin ödülü bir kez alınır.", 17, C_MUTED)
+	score_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(score_help)
 	_name_row("PlayerName", "Adın", GameState.profile["name"], func(t: String): return GameState.set_player_name(t))
 	_name_row("CityName", "Şehrin adı", GameState.city["name"], func(t: String): return GameState.rename_city(GameState.current, t))
+	_profile_section(start, "profile")
+	start = body.get_child_count()
 	# Arma: the symbol on the medallion and on your banners.
-	body.add_child(UiTheme.label("Arma", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var preview := HBoxContainer.new()
+	preview.add_theme_constant_override("separation", 18)
+	var badge := Avatar.new()
+	badge.custom_minimum_size = Vector2(92, 92)
+	badge.emblem = big.emblem
+	badge.color = big.color
+	badge.level = big.level
+	preview.add_child(badge)
+	preview.add_child(_label("%s  ·  %s" % [GameState.profile["name"], GameState.EMBLEM_NAMES.get(big.emblem, big.emblem)], 23, UiTheme.C_ACCENT))
+	body.add_child(preview)
+	body.add_child(_label("Arma ve sancak rengi seçtiğinde otomatik kaydedilir.", 18, C_MUTED))
 	var emblems := HFlowContainer.new()
 	emblems.name = "Emblems"
 	emblems.add_theme_constant_override("h_separation", 8)
@@ -2450,6 +2481,13 @@ func _fill_settings() -> void:
 			GameState.set_flag(index)
 			_rebuild())
 		flags.add_child(b)
+	_profile_section(start, "crest")
+	start = body.get_child_count()
+	var help := _button("Yardım ve ansiklopedi", true)
+	help.name = "Help"
+	help.custom_minimum_size = Vector2(320, 56)
+	help.pressed.connect(func(): open_help("guide"))
+	body.add_child(help)
 	# Sound.
 	body.add_child(UiTheme.label("Ses", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
 	for entry in [["Sfx", "Ses efektleri", Audio.sfx_on], ["Music", "Müzik ve liman sesi", Audio.music_on]]:
@@ -2470,7 +2508,7 @@ func _fill_settings() -> void:
 	body.add_child(UiTheme.label("Hakkında", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
 	var played := int(GameState.now() - GameState.created_at)
 	body.add_child(_label("Payitaht · sürüm %s · %s önce kuruldun" % [ProjectSettings.get_setting("application/config/version", "0.1"), GameState.format_duration(maxi(0, played))], 18, C_TEXT))
-	var privacy := _label("Gizlilik: Oyun şimdilik hiçbir kişisel bilgi toplamaz ve internete bir şey göndermez. Kayıt yalnızca bu cihazda durur; oyunu silince kayıt da silinir.", 17, C_MUTED)
+	var privacy := _label("Çevrimdışı oyun bu cihazda saklanır. Uygulama verilerini silersen yerel ilerlemeni kaybedersin.", 17, C_MUTED)
 	privacy.name = "Privacy"
 	privacy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	privacy.custom_minimum_size = Vector2(760, 0)
@@ -2488,6 +2526,69 @@ func _fill_settings() -> void:
 			close()
 			get_tree().reload_current_scene())
 	body.add_child(reset)
+	_profile_section(start, "options")
+	if _profile_tab == "ledger":
+		_fill_ledger()
+
+func _profile_section(first: int, tab: String) -> void:
+	for i in range(first, body.get_child_count()):
+		body.get_child(i).visible = _profile_tab == tab
+
+func _fill_ledger() -> void:
+	var purse := HBoxContainer.new()
+	purse.add_child(_thumb(preload("res://assets/ui/iznik_07/muhur.webp"), 74))
+	purse.add_child(_label("  %d Tuğra   ·   Deneme bakiyesi" % GameState.profile["tugra"], 24, UiTheme.C_ACCENT))
+	body.add_child(purse)
+	body.add_child(_label("Başlangıçta 20 Tuğra, her yeni seviyede 5 Tuğra. Gerçek ödeme kapalı.", 18, C_MUTED))
+	body.add_child(UiTheme.title("Divan Defteri", 26))
+	var details := _label("Şehirlerinin saatlik net akçe, kereste ve mermer üretimini tek ekranda karşılaştır. Dolan depoları gör.", 20, C_TEXT)
+	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(details)
+	if not GameState.ledger_active():
+		var activate := _button("7 gün etkinleştir · %d Tuğra" % GameState.LEDGER_COST, true)
+		activate.name = "ActivateLedger"
+		activate.disabled = int(GameState.profile["tugra"]) < GameState.LEDGER_COST
+		if activate.disabled:
+			activate.text = "Yetersiz Tuğra · Profildeki ödülleri kontrol et"
+		activate.pressed.connect(func():
+			if GameState.activate_ledger():
+				_rebuild()
+			else:
+				notice.emit("Defter etkinleştirilemedi", true))
+		body.add_child(activate)
+		return
+	var timer := _label("", 19, UiTheme.C_TURQ)
+	_live_labels["ledger_time"] = timer
+	body.add_child(timer)
+	for i in range(GameState.cities.size()):
+		var line := _label("", 19, C_TEXT)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(line)
+		_live_labels["ledger_%d" % i] = line
+	_ledger_tick = -1
+
+var _ledger_tick := -1
+
+func _refresh_ledger() -> void:
+	var tick := int(GameState.now())
+	if tick == _ledger_tick:
+		return
+	_ledger_tick = tick
+	if not GameState.ledger_active():
+		_rebuild()
+		return
+	_live_labels["ledger_time"].text = "Etkin · Kalan süre " + GameState.format_duration(int(GameState.profile["ledger_until"]) - tick)
+	for i in range(GameState.cities.size()):
+		var key := "ledger_%d" % i
+		if not _live_labels.has(key):
+			_rebuild()
+			return
+		_live_labels[key].text = GameState.with_city(i, func():
+			var full: Array[String] = []
+			for res in ["kereste", "mermer", "kahve", "cini", "guherchile"]:
+				if GameState.amount(res) >= GameState.storage_cap():
+					full.append(GameData.resource_name(res))
+			return "%s   ·   Akçe %+.0f   ·   Kereste %+.0f   ·   Mermer %+.0f%s" % [GameState.city["name"], GameState.rate_per_hour("akce"), GameState.rate_per_hour("kereste"), GameState.rate_per_hour("mermer"), "   ·   Depo dolu (" + ", ".join(full) + ")" if not full.is_empty() else ""])
 
 ## A small tile: picture on top, a number, and a word under it.
 func _stat_tile(icon_id: String, caption: String, value: String, tex: Texture2D = null) -> PanelContainer:
@@ -3290,6 +3391,8 @@ func _fit_scroll() -> void:
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - (170.0 if _phone() else 222.0))
 
 func _refresh_live() -> void:
+	if _mode == "settings" and _live_labels.has("ledger_time"):
+		_refresh_ledger()
 	if _mode == "empire" and _empire_tab == "inventory":
 		for res in GameData.econ("resources", []):
 			if _live_labels.has("stock_" + res):
@@ -3451,6 +3554,10 @@ func _icon_for(b: Button) -> Texture2D:
 	var n := String(b.name)
 	if n in ["Increase", "Decrease"]:
 		return _art(9, "arttir" if n == "Increase" else "azalt")
+	if n == "Tab_ledger":
+		return preload("res://assets/ui/iznik_07/muhur.webp")
+	if n in ["Tab_options", "Tab_profile", "Tab_crest"]:
+		return UiTheme.icon({"Tab_options":"ayarlar", "Tab_profile":"memnuniyet", "Tab_crest":"sancak"}[n])
 	if n == "Tab_inventory":
 		return _art(8, "yuk")
 	if n == "ClaimDaily":

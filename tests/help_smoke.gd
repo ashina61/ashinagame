@@ -18,7 +18,7 @@ func _test() -> void:
 	root.add_child(game)
 	await frames()
 	var hud: Control = game.get_node("UI/UiHud")
-	hud.dialog.open_settings()
+	hud.dialog.open_settings("options")
 	await frames()
 	hud.dialog.body.find_child("Help", true, false).pressed.emit()
 	await frames()
