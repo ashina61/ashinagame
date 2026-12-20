@@ -35,7 +35,6 @@ var bottom_panel: PanelContainer
 var ribbon: VBoxContainer
 var _card_art: TextureRect
 var _card_tween: Tween
-var _card_slide := 1.0
 var title_label: Label
 var meta_label: Label
 var cost_label: Label
@@ -1289,7 +1288,7 @@ func show_slot_info(slot: Node2D) -> void:
 	_refresh_panel()
 	_open_panel()
 
-## The card slides in from the right; the menu medallions and advisors step aside.
+## The card fades in at its final touch position; the menu medallions and advisors step aside.
 func _open_panel() -> void:
 	var was_open := bottom_panel.visible
 	bottom_panel.show()
@@ -1298,11 +1297,11 @@ func _open_panel() -> void:
 	for b in [upgrade_btn, manage_btn, cancel_btn, info_btn, close_btn]:
 		_dress_action(b)
 	if not was_open:
-		_card_slide = 0.0
+		bottom_panel.modulate.a = 0.65
 		if _card_tween:
 			_card_tween.kill()
-		_card_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_card_tween.tween_property(self, "_card_slide", 1.0, 0.32)
+		_card_tween = create_tween().set_ease(Tween.EASE_OUT)
+		_card_tween.tween_property(bottom_panel, "modulate:a", 1.0, 0.16)
 	_place_context()
 	_place_quest.call_deferred()
 
@@ -1333,7 +1332,7 @@ func _place_context() -> void:
 	bottom_panel.size = Vector2(w, 0)
 	bottom_panel.reset_size()
 	var y := clampf(top, 4.0, maxf(4.0, view.y - bottom_panel.size.y - 6.0))
-	bottom_panel.position = Vector2(right - w + (1.0 - _card_slide) * (w + 24.0), y)
+	bottom_panel.position = Vector2(right - w, y)
 
 func _close_context() -> void:
 	bottom_panel.hide()

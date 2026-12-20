@@ -19,7 +19,8 @@ func _test() -> void:
 	for id in ["ada", "sehir", "dunya", "divan", "medrese", "seferler", "raporlar", "ayarlar", "kapat", "bilgi", "yukselt", "insa", "yonet", "iptal", "git", "saldir"]:
 		check(UiTheme.icon(id) != null, "icon " + id)
 	check(UiTheme.art_path("res://assets/buildings/palace_lvl1.svg") == "res://assets/buildings/palace_lvl1.png", "PNG wins over SVG of the same name")
-	check(UiTheme.art_path("res://assets/ui/icons/kapat.svg") == "res://assets/ui/icons/kapat.svg", "SVG stays until a PNG arrives")
+	check(UiTheme.art_path("res://assets/ui/icons/kapat.svg") == "res://assets/ui/icons/kapat.webp", "painted WebP replaces the close icon")
+	check(UiTheme.art_path("res://assets/icon.svg") == "res://assets/icon.svg", "SVG fallback remains available")
 	for size in [Vector2i(873, 393), Vector2i(740, 340)]:
 		root.size = size
 		var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()

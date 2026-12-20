@@ -221,7 +221,23 @@ static func apply_phone_scale(win: Window) -> void:
 
 ## A painted frame as a StyleBox (nine-slice of a 2x picture). A PNG with the
 ## same name in assets/ui/frames/ (also 2x) replaces the SVG placeholder.
+static func painted(texture: Texture2D, edges: Array, padding: Array) -> StyleBox:
+	var sb := FrameBox.new()
+	sb.texture = texture
+	sb.slice = edges
+	sb.content_margin_left = padding[0]
+	sb.content_margin_top = padding[1]
+	sb.content_margin_right = padding[2]
+	sb.content_margin_bottom = padding[3]
+	return sb
+
 static func frame(name: String, fit := false) -> StyleBox:
+	if name == "ribbon":
+		return painted(preload("res://assets/ui/iznik/baslik.webp"), [30, 8, 30, 8], [42, 6, 42, 10])
+	if name == "row":
+		return painted(preload("res://assets/ui/iznik/satir.webp"), [14, 10, 14, 10], [15, 8, 16, 8])
+	if name == "capsule":
+		return painted(preload("res://assets/ui/iznik_hud/kaynaklar.webp"), [15, 8, 15, 8], [10, 4, 16, 4])
 	var path := art_path(FRAME_DIR + name + ".svg")
 	if not ResourceLoader.exists(path):
 		return box(C_BG, C_BORDER, 1, 8)
