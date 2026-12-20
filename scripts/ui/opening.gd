@@ -22,7 +22,7 @@ const STORY := [
 
 var _bg: TextureRect
 var _shade: ColorRect
-var _title: Label
+var _title: TextureRect
 var _bar: ProgressBar
 var _tip: Label
 var _story: Control
@@ -38,7 +38,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_bg = TextureRect.new()
-	_bg.texture = _load_first(["res://assets/ui/acilis.png", "res://assets/ui/acilis.webp", "res://assets/ui/acilis.svg"])
+	_bg.texture = preload("res://assets/ui/iznik_08/safak.webp")
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -49,17 +49,17 @@ func _ready() -> void:
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shade)
-	_title = UiTheme.title("PAYİTAHT", 120)
-	_title.add_theme_color_override("font_color", Color("f3d58a"))
-	UiTheme.outline(_title, 18, Color("2a1206"))
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title = TextureRect.new()
+	_title.texture = preload("res://assets/ui/iznik_08/payitaht.webp")
+	_title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_title)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
-	_bar.add_theme_stylebox_override("background", UiTheme.box(Color("0b1629e6"), Color("e2b456"), 3, 14))
-	_bar.add_theme_stylebox_override("fill", UiTheme.box(Color("2a9d9f"), Color("5cc6c4"), 0, 12))
+	_bar.add_theme_stylebox_override("background", UiTheme.painted(preload("res://assets/ui/iznik_08/yukleme_ray.webp"), [8,5,8,5], [0,0,0,0]))
+	_bar.add_theme_stylebox_override("fill", UiTheme.painted(preload("res://assets/ui/iznik_08/yukleme_dolgu.webp"), [8,5,8,5], [0,0,0,0]))
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bar)
 	_tip = UiTheme.label("İpucu: " + TIPS[randi() % TIPS.size()], 24, Color("f6ecd6"), UiTheme.bold_font())
