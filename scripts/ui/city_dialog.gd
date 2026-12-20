@@ -303,6 +303,7 @@ func _research_row(r: Dictionary) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	m.add_child(h)
+	h.add_child(_thumb(UiTheme.icon(String(r.get("branch", _branch))), 58))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(info)
@@ -563,6 +564,8 @@ func _fill_missions() -> void:
 		var text := "%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]]
 		var color := C_TEXT
 		var target_name: String = GameState.neighbor_at(m["island"], m["spot"]).get("city", isl.get("name", ""))
+		row.add_child(_thumb(UiTheme.icon({"transport": "git", "colonize": "sancak", "raid": "saldir", "occupy": "saldir", "blockade": "gemi",
+			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "attack_in": "saldir"}.get(m["kind"], "seferler")), 44))
 		var action: Button = null
 		if m["phase"] == "siege":
 			var b: Dictionary = m["battle"]
@@ -798,6 +801,7 @@ func _unit_row(unit_id: String) -> Control:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	v.add_child(top)
+	top.add_child(_thumb(unit_picture(unit_id), 60))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(info)
@@ -968,6 +972,8 @@ func _fill_reports() -> void:
 		row.name = "Report_%d" % i
 		row.add_theme_constant_override("separation", 12)
 		body.add_child(row)
+		var kind := String(r.get("kind", ""))
+		row.add_child(_thumb(UiTheme.icon("hafiye" if kind == "spy" else ("anlasma" if kind == "letter" else ("onay" if r["won"] else "saldir"))), 44))
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(v)
@@ -2632,12 +2638,14 @@ func _rebuild() -> void:
 	elif _mode == "daily":
 		_fill_daily()
 	_refresh_live()
+	_decorate()
 	# Scroll only when the content is taller than the screen allows.
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 214.0)
 
 func _refresh_live() -> void:
 	if not visible and _mode == "":
 		return
+	_redecorate()
 	if _mode == "build":
 		for building_id in _live_labels:
 			var entry: Dictionary = _live_labels[building_id]
@@ -2720,6 +2728,100 @@ static func cost_text(cost: Dictionary) -> String:
 		if int(cost[res]) > 0:
 			parts.append("%s %s" % [GameState.format_amount(int(cost[res])), GameData.resource_name(res).to_lower()])
 	return "Bedava" if parts.is_empty() else ", ".join(parts)
+
+# --- Pictures on tabs, buttons and list rows -------------------------------
+
+## Tabs by node name: research branches, the empire window, help, advisors.
+const TAB_ICONS := {
+	"Tab_resources": "kaynaklar", "Tab_buildings": "divan", "Tab_army": "harp",
+	"Help_guide": "medrese", "Help_buildings": "divan", "Help_units": "harp",
+}
+## Buttons by what they say (first match wins; the text may go on, e.g. "Kur · 3 dk").
+const BUTTON_ICONS := [
+	["Araştır", "ilim"], ["Tamamlandı", "onay"], ["İlim yetmiyor", "kilit"], ["Öncekini bitir", "kilit"],
+	["Kilitli", "kilit"], ["Yetersiz", "kilit"], ["Sıra dolu", "kilit"], ["Kurulacak", "kilit"],
+	["Yükselt", "yukselt"], ["İnşa", "insa"], ["Kur", "insa"], ["Yetiştir", "harp"],
+	["Hafiye gönder", "hafiye"], ["Hafiyeyi geri", "geri"], ["Geri", "geri"], ["←", "geri"],
+	["Kaynak gönder", "git"], ["Asker gönder", "piyade"], ["Konuşlandır", "piyade"], ["Yola", "git"], ["Gönder", "git"], ["Git", "git"],
+	["Sancak kur", "sancak"], ["Liman ablukası", "gemi"], ["Şayka al", "gemi"],
+	["Yağma", "saldir"], ["Saldır", "saldir"], ["Baskın", "saldir"], ["İşgal", "saldir"],
+	["Anlaşma", "anlasma"], ["Boz", "anlasma"], ["Diplomasi", "anlasma"],
+	["Ödülü al", "odul"], ["Bereketi", "odul"], ["Tecrübe", "medrese"],
+	["Kaydet", "onay"], ["Düzenle", "kalem"], ["Açık", "onay"], ["Kapalı", "iptal"],
+	["Oyunu sıfırla", "iptal"], ["Emin misin", "iptal"], ["Durdur", "iptal"], ["İptal", "iptal"],
+	["Yardım", "bilgi"], ["Genel bakış", "kaynaklar"], ["Oku", "raporlar"], ["Tüm raporlar", "raporlar"],
+	["Savaş raporları", "raporlar"], ["+", "kaynaklar"],
+]
+
+var _decorated: Array[Button] = []
+
+## Gives every tab and button in the window its picture.
+func _decorate() -> void:
+	_decorated.clear()
+	_collect_buttons(body)
+	_redecorate()
+
+func _collect_buttons(node: Node) -> void:
+	for child in node.get_children():
+		if child is Button:
+			_decorated.append(child)
+		_collect_buttons(child)
+
+## Cheap: a button is looked at again only when its text changed.
+func _redecorate() -> void:
+	for b in _decorated:
+		if not is_instance_valid(b) or b.get_meta("icon_for", "\u0000") == b.text:
+			continue
+		b.set_meta("icon_for", b.text)
+		var tex := _icon_for(b)
+		b.icon = tex
+		if tex:
+			b.expand_icon = false
+			b.add_theme_constant_override("icon_max_width", 38)
+			b.add_theme_constant_override("h_separation", 8)
+
+func _icon_for(b: Button) -> Texture2D:
+	var n := String(b.name)
+	if n.begins_with("Flag_") or b.text.length() <= 1:
+		return null
+	if TAB_ICONS.has(n):
+		return UiTheme.icon(TAB_ICONS[n])
+	# A unit that cannot be trained yet says "Kapalı": that is a lock, not "off".
+	if n == "Train" and not b.text.begins_with("Yetiştir"):
+		return UiTheme.icon("kilit")
+	if n.begins_with("Branch_"):
+		return UiTheme.icon(n.trim_prefix("Branch_"))
+	if n.begins_with("Advisor_"):
+		var path := UiTheme.art_path("res://assets/ui/advisor_%s.svg" % n.trim_prefix("Advisor_"))
+		return load(path) if ResourceLoader.exists(path) else null
+	for pair in BUTTON_ICONS:
+		if b.text.begins_with(pair[0]):
+			return UiTheme.icon(pair[1])
+	return null
+
+## A unit's picture: a delivered portrait (assets/units/<id>.png) or its kind's icon.
+static func unit_picture(unit_id: String) -> Texture2D:
+	for ext in [".png", ".webp"]:
+		var path := "res://assets/units/%s%s" % [unit_id, ext]
+		if ResourceLoader.exists(path):
+			return load(path)
+	var u := GameData.unit(unit_id)
+	if u.get("kind") == "spy":
+		return UiTheme.icon("hafiye")
+	return UiTheme.icon({"front": "piyade", "ranged": "okcu", "artillery": "topcu", "flank": "suvari",
+		"fleet": "gemi", "support": "destek"}.get(String(u.get("role", "")), "harp"))
+
+## A square picture at the start of a list row.
+static func _thumb(tex: Texture2D, side: int) -> TextureRect:
+	var t := TextureRect.new()
+	t.name = "Thumb"
+	t.texture = tex
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(side, side)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 static func _box(bg: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 	return UiTheme.box(bg, border, width, radius)

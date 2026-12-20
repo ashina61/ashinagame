@@ -80,6 +80,69 @@ ICONS = {
     # saldır: kalkan ve kılıç
     "saldir": f'<path d="M48 12l30 10v22c0 20-14 32-30 40C32 76 18 64 18 44V22z" fill="{RED}"/>'
               f'<path d="M48 22v52" fill="none" stroke="{CREAM}" stroke-width="5"/><path d="M34 38h28" fill="none" stroke="{GOLD}" stroke-width="6"/>',
+    # --- sekmeler ve listeler ---
+    # iktisat: terazi ve sikke
+    "iktisat": f'<path d="M48 14v62M26 78h44" fill="none" stroke-width="5"/><path d="M18 30h60" fill="none" stroke-width="5"/>'
+               f'<path d="M18 30l-10 22h20zM78 30l-10 22h20z" fill="{CREAM}"/><path d="M8 52c0 8 20 8 20 0M68 52c0 8 20 8 20 0" fill="{GOLD}"/>'
+               f'<circle cx="48" cy="14" r="6" fill="{GOLD}"/>',
+    # ilim: usturlap
+    "ilim": f'<circle cx="48" cy="52" r="32" fill="{GOLD}"/><circle cx="48" cy="52" r="24" fill="{CREAM}"/>'
+            f'<path d="M48 28v48M24 52h48M31 35l34 34" fill="none" stroke-width="2.5"/><circle cx="48" cy="52" r="5" fill="{INK}"/>'
+            f'<path d="M42 20h12v-8H42z" fill="{GOLD}"/>',
+    # denizcilik: çapa
+    "denizcilik": f'<g fill="none"><circle cx="48" cy="18" r="8" stroke-width="10"/><path d="M48 26v54M32 38h32M16 54c2 18 16 26 32 26s30-8 32-26" stroke-width="11"/>'
+                  f'<circle cx="48" cy="18" r="8" stroke="{GOLD}" stroke-width="5"/><path d="M48 26v54M32 38h32M16 54c2 18 16 26 32 26s30-8 32-26" stroke="{GOLD}" stroke-width="6"/></g>'
+                  f'<path d="M8 60l8-14 10 10zM88 60l-8-14-10 10z" fill="{GOLD}"/>',
+    # harp: sorguçlu miğfer
+    "harp": f'<path d="M18 62c0-24 12-38 30-38s30 14 30 38z" fill="#b9b2a6"/><path d="M14 62h68v8H14z" fill="#8d8579"/>'
+            f'<path d="M44 70v14h8V70" fill="#8d8579"/><path d="M48 24V10" fill="none" stroke-width="4"/><path d="M48 10c8-6 16-2 18 4-8-2-12 0-18 2" fill="{RED}"/>'
+            f'<path d="M30 46c6-10 14-14 18-14" fill="none" stroke="#fff" stroke-opacity="0.6" stroke-width="3"/>',
+    # kaynaklar: dolu çuval
+    "kaynaklar": f'<path d="M34 26c-16 10-22 28-18 42 4 12 60 12 64 0 4-14-2-32-18-42z" fill="#c9a56b"/>'
+                 f'<path d="M34 26l-6-12h40l-6 12z" fill="#b08a52"/><path d="M32 26h32" fill="none" stroke-width="5"/>'
+                 f'<circle cx="48" cy="54" r="10" fill="{GOLD}"/>',
+    # piyade: kalkan ve mızrak
+    "piyade": f'<path d="M66 8v80" fill="none" stroke-width="5"/><path d="M60 16l6-12 6 12z" fill="#b9b2a6"/>'
+              f'<path d="M16 26h40v24c0 16-10 26-20 32-10-6-20-16-20-32z" fill="{RED}"/><path d="M36 30v48M20 44h32" fill="none" stroke="{GOLD}" stroke-width="4"/>',
+    # okçu: yay ve ok
+    "okcu": f'<path d="M30 10c28 12 28 64 0 76" fill="none" stroke="#8a5a32" stroke-width="7"/><path d="M30 10v76" fill="none" stroke-width="2"/>'
+            f'<path d="M14 48h66" fill="none" stroke-width="4"/><path d="M80 48l-12-7v14z" fill="#b9b2a6"/><path d="M14 48l-6-6m6 6l-6 6" fill="none" stroke="{RED}" stroke-width="4"/>',
+    # topçu: top
+    "topcu": f'<path d="M14 40l52-14 8 22-52 14z" fill="#6f6a66"/><circle cx="72" cy="37" r="6" fill="{INK}"/>'
+             f'<circle cx="34" cy="66" r="16" fill="#a67850"/><circle cx="34" cy="66" r="5" fill="{INK}"/><path d="M34 50v32M18 66h32" fill="none" stroke-width="2"/>',
+    # süvari: at başı
+    "suvari": f'<path d="M30 84c-2-20 2-34 10-44l-6-18 12 10c14-2 26 6 32 20l-6 8-12-6c-2 10 0 20 4 30z" fill="#a0683e"/>'
+              f'<path d="M40 40c-6-6-6-16-4-22M50 30c2 10 0 20-6 28" fill="none" stroke="{INK}" stroke-width="3"/><circle cx="58" cy="38" r="3" fill="{INK}"/>',
+    # destek: çadır ve kazan
+    "destek": f'<path d="M14 76l34-56 34 56z" fill="{CREAM}"/><path d="M48 20v56M38 76l10-22 10 22" fill="#c9a56b"/>'
+              f'<path d="M48 20l6-10" fill="none"/><path d="M54 10l10 4-10 4" fill="{RED}"/>',
+    # gemi (filo)
+    "gemi": f'<path d="M10 58h76l-12 22H22z" fill="#a67850"/><path d="M36 58V14M60 58V20" fill="none"/>'
+            f'<path d="M38 18c12 6 16 20 16 36H38z" fill="{CREAM}"/><path d="M62 24c10 6 12 18 12 30H62z" fill="{CREAM}"/>'
+            f'<path d="M36 14l10 3-10 3" fill="{RED}"/><path d="M4 84c8-4 14-4 22 0s14 4 22 0 14-4 22 0 14 4 22 0" fill="none" stroke="{SEA}" stroke-width="4"/>',
+    # hafiye: göz
+    "hafiye": f'<path d="M8 48c12-18 26-26 40-26s28 8 40 26c-12 18-26 26-40 26S20 66 8 48z" fill="{CREAM}"/>'
+              f'<circle cx="48" cy="48" r="14" fill="{SEA}"/><circle cx="48" cy="48" r="6" fill="{INK}"/><circle cx="44" cy="44" r="2" fill="#fff" stroke="none"/>',
+    # onay: tik
+    "onay": f'<path d="M18 50l20 20 40-44" fill="none" stroke-width="14"/><path d="M18 50l20 20 40-44" fill="none" stroke="{GREEN}" stroke-width="7"/>',
+    # kilit
+    "kilit": f'<path d="M30 42V30c0-12 8-18 18-18s18 6 18 18v12" fill="none" stroke-width="8"/><path d="M30 42V30c0-12 8-18 18-18s18 6 18 18v12" fill="none" stroke="#b9b2a6" stroke-width="3"/>'
+             f'<path d="M20 42h56v40H20z" fill="{GOLD}"/><circle cx="48" cy="58" r="5" fill="{INK}"/><path d="M48 60v10" fill="none" stroke-width="4"/>',
+    # kalem: divit
+    "kalem": f'<path d="M20 76l4-16 44-44 12 12-44 44z" fill="{GOLD}"/><path d="M20 76l4-16 12 12z" fill="{CREAM}"/><path d="M60 24l12 12" fill="none"/>',
+    # ödül: sandık
+    "odul": f'<path d="M14 44h68v36H14z" fill="#a67850"/><path d="M14 44c0-14 10-24 34-24s34 10 34 24z" fill="#8a5a32"/>'
+            f'<path d="M14 44h68M14 58h68" fill="none" stroke="{GOLD}" stroke-width="4"/><path d="M42 50h12v14H42z" fill="{GOLD}"/>',
+    # geri: sola ok
+    "geri": f'<path d="M14 48l30-28v18h38v20H44v18z" fill="{CREAM}"/>',
+    # ses
+    "ses": f'<path d="M14 38h16l20-18v56L30 58H14z" fill="{CREAM}"/><path d="M60 34c6 8 6 20 0 28M70 26c10 12 10 32 0 44" fill="none" stroke-width="5"/>',
+    # bayrak (sancak)
+    "sancak": f'<path d="M22 10v78" fill="none" stroke-width="5"/><path d="M24 14c20-8 32 8 54 0v34c-22 8-34-8-54 0z" fill="{RED}"/>'
+              f'<circle cx="46" cy="30" r="8" fill="{CREAM}" stroke="none"/><circle cx="49" cy="29" r="6.5" fill="{RED}" stroke="none"/>',
+    # anlaşma: el sıkışma yerine mühürlü iki tomar
+    "anlasma": f'<path d="M12 30h44v44H12z" fill="{CREAM}"/><path d="M40 22h44v44H40z" fill="#e8d6ad"/>'
+               f'<path d="M48 34h28M48 44h28M48 54h18" fill="none" stroke-width="2.5"/><circle cx="30" cy="66" r="10" fill="{RED}"/>',
 }
 
 

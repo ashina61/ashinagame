@@ -84,6 +84,26 @@ Divan seviyesine göre 4 aşama:
 | `iptal.png` | İptal düğmesi | kırmızı yasak işareti |
 | `git.png` | Adaya git, Kaynak gönder, Sancak kur | yelkenli gemi |
 | `saldir.png` | Saldır, Yağma et | kırmızı kalkan üstünde kılıç |
+| `iktisat.png` | Medrese sekmesi, iktisat araştırmaları | terazi |
+| `ilim.png` | Medrese sekmesi, Araştır düğmesi | usturlap |
+| `denizcilik.png` | Medrese sekmesi | çapa |
+| `harp.png` | Medrese sekmesi, Ordu sekmesi, Yetiştir | sorguçlu miğfer |
+| `kaynaklar.png` | Genel bakış: Kaynaklar sekmesi, bağış | dolu çuval |
+| `piyade.png` | Ön saf birlikleri, Asker gönder | kalkan ve mızrak |
+| `okcu.png` | Uzak menzil birlikleri | yay ve ok |
+| `topcu.png` | Kuşatma birlikleri | tekerlekli top |
+| `suvari.png` | Kanat birlikleri | at başı |
+| `gemi.png` | Gemiler, abluka, şayka al | yelkenli savaş gemisi |
+| `destek.png` | Destek birlikleri (aşçı, cerrah...) | ordu çadırı |
+| `hafiye.png` | Hafiye, casus raporu | göz |
+| `onay.png` | Kaydet, Açık, kazanılan rapor, tamamlandı | yeşil tik |
+| `kilit.png` | Kilitli / yetersiz düğmeler | asma kilit |
+| `kalem.png` | Düzenle | divit kalem |
+| `odul.png` | Günlük ödül, bereket | hazine sandığı |
+| `geri.png` | Geri çekil, geri çağır, listeye dön | sola ok |
+| `ses.png` | Ses ayarı | hoparlör / dalga |
+| `sancak.png` | Sancak kur | hilalli kırmızı sancak |
+| `anlasma.png` | Anlaşmalar, diplomasi, mektup | mühürlü iki tomar |
 
 ## 4. Kaynak simgeleri ve danışmanlar — `assets/ui/`
 
@@ -102,3 +122,32 @@ Divan seviyesine göre 4 aşama:
 | `eskiya.png` | 256×256, şeffaf | Eşkıya Yatağı |
 | `abide_<ad>.png` (8 tane, adlar klasörde) | 256×256, şeffaf | ada abideleri |
 | `world_sea.png` | mevcut SVG ile aynı oran | dünya haritası |
+
+## 6. Birlik portreleri — `assets/units/`
+
+256×256, şeffaf, belden yukarı ya da gemi yandan. Gelince Kışla/Tersane listelerinde
+türün simgesi yerine bu portre çıkar.
+
+| Birlik | Dosya |
+|---|---|
+| Azap | `azap.png` |
+| Kemankeş | `kemankes.png` |
+| Lağımcı | `lagimci.png` |
+| Yeniçeri | `yeniceri.png` |
+| Humbaracı | `humbaraci.png` |
+| Sipahi | `sipahi.png` |
+| Cerrah | `cerrah.png` |
+| Topçu | `topcu.png` |
+| Ateş kayığı | `ates_kayigi.png` |
+| Kadırga | `kadirga.png` |
+| Baştarda | `bastarda.png` |
+| Kalyon | `kalyon.png` |
+| Hafiye | `hafiye.png` |
+| Aşçı | `asci.png` |
+| Mancınık | `mancinik.png` |
+| Deli | `deli.png` |
+| Tüfekçi | `tufekci.png` |
+| Şahi Topu | `sahi.png` |
+| Çektiri | `cektiri.png` |
+| Levazım Gemisi | `levazim.png` |
+| Mavna | `mavna.png` |

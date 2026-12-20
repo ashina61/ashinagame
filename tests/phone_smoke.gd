@@ -35,6 +35,7 @@ func _test() -> void:
 			"help": func(): hud.dialog.open_help("guide"),
 			"advisor": func(): hud.dialog.open_advisor("kethuda"),
 			"empire": func(): hud.dialog.open_empire(),
+			"army": func(): hud.dialog.open_army("kisla"),
 		}
 		for key in opens:
 			opens[key].call()
@@ -47,6 +48,19 @@ func _test() -> void:
 			check(close != null and Rect2(Vector2.ZERO, view).encloses(close.get_global_rect()), "%s close button on screen" % key)
 			check(close.size.y >= 56.0, "%s close button is thumb sized" % key)
 			check(close.icon != null, "%s close button is a picture" % key)
+			if key == "medrese":
+				var tab: Button = hud.dialog.body.find_child("Branch_iktisat", true, false)
+				check(tab != null and tab.icon != null, "research tabs have pictures")
+				var row: Control = hud.dialog.body.find_child("Research_olcu_tarti", true, false)
+				check(row != null and row.find_child("Thumb", true, false) != null, "research rows have a picture")
+				var rb: Button = row.find_child("Research", true, false)
+				check(rb.icon != null, "row button has a picture")
+			if key == "army":
+				var unit_row: Control = hud.dialog.body.find_child("Unit_azap", true, false)
+				check(unit_row != null and unit_row.find_child("Thumb", true, false) != null, "unit rows have a picture")
+			if key == "settings":
+				var reset: Button = hud.dialog.body.find_child("Reset", true, false)
+				check(reset == null or reset.icon != null, "settings buttons have pictures")
 			if capture and size.x == 873:
 				await snap("Telefon-" + key)
 			hud.dialog.close()
