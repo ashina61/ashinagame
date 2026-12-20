@@ -54,6 +54,8 @@ func _ready() -> void:
 	head.add_child(close_btn)
 	scroll = ScrollContainer.new()
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 9
 	scroll.custom_minimum_size = Vector2(0, CARD.y + 8)
 	v.add_child(scroll)
 	cards = HBoxContainer.new()

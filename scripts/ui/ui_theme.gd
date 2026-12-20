@@ -178,12 +178,16 @@ static func label(text: String, size: int, color: Color, font: Font = null) -> L
 	l.text = text
 	l.add_theme_font_size_override("font_size", maxi(size, SIZE_SMALL))
 	l.add_theme_color_override("font_color", color)
+	if color.get_luminance() > 0.37:
+		outline(l, 3, Color("0c1726a8"))
 	if font:
 		l.add_theme_font_override("font", font)
 	return l
 
 static func title(text: String, size := SIZE_TITLE) -> Label:
-	return label(text, size, C_TEXT, title_font())
+	var heading := label(text, size, C_TEXT, title_font())
+	outline(heading, 4)
+	return heading
 
 static func button(text: String, primary: bool) -> Button:
 	var b := Button.new()
@@ -296,6 +300,8 @@ static func _line(color: Color) -> StyleBoxLine:
 const RESOURCE_ICONS := {"kereste": "wood", "mermer": "marble", "akce": "gold", "nufus": "population"}
 
 static func resource_icon(res: String) -> Texture2D:
+	if res == "ilim":
+		return icon("ilim")
 	var path := art_path("res://assets/ui/%s.svg" % RESOURCE_ICONS.get(res, res))
 	return load(path) if ResourceLoader.exists(path) else null
 
