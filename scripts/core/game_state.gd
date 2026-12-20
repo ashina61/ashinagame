@@ -9,6 +9,7 @@ signal resources_changed
 signal site_changed(resource: String)
 signal research_changed
 signal job_finished(job: Dictionary)
+signal profile_changed
 signal city_changed
 signal missions_changed
 signal mission_arrived(mission: Dictionary)
@@ -940,6 +941,9 @@ func _load_empire(data: Dictionary) -> void:
 		profile["name"] = _clean_name(String(p.get("name", ""))) if _clean_name(String(p.get("name", ""))) != "" else profile["name"]
 		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
 		profile["emblem"] = String(p.get("emblem", "hilal")) if String(p.get("emblem", "")) in EMBLEMS else "hilal"
+		profile["tugra"] = clampi(int(p.get("tugra", 20)), 0, 1000000)
+		profile["reward_level"] = clampi(int(p.get("reward_level", 1)), 1, 99)
+		profile["ledger_until"] = maxi(0, int(p.get("ledger_until", 0)))
 		profile["intro"] = bool(p.get("intro", true))
 		if typeof(p.get("notify")) == TYPE_DICTIONARY:
 			for key in profile["notify"]:
@@ -3208,7 +3212,7 @@ func _city_name(city_id: String) -> String:
 # --- Profile -----------------------------------------------------------------
 
 func _default_profile() -> Dictionary:
-	return {"name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
+	return {"tugra": 20, "reward_level": 1, "ledger_until": 0, "name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
 
 ## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
 func _clean_name(text: String) -> String:
@@ -3226,7 +3230,7 @@ func set_player_name(text: String) -> bool:
 		return false
 	profile["name"] = t
 	_dirty = true
-	city_changed.emit()
+	profile_changed.emit()
 	return true
 
 func rename_city(index: int, text: String) -> bool:
@@ -3237,20 +3241,20 @@ func rename_city(index: int, text: String) -> bool:
 		return false
 	cities[index]["name"] = t
 	_dirty = true
-	city_changed.emit()
+	profile_changed.emit()
 	city_renamed.emit(index)
 	return true
 
 func set_flag(index: int) -> void:
 	profile["flag"] = clampi(index, 0, FLAG_COLORS.size() - 1)
 	_dirty = true
-	city_changed.emit()
+	profile_changed.emit()
 
 func set_emblem(id: String) -> void:
 	if id in EMBLEMS:
 		profile["emblem"] = id
 		_dirty = true
-		city_changed.emit()
+		profile_changed.emit()
 
 ## Points (score total) a player needs to reach a level; level 1 starts at 0.
 static func level_points(level: int) -> int:
@@ -3265,6 +3269,41 @@ func player_level() -> Dictionary:
 	var lo := level_points(level)
 	var hi := level_points(level + 1)
 	return {"level": level, "have": total, "need": hi, "progress": clampf(float(total - lo) / maxf(1.0, float(hi - lo)), 0.0, 1.0)}
+
+# Local playtest currency only. Real purchases require server-side entitlements.
+const TUGRA_PER_LEVEL := 5
+const LEDGER_COST := 20
+const LEDGER_SECONDS := 7 * 86400
+
+func pending_tugra() -> int:
+	return maxi(0, int(player_level()["level"]) - int(profile["reward_level"])) * TUGRA_PER_LEVEL
+
+func ledger_active() -> bool:
+	return int(profile["ledger_until"]) > now()
+
+func claim_level_reward() -> bool:
+	var reward := pending_tugra()
+	if reward == 0:
+		return false
+	var old := profile.duplicate(true)
+	profile["reward_level"] = int(player_level()["level"])
+	profile["tugra"] += reward
+	return _commit_wallet(old)
+
+func activate_ledger() -> bool:
+	if ledger_active() or int(profile["tugra"]) < LEDGER_COST:
+		return false
+	var old := profile.duplicate(true)
+	profile["tugra"] -= LEDGER_COST
+	profile["ledger_until"] = int(now()) + LEDGER_SECONDS
+	return _commit_wallet(old)
+
+func _commit_wallet(old: Dictionary) -> bool:
+	if not save_game():
+		profile = old
+		return false
+	profile_changed.emit()
+	return true
 
 func flag_color() -> Color:
 	return Color(FLAG_COLORS[int(profile.get("flag", 0))])

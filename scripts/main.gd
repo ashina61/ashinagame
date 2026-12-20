@@ -51,6 +51,8 @@ func _ready() -> void:
 		add_child(layer)
 		var opening: Control = load("res://scripts/ui/opening.gd").new()
 		layer.add_child(opening)
+		camera.set_process_input(false)
+		opening.finished.connect(func(): camera.set_process_input(true))
 		opening.finished.connect(layer.queue_free)
 
 ## Phones with a camera notch: draw behind it too, instead of leaving a black

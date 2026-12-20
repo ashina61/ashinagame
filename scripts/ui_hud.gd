@@ -35,7 +35,6 @@ var bottom_panel: PanelContainer
 var ribbon: VBoxContainer
 var _card_art: TextureRect
 var _card_tween: Tween
-var _card_slide := 1.0
 var title_label: Label
 var meta_label: Label
 var cost_label: Label
@@ -127,6 +126,7 @@ func _ready() -> void:
 	GameState.research_changed.connect(func(): _refresh_nav())
 	GameState.queue_changed.connect(_refresh_queue)
 	GameState.city_changed.connect(_on_city_changed)
+	GameState.profile_changed.connect(_refresh_nav)
 	GameState.missions_changed.connect(_refresh_nav)
 	GameState.mission_arrived.connect(_on_mission_arrived)
 	GameState.reports_changed.connect(_refresh_nav)
@@ -157,14 +157,17 @@ func _build_chrome() -> void:
 	var margin: MarginContainer = $TopBar/Margin
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 0)
-	resource_row.add_theme_constant_override("separation", 6)
+	resource_row.add_theme_constant_override("separation", 3)
 	resource_row.alignment = BoxContainer.ALIGNMENT_END
+	resource_row.minimum_size_changed.connect(_apply_safe_area.call_deferred)
 	for chip in resource_row.get_children():
 		var row: HBoxContainer = chip.get_node("Margin/Row")
+		for side in ["left", "right"]:
+			chip.get_node("Margin").add_theme_constant_override("margin_" + side, 4)
 		row.get_node("Name").hide()
 		chip.add_theme_stylebox_override("panel", UiTheme.frame("capsule"))
 		chip.custom_minimum_size = Vector2(0, 44)
-		row.add_theme_constant_override("separation", 5)
+		row.add_theme_constant_override("separation", 3)
 		var chip_icon := row.get_node_or_null("Icon") as TextureRect
 		if chip_icon:
 			chip_icon.custom_minimum_size = Vector2(34, 34)
@@ -177,7 +180,7 @@ func _build_chrome() -> void:
 		value.size_flags_horizontal = 0
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		value.add_theme_font_override("font", UiTheme.bold_font())
-		value.add_theme_font_size_override("font_size", 23)
+		value.add_theme_font_size_override("font_size", 21)
 		value.add_theme_color_override("font_color", C_VALUE)
 		UiTheme.outline(value, 6)
 		var rate := UiTheme.label("", 17, Color("8fe0b0"))
@@ -239,6 +242,9 @@ func _build_chrome() -> void:
 	_player_name = UiTheme.title("", 23)
 	_player_name.add_theme_color_override("font_color", Color("f3d58a"))
 	UiTheme.outline(_player_name, 6)
+	_player_name.clip_text = true
+	_player_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_player_name.custom_minimum_size.x = 142
 	_player_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(_player_name)
 	_level_bar = ProgressBar.new()
@@ -677,23 +683,22 @@ func _apply_safe_area() -> void:
 	var bottom := maxf(view.y - safe.end.y, 0.0) + 4.0
 	_fit_profile()
 	profile_btn.reset_size()
-	profile_btn.position = Vector2(left, 4)
+	profile_btn.position = Vector2(left, safe.position.y + 4)
 	city_badge.reset_size()
 	city_badge.position = Vector2(left + 4, profile_btn.position.y + profile_btn.size.y + 4)
 	# Narrow phones: drop the "+40/sa" rates (one tap away) before the goods reach the plaque.
 	var top_bar: PanelContainer = $TopBar
+	var room := maxf(1.0, safe.end.x - 12.0 - profile_btn.get_rect().end.x - 12.0)
 	for rate in _rate_labels.values():
-		rate.show()
-	var room := view.x - right - (profile_btn.position.x + profile_btn.size.x) - 12.0
-	if resource_row.get_combined_minimum_size().x > room:
-		for rate in _rate_labels.values():
-			rate.hide()
+		rate.visible = room >= 1080
 	top_bar.reset_size()
-	top_bar.position = Vector2(view.x - right - top_bar.size.x, 6)
+	var factor := minf(1.0, room / maxf(1.0, top_bar.size.x))
+	top_bar.scale = Vector2.ONE * factor
+	top_bar.position = Vector2(view.x - right - top_bar.size.x * factor, safe.position.y + 6)
 	queue_chip.reset_size()
 	queue_chip.position = Vector2(left, city_badge.position.y + city_badge.size.y + 8)
 	advisor_bar.reset_size()
-	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, top_bar.position.y + top_bar.size.y + 8)
+	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, top_bar.position.y + top_bar.size.y * factor + 8)
 	nav.reset_size()
 	nav.position = Vector2(view.x - right - nav.size.x, view.y - bottom - nav.size.y)
 	_place_quest()
@@ -762,7 +767,7 @@ func _refresh_profile() -> void:
 	_seen_level = int(lv["level"])
 	_player_name.text = String(GameState.profile.get("name", ""))
 	_level_bar.value = float(lv["progress"])
-	_level_text.text = "Seviye %d · %s / %s" % [lv["level"], GameState.format_amount(int(lv["have"])), GameState.format_amount(int(lv["need"]))]
+	_level_text.text = "Sv. %d  ·  %%%d" % [lv["level"], roundi(lv["progress"] * 100)] if int(lv["level"]) < 99 else "Sv. 99  ·  Zirve"
 	_fit_profile()
 
 ## A Button does not grow around its children: size the plaque to its contents.
@@ -1024,18 +1029,26 @@ func set_resource_amounts(snapshot: Dictionary) -> void:
 		var value: Label = resource_row.get_node(RESOURCE_NODES[key] + "/Margin/Row/Value")
 		value.text = "—" if amount == null else str(amount)
 
+static func _short(value: float) -> String:
+	if value >= 1000000:
+		return "%.1fM" % (floorf(value / 100000) / 10.0)
+	if value >= 10000:
+		return "%.1fB" % (floorf(value / 100) / 10.0)
+	return GameState.format_amount(value)
+
 func _refresh_resources() -> void:
 	var cap := int(GameState.storage_cap())
 	var fmt := func(res: String) -> String:
-		return GameState.format_amount(GameState.amount(res))
+		return _short(GameState.amount(res))
 	set_resource_amounts({
 		"wood": fmt.call("kereste"), "marble": fmt.call("mermer"), "gold": fmt.call("akce"),
-		"population": "%s/%s" % [fmt.call("nufus"), GameState.format_amount(int(GameState.housing_cap()))],
+		"population": fmt.call("nufus"),
 	})
 	var rates := {"Wood": "kereste", "Marble": "mermer", "Gold": "akce"}
 	for chip in rates:
 		var r := roundi(GameState.rate_per_hour(rates[chip]))
-		_rate_labels[chip].text = "+%s" % GameState.format_amount(r) if r > 0 else ""
+		_rate_labels[chip].text = "%+d/sa" % r if r != 0 else ""
+		_rate_labels[chip].modulate = C_WARN if r < 0 else Color.WHITE
 	# Marble shows once the city has some (or makes some): no unexplained zeros.
 	var marble: Control = resource_row.get_node("Marble")
 	var owns_marble := GameState.amount("mermer") >= 1.0 or GameState.rate_per_hour("mermer") > 0.0
@@ -1044,7 +1057,7 @@ func _refresh_resources() -> void:
 	var cap_lux := GameState.storage_cap()
 	for res in _lux_values:
 		var v: Label = _lux_values[res]
-		v.text = GameState.format_amount(GameState.amount(res))
+		v.text = _short(GameState.amount(res))
 		var falling := GameState.rate_per_hour(res) < 0.0
 		v.add_theme_color_override("font_color", C_WARN if falling or GameState.amount(res) >= cap_lux else C_VALUE)
 		var owned := GameState.amount(res) >= 1.0 or absf(GameState.rate_per_hour(res)) > 0.0
@@ -1289,7 +1302,7 @@ func show_slot_info(slot: Node2D) -> void:
 	_refresh_panel()
 	_open_panel()
 
-## The card slides in from the right; the menu medallions and advisors step aside.
+## The card fades in at its final touch position; the menu medallions and advisors step aside.
 func _open_panel() -> void:
 	var was_open := bottom_panel.visible
 	bottom_panel.show()
@@ -1297,13 +1310,12 @@ func _open_panel() -> void:
 	advisor_bar.hide()
 	for b in [upgrade_btn, manage_btn, cancel_btn, info_btn, close_btn]:
 		_dress_action(b)
-	# Tests (run with -s) tap at once: the card is already in place for them.
-	if not was_open and get_tree().get_script() == null:
-		_card_slide = 0.0
+	if not was_open:
+		bottom_panel.modulate.a = 0.65
 		if _card_tween:
 			_card_tween.kill()
-		_card_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_card_tween.tween_property(self, "_card_slide", 1.0, 0.32)
+		_card_tween = create_tween().set_ease(Tween.EASE_OUT)
+		_card_tween.tween_property(bottom_panel, "modulate:a", 1.0, 0.16)
 	_place_context()
 	_place_quest.call_deferred()
 
@@ -1334,7 +1346,7 @@ func _place_context() -> void:
 	bottom_panel.size = Vector2(w, 0)
 	bottom_panel.reset_size()
 	var y := clampf(top, 4.0, maxf(4.0, view.y - bottom_panel.size.y - 6.0))
-	bottom_panel.position = Vector2(right - w + (1.0 - _card_slide) * (w + 24.0), y)
+	bottom_panel.position = Vector2(right - w, y)
 
 func _close_context() -> void:
 	bottom_panel.hide()

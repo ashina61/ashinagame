@@ -22,7 +22,7 @@ const STORY := [
 
 var _bg: TextureRect
 var _shade: ColorRect
-var _title: Label
+var _title: TextureRect
 var _bar: ProgressBar
 var _tip: Label
 var _story: Control
@@ -38,7 +38,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_bg = TextureRect.new()
-	_bg.texture = _load_first(["res://assets/ui/acilis.png", "res://assets/ui/acilis.webp", "res://assets/ui/acilis.svg"])
+	_bg.texture = preload("res://assets/ui/iznik_08/safak.webp")
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -49,17 +49,17 @@ func _ready() -> void:
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shade)
-	_title = UiTheme.title("PAYİTAHT", 120)
-	_title.add_theme_color_override("font_color", Color("f3d58a"))
-	UiTheme.outline(_title, 18, Color("2a1206"))
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title = TextureRect.new()
+	_title.texture = preload("res://assets/ui/iznik_08/payitaht.webp")
+	_title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_title)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
-	_bar.add_theme_stylebox_override("background", UiTheme.box(Color("0b1629e6"), Color("e2b456"), 3, 14))
-	_bar.add_theme_stylebox_override("fill", UiTheme.box(Color("2a9d9f"), Color("5cc6c4"), 0, 12))
+	_bar.add_theme_stylebox_override("background", UiTheme.painted(preload("res://assets/ui/iznik_08/yukleme_ray.webp"), [8,5,8,5], [0,0,0,0]))
+	_bar.add_theme_stylebox_override("fill", UiTheme.painted(preload("res://assets/ui/iznik_08/yukleme_dolgu.webp"), [8,5,8,5], [0,0,0,0]))
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bar)
 	_tip = UiTheme.label("İpucu: " + TIPS[randi() % TIPS.size()], 24, Color("f6ecd6"), UiTheme.bold_font())
@@ -86,8 +86,8 @@ static func _load_first(paths: Array) -> Texture2D:
 
 func _layout() -> void:
 	var view := get_viewport_rect().size
-	_title.size = Vector2(view.x, 150)
-	_title.position = Vector2(0, view.y * 0.16)
+	_title.size = Vector2(view.x, minf(view.y * 0.24, 158))
+	_title.position = Vector2(0, view.y * 0.12)
 	_title.pivot_offset = _title.size * 0.5
 	_bar.size = Vector2(minf(view.x * 0.5, 640.0), 28)
 	_bar.position = Vector2((view.x - _bar.size.x) * 0.5, view.y * 0.8)
@@ -169,9 +169,37 @@ func _after_loading() -> void:
 	var tw := create_tween().set_parallel()
 	tw.tween_property(_bar, "modulate:a", 0.0, 0.3)
 	tw.tween_property(_tip, "modulate:a", 0.0, 0.3)
-	if bool(GameState.profile.get("intro", true)):
-		tw.chain().tween_callback(_finish)
+	var menu := VBoxContainer.new()
+	menu.name = "Entry"
+	menu.add_theme_constant_override("separation", 10)
+	add_child(menu)
+	menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	menu.offset_bottom = -28
+	var returning := bool(GameState.profile.get("intro", false))
+	var enter := UiTheme.button("Devam et · " + str(GameState.city["name"]) if returning else "Oyuna başla", true)
+	enter.name = "Enter"
+	enter.custom_minimum_size = Vector2(390, 66)
+	menu.add_child(enter)
+	var account := UiTheme.button("Google Play Oyunlar · Yakında", false)
+	account.disabled = true
+	account.custom_minimum_size.y = 52
+	menu.add_child(account)
+	var info := UiTheme.label("Cihazda kayıt   ·   Test sürümü " + str(ProjectSettings.get_setting("application/config/version")), 18, Color("fff3df"))
+	UiTheme.outline(info, 5)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu.add_child(info)
+	enter.pressed.connect(func():
+		enter.disabled = true
+		menu.hide()
+		_begin_game())
+
+func _begin_game() -> void:
+	if bool(GameState.profile.get("intro", false)):
+		_finish()
 		return
+	var tw := create_tween().set_parallel()
 	# A new game: the Vezir tells why we are here.
 	tw.tween_property(_title, "modulate:a", 0.0, 0.3)
 	tw.tween_property(_shade, "color:a", 0.45, 0.4)

@@ -43,6 +43,8 @@ func _test() -> void:
 	nav_btn.pressed.emit()
 	await process_frame
 	var dialog: Control = hud.dialog
+	dialog.body.get_node("Tabs/Tab_options").pressed.emit()
+	await process_frame
 	var sfx: Button = dialog.body.find_child("Sfx", true, false)
 	check(sfx != null and sfx.text == "Açık", "sound toggle shown")
 	sfx.pressed.emit()

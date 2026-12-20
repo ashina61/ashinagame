@@ -2,8 +2,13 @@ extends Node2D
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 ## The sea with every island on a grid, the player's cities and ships under
-## way. Sea and islands are one SVG from tools/art/world_plan.py; flags, names,
-## routes and ships are drawn here.
+## way. Keep island art separate from the sea so grid positions and hit tests agree.
+const ISLANDS := {
+	"mermer": preload("res://assets/map/atlas/ada_1.webp"),
+	"kahve": preload("res://assets/map/atlas/ada_2.webp"),
+	"guherchile": preload("res://assets/map/atlas/ada_3.webp"),
+	"cini": preload("res://assets/map/atlas/ada_0.webp"),
+}
 
 signal island_selected(info: Dictionary)
 
@@ -75,6 +80,9 @@ func clear_selection() -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	for id in GameData.island_ids():
+		var key: String = GameData.island_data(id).get("resource", "mermer")
+		draw_texture_rect(ISLANDS.get(key, ISLANDS["mermer"]), Rect2(island_pos(id) - Vector2(119, 87), Vector2(238, 158)), false)
 	for m in GameState.missions:
 		_route(m)
 	for id in GameData.island_ids():
@@ -106,8 +114,8 @@ func _plaque(at: Vector2, title: String, sub: String, accent: Color) -> void:
 	var w := maxf(_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x) + 26
 	var box := Rect2(at.x - w * 0.5, at.y - 22, w, 48)
 	draw_rect(Rect2(box.position + Vector2(0, 3), box.size), Color(0, 0, 0, 0.3))
-	draw_rect(box, Color("2a1f17e6"))
-	draw_rect(Rect2(box.position, Vector2(5, box.size.y)), accent)
+	draw_texture_rect(preload("res://assets/ui/iznik_hud/ada_etiketi.webp"), box, false)
+	draw_circle(box.position + Vector2(8, 24), 4, accent)
 	_text(at, title, 22, Color("f3e3c2"))
 	_text(at + Vector2(0, 19), sub, 16, Color("cdb58a"))
 
