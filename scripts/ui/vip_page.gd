@@ -90,7 +90,8 @@ func _berat(body: VBoxContainer) -> void:
 	perks.columns = 2
 	perks.add_theme_constant_override("h_separation", 18)
 	perks.add_theme_constant_override("v_separation", 6)
-	perks.visible = false
+	# Shown at first: the tab is otherwise half empty. The toggle can fold it away.
+	perks.visible = true
 	var b: Dictionary = gs().BERAT_BONUS
 	var lines := [
 		[UiTheme.icon("insa"), "İkinci usta: her şehirde aynı anda 2 inşaat"],
@@ -132,7 +133,7 @@ func _berat(body: VBoxContainer) -> void:
 		cv.add_child(UiTheme.label("%d gün" % int(s["days"]), 26, C_GOLD, UiTheme.title_font()))
 		c.add_child(_buy_button(item, ("Uzat · %d" if on else "Al · %d") % int(s["cost"])))
 
-	var more: Button = d._button("Beratın ayrıcalıkları  ▾", false)
+	var more: Button = d._button("Ayrıcalıkları gizle  ▴", false)
 	more.name = "PerksToggle"
 	more.pressed.connect(func():
 		perks.visible = not perks.visible
