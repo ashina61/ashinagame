@@ -159,7 +159,7 @@ func _ready() -> void:
 	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	scroll.scroll_deadzone = 9
+	scroll.scroll_deadzone = 5
 	outer.add_child(scroll)
 	body = VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -397,11 +397,14 @@ func _info_tile(key: String, caption: String, tex: Texture2D, big := false) -> P
 # --- Medrese ----------------------------------------------------------------
 
 var _study := ""
+var _study_page := 0
+const PAGE_COUNT := 4
 var _scholars := false
 var _recruit := ""
 
 func open_medrese() -> void:
 	_study = ""
+	_study_page = 0
 	_scholars = false
 	scroll.scroll_vertical = 0
 	Audio.play("study", -5)
@@ -472,6 +475,7 @@ func _fill_medrese() -> void:
 		var id: String = branch["id"]
 		tab.pressed.connect(func():
 			_branch = id
+			_study_page = 0
 			_study = ""
 			scroll.scroll_vertical = 0
 			_rebuild())
@@ -486,15 +490,40 @@ func _fill_medrese() -> void:
 		return
 	if _study == "":
 		_study = rows[0].id
+	for i in rows.size():
+		if rows[i].id == _study:
+			_study_page = floori(float(i) / PAGE_COUNT)
+			break
 	var road := VBoxContainer.new()
 	road.name = "Road"
 	body.add_child(road)
-	var choices := HFlowContainer.new()
+	var pages := ceili(float(rows.size()) / PAGE_COUNT)
+	_study_page = clampi(_study_page, 0, pages - 1)
+	var navigation := HBoxContainer.new()
+	navigation.alignment = BoxContainer.ALIGNMENT_CENTER
+	navigation.add_theme_constant_override("separation", 14)
+	body.add_child(navigation)
+	for step in [-1, 1]:
+		var direction: int = step
+		var button := _button("Önceki" if direction < 0 else "Sonraki", false)
+		button.name = "StudyBack" if direction < 0 else "StudyNext"
+		button.custom_minimum_size = Vector2(170, 54)
+		button.disabled = _study_page + direction < 0 or _study_page + direction >= pages
+		button.pressed.connect(func():
+			_study_page += direction
+			_study = rows[_study_page * PAGE_COUNT].id
+			scroll.scroll_vertical = 0
+			_rebuild())
+		if direction == 1:
+			navigation.add_child(_label("%d / %d" % [_study_page + 1, pages], 19, UiTheme.C_ACCENT))
+		navigation.add_child(button)
+	var choices := GridContainer.new()
+	choices.columns = 2
 	choices.name = "Catalogue"
 	choices.add_theme_constant_override("h_separation", 8)
 	choices.add_theme_constant_override("v_separation", 8)
 	body.add_child(choices)
-	for r in rows:
+	for r in rows.slice(_study_page * PAGE_COUNT, (_study_page + 1) * PAGE_COUNT):
 		var id: String = r.id
 		var entry := _research_card(r)
 		entry.visible = id == _study
@@ -2381,10 +2410,32 @@ func _fill_tasks() -> void:
 	for a in GameState.achievement_list():
 		if a["done"] and not a["claimed"]:
 			waiting += 1
-	body.add_child(_tab_row([["gunluk", "Günlük görevler"], ["basari", "Başarılar" + (" (%d)" % waiting if waiting > 0 else "")]],
+	body.add_child(_tab_row([["gunluk", "Günlük"], ["festival", "Şenlik"], ["basari", "Başarılar" + (" (%d)" % waiting if waiting > 0 else "")]],
 		_tasks_tab, func(id: String):
 			_tasks_tab = id
 			_rebuild()))
+	if _tasks_tab == "festival":
+		var event := GameState.festival()
+		var header := _band("Festival")
+		header.add_child(_thumb(UiTheme.icon(event.icon), 68))
+		var description := _label("%s  ·  %d puan\n%s  ·  %s" % [event.title, event.points, event.goal, "25 kereste = 1 puan" if event.key == "donated" else "%d puan" % event.weight], 21, UiTheme.C_ACCENT)
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header.add_child(description)
+		var left := _label("", 18, C_MUTED)
+		header.add_child(left)
+		_live_labels["festival"] = left
+		_live_labels["event_week"] = event.week
+		_live_labels["event_points"] = event.points
+		for i in GameState.FESTIVAL_STEPS.size():
+			var need: int = GameState.FESTIVAL_STEPS[i]
+			var tier := i
+			var claimed: bool = (event.claimed & (1 << tier)) != 0
+			body.add_child(_goal_row("Milestone%d" % tier, load("res://assets/ui/divan/%s.webp" % ["bronz", "gumus", "altin"][tier]), ["Bronz", "Gümüş", "Altın"][tier], mini(event.points, need), need, {"akce":need * 40}, "claimed" if claimed else ("ready" if event.points >= need else "open"), func():
+				if GameState.claim_festival(event.week, tier):
+					Audio.play("reward")
+				_rebuild()))
+		return
 	if _tasks_tab == "basari":
 		for a in GameState.achievement_list():
 			body.add_child(_goal_row("Ach_" + a["id"], _medal(a["id"]), a["text"], a["have"], a["need"], a["reward"],
@@ -3606,7 +3657,7 @@ func _rebuild() -> void:
 	elif _mode == "tasks":
 		_fill_tasks()
 	elif _mode == "vip":
-		title_label.text = "Hünkâr Beratı ve Tuğra"
+		title_label.text = "Hazine"
 		_vip.fill(body)
 	elif _mode == "alliance":
 		title_label.text = _alliance.title()
@@ -3633,6 +3684,12 @@ func _fit_scroll() -> void:
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - (170.0 if _phone() else 222.0))
 
 func _refresh_live() -> void:
+	if _mode == "tasks" and _live_labels.has("festival"):
+		var event := GameState.festival()
+		if event.week != _live_labels.event_week or event.points != _live_labels.event_points:
+			_rebuild()
+			return
+		_live_labels.festival.text = GameState.format_span(event.left) + " kaldı"
 	if _mode in ["settings", "vip"] and _live_labels.has("ledger_time"):
 		_refresh_ledger()
 	if _mode == "empire" and _empire_tab == "inventory":

@@ -141,6 +141,34 @@ func can_manage() -> bool:
 
 ## Why the player cannot found or join yet, or "".
 ## Like an embassy: alliances are run from the Kervansaray.
+func diplomacy_points() -> int:
+	var points := 0
+	for i in range(_gs().cities.size()):
+		var level: int = _gs().building_level("kervansaray", i)
+		if level > 0:
+			points += level + 2
+	return points
+
+func _capacity(a: Dictionary) -> int:
+	var slots := 10 if a.get("sample", false) else 3
+	for member in a.members:
+		slots += int(member.get("pledge", 0))
+	return mini(CAP, maxi(a.members.size(), slots))
+
+func contribute() -> String:
+	if remote():
+		return await _rpc("alliance_pledge", {})
+	var a := _find(str(_local().mine))
+	var member := _member(a, "me")
+	if member.is_empty() or _capacity(a) >= CAP:
+		return ERRORS["not allowed"]
+	var used := int(member.get("pledge", 0))
+	if used + 1 >= diplomacy_points():
+		return "Diplomasi puanı için Kervansaray’ı geliştir."
+	member["pledge"] = used + 1
+	_notice(a.id, "%s bir diplomasi puanı aktardı." % _me_name())
+	return _done()
+
 func requirement() -> String:
 	var gs := _gs()
 	for i in range(gs.cities.size()):
@@ -207,7 +235,7 @@ func join(id: String) -> String:
 	var a := _find(id)
 	if a.is_empty() or not a["open"]:
 		return ERRORS["alliance closed"]
-	if a["members"].size() >= CAP:
+	if a["members"].size() >= _capacity(a):
 		return ERRORS["alliance full"]
 	a["members"].append({"id": "me", "rank": "uye"})
 	_enter(id)
@@ -225,6 +253,9 @@ func apply(id: String, message := "") -> String:
 	if not mine().is_empty():
 		return ERRORS["already in an alliance"]
 	var s := _local()
+	var requested := _find(id)
+	if requested.is_empty() or requested.members.size() >= _capacity(requested):
+		return ERRORS["alliance full"]
 	var pending: Array = s["pending"]
 	for p in pending:
 		if p["alliance"] == id:
@@ -254,14 +285,14 @@ func decide(user: String, accept: bool) -> String:
 			found = a
 	if found.is_empty():
 		return ERRORS["no such application"]
-	s["applicants"].erase(found)
 	if accept:
 		var a := _find(s["mine"])
-		if a["members"].size() >= CAP:
+		if a["members"].size() >= _capacity(a):
 			return ERRORS["alliance full"]
 		a["members"].append({"id": found["id"], "name": found["name"], "rank": "uye", "score": found.get("score", 20)})
 		_notice(a["id"], "%s ittifaka katıldı." % found["name"])
 		_say_later(a["id"], 3.0, "Sağ olun, ittifaka hizmet etmeye hazırım.", found["name"])
+	s["applicants"].erase(found)
 	return _done()
 
 func leave() -> String:
@@ -384,6 +415,10 @@ func refresh(search := "") -> String:
 	for row in r["data"]:
 		rows.append({"id": str(row["id"]), "tag": row["tag"], "name": row["name"], "about": row.get("about", ""),
 			"open": bool(row["open"]), "members": int(row["members"]), "score": int(row["score"]), "sample": false})
+	var limits: Dictionary = await online.call_rpc("alliance_limits", {})
+	if limits.code < 300 and limits.data is Dictionary:
+		for group in rows:
+			group["capacity"] = int(limits.data.get(group.id, CAP))
 	_remote["list"] = rows
 	r = await online._request("GET", "/rest/v1/alliance_applications?select=alliance_id&user_id=eq.%s" % uid, null)
 	_remote["applied"] = r["data"].map(func(x): return str(x["alliance_id"])) if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY else []
@@ -406,6 +441,9 @@ func refresh(search := "") -> String:
 			out["members"].append({"id": m["user_id"], "name": m["name"], "rank": m["rank"], "score": int(m["score"]), "sample": false, "me": m["user_id"] == uid})
 	out["score"] = out["members"].reduce(func(acc, m): return acc + int(m["score"]), 0)
 	out["count"] = out["members"].size()
+	if limits.code < 300 and limits.data is Dictionary:
+		out["capacity"] = int(limits.data.get(aid, CAP))
+		out["available"] = int(limits.data.get("available", 0))
 	if my_rank in ["lider", "vekil"]:
 		r = await online._request("GET", "/rest/v1/alliance_applications?select=user_id,message,created_at,profiles(name)&alliance_id=eq.%s" % aid, null)
 		if r["code"] < 300:
@@ -482,7 +520,7 @@ func _local_tick() -> void:
 		if a.is_empty() or not mine().is_empty():
 			continue
 		# Small empires wait a little longer for the big alliances.
-		var yes: bool = a["members"].size() < CAP and (int(_gs().player_level()["level"]) >= 2 or a["members"].size() < 7)
+		var yes: bool = a["members"].size() < _capacity(a) and (int(_gs().player_level()["level"]) >= 2 or a["members"].size() < 7)
 		var leader: String = _member_name(a["members"][0]) if not a["members"].is_empty() else a["name"]
 		if yes:
 			a["members"].append({"id": "me", "rank": "uye"})
@@ -549,7 +587,7 @@ func _public(a: Dictionary) -> Dictionary:
 	var score := 0
 	for m in a["members"]:
 		score += _member_score(m)
-	return {"id": a["id"], "tag": a["tag"], "name": a["name"], "about": a.get("about", ""), "open": bool(a["open"]),
+	return {"capacity":_capacity(a), "pledged":int(_member(a, "me").get("pledge", 0)), "id": a["id"], "tag": a["tag"], "name": a["name"], "about": a.get("about", ""), "open": bool(a["open"]),
 		"members": a["members"].size(), "count": a["members"].size(), "score": score, "sample": a.get("sample", false)}
 
 func _member_name(m: Dictionary) -> String:

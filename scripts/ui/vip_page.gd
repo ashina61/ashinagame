@@ -34,7 +34,8 @@ func fill(body: VBoxContainer) -> void:
 	for b in row.get_children():
 		b.custom_minimum_size.x = 170
 	body.add_child(row)
-	body.add_child(_purse())
+	if tab != "berat":
+		body.add_child(_purse())
 	match tab:
 		"berat": _berat(body)
 		"ferman": _fermans(body)
@@ -79,7 +80,7 @@ func _berat(body: VBoxContainer) -> void:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(v)
 	v.add_child(UiTheme.label("Hünkâr Beratı", 28, C_INK, UiTheme.title_font()))
-	var state := "Etkin · %s kaldı" % gs().format_span(gs().berat_left()) if on else "Padişahın beratı: bütün şehirlerine bereket ve ikinci bir usta."
+	var state := "%s Tuğra   ·   %s" % [gs().format_amount(gs().tugra()), gs().format_span(gs().berat_left()) + " kaldı" if on else "Her şehirde ikinci usta"]
 	var st := UiTheme.label(state, 21, Color("1f6b5c") if on else C_INK, UiTheme.bold_font())
 	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(st)
@@ -89,7 +90,7 @@ func _berat(body: VBoxContainer) -> void:
 	perks.columns = 2
 	perks.add_theme_constant_override("h_separation", 18)
 	perks.add_theme_constant_override("v_separation", 6)
-	body.add_child(perks)
+	perks.visible = false
 	var b: Dictionary = gs().BERAT_BONUS
 	var lines := [
 		[UiTheme.icon("insa"), "İkinci usta: her şehirde aynı anda 2 inşaat"],
@@ -108,6 +109,7 @@ func _berat(body: VBoxContainer) -> void:
 		p.add_child(_pic(line[0], 34))
 		var l := UiTheme.label(line[1], 20, C_TEXT)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		p.add_child(l)
 		perks.add_child(p)
 	var plans := HBoxContainer.new()
@@ -128,9 +130,15 @@ func _berat(body: VBoxContainer) -> void:
 		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.add_child(cv)
 		cv.add_child(UiTheme.label("%d gün" % int(s["days"]), 26, C_GOLD, UiTheme.title_font()))
-		var per_day := float(s["cost"]) / float(s["days"])
-		cv.add_child(UiTheme.label("Günü %.1f Tuğra%s" % [per_day, "  ·  en kârlısı" if item == "berat_30" else ""], 18, C_MUTED))
 		c.add_child(_buy_button(item, ("Uzat · %d" if on else "Al · %d") % int(s["cost"])))
+
+	var more: Button = d._button("Beratın ayrıcalıkları  ▾", false)
+	more.name = "PerksToggle"
+	more.pressed.connect(func():
+		perks.visible = not perks.visible
+		more.text = "Ayrıcalıkları gizle  ▴" if perks.visible else "Beratın ayrıcalıkları  ▾")
+	body.add_child(more)
+	body.add_child(perks)
 
 # --- Fermanlar ----------------------------------------------------------------------
 

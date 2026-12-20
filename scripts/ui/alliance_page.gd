@@ -80,12 +80,22 @@ func _overview(body: VBoxContainer, m: Dictionary) -> void:
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 10)
 	body.add_child(grid)
-	var tiles := [["sehir", "Üye", "%d / %d" % [m["members"].size(), al().CAP]], ["kupa", "Puan", str(m["score"])],
+	var tiles := [["sehir", "Üye", "%d / %d" % [m["members"].size(), m.get("capacity", al().CAP)]], ["kupa", "Puan", str(m["score"])],
 		[RANK_ICONS.get(m["rank"], "sancak"), "Rütben", al().RANK_NAMES.get(m["rank"], "")], ["kilit", "Kapı", "Açık" if m["open"] else "Başvuruyla"]]
 	for t in tiles:
 		var tile: PanelContainer = d._stat_tile(t[0], t[1], t[2])
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(tile)
+	var free := int(m.get("available", 0)) if al().remote() else maxi(0, al().diplomacy_points() - 1 - int(m.get("pledged", 0)))
+	var council := HBoxContainer.new()
+	body.add_child(council)
+	council.add_child(_pic(UiTheme.icon("anlasma"), 50))
+	var points := _note("Diplomasi  ·  %d boş puan\nHer puan ittifaka bir kişilik yer açar." % free)
+	points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	council.add_child(points)
+	var pledge := _action("Pledge", "1 puan aktar", func(): return await al().contribute(), "Diplomasi puanı aktarıldı.", true)
+	pledge.disabled = free == 0 or int(m.get("capacity", al().CAP)) >= al().CAP
+	council.add_child(pledge)
 	if m["about"] != "":
 		var about := UiTheme.label(m["about"], 20, C_MUTED)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -257,7 +267,7 @@ func _list(body: VBoxContainer, m: Dictionary) -> void:
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(v)
 		v.add_child(UiTheme.label(String(a["name"]) + ("  · örnek" if a["sample"] else ""), 22, C_TEXT, UiTheme.bold_font()))
-		var info := UiTheme.label("%d / %d üye · %d puan · %s" % [a["members"], al().CAP, a["score"], "kapı açık" if a["open"] else "başvuruyla"], 18, C_MUTED)
+		var info := UiTheme.label("%d / %d üye · %d puan · %s" % [a["members"], a.get("capacity", al().CAP), a["score"], "kapı açık" if a["open"] else "başvuruyla"], 18, C_MUTED)
 		v.add_child(info)
 		if a["about"] != "":
 			var about := UiTheme.label(a["about"], 17, C_MUTED)
@@ -272,11 +282,11 @@ func _list(body: VBoxContainer, m: Dictionary) -> void:
 			r.add_child(_action("Withdraw", "Başvuruyu çek", func(): return await al().withdraw(id), "Başvuru geri çekildi."))
 		elif a["open"]:
 			var join := _action("Join", "Katıl", func(): return await al().join(id), "%s ittifakına katıldın!" % a["name"], false, true)
-			join.disabled = need != ""
+			join.disabled = need != "" or a.members >= a.get("capacity", al().CAP)
 			r.add_child(join)
 		else:
 			var ask := _action("Apply", "Başvur", func(): return await al().apply(id, "Paşam, ittifakınıza katılmak isterim."), "Başvurun gönderildi, cevap bekleniyor.")
-			ask.disabled = need != ""
+			ask.disabled = need != "" or a.members >= a.get("capacity", al().CAP)
 			r.add_child(ask)
 
 # --- Kur ------------------------------------------------------------------------

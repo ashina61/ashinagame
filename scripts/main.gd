@@ -22,6 +22,7 @@ var _pan: Tween
 var _pan_at := Vector2.ZERO
 
 func _ready() -> void:
+	add_child(preload("res://scripts/ui/writing_strip.gd").new())
 	_use_cutout_area()
 	UiTheme.apply_phone_scale(get_window())
 	get_window().size_changed.connect(func(): UiTheme.apply_phone_scale(get_window()))

@@ -63,12 +63,9 @@ var profile_btn: Button
 ## The city panel around the medallion: city, player, people, mood and Hamle.
 var city_panel: PanelContainer
 var people_btn: Button
-var hamle_btn: Button
-var mood_icon: TextureRect
 ## Per resource: {"chip", "value", "rate", "fill"}.
 var _chips: Dictionary = {}
 var avatar: Avatar
-var _level_bar: ProgressBar
 ## The four advisors; only those with news are shown: {id: {"button", "badge", "glow"}}.
 var advisors: Dictionary = {}
 var advisor_bar: VBoxContainer
@@ -86,7 +83,6 @@ var _queue_time: Label
 var _queue_bar: ProgressBar
 var _toast_label: Label
 var _toast_tween: Tween
-var _fills: Dictionary = {}
 var _safe := Rect2()
 var _active_slot: Node2D = null
 var _island_info: Dictionary = {}
@@ -158,40 +154,39 @@ func _ready() -> void:
 ## bottom-right, the construction pill, the Vezir and the toast.
 func _build_chrome() -> void:
 	var top_bar: PanelContainer = $TopBar
-	top_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	top_bar.add_theme_stylebox_override("panel", UiTheme.frame("plaque"))
 	top_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var margin: MarginContainer = $TopBar/Margin
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 0)
-	resource_row.add_theme_constant_override("separation", 6)
+	resource_row.add_theme_constant_override("separation", 12)
 	resource_row.alignment = BoxContainer.ALIGNMENT_END
 	resource_row.minimum_size_changed.connect(_apply_safe_area.call_deferred)
 	for pair in CHIPS:
 		_resource_chip(pair[0], pair[1])
 
 	# The city panel (top-left): the arma medallion opens the profile, the
-	# city name the list of cities, the people the Divan and Hamle the missions.
+	# city name the list of cities, the people the Divan.
 	city_panel = PanelContainer.new()
 	city_panel.name = "CityPanel"
-	city_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	city_panel.add_theme_stylebox_override("panel", UiTheme.frame("plaque"))
 	add_child(city_panel)
 	var ph := HBoxContainer.new()
 	ph.name = "Inside"
-	ph.add_theme_constant_override("separation", -5)
+	ph.add_theme_constant_override("separation", 6)
 	city_panel.add_child(ph)
 	profile_btn = Button.new()
 	profile_btn.name = "ProfileButton"
 	profile_btn.focus_mode = Control.FOCUS_NONE
 	profile_btn.tooltip_text = "Profil ve ayarlar"
-	profile_btn.custom_minimum_size = Vector2(122, 122)
+	profile_btn.custom_minimum_size = Vector2(96, 96)
 	profile_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_flat(profile_btn)
 	profile_btn.pressed.connect(func(): dialog.open_settings())
 	ph.add_child(profile_btn)
 	avatar = Avatar.new()
 	avatar.name = "Avatar"
-	avatar.portrait = true
 	avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	profile_btn.add_child(avatar)
@@ -211,50 +206,17 @@ func _build_chrome() -> void:
 	_flat(city_badge)
 	city_badge.clip_text = true
 	city_badge.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	city_badge.custom_minimum_size = Vector2(246, 42)
+	city_badge.custom_minimum_size = Vector2(203, 38)
 
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		city_badge.add_theme_color_override(state, Color("f3d58a"))
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	pv.add_child(city_badge)
-	_level_bar = ProgressBar.new()
-	_level_bar.name = "LevelBar"
-	_level_bar.show_percentage = false
-	_level_bar.max_value = 1.0
-	_level_bar.custom_minimum_size = Vector2(150, 5)
-	_level_bar.add_theme_stylebox_override("fill", _thin(UiTheme.C_TURQ))
-	_level_bar.add_theme_stylebox_override("background", _thin(Color(0, 0, 0, 0.45)))
-	_level_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# People / room, their mood, and Hamle (missions under way / allowed).
-	var stats := HBoxContainer.new()
-	stats.name = "Stats"
-	stats.add_theme_constant_override("separation", 2)
-
-	stats.custom_minimum_size.y = 36
-	stats.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	pv.add_child(stats)
 	people_btn = _stat_button("PeopleButton", UiTheme.resource_icon("nufus"), "Nüfus · Divan")
 	people_btn.pressed.connect(func(): dialog.open_divan())
-	stats.add_child(people_btn)
-	mood_icon = TextureRect.new()
-	mood_icon.name = "Mood"
-	mood_icon.custom_minimum_size = Vector2(24, 24)
-	mood_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mood_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mood_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mood_icon.mouse_filter = Control.MOUSE_FILTER_PASS
-	stats.add_child(mood_icon)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(10, 0)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stats.add_child(gap)
-	hamle_btn = _stat_button("HamleButton", UiTheme.icon("seferler"), "Hamle: aynı anda yürüyen seferler")
-	hamle_btn.pressed.connect(func(): dialog.open_missions())
-	stats.add_child(hamle_btn)
-	var end_pad := Control.new()
-	end_pad.custom_minimum_size.x = 18
-	stats.add_child(end_pad)
+	people_btn.custom_minimum_size.y = 34
+	people_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	pv.add_child(people_btn)
 	# Tuğra and the Berat, one tap from the VIP page.
 	tugra_chip = Button.new()
 	tugra_chip.name = "TugraChip"
@@ -266,17 +228,11 @@ func _build_chrome() -> void:
 	tugra_chip.add_theme_constant_override("h_separation", 4)
 	UiTheme.outline(tugra_chip, 5)
 	_flat(tugra_chip)
-	tugra_chip.custom_minimum_size = Vector2(210, 36)
-	tugra_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	city_panel.draw.connect(func():
-		_ribbon(city_panel, city_badge, 0)
-		_ribbon(city_panel, stats, 1)
-		_ribbon(city_panel, tugra_chip, 2))
-	pv.sort_children.connect(city_panel.queue_redraw)
+	tugra_chip.custom_minimum_size = Vector2(190, 36)
+	tugra_chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tugra_chip.add_theme_color_override("font_color", Color("ffdf90"))
 	tugra_chip.pressed.connect(func(): dialog.open_vip())
 	pv.add_child(tugra_chip)
-	pv.add_child(_level_bar)
 	_refresh_profile()
 
 	# Connection state next to the city name; tap to retry after an error.
@@ -758,8 +714,8 @@ func _refresh_nav() -> void:
 func _refresh_profile() -> void:
 	var lv := GameState.player_level()
 	if tugra_chip:
-		var chip := "%s  ·  VIP %d%s" % [GameState.format_amount(GameState.tugra()), GameState.vip_rank(), "  ◆" if GameState.berat_active() else ""]
-		tugra_chip.tooltip_text = "%s · %d Tuğra" % [GameState.vip_rank_name(), GameState.tugra()]
+		var chip := "%s   ·   %s" % [GameState.format_amount(GameState.tugra()), "Berat etkin" if GameState.berat_active() else "Berat"]
+		tugra_chip.tooltip_text = "Hünkâr Beratı · %d Tuğra" % GameState.tugra()
 		if chip != tugra_chip.text:
 			tugra_chip.text = chip
 			_apply_safe_area.call_deferred()
@@ -771,7 +727,6 @@ func _refresh_profile() -> void:
 		celebration.level_up(int(lv["level"]))
 	_seen_level = int(lv["level"])
 	profile_btn.tooltip_text = "%s · Seviye %d" % [GameState.profile.name, lv.level]
-	_level_bar.value = float(lv["progress"])
 	_refresh_city_panel()
 
 func _refresh_online() -> void:
@@ -969,8 +924,8 @@ func _point_hand() -> void:
 func _resource_chip(chip_name: String, res: String) -> void:
 	var chip := PanelContainer.new()
 	chip.name = chip_name
-	chip.add_theme_stylebox_override("panel", UiTheme.frame("capsule"))
-	chip.custom_minimum_size = Vector2(0, 50)
+	chip.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	chip.custom_minimum_size = Vector2(0, 48)
 	chip.mouse_filter = Control.MOUSE_FILTER_STOP
 	chip.tooltip_text = GameData.resource_name(res)
 	chip.gui_input.connect(func(e: InputEvent):
@@ -1010,32 +965,7 @@ func _resource_chip(chip_name: String, res: String) -> void:
 	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(value)
 	var parts := {"chip": chip, "value": value}
-	if res in ["kereste", "mermer"]:
-		var fill := ProgressBar.new()
-		fill.name = "Fill"
-		fill.show_percentage = false
-		fill.custom_minimum_size = Vector2(0, 4)
-		fill.max_value = 1.0
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fill.add_theme_stylebox_override("background", _thin(Color(0, 0, 0, 0.5)))
-		fill.add_theme_stylebox_override("fill", _thin(Color("c99a4a")))
-		col.add_child(fill)
-		_fills[res] = fill
-		parts["fill"] = fill
-	var rate := UiTheme.label("", 14, Color("8fe0b0"), UiTheme.bold_font())
-	rate.name = "Rate"
-	UiTheme.outline(rate, 4)
-	rate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(rate)
-	parts["rate"] = rate
 	_chips[res] = parts
-
-## A slim bar segment with no padding.
-static func _thin(c: Color) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = c
-	b.set_corner_radius_all(2)
-	return b
 
 ## A button with no frame: the panel around it is the frame.
 static func _flat(b: Button) -> void:
@@ -1094,16 +1024,10 @@ func _refresh_resources() -> void:
 		var amount := float(GameState.amount(res))
 		var r := GameState.rate_per_hour(res)
 		parts["value"].text = _short(amount)
-		parts["rate"].text = _rate_text(r)
-		parts["rate"].visible = parts["rate"].text != ""
-		parts["rate"].add_theme_color_override("font_color", C_WARN if r < 0.0 else Color("8fe0b0"))
+		parts["chip"].tooltip_text = "%s · %s" % [GameData.resource_name(res), _rate_text(r)]
 		# Goods at the Ambar limit (or running out) turn amber.
 		var full: bool = res != "akce" and amount >= cap
 		parts["value"].add_theme_color_override("font_color", C_WARN if full or (r < 0.0 and res != "akce") else C_VALUE)
-		if parts.has("fill"):
-			var share := clampf(amount / maxf(1.0, cap), 0.0, 1.0)
-			parts["fill"].value = share
-			parts["fill"].modulate = C_WARN if share >= 0.9 else Color.WHITE
 		# Marble and the luxuries show once the city has some (or makes some).
 		if res in ["mermer", "kahve", "cini", "guherchile"]:
 			var owned := amount >= 1.0 or absf(r) > 0.0
@@ -1115,24 +1039,13 @@ func _refresh_resources() -> void:
 	_refresh_city_panel()
 	_watch_gains()
 
-## People and room, their mood and Hamle on the city panel.
+## City population and housing.
 func _refresh_city_panel() -> void:
 	if people_btn == null:
 		return
 	var people := "%s / %s" % [GameState.format_amount(GameState.population), GameState.format_amount(GameState.housing_cap())]
 	if people_btn.text != people:
 		people_btn.text = people
-	var h := GameState.happiness()
-	var face := "yuz_mutlu" if h >= 25.0 else ("yuz_hos" if h >= 0.0 else "yuz_uzgun")
-	mood_icon.texture = UiTheme.icon(face)
-	var growth := GameState.growth_per_hour()
-	mood_icon.tooltip_text = "Memnuniyet %+d · Nüfus %s/sa" % [roundi(h), ("%+.0f" % growth) if absf(growth) >= 0.5 else "±0"]
-	var hamle := "Hamle %d/%d" % [GameState.actions_used(), GameState.action_points()]
-	if hamle_btn.text != hamle:
-		hamle_btn.text = hamle
-	var busy := GameState.actions_free() <= 0
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		hamle_btn.add_theme_color_override(state, C_WARN if busy else C_VALUE)
 
 const FLY_CHIPS := {"kereste": "Wood", "mermer": "Marble", "akce": "Gold", "kahve": "Kahve", "cini": "Cini", "guherchile": "Guherchile"}
 var _last_amounts: Dictionary = {}
@@ -1612,13 +1525,3 @@ func _on_close_pressed() -> void:
 	_island_info = {}
 	_close_context()
 	_place_quest.call_deferred()
-
-## Tapered walnut ribbons extend underneath the portrait. Draw behind the controls.
-static func _ribbon(canvas: Control, item: Control, tier: int) -> void:
-	var h := item.size.y
-	var w := item.size.x
-	var points := PackedVector2Array([Vector2(-64,1),Vector2(w-12,1),Vector2(w-2,h/2),Vector2(w-12,h-1),Vector2(-64,h-1)])
-	canvas.draw_set_transform(item.global_position - canvas.global_position)
-	canvas.draw_polygon(points, PackedColorArray([Color("764627"),Color("754626"),Color("4c2818"),Color("261913"),Color("341e14")]))
-	canvas.draw_polyline(points, Color("31190f"), 4, true)
-	canvas.draw_polyline(points, Color("eac581") if tier == 0 else Color("be9558"), 1.6, true)

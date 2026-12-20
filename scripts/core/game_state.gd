@@ -672,6 +672,7 @@ func _handle_events(t: float) -> void:
 	for job in done:
 		if job["city_index"] == current:
 			plot_changed.emit(job["plot"])
+		_count("built_event")
 		job_finished.emit(job)
 	if trained:
 		army_changed.emit()
@@ -2083,7 +2084,46 @@ func collect_gift(plot_id: String) -> Dictionary:
 # --- Günlük görevler ve başarılar ---------------------------------------------
 
 ## Counters for tasks and achievements (kept in stats, saved with the game).
+# Monday 00.00 in Türkiye. A different city festival every week.
+const FESTIVALS := [
+	["Lale Şenliği", "gifts", "Hediye kesesi topla", "odul", 1],
+	["İmar Haftası", "built_event", "İnşaat tamamla", "insa", 3],
+	["Hayır Seferberliği", "donated", "Ocaklara kereste bağışla", "kaynaklar", 1],
+]
+const FESTIVAL_STEPS := [5, 12, 24]
+
+func festival() -> Dictionary:
+	var week := floori((now() + 3 * 3600 - 4 * 86400) / 604800)
+	var theme: Array = FESTIVALS[posmod(week, FESTIVALS.size())]
+	var current := int(stats.get("festival_week", -1)) == week
+	var score_now := int(stats.get("festival_score", 0)) if current else 0
+	return {"week":week, "title":theme[0], "key":theme[1], "goal":theme[2], "icon":theme[3], "weight":theme[4],
+		"left":ceili((week + 1) * 604800 + 4 * 86400 - 3 * 3600 - now()),
+		"points":score_now, "claimed":int(stats.get("festival_claimed", 0)) if current else 0}
+
+func claim_festival(week: int, tier: int) -> bool:
+	var event := festival()
+	if tier < 0 or tier >= FESTIVAL_STEPS.size() or week != event.week or event.points < FESTIVAL_STEPS[tier] or (event.claimed & (1 << tier)) != 0:
+		return false
+	stats["festival_claimed"] = event.claimed | (1 << tier)
+	_pay({"akce":FESTIVAL_STEPS[tier] * 40})
+	tasks_changed.emit()
+	return true
+
 func _count(key: String, n := 1) -> void:
+	var event := festival()
+	if int(stats.get("festival_week", -1)) < event.week:
+		stats["festival_week"] = event.week
+		stats["festival_score"] = 0
+		stats["festival_claimed"] = 0
+		stats["festival_wood"] = 0
+	if int(stats.festival_week) == event.week and key == event.key:
+		if key == "donated":
+			stats.festival_wood += n
+			stats.festival_score = floori(float(stats.festival_wood) / 25.0)
+		else:
+			stats.festival_score += n * int(event.weight)
+		_dirty = true
 	stats[key] = int(stats.get(key, 0)) + n
 	tasks_changed.emit()
 
