@@ -99,6 +99,7 @@ func _test() -> void:
 	await process_frame
 	check(gs.coffee_step() == 2, "step chosen on screen")
 	check(dialog._live_labels["coffee_state"].text.contains("Memnuniyet +40"), "screen shows the cheer")
+	await process_frame
 	check(root.get_visible_rect().encloses(dialog.card.get_global_rect()), "fits on a phone")
 	dialog.open_divan()
 	await process_frame

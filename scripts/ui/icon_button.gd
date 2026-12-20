@@ -40,6 +40,12 @@ var show_caption := true:
 	set(v):
 		show_caption = v
 		queue_redraw()
+## A long gilded button (icon, then the full text) instead of a medallion:
+## the one big action of a card, e.g. "Yükselt · 12 dk".
+var wide := false:
+	set(v):
+		wide = v
+		queue_redraw()
 var icon_name := ""
 var _icon: Texture2D
 var _time := 0.0
@@ -72,8 +78,8 @@ func _ready() -> void:
 	_ring_active = _frame_tex("medallion_active")
 	_ring_dark = _frame_tex("medallion_dark")
 	_ring_teal = _frame_tex("medallion_teal")
-	resized.connect(func(): pivot_offset = Vector2(size.x * 0.5, _disc() * 0.5))
-	pivot_offset = Vector2(size.x * 0.5, _disc() * 0.5)
+	resized.connect(func(): pivot_offset = Vector2(size.x * 0.5, size.y * 0.5 if wide else _disc() * 0.5))
+	pivot_offset = Vector2(size.x * 0.5, size.y * 0.5 if wide else _disc() * 0.5)
 	button_down.connect(func(): _spring(0.86, 0.07))
 	button_up.connect(func(): _spring(1.0, 0.3))
 	mouse_entered.connect(func(): if not disabled: _spring(1.06, 0.12))
@@ -98,10 +104,34 @@ func _process(delta: float) -> void:
 	_time += delta
 	queue_redraw()
 
+func _draw_wide() -> void:
+	var r := Rect2(Vector2.ZERO, size)
+	var frame := "button_disabled" if disabled else ("button_primary_pressed" if button_pressed or is_pressed() else "button_primary")
+	draw_style_box(UiTheme.frame(frame), r)
+	var font := UiTheme.title_font()
+	var fs := int(clampf(size.y * 0.4, 16.0, 26.0))
+	var words := text
+	var s := size.y * 0.56
+	var tw := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	while tw + s + 30.0 > size.x and fs > 13:
+		fs -= 1
+		tw = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var x0 := (size.x - (s + 8.0 + tw)) * 0.5
+	var mid := size.y * 0.5 - 2.0
+	if _icon:
+		draw_texture_rect(_icon, Rect2(Vector2(x0, mid - s * 0.5), Vector2(s, s)), false, Color(1, 1, 1, 0.5) if disabled else Color.WHITE)
+	var col := Color("cdb999") if disabled else Color("fff3df")
+	var base := Vector2(x0 + s + 8.0, mid + fs * 0.36)
+	draw_string_outline(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color("140c07"))
+	draw_string(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
 func _disc() -> float:
 	return minf(size.x, size.y - (CAPTION_H if show_caption else 0.0))
 
 func _draw() -> void:
+	if wide:
+		_draw_wide()
+		return
 	var d := _disc()
 	var disc := Rect2(Vector2((size.x - d) * 0.5, 0), Vector2(d, d))
 	var c := disc.get_center() + Vector2(0, -d * 0.03)

@@ -66,14 +66,17 @@ func _test() -> void:
 	click(plus.get_global_rect().get_center())
 	await process_frame
 	check(gs.workers["kereste"] == before + 1, "plus adds a worker")
+	dialog.body.find_child("Tab_halk", true, false).pressed.emit()
+	await process_frame
 	check(dialog.body.find_child("Stat_vergi", true, false).text.contains("akçe / saat"), "tax shown")
 	check(view.encloses(dialog.card.get_global_rect()), "Divan dialog fits on screen")
 	if capture:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama1-Divan.png") == OK, "divan screenshot")
-	click(Vector2(8, view.size.y - 8))
+	# A page has no outside: its round close button (top right) closes it.
+	click(dialog.find_child("CloseButton", true, false).get_global_rect().get_center())
 	await process_frame
-	check(not dialog.visible, "tapping outside closes the dialog")
+	check(not dialog.visible, "the close button closes the page")
 
 	# Medrese -> research.
 	gs.plots["slot_09"] = {"building": "medrese", "level": 1}
@@ -86,11 +89,11 @@ func _test() -> void:
 	await process_frame
 	await process_frame
 	check(dialog.visible and dialog.title_label.text.begins_with("Medrese"), "Medrese dialog opens")
-	var research_row: Control = dialog.body.get_node("Research_olcu_tarti")
+	var research_row: Control = dialog.body.find_child("Research_olcu_tarti", true, false)
 	var research_btn: Button = research_row.find_child("Research", true, false)
 	check(not research_btn.disabled and research_btn.text == "Araştır", "affordable research is offered")
-	check(dialog.body.get_node_or_null("Research_pusula") == null, "other branches wait behind their tab")
-	check(dialog.body.get_node("Research_kahve_ticareti").find_child("Research", true, false).disabled, "locked research disabled")
+	check(dialog.body.find_child("Research_pusula", true, false) == null, "other branches wait behind their tab")
+	check(dialog.body.find_child("Research_kahve_ticareti", true, false).find_child("Research", true, false).disabled, "locked research disabled")
 	if capture:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama3-Medrese.png") == OK, "medrese screenshot")
@@ -100,7 +103,7 @@ func _test() -> void:
 	click(dialog.body.find_child("Branch_denizcilik", true, false).get_global_rect().get_center())
 	await process_frame
 	await process_frame
-	check(dialog.body.get_node_or_null("Research_pusula") != null, "branch tab shows its research")
+	check(dialog.body.find_child("Research_pusula", true, false) != null, "branch tab shows its research")
 	dialog.close()
 	gs.delete_save()
 	print("Dialogs ", root.size, ": ", errors, " failures")

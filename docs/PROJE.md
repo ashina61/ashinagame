@@ -124,6 +124,9 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 10 arma ve bayrak rengi seçimi
 - [x] Divan penceresi resimli kutucuklar ve +/- düğmeli işçi satırları; inşa şeridi ekranın üçte birinden az
 - [x] Şehir zemini: kırma çatılı evler, mescitler, çeşmeler, servi bahçeleri
+- [x] Bina kartı sağdan açılır, şehir görünür kalır; büyük pencereler solda konuşan karakterli tam ekran sayfa (Divan sekmeli, Medrese araştırma kartlı)
+- [x] Hareket: pencere yaylanarak açılır, düğmeler basınca ezilir, kazanılan kaynak sayaca uçar, inşaatta iskele ve toz, bitince bina zıplar
+- [ ] Sayfa karakterlerinin asıl çizimleri (docs/GORSEL_YERLERI.md)
 - [ ] VIP ve Hazine (premium para), mağaza satın alımları, reklamsız
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında

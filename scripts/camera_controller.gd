@@ -9,6 +9,8 @@ signal map_tapped(viewport_point: Vector2)
 
 const DRAG_THRESHOLD := 10.0
 var blocking_controls: Array[Control] = []
+## Screen pixels on the right covered by a card: the map may slide that much further.
+var pad_right := 0.0
 var _touches: Dictionary = {}
 var _touch_origin := Vector2.ZERO
 var _touch_moved := false
@@ -111,8 +113,10 @@ func _clamp_position() -> void:
 	var half := get_viewport_rect().size / zoom * 0.5
 	var lo := map_bounds.position + half
 	var hi := map_bounds.end - half
+	var extra := pad_right / zoom.x
+	hi.x += extra
 	position = Vector2(
-		map_bounds.get_center().x if lo.x > hi.x else clampf(position.x, lo.x, hi.x),
+		map_bounds.get_center().x + extra * 0.5 if lo.x > hi.x else clampf(position.x, lo.x, hi.x),
 		map_bounds.get_center().y if lo.y > hi.y else clampf(position.y, lo.y, hi.y))
 
 func _notification(what: int) -> void:

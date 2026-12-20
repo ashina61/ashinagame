@@ -22,7 +22,8 @@ const C_COST := Color("f6ecd6")
 const C_WARN := Color(0.88, 0.54, 0.42, 1)
 const C_VALUE := Color("fff3df")
 ## Round buttons under a building: logical size (disc + caption).
-const ACTION_TILE := Vector2(80, 100)
+const ACTION_TILE := Vector2(78, 98)
+const C_INK_TEXT := Color("3b2412")
 
 @onready var resource_row: HBoxContainer = $TopBar/Margin/HBox
 
@@ -32,6 +33,9 @@ var build_sheet: Control
 var bottom_panel: PanelContainer
 ## Name and level above the selected building.
 var ribbon: VBoxContainer
+var _card_art: TextureRect
+var _card_tween: Tween
+var _card_slide := 1.0
 var title_label: Label
 var meta_label: Label
 var cost_label: Label
@@ -481,50 +485,107 @@ func _nav_button(node_name: String, text: String, icon_id: String) -> IconButton
 
 ## The selection: a ribbon with the name over the building and round action
 ## buttons with the price under it. Nothing covers the rest of the city.
+## The selection card: slides in from the right and leaves the city in view.
+## Name on a ribbon, the picture, level and what it gives, the price, one big
+## button and the round extras (manage, cancel, encyclopedia).
 func _build_context() -> void:
-	ribbon = VBoxContainer.new()
-	ribbon.name = "Ribbon"
-	ribbon.alignment = BoxContainer.ALIGNMENT_END
-	ribbon.add_theme_constant_override("separation", 0)
-	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ribbon.hide()
-	add_child(ribbon)
-	title_label = UiTheme.title("", 26)
-	title_label.name = "TitleLabel"
-	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_label.add_theme_stylebox_override("normal", UiTheme.frame("ribbon"))
-	title_label.add_theme_color_override("font_color", Color("fff3df"))
-	UiTheme.outline(title_label, 7, Color("3a1008"))
-	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ribbon.add_child(title_label)
-	meta_label = UiTheme.label("", 18, Color("f3d58a"), UiTheme.bold_font())
-	meta_label.name = "MetaLabel"
-	meta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	meta_label.add_theme_stylebox_override("normal", UiTheme.box(Color("0b1629d9"), Color("c89a4a"), 1, 10))
-	UiTheme.outline(meta_label, 4)
-	meta_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	meta_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ribbon.add_child(meta_label)
-
 	bottom_panel = PanelContainer.new()
 	bottom_panel.name = "BottomPanel"
-	bottom_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	bottom_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paper := UiTheme.frame("card")
+	paper.content_margin_left = 12
+	paper.content_margin_right = 12
+	paper.content_margin_top = 8
+	paper.content_margin_bottom = 6
+	bottom_panel.add_theme_stylebox_override("panel", paper)
+	bottom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	bottom_panel.hide()
 	add_child(bottom_panel)
 	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_BEGIN
-	v.add_theme_constant_override("separation", 2)
+	v.name = "Body"
+	v.add_theme_constant_override("separation", 6)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_panel.add_child(v)
+	ribbon = VBoxContainer.new()
+	ribbon.name = "Ribbon"
+	ribbon.add_theme_constant_override("separation", 0)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(ribbon)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 4)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(head)
+	title_label = UiTheme.title("", 25)
+	title_label.name = "TitleLabel"
+	title_label.add_theme_stylebox_override("normal", UiTheme.frame("ribbon"))
+	title_label.add_theme_color_override("font_color", Color("fff3df"))
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiTheme.outline(title_label, 7, Color("3a1008"))
+	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(title_label)
+	close_btn = IconButton.make("CloseButton", "kapat", "Kapat", Vector2(56, 56))
+	close_btn.tone = "dark"
+	close_btn.show_caption = false
+	close_btn.pressed.connect(_on_close_pressed)
+	head.add_child(close_btn)
+	# the picture of what is selected, on a light ground
+	var art := PanelContainer.new()
+	art.name = "Art"
+	art.custom_minimum_size = Vector2(0, 136)
+	art.add_theme_stylebox_override("panel", UiTheme.box(Color("f3e6c6"), Color("c89a4a"), 2, 10))
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(art)
+	_card_art = TextureRect.new()
+	_card_art.name = "Picture"
+	_card_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_card_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_card_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.add_child(_card_art)
+	meta_label = UiTheme.label("", 18, Color("f3d58a"), UiTheme.bold_font())
+	meta_label.name = "MetaLabel"
+	meta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var pill := UiTheme.box(Color("13233f"), Color("c89a4a"), 1, 10)
+	pill.content_margin_left = 8
+	pill.content_margin_right = 8
+	pill.content_margin_top = 2
+	pill.content_margin_bottom = 3
+	meta_label.add_theme_stylebox_override("normal", pill)
+	UiTheme.outline(meta_label, 4)
+	meta_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(meta_label)
+	var price := PanelContainer.new()
+	price.name = "Price"
+	price.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(price)
+	var ph := HBoxContainer.new()
+	ph.alignment = BoxContainer.ALIGNMENT_CENTER
+	ph.add_theme_constant_override("separation", 10)
+	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	price.add_child(ph)
+	cost_row = HBoxContainer.new()
+	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ph.add_child(cost_row)
+	cost_label = UiTheme.label("", 17, C_INK_TEXT, UiTheme.bold_font())
+	cost_label.name = "CostLabel"
+	cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ph.add_child(cost_label)
+	upgrade_btn = IconButton.make("UpgradeButton", "yukselt", "Yükselt", Vector2(0, 60))
+	upgrade_btn.wide = true
+	upgrade_btn.pressed.connect(_on_upgrade_pressed)
+	v.add_child(upgrade_btn)
 	var actions := HBoxContainer.new()
 	actions.name = "Actions"
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("separation", 6)
+	actions.add_theme_constant_override("separation", 18)
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(actions)
-	upgrade_btn = _action("UpgradeButton", "yukselt", "Yükselt", actions)
-	upgrade_btn.pressed.connect(_on_upgrade_pressed)
 	manage_btn = _action("ManageButton", "yonet", "Yönet", actions)
 	manage_btn.tone = "teal"
 	manage_btn.pressed.connect(_on_manage_pressed)
@@ -535,33 +596,36 @@ func _build_context() -> void:
 	info_btn.tone = "dark"
 	info_btn.pressed.connect(func():
 		if is_instance_valid(_active_slot) and _active_slot.building_id != "":
-			dialog.open_building(_active_slot.slot_id))
-	close_btn = _action("CloseButton", "kapat", "Kapat", actions)
-	close_btn.tone = "dark"
-	close_btn.pressed.connect(_on_close_pressed)
-	var price := PanelContainer.new()
-	price.name = "Price"
-	price.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var pill := UiTheme.box(Color("0b1629e6"), Color("c89a4a"), 2, 18)
-	pill.content_margin_left = 14
-	pill.content_margin_right = 14
-	pill.content_margin_top = 3
-	pill.content_margin_bottom = 3
-	price.add_theme_stylebox_override("panel", pill)
-	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(price)
-	var ph := HBoxContainer.new()
-	ph.add_theme_constant_override("separation", 10)
-	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	price.add_child(ph)
-	cost_row = HBoxContainer.new()
-	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ph.add_child(cost_row)
-	cost_label = UiTheme.label("", 19, C_COST, UiTheme.bold_font())
-	cost_label.name = "CostLabel"
-	UiTheme.outline(cost_label, 4)
-	cost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ph.add_child(cost_label)
+			dialog.open_help("buildings", _active_slot.building_id))
+
+var _used_rects: Dictionary = {}
+
+## The painted part of a picture (transparent margins cut away), with a small rim.
+func _used_rect(tex: Texture2D) -> Rect2:
+	if not _used_rects.has(tex):
+		var img := tex.get_image()
+		var r := Rect2(Vector2.ZERO, tex.get_size())
+		if img:
+			var used := Rect2(img.get_used_rect())
+			if used.size.x > 4.0:
+				r = used.grow(4.0).intersection(Rect2(Vector2.ZERO, Vector2(img.get_size())))
+		_used_rects[tex] = r
+	return _used_rects[tex]
+
+## The picture on the card: a building's art cropped to the building itself.
+func _set_card_art(tex: Texture2D, crop := true) -> void:
+	var box: Control = bottom_panel.get_node("Body/Art")
+	box.visible = tex != null
+	if tex == null:
+		_card_art.texture = null
+		return
+	if crop:
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = _used_rect(tex)
+		_card_art.texture = at
+	else:
+		_card_art.texture = tex
 
 func _action(node_name: String, icon_id: String, caption: String, parent: Control) -> IconButton:
 	var b: IconButton = IconButton.make(node_name, icon_id, caption, ACTION_TILE)
@@ -945,6 +1009,61 @@ func _refresh_resources() -> void:
 			var share := clampf(GameState.amount(pair[1]) / maxf(1.0, float(cap)), 0.0, 1.0)
 			_fills[pair[1]].value = share
 			_fills[pair[1]].modulate = C_WARN if share >= 0.9 else Color.WHITE
+	_watch_gains()
+
+const FLY_CHIPS := {"kereste": "Wood", "mermer": "Marble", "akce": "Gold", "kahve": "Luxury", "cini": "Luxury", "guherchile": "Luxury"}
+var _last_amounts: Dictionary = {}
+var _last_city := -1
+
+## A lump of goods (a reward, loot, a sale) flies as coins and logs to its counter.
+func _watch_gains() -> void:
+	if GameState.current != _last_city:
+		_last_city = GameState.current
+		_last_amounts.clear()
+	for res in FLY_CHIPS:
+		var now := GameState.amount(res)
+		if _last_amounts.has(res):
+			var before: int = _last_amounts[res]
+			if now - before >= maxi(20, before / 50):
+				var chip: Control = resource_row.get_node_or_null(FLY_CHIPS[res])
+				if chip and chip.visible and chip.is_visible_in_tree():
+					fly_goods(res, chip)
+		_last_amounts[res] = now
+
+func fly_goods(res: String, chip: Control) -> void:
+	var view := get_viewport_rect().size
+	var from := view * 0.5
+	if is_instance_valid(_active_slot):
+		from = _active_slot.get_global_transform_with_canvas().origin + Vector2(0, -40)
+	var to := chip.get_global_rect().get_center()
+	var tex := UiTheme.resource_icon(res)
+	for k in 6:
+		var coin := TextureRect.new()
+		coin.texture = tex
+		coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		coin.size = Vector2(44, 44)
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(coin)
+		var start := from + Vector2(randf_range(-50, 50), randf_range(-30, 30))
+		var bend := (start + to) * 0.5 + Vector2(randf_range(-60, 60), -160)
+		coin.position = start - coin.size * 0.5
+		coin.modulate.a = 0.0
+		var tw := coin.create_tween()
+		tw.tween_interval(k * 0.07)
+		tw.tween_property(coin, "modulate:a", 1.0, 0.08)
+		tw.tween_method(func(t: float):
+			var a := start.lerp(bend, t)
+			var b := bend.lerp(to, t)
+			coin.position = a.lerp(b, t) - coin.size * 0.5
+			coin.scale = Vector2.ONE * lerpf(1.1, 0.6, t), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw.tween_callback(coin.queue_free)
+		if k == 5:
+			tw.tween_callback(func():
+				chip.pivot_offset = chip.size * 0.5
+				var pulse := chip.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				pulse.tween_property(chip, "scale", Vector2.ONE * 1.15, 0.08)
+				pulse.tween_property(chip, "scale", Vector2.ONE, 0.3))
 
 func set_view(view: String) -> void:
 	_view = view
@@ -1044,7 +1163,25 @@ func show_island_info(info: Dictionary) -> void:
 			cost_label.text = "Buraya yeni bir şehir (sancak) kurabilirsin."
 			upgrade_btn.text = "Sancak kur"
 	_show_cost({}, -1, cost_label.text)
+	_set_card_art(_island_picture(info), false)
 	_open_panel()
+
+## A picture for an island or world map card (town, camp, quarry, island).
+func _island_picture(info: Dictionary) -> Texture2D:
+	var path := ""
+	match info.get("kind"):
+		"player", "neighbor":
+			path = "res://assets/map/town_3.svg"
+		"camp":
+			path = "res://assets/map/eskiya.svg"
+		"site":
+			return UiTheme.resource_icon(info["resource"])
+		"island":
+			path = "res://assets/map/island_%s.svg" % info.get("resource", "")
+		"empty":
+			path = "res://assets/map/town_1.svg"
+	path = UiTheme.art_path(path) if path != "" else ""
+	return load(path) if path != "" and ResourceLoader.exists(path) else null
 
 func _building_count() -> int:
 	var count := 0
@@ -1069,25 +1206,22 @@ func show_slot_info(slot: Node2D) -> void:
 	_refresh_panel()
 	_open_panel()
 
-## Name over the selection, buttons under it; the menu medallions step aside.
+## The card slides in from the right; the menu medallions and advisors step aside.
 func _open_panel() -> void:
 	var was_open := bottom_panel.visible
 	bottom_panel.show()
-	ribbon.show()
 	nav.hide()
+	advisor_bar.hide()
 	for b in [upgrade_btn, manage_btn, cancel_btn, info_btn, close_btn]:
 		_dress_action(b)
+	if not was_open:
+		_card_slide = 0.0
+		if _card_tween:
+			_card_tween.kill()
+		_card_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_card_tween.tween_property(self, "_card_slide", 1.0, 0.32)
 	_place_context()
 	_place_quest.call_deferred()
-	if was_open:
-		return
-	bottom_panel.scale = Vector2.ONE * 0.6
-	bottom_panel.modulate.a = 0.0
-	ribbon.modulate.a = 0.0
-	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(bottom_panel, "scale", Vector2.ONE, 0.25)
-	tw.tween_property(bottom_panel, "modulate:a", 1.0, 0.12)
-	tw.tween_property(ribbon, "modulate:a", 1.0, 0.12)
 
 ## Where the selection is on screen: its ground point, top and bottom edge.
 func _anchor() -> Array:
@@ -1100,29 +1234,28 @@ func _anchor() -> Array:
 		return [at, at.y - rise * k, at.y + foot.y * 0.5 * k + 4.0]
 	return [_tap_point, _tap_point.y - 40.0, _tap_point.y + 34.0]
 
-## Follows the building while the map moves; stays inside the screen.
+## Width of the card: about a third of the screen.
+func card_width() -> float:
+	return clampf(get_viewport_rect().size.x * 0.31, 330.0, 430.0)
+
+## The card hangs on the right edge under the resources.
 func _place_context() -> void:
 	if not bottom_panel.visible:
 		return
 	var view := get_viewport_rect().size
-	var left := maxf(_safe.position.x, 0.0) + 6.0
-	var right := view.x - maxf(view.x - _safe.end.x, 0.0) - 6.0
-	var a := _anchor()
-	var at: Vector2 = a[0]
-	ribbon.reset_size()
+	var right := view.x - maxf(view.x - _safe.end.x, 0.0) - 8.0
+	var w := card_width()
+	var top: float = $TopBar.position.y + $TopBar.size.y + 6.0
+	bottom_panel.custom_minimum_size.x = w
+	bottom_panel.size = Vector2(w, 0)
 	bottom_panel.reset_size()
-	bottom_panel.pivot_offset = Vector2(bottom_panel.size.x * 0.5, 0)
-	var px := clampf(at.x - bottom_panel.size.x * 0.5, left, right - bottom_panel.size.x)
-	var py := clampf(float(a[2]), 70.0, view.y - bottom_panel.size.y - 4.0)
-	bottom_panel.position = Vector2(px, py)
-	var rx := clampf(at.x - ribbon.size.x * 0.5, left, right - ribbon.size.x)
-	var ry := clampf(float(a[1]) - ribbon.size.y, 52.0, py - ribbon.size.y - 4.0)
-	ribbon.position = Vector2(rx, ry)
+	var y := clampf(top, 4.0, maxf(4.0, view.y - bottom_panel.size.y - 6.0))
+	bottom_panel.position = Vector2(right - w + (1.0 - _card_slide) * (w + 24.0), y)
 
 func _close_context() -> void:
 	bottom_panel.hide()
-	ribbon.hide()
 	nav.show()
+	advisor_bar.show()
 
 func _refresh_panel() -> void:
 	if not is_instance_valid(_active_slot):
@@ -1134,6 +1267,7 @@ func _refresh_panel() -> void:
 	var effect := _effect_text(_active_slot.building_id, level)
 	if effect != "":
 		meta_label.text += "  ·  " + effect
+	_set_card_art(_active_slot.art_texture if _active_slot.building_id != "" else null)
 	var manage: Array = MANAGE.get(_active_slot.building_id, ["yonet", "Yönet"])
 	manage_btn.set_icon_name(manage[0])
 	manage_btn.caption = manage[1]
@@ -1149,7 +1283,7 @@ func _show_cost(cost: Dictionary, seconds: int, text: String) -> void:
 		cost_row.remove_child(c)
 		c.queue_free()
 	if not cost.is_empty():
-		var row := UiTheme.cost_row(cost, 20, seconds)
+		var row := UiTheme.cost_row(cost, 20, seconds, false)
 		for c in row.get_children():
 			row.remove_child(c)
 			cost_row.add_child(c)
@@ -1304,7 +1438,7 @@ func _on_manage_pressed() -> void:
 		"tophane":
 			dialog.open_tophane()
 		_:
-			dialog.open_divan()
+			dialog.open_divan("isciler")
 
 func _on_cancel_pressed() -> void:
 	if is_instance_valid(_active_slot):

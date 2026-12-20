@@ -58,15 +58,19 @@ func _test() -> void:
 	check(panel.visible and hud.title_label.text == "Payitaht Sarayı", "building opens real inspector")
 	await process_frame
 	var ground: Vector2 = slots[0].get_global_transform_with_canvas().origin
-	check(hud.ribbon.visible and hud.ribbon.get_global_rect().end.y <= ground.y, "name ribbon rides above the building")
-	check(panel.get_global_rect().position.y >= ground.y - 4.0 or panel.get_global_rect().end.y >= viewport_box.end.y - 6.0, "buttons sit under the building")
+	for i in 20:
+		await process_frame   # the card slides in, the map glides
+	ground = slots[0].get_global_transform_with_canvas().origin
+	check(hud.ribbon.visible and hud.ribbon.get_global_rect().size.y > 0.0, "name ribbon on the card")
 	check(hud.meta_label.text.contains("Seviye 1"), "current level shown")
-	# No band across the screen: the actions take a small patch next to the building.
-	check(panel.get_global_rect().size.y <= viewport_box.size.y * 0.3, "actions are below 30% of height")
-	check(panel.get_global_rect().size.x <= viewport_box.size.x * 0.6, "actions are below 60% of width")
+	# The card hangs on the right third; the selected building stays in view beside it.
+	check(viewport_box.grow(1.0).encloses(panel.get_global_rect()), "card fits on screen")
+	check(panel.get_global_rect().size.x <= viewport_box.size.x * 0.36, "card takes about a third of the width")
+	check(ground.x < panel.get_global_rect().position.x, "selected building is not under the card")
+	check(panel.get_node("Body/Art").visible, "card shows the building's picture")
 	for button in [hud.upgrade_btn, hud.close_btn]:
 		check(viewport_box.encloses(button.get_global_rect()), "buttons fit completely")
-		check(button.get_global_rect().size.y >= 76, "logical button height has touch room")
+		check(button.get_global_rect().size.y >= 52, "logical button height has touch room")
 	if capture and not compact:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama3-Saray.png") == OK, "palace screenshot")

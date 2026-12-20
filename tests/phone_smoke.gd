@@ -42,8 +42,9 @@ func _test() -> void:
 			await frames()
 			var card: Control = hud.dialog.card
 			var r := card.get_global_rect()
-			check(r.size.y <= view.y * 0.93 + 1.0, "%s fits the height at %s (%d of %d)" % [key, size, r.size.y, view.y])
-			check(r.size.x <= view.x * 0.8, "%s leaves the town visible at %s" % [key, size])
+			# A page fills the screen beside its speaker; it must not spill over the edges.
+			check(Rect2(Vector2.ZERO, view).grow(1.0).encloses(r), "%s page fits the screen at %s (%s)" % [key, size, r])
+			check(hud.dialog.is_page(), "%s is a full page" % key)
 			var close: Control = hud.dialog.find_child("CloseButton", true, false)
 			check(close != null and Rect2(Vector2.ZERO, view).encloses(close.get_global_rect()), "%s close button on screen" % key)
 			check(close.size.y >= 56.0, "%s close button is thumb sized" % key)

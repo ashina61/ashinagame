@@ -43,6 +43,23 @@ var _resource := ""
 var _empire_tab := "resources"
 var _help_tab := "guide"
 var _help_item := ""
+var _dim: ColorRect
+var _center: CenterContainer
+var _crest: TextureRect
+var _hero: Control
+var _hero_pic: TextureRect
+var _hero_line: Label
+var _divan_tab := "halk"
+## Small, quick things stay a card over the city; the rest is a full page.
+const SMALL_MODES := ["building", "daily", "quest", "report"]
+## Who speaks on the left of a page: art in assets/ui/characters/<id>_boy.png,
+## until then the round portrait SVG.
+const HEROES := {
+	"vezir": "res://assets/ui/vezir.svg", "muderris": "res://assets/ui/advisor_muderris.svg",
+	"serasker": "res://assets/ui/advisor_serasker.svg", "kaptan": "res://assets/ui/advisor_serasker.svg",
+	"tuccar": "res://assets/ui/advisor_reisulkuttap.svg", "kethuda": "res://assets/ui/advisor_kethuda.svg",
+	"reisulkuttap": "res://assets/ui/advisor_reisulkuttap.svg",
+}
 
 
 func _ready() -> void:
@@ -56,10 +73,14 @@ func _ready() -> void:
 		if e is InputEventMouseButton and e.pressed:
 			close())
 	add_child(dim)
+	_dim = dim
+	_build_hero()
 	var center := CenterContainer.new()
+	center.name = "Center"
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
+	_center = center
 	card = PanelContainer.new()
 	card.custom_minimum_size = Vector2(840, 0)
 	card.add_theme_stylebox_override("panel", UiTheme.card())
@@ -73,6 +94,7 @@ func _ready() -> void:
 	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(crest)
 	move_child(crest, center.get_index())
+	_crest = crest
 	var lift := func(): crest.position = card.global_position + Vector2((card.size.x - crest.size.x) * 0.5, -34)
 	card.resized.connect(lift)
 	card.item_rect_changed.connect(lift)
@@ -114,12 +136,16 @@ func _ready() -> void:
 	rule.custom_minimum_size = Vector2(0, 12)
 	outer.add_child(rule)
 	scroll = ScrollContainer.new()
+	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(scroll)
 	body = VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
 	scroll.add_child(body)
+	visibility_changed.connect(func():
+		if visible:
+			_animate_open.call_deferred())
 	GameState.resources_changed.connect(_refresh_live)
 	GameState.queue_changed.connect(_rebuild)
 	GameState.research_changed.connect(_refresh_live)
@@ -146,6 +172,18 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		_refresh_live()
+
+## Opening: the card springs up from a little smaller, the speaker slides in.
+func _animate_open() -> void:
+	card.pivot_offset = card.size * 0.5
+	card.scale = Vector2.ONE * 0.88
+	card.modulate.a = 0.0
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "scale", Vector2.ONE, 0.28)
+	tw.tween_property(card, "modulate:a", 1.0, 0.14)
+	if _hero.visible:
+		_hero.position.x = -_hero.size.x
+		tw.tween_property(_hero, "position:x", 0.0, 0.34).set_trans(Tween.TRANS_CUBIC)
 
 func close() -> void:
 	if visible:
@@ -246,19 +284,28 @@ func _fill_building() -> void:
 
 # --- Divan -----------------------------------------------------------------
 
-func open_divan() -> void:
+func open_divan(tab := "halk") -> void:
+	_divan_tab = tab
 	_mode = "divan"
 	_rebuild()
 	show()
 
 func _fill_divan() -> void:
 	title_label.text = "%s · Halk ve işçiler" % GameState.city.get("name", "")
-	# The city at a glance: picture tiles, one number each.
+	body.add_child(_tab_row([["halk", "Halk"], ["isciler", "İşçiler"]], _divan_tab, func(id: String):
+		_divan_tab = id
+		_rebuild()))
+	if _divan_tab == "isciler":
+		for res in GameState.city_sites():
+			_worker_row(res)
+		body.add_child(_label("Ocakta çalışan işçi vergi ödemez ama kaynak üretir.", 17, C_MUTED))
+		return
+	# The city at a glance: big picture tiles, one number each.
 	var grid := GridContainer.new()
 	grid.name = "Tiles"
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.columns = 2 if is_page() else 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
 	body.add_child(grid)
 	var tiles := [
 		["nufus", "Nüfus", UiTheme.resource_icon("nufus")], ["memnuniyet", "Memnuniyet", UiTheme.icon("memnuniyet")],
@@ -267,15 +314,26 @@ func _fill_divan() -> void:
 		["hamle", "Hamle · Divan 4 sv.de +1", UiTheme.icon("seferler")],
 	]
 	for entry in tiles:
-		var tile := _info_tile(entry[0], entry[1], entry[2])
+		var tile := _info_tile(entry[0], entry[1], entry[2], is_page())
 		grid.add_child(tile)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for res in GameState.city_sites():
-		_worker_row(res)
-	body.add_child(_label("Ocakta çalışan işçi vergi ödemez ama kaynak üretir.", 16, C_MUTED))
+
+## Picture tabs (Tab_<id>): the open one is red, a tap rebuilds the page.
+func _tab_row(pairs: Array, current: String, pick: Callable) -> HBoxContainer:
+	var tabs := HBoxContainer.new()
+	tabs.name = "Tabs"
+	tabs.add_theme_constant_override("separation", 10)
+	for pair in pairs:
+		var b := _button(pair[1], pair[0] == current)
+		b.name = "Tab_" + pair[0]
+		b.custom_minimum_size = Vector2(190, 58)
+		var id: String = pair[0]
+		b.pressed.connect(func(): pick.call(id))
+		tabs.add_child(b)
+	return tabs
 
 ## A tile with a picture, a small caption and a live value (Stat_<key>).
-func _info_tile(key: String, caption: String, tex: Texture2D) -> PanelContainer:
+func _info_tile(key: String, caption: String, tex: Texture2D, big := false) -> PanelContainer:
 	var tile := PanelContainer.new()
 	tile.name = "Tile_" + key
 	tile.add_theme_stylebox_override("panel", UiTheme.frame("row"))
@@ -284,7 +342,7 @@ func _info_tile(key: String, caption: String, tex: Texture2D) -> PanelContainer:
 	tile.add_child(h)
 	var pic := TextureRect.new()
 	pic.texture = tex
-	pic.custom_minimum_size = Vector2(42, 42)
+	pic.custom_minimum_size = Vector2(64, 64) if big else Vector2(42, 42)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -293,8 +351,8 @@ func _info_tile(key: String, caption: String, tex: Texture2D) -> PanelContainer:
 	v.add_theme_constant_override("separation", -2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(_label(caption, 16, C_MUTED))
-	var value := UiTheme.label("", 22, Color("fff3df"), UiTheme.bold_font())
+	v.add_child(_label(caption, 18 if big else 16, C_MUTED))
+	var value := UiTheme.label("", 30 if big else 22, Color("fff3df"), UiTheme.title_font() if big else UiTheme.bold_font())
 	value.name = "Stat_" + key
 	UiTheme.outline(value, 4)
 	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -312,21 +370,23 @@ func open_medrese() -> void:
 
 func _fill_medrese() -> void:
 	title_label.text = "Medrese · Araştırma"
-	var points := _label("", 22, C_TEXT)
-	_live_labels["points"] = points
-	body.add_child(points)
-	_worker_row("ilim")
+	# One line on top: the ilim, what an experiment gives and its button; then the scholars.
 	var exp_row := HBoxContainer.new()
-	exp_row.add_theme_constant_override("separation", 12)
+	exp_row.add_theme_constant_override("separation", 14)
 	body.add_child(exp_row)
-	var exp_info := _label("", 17, C_MUTED)
+	var points := UiTheme.label("", 26, Color("f3d58a"), UiTheme.title_font())
+	UiTheme.outline(points, 5)
+	_live_labels["points"] = points
+	exp_row.add_child(points)
+	var exp_info := _label("", 15, C_MUTED)
 	exp_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	exp_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exp_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	exp_row.add_child(exp_info)
 	_live_labels["experiment_info"] = exp_info
 	var exp_btn := _button("Tecrübe yap", false)
 	exp_btn.name = "Experiment"
-	exp_btn.custom_minimum_size = Vector2(220, 56)
+	exp_btn.custom_minimum_size = Vector2(200, 54)
 	exp_btn.pressed.connect(func():
 		var gain := GameState.experiment_gain()
 		if GameState.run_experiment():
@@ -351,14 +411,21 @@ func _fill_medrese() -> void:
 			_branch = id
 			_rebuild())
 		tabs.add_child(tab)
-	# What can be studied now first, then what waits for an earlier step, then what is done.
+	# The branch as a road of big cards: done, open now, then what waits.
 	var rows: Array = GameData.research_in_branch(_branch)
 	rows.sort_custom(func(a, b):
 		var ka := _research_rank(a)
 		var kb := _research_rank(b)
 		return ka < kb if ka != kb else int(a["cost"]) < int(b["cost"]))
+	var road := HFlowContainer.new()
+	road.name = "Road"
+	road.add_theme_constant_override("h_separation", 12)
+	road.add_theme_constant_override("v_separation", 12)
+	body.add_child(road)
 	for r in rows:
-		body.add_child(_research_row(r))
+		road.add_child(_research_card(r))
+	# The scholars who make the ilim, under the road.
+	_worker_row("ilim")
 
 func _research_rank(r: Dictionary) -> int:
 	match GameState.check_research(r["id"]):
@@ -368,39 +435,67 @@ func _research_rank(r: Dictionary) -> int:
 			return 2
 	return 1
 
-func _research_row(r: Dictionary) -> Control:
-	var row := PanelContainer.new()
-	row.name = "Research_" + r["id"]
-	row.add_theme_stylebox_override("panel", UiTheme.frame("row"))
-	var m := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 8)
-	row.add_child(m)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	m.add_child(h)
-	h.add_child(_thumb(UiTheme.icon(String(r.get("branch", _branch))), 58))
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(info)
-	info.add_child(UiTheme.label("%s  ·  %s ilim" % [r["name"], GameState.format_amount(int(r["cost"]))], 21, C_TEXT, UiTheme.bold_font()))
+## One step of research as a card: picture disc, name, what it gives, how far
+## the ilim is, and the button (Research). Done cards fade back, closed ones go grey.
+func _research_card(r: Dictionary) -> Control:
+	var state: int = GameState.check_research(r["id"])
+	var card_box := PanelContainer.new()
+	card_box.name = "Research_" + r["id"]
+	card_box.custom_minimum_size = Vector2(200, 0)
+	card_box.add_theme_stylebox_override("panel", UiTheme.frame("card" if state != GameState.Research.LOCKED and state != GameState.Research.NEEDS_PREVIOUS else "card_locked"))
+	if state == GameState.Research.DONE:
+		card_box.modulate = Color(1, 1, 1, 0.72)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	card_box.add_child(v)
+	var disc := PanelContainer.new()
+	var ring := UiTheme.box(Color("13233f"), Color("e2b456"), 3, 40)
+	ring.content_margin_left = 12
+	ring.content_margin_right = 12
+	ring.content_margin_top = 12
+	ring.content_margin_bottom = 12
+	disc.add_theme_stylebox_override("panel", ring)
+	disc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(disc)
+	var closed: bool = state == GameState.Research.LOCKED or state == GameState.Research.NEEDS_PREVIOUS
+	disc.add_child(_thumb(UiTheme.icon("kilit" if closed else String(r.get("branch", _branch))), 52))
+	var name_label := UiTheme.label(r["name"], 21, Color("3b2412"), UiTheme.title_font())
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(name_label)
 	var desc: String = r.get("text", "")
 	var missing: Array = r.get("requires", []).filter(func(q): return not GameState.has_research(q))
 	if not missing.is_empty():
-		desc += "  Önce: " + ", ".join(missing.map(func(q): return GameData.research_def(q).get("name", q)))
-	var text := _label(desc, 16, C_MUTED)
+		desc = "Önce: " + ", ".join(missing.map(func(q): return GameData.research_def(q).get("name", q)))
+	var text := UiTheme.label(desc, 15, Color("6b4519"), UiTheme.body_font())
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(480, 0)
-	info.add_child(text)
+	text.custom_minimum_size = Vector2(176, 0)
+	v.add_child(text)
+	if state != GameState.Research.DONE:
+		var bar := ProgressBar.new()
+		bar.name = "Progress"
+		bar.show_percentage = false
+		bar.max_value = 1.0
+		bar.custom_minimum_size = Vector2(0, 12)
+		bar.add_theme_stylebox_override("background", UiTheme.box(Color("0b1629"), Color("a8752c"), 1, 6))
+		bar.add_theme_stylebox_override("fill", UiTheme.box(Color("2a9d9f"), Color("2a9d9f"), 0, 6))
+		v.add_child(bar)
+		_live_labels["rb_" + r["id"]] = bar
+		var cost := UiTheme.label("%s ilim" % GameState.format_amount(int(r["cost"])), 16, Color("1d6f82"), UiTheme.bold_font())
+		cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(cost)
 	var btn := _button("Araştır", true)
 	btn.name = "Research"
-	btn.custom_minimum_size = Vector2(170, 56)
+	btn.custom_minimum_size = Vector2(0, 50)
 	btn.pressed.connect(func():
 		if GameState.do_research(r["id"]) == GameState.Research.OK:
-			notice.emit("Araştırma tamamlandı: %s" % r["name"], false))
-	h.add_child(btn)
+			notice.emit("Araştırma tamamlandı: %s" % r["name"], false)
+			card_box.modulate = Color(1, 1, 1, 0.72))
+	v.add_child(btn)
 	_live_labels["r_" + r["id"]] = btn
-	return row
+	return card_box
 
 # --- Island site -----------------------------------------------------------
 
@@ -2784,6 +2879,7 @@ func _rebuild() -> void:
 		child.queue_free()
 	_live_labels.clear()
 	_worker_rows.clear()
+	_layout_page()
 	if _mode == "building":
 		_fill_building()
 	elif _mode == "divan":
@@ -2848,12 +2944,25 @@ func _rebuild() -> void:
 
 ## Scroll only when the content is taller than the screen allows.
 func _fit_scroll() -> void:
+	if is_page():
+		scroll.custom_minimum_size.y = 0
+		# Content wider than the room beside the speaker: the page takes the whole width.
+		var view := get_viewport_rect().size
+		if _hero.visible and card.get_combined_minimum_size().x > view.x - _hero_width() - 11.0:
+			_hero.hide()
+			_center.offset_left = 0.0
+			card.custom_minimum_size.x = view.x - 12.0
+		return
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 222.0)
 
 func _refresh_live() -> void:
 	if not visible and _mode == "":
 		return
 	_redecorate()
+	if _hero.visible:
+		var line := _hero_text()
+		if _hero_line.text != line:
+			_hero_line.text = line
 	if _mode == "building" and _live_labels.has("upgrade"):
 		var up: Button = _live_labels["upgrade"]
 		var result := GameState.check_upgrade(_plot_id)
@@ -2904,6 +3013,9 @@ func _refresh_live() -> void:
 				GameState.Research.DONE: "Tamamlandı", GameState.Research.NEEDS_PREVIOUS: "Öncekini bitir",
 				GameState.Research.LOCKED: "İleride", GameState.Research.NOT_ENOUGH: "İlim yetmiyor",
 			}.get(state, "Araştır")
+			var bar: ProgressBar = _live_labels.get("rb_" + r["id"])
+			if bar:
+				bar.value = clampf(float(GameState.amount("ilim")) / maxf(float(r["cost"]), 1.0), 0.0, 1.0)
 	_refresh_sea()
 	_refresh_army()
 	_refresh_diplomacy()
@@ -2934,6 +3046,7 @@ static func cost_text(cost: Dictionary) -> String:
 
 ## Tabs by node name: research branches, the empire window, help, advisors.
 const TAB_ICONS := {
+	"Tab_halk": "memnuniyet", "Tab_isciler": "kaynaklar",
 	"Tab_resources": "kaynaklar", "Tab_buildings": "divan", "Tab_army": "harp",
 	"Help_guide": "medrese", "Help_buildings": "divan", "Help_units": "harp",
 }
@@ -2966,7 +3079,20 @@ func _collect_buttons(node: Node) -> void:
 	for child in node.get_children():
 		if child is Button:
 			_decorated.append(child)
+			_squish(child)
 		_collect_buttons(child)
+
+## A pressed button gives under the finger and springs back.
+static func _squish(b: Button) -> void:
+	if b.has_meta("squish") or b.get_script() != null:
+		return
+	b.set_meta("squish", true)
+	var spring := func(to: float, time: float):
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b, "scale", Vector2.ONE * to, time)
+	b.button_down.connect(func(): spring.call(0.92, 0.06))
+	b.button_up.connect(func(): spring.call(1.0, 0.25))
 
 ## Cheap: a button is looked at again only when its text changed.
 func _redecorate() -> void:
@@ -3032,3 +3158,161 @@ static func _label(text: String, size: int, color: Color) -> Label:
 
 static func _button(text: String, primary: bool) -> Button:
 	return UiTheme.button(text, primary)
+
+# --- Page frame: a character on the left, the content on the right ---------
+
+func _build_hero() -> void:
+	_hero = Control.new()
+	_hero.name = "Hero"
+	_hero.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hero.hide()
+	add_child(_hero)
+	var arch := Panel.new()
+	arch.name = "Arch"
+	arch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.add_child(arch)
+	_hero_pic = TextureRect.new()
+	_hero_pic.name = "Character"
+	_hero_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hero_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.add_child(_hero_pic)
+	var bubble := PanelContainer.new()
+	bubble.name = "Speech"
+	var sb := UiTheme.box(Color("f6ecd6"), Color("1a0f08"), 2, 14)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 8
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 3)
+	bubble.add_theme_stylebox_override("panel", sb)
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.add_child(bubble)
+	_hero_line = UiTheme.label("", 23, Color("3b2412"), UiTheme.bold_font())
+	_hero_line.name = "Line"
+	_hero_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bubble.add_child(_hero_line)
+	get_viewport().size_changed.connect(func():
+		if visible:
+			_layout_page())
+
+func is_page() -> bool:
+	return _mode != "" and not _mode in SMALL_MODES
+
+func _hero_width() -> float:
+	var view := get_viewport_rect().size
+	return 0.0 if view.x < 1000.0 else clampf(view.x * 0.26, 280.0, 380.0)
+
+## Card or page: sizes the frame for the current mode and the screen.
+func _layout_page() -> void:
+	var view := get_viewport_rect().size
+	var page := is_page()
+	var hw := _hero_width() if page else 0.0
+	_dim.color = Color(0.043, 0.086, 0.16, 0.97) if page else Color(0.05, 0.03, 0.02, 0.55)
+	_crest.visible = not page
+	_hero.visible = page and hw > 0.0
+	_center.offset_left = hw
+	if page:
+		card.custom_minimum_size = Vector2(view.x - hw - 12.0, view.y - 12.0)
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	else:
+		card.custom_minimum_size = Vector2(840, 0)
+		scroll.size_flags_vertical = Control.SIZE_FILL
+	if not _hero.visible:
+		return
+	_hero.position = Vector2.ZERO
+	_hero.size = Vector2(hw, view.y)
+	var arch: Panel = _hero.get_node("Arch")
+	var aw := hw - 40.0
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("1d6f82") if _hero_id() != "muderris" else Color("26406f")
+	style.border_color = Color("e2b456")
+	style.set_border_width_all(4)
+	style.corner_radius_top_left = int(aw * 0.5)
+	style.corner_radius_top_right = int(aw * 0.5)
+	style.shadow_color = Color(0, 0, 0, 0.5)
+	style.shadow_size = 10
+	arch.add_theme_stylebox_override("panel", style)
+	arch.position = Vector2(20, 70)
+	arch.size = Vector2(aw, view.y - 64.0)
+	var tex := _hero_texture()
+	_hero_pic.texture = tex
+	var ratio := 1.0 if tex == null else tex.get_size().y / maxf(tex.get_size().x, 1.0)
+	var pw := hw - 16.0
+	var ph := minf(view.y - 110.0, pw * ratio)
+	pw = ph / ratio
+	_hero_pic.position = Vector2((hw - pw) * 0.5, view.y - ph)
+	_hero_pic.size = Vector2(pw, ph)
+	var bubble: Control = _hero.get_node("Speech")
+	bubble.position = Vector2(10, 8)
+	bubble.size = Vector2(hw - 20.0, 0)
+	_hero_line.custom_minimum_size.x = hw - 44.0
+
+func _hero_id() -> String:
+	match _mode:
+		"medrese":
+			return "muderris"
+		"army":
+			return "kaptan" if _army_building == "tersane" else "serasker"
+		"raid", "deploy", "tophane", "reports":
+			return "serasker"
+		"pirate":
+			return "kaptan"
+		"market", "iskele", "transport":
+			return "tuccar"
+		"diplomacy", "treaties":
+			return "reisulkuttap"
+		"advisor":
+			return _advisor if HEROES.has(_advisor) else "vezir"
+	return "vezir"
+
+func _hero_texture() -> Texture2D:
+	var id := _hero_id()
+	for path in ["res://assets/ui/characters/%s_boy.png" % id, "res://assets/ui/characters/%s_boy.webp" % id, HEROES.get(id, HEROES["vezir"])]:
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
+
+const HERO_LINES := {
+	"site": "Ocaklara işçi gönderirsek bereket artar.",
+	"market": "İyi pazarlık hazineyi doldurur efendim.",
+	"iskele": "Şaykalar yük bekliyor efendim.",
+	"transport": "Yük hazır, gemiler bekliyor.",
+	"colony": "Yeni bir sancak, yeni bir bereket!",
+	"missions": "Gemiler ve askerler yolda paşam.",
+	"cities": "Sancaklarımız günden güne büyüyor.",
+	"army": "Ordu hazır olmalı paşam.",
+	"raid": "Hücum emrini bekliyoruz!",
+	"deploy": "Askerler yola çıkmaya hazır.",
+	"reports": "Cepheden haberler geldi paşam.",
+	"tophane": "Toplar dökülsün, top arabaları hazırlansın!",
+	"pirate": "Denizler bizim, reis!",
+	"diplomacy": "Dostluk kılıçtan ucuzdur paşam.",
+	"treaties": "Anlaşmalar ticaretin yoludur.",
+	"kahvehane": "Bir fincan kahvenin kırk yıl hatırı vardır.",
+	"abide": "Abide, adanın ortak emeğiyle yükselir.",
+	"empire": "Bütün şehirlerin bir bakışta.",
+	"resource": "Hazinemizin durumu bu paşam.",
+	"help": "Ne merak edersen sor, anlatayım.",
+	"settings": "Arman ve sancağın, şanındır paşam.",
+	"advisor": "Buyurun paşam, arz edeyim.",
+}
+
+func _hero_text() -> String:
+	match _mode:
+		"divan":
+			if GameState.coffee_step() > 0 and not GameState.coffee_serving():
+				return "Kahve bitti paşam, halk huysuzlanıyor!"
+			if GameState.happiness() < 0.0:
+				return "Halk huzursuz paşam, memnuniyeti artıralım."
+			if GameState.amount("nufus") >= int(GameState.housing_cap()):
+				return "Şehir doldu paşam, Divan'ı büyütelim."
+			return "Halk memnun paşam, işler yolunda."
+		"medrese":
+			return "Âlimlerimiz çalışıyor efendim: %s ilim birikti." % GameState.format_amount(int(GameState.amount("ilim")))
+		"army":
+			if _army_building == "tersane":
+				return "Rüzgâr bizden yana kaptan!"
+	return HERO_LINES.get(_mode, "Emret paşam.")

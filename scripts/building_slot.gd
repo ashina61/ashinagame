@@ -29,6 +29,8 @@ var build_progress := -1.0
 var is_selected: bool = false
 ## Flags, lanterns and the level medallion on top of the art (see building_dress.gd).
 var dress: Node2D
+var scaffold: Node2D
+var _bounce: Tween
 var tier := 0
 
 func _ready() -> void:
@@ -38,11 +40,17 @@ func _ready() -> void:
 	dress.set_script(preload("res://scripts/building_dress.gd"))
 	add_child(dress)
 	move_child(dress, art.get_index() + 1)
+	scaffold = Node2D.new()
+	scaffold.name = "Scaffold"
+	scaffold.set_script(preload("res://scripts/scaffold.gd"))
+	add_child(scaffold)
+	move_child(scaffold, dress.get_index() + 1)
 	_apply_art()
 	_update_visual()
 
 ## Shows a building (or an empty plot) at a level; called by the city map.
 func apply_state(new_building_id: String, level: int, display_name: String, new_category: String, texture: Texture2D) -> void:
+	var grew := is_node_ready() and level > building_level
 	building_id = new_building_id
 	building_level = level
 	tier = GameData.tier_for_level(level) if level > 0 else 0
@@ -54,11 +62,29 @@ func apply_state(new_building_id: String, level: int, display_name: String, new_
 			_apply_art()
 	if is_node_ready():
 		_update_visual()
+	if grew:
+		_celebrate()
 
 func set_build_progress(progress: float) -> void:
 	if not is_equal_approx(progress, build_progress):
 		build_progress = progress
+		if scaffold:
+			scaffold.set_active(progress >= 0.0, footprint())
 		queue_redraw()
+
+## A finished level: the building jumps up and settles.
+func _celebrate() -> void:
+	if art.texture == null:
+		return
+	var base := art.scale
+	var base_pos := art.position
+	if _bounce:
+		_bounce.kill()
+	_bounce = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_bounce.tween_property(art, "scale", base * 1.12, 0.12)
+	_bounce.parallel().tween_property(art, "position", base_pos * 1.12, 0.12)
+	_bounce.tween_property(art, "scale", base, 0.35).set_trans(Tween.TRANS_ELASTIC)
+	_bounce.parallel().tween_property(art, "position", base_pos, 0.35).set_trans(Tween.TRANS_ELASTIC)
 
 func _apply_art() -> void:
 	art.texture = art_texture

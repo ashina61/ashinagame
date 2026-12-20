@@ -200,3 +200,18 @@ Kenar süsleri köşelerde kalmalı; orta kısım düz olmalı çünkü uzatıl�
 | `pala.png` | pala |
 | `kalkan.png` | kalkan |
 | `kartal.png` | kartal |
+
+## Sayfa karakterleri — `assets/ui/characters/`
+
+Büyük pencereler (Divan, Medrese, Kışla, Tersane, Bedesten…) tam ekran sayfadır; solda kemerin içinde bir karakter durur ve konuşur. Dosya gelene kadar yuvarlak danışman resmi görünür; PNG gelince kendiliğinden yerine oturur.
+
+768×1024 PNG, şeffaf, belden yukarı, hafif yana dönük; binalarla aynı tarz (temiz çizgi film, kalın koyu kontur, yumuşak gölge). Gerçek bir tarihi kişiye benzemesin. Beşi aynı oturumda çizilsin.
+
+| Dosya | Kim | Hangi sayfada |
+|---|---|---|
+| `vezir_boy.png` | Vezir: sarık, kürklü kaftan, ak sakal | Divan, şehirler, ayarlar, ansiklopedi ve diğerleri |
+| `muderris_boy.png` | Müderris: kitaplı âlim | Medrese |
+| `serasker_boy.png` | Serasker: zırhlı, sorguçlu | Kışla, seferler, raporlar, Tophane |
+| `kaptan_boy.png` | Kaptan-ı derya | Tersane, korsanlık |
+| `tuccar_boy.png` | Tüccar | Bedesten, iskele, yük gönderme |
+| `reisulkuttap_boy.png` | Reisülküttap (isteğe bağlı) | Diplomasi, anlaşmalar |

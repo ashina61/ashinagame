@@ -38,6 +38,7 @@ func _ready() -> void:
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_badge, ui_hud.profile_btn, ui_hud.advisor_bar,
 		ui_hud.build_sheet.sheet])
 	ui_hud.selection_closed.connect(_clear_selection)
+	ui_hud.selection_closed.connect(_release_card_room)
 	ui_hud.view_requested.connect(show_view)
 	ui_hud.island_requested.connect(show_island)
 	ui_hud.focus_plot_requested.connect(focus_plot)
@@ -112,8 +113,10 @@ func _bring_into_view(slot: Node2D) -> void:
 	var at: Vector2 = slot.get_global_transform_with_canvas().origin
 	var empty: bool = slot.building_id == ""
 	# The build cards cover the lowest third: an empty plot stays above them.
-	var goal := Vector2(view.x * 0.5, view.y * (0.38 if empty else 0.45))
-	var room := Rect2(view * Vector2(0.22, 0.3 if not empty else 0.18), view * Vector2(0.56, 0.3 if not empty else 0.4))
+	# A building's card covers the right third: the building moves to the left part.
+	camera.pad_right = 0.0 if empty else ui_hud.card_width() + 16.0
+	var goal := Vector2(view.x * 0.5, view.y * 0.38) if empty else Vector2(view.x * 0.34, view.y * 0.5)
+	var room := Rect2(view * Vector2(0.22, 0.18), view * Vector2(0.56, 0.4)) if empty else Rect2(view * Vector2(0.08, 0.28), view * Vector2(0.5, 0.5))
 	if room.has_point(at):
 		return
 	var target := camera.position + (at - goal) / camera.zoom
@@ -122,6 +125,15 @@ func _bring_into_view(slot: Node2D) -> void:
 	_pan = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_pan_at = camera.position
 	_pan.tween_method(_pan_step, camera.position, target, 0.3)
+
+## The card is gone: the map glides back inside its normal edges.
+func _release_card_room() -> void:
+	if camera.pad_right <= 0.0:
+		return
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float):
+		camera.pad_right = v
+		camera._clamp_position(), camera.pad_right, 0.0, 0.3)
 
 ## One step of the glide; a drag (or any other move) by the player stops it.
 func _pan_step(p: Vector2) -> void:
