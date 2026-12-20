@@ -63,6 +63,8 @@ var profile_btn: Button
 ## The city panel around the medallion: city, player, people, mood and Hamle.
 var city_panel: PanelContainer
 var people_btn: Button
+var hamle_btn: Button
+var mood_icon: TextureRect
 ## Per resource: {"chip", "value", "rate", "fill"}.
 var _chips: Dictionary = {}
 var avatar: Avatar
@@ -160,7 +162,7 @@ func _build_chrome() -> void:
 	var margin: MarginContainer = $TopBar/Margin
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 0)
-	resource_row.add_theme_constant_override("separation", 12)
+	resource_row.add_theme_constant_override("separation", 16)
 	resource_row.alignment = BoxContainer.ALIGNMENT_END
 	resource_row.minimum_size_changed.connect(_apply_safe_area.call_deferred)
 	for pair in CHIPS:
@@ -200,7 +202,7 @@ func _build_chrome() -> void:
 	city_badge.focus_mode = Control.FOCUS_NONE
 	city_badge.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	city_badge.add_theme_font_override("font", UiTheme.title_font())
-	city_badge.add_theme_font_size_override("font_size", 23)
+	city_badge.add_theme_font_size_override("font_size", 26)
 	city_badge.tooltip_text = "Şehirlerin"
 	UiTheme.outline(city_badge, 6)
 	_flat(city_badge)
@@ -212,23 +214,43 @@ func _build_chrome() -> void:
 		city_badge.add_theme_color_override(state, Color("f3d58a"))
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	pv.add_child(city_badge)
+	# People / room with their mood, and Hamle (missions under way / allowed).
+	var stats := HBoxContainer.new()
+	stats.name = "Stats"
+	stats.add_theme_constant_override("separation", 4)
+	pv.add_child(stats)
 	people_btn = _stat_button("PeopleButton", UiTheme.resource_icon("nufus"), "Nüfus · Divan")
 	people_btn.pressed.connect(func(): dialog.open_divan())
 	people_btn.custom_minimum_size.y = 34
 	people_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	pv.add_child(people_btn)
+	stats.add_child(people_btn)
+	mood_icon = TextureRect.new()
+	mood_icon.name = "Mood"
+	mood_icon.custom_minimum_size = Vector2(26, 26)
+	mood_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mood_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mood_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mood_icon.mouse_filter = Control.MOUSE_FILTER_PASS
+	stats.add_child(mood_icon)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(8, 0)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats.add_child(gap)
+	hamle_btn = _stat_button("HamleButton", UiTheme.icon("seferler"), "Hamle: aynı anda yürüyen seferler")
+	hamle_btn.pressed.connect(func(): dialog.open_missions())
+	stats.add_child(hamle_btn)
 	# Tuğra and the Berat, one tap from the VIP page.
 	tugra_chip = Button.new()
 	tugra_chip.name = "TugraChip"
 	tugra_chip.focus_mode = Control.FOCUS_NONE
 	tugra_chip.add_theme_font_override("font", UiTheme.bold_font())
-	tugra_chip.add_theme_font_size_override("font_size", 18)
+	tugra_chip.add_theme_font_size_override("font_size", 20)
 	tugra_chip.icon = preload("res://assets/ui/iznik_07/muhur.webp")
-	tugra_chip.add_theme_constant_override("icon_max_width", 26)
+	tugra_chip.add_theme_constant_override("icon_max_width", 28)
 	tugra_chip.add_theme_constant_override("h_separation", 4)
 	UiTheme.outline(tugra_chip, 5)
 	_flat(tugra_chip)
-	tugra_chip.custom_minimum_size = Vector2(190, 36)
+	tugra_chip.custom_minimum_size = Vector2(190, 34)
 	tugra_chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tugra_chip.add_theme_color_override("font_color", Color("ffdf90"))
 	tugra_chip.pressed.connect(func(): dialog.open_vip())
@@ -946,7 +968,7 @@ func _resource_chip(chip_name: String, res: String) -> void:
 	var icon := TextureRect.new()
 	icon.name = "Icon"
 	icon.texture = UiTheme.resource_icon(res)
-	icon.custom_minimum_size = Vector2(36, 36)
+	icon.custom_minimum_size = Vector2(40, 40)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -956,15 +978,21 @@ func _resource_chip(chip_name: String, res: String) -> void:
 	col.name = "Col"
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", -3)
-	col.custom_minimum_size.x = 50
+	col.custom_minimum_size.x = 58
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
-	var value := UiTheme.label("—", 20, C_VALUE, UiTheme.bold_font())
+	var value := UiTheme.label("—", 23, C_VALUE, UiTheme.bold_font())
 	value.name = "Value"
-	UiTheme.outline(value, 5)
+	UiTheme.outline(value, 6)
 	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(value)
-	var parts := {"chip": chip, "value": value}
+	# The change per hour under the amount (as on Ikariam's bar).
+	var rate := UiTheme.label("", 17, Color("8fe0b0"), UiTheme.bold_font())
+	rate.name = "Rate"
+	UiTheme.outline(rate, 5)
+	rate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(rate)
+	var parts := {"chip": chip, "value": value, "rate": rate}
 	_chips[res] = parts
 
 ## A button with no frame: the panel around it is the frame.
@@ -979,10 +1007,10 @@ func _stat_button(node_name: String, tex: Texture2D, tip: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = tip
 	b.icon = tex
-	b.add_theme_constant_override("icon_max_width", 24)
+	b.add_theme_constant_override("icon_max_width", 26)
 	b.add_theme_constant_override("h_separation", 4)
 	b.add_theme_font_override("font", UiTheme.bold_font())
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", 21)
 	UiTheme.outline(b, 4)
 	_flat(b)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -1025,6 +1053,9 @@ func _refresh_resources() -> void:
 		var r := GameState.rate_per_hour(res)
 		parts["value"].text = _short(amount)
 		parts["chip"].tooltip_text = "%s · %s" % [GameData.resource_name(res), _rate_text(r)]
+		parts["rate"].text = _rate_text(r)
+		parts["rate"].visible = parts["rate"].text != ""
+		parts["rate"].add_theme_color_override("font_color", C_WARN if r < 0.0 else Color("8fe0b0"))
 		# Goods at the Ambar limit (or running out) turn amber.
 		var full: bool = res != "akce" and amount >= cap
 		parts["value"].add_theme_color_override("font_color", C_WARN if full or (r < 0.0 and res != "akce") else C_VALUE)
@@ -1046,6 +1077,16 @@ func _refresh_city_panel() -> void:
 	var people := "%s / %s" % [GameState.format_amount(GameState.population), GameState.format_amount(GameState.housing_cap())]
 	if people_btn.text != people:
 		people_btn.text = people
+	var h := GameState.happiness()
+	mood_icon.texture = UiTheme.icon("yuz_mutlu" if h >= 25.0 else ("yuz_hos" if h >= 0.0 else "yuz_uzgun"))
+	var growth := GameState.growth_per_hour()
+	mood_icon.tooltip_text = "Memnuniyet %+d · Nüfus %s/sa" % [roundi(h), ("%+.0f" % growth) if absf(growth) >= 0.5 else "±0"]
+	var hamle := "%d/%d" % [GameState.actions_used(), GameState.action_points()]
+	if hamle_btn.text != hamle:
+		hamle_btn.text = hamle
+	var busy := GameState.actions_free() <= 0
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		hamle_btn.add_theme_color_override(state, C_WARN if busy else C_VALUE)
 
 const FLY_CHIPS := {"kereste": "Wood", "mermer": "Marble", "akce": "Gold", "kahve": "Kahve", "cini": "Cini", "guherchile": "Guherchile"}
 var _last_amounts: Dictionary = {}

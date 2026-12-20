@@ -461,6 +461,22 @@ func _fill_medrese() -> void:
 	_live_labels["experiment"] = exp_btn
 	if _scholars:
 		return
+	# A new Medrese has no scholars: say so first, or the page looks broken at "0 ilim".
+	if int(GameState.workers.get("ilim", 0)) == 0:
+		var hint := _band("NoScholars")
+		hint.add_child(_thumb(_art(9, "defter"), 48))
+		var hl := _label("Medresede âlim yok, ilim birikmiyor. Halktan âlim ata: her âlim saatte ilim üretir.", 19, C_TEXT)
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hint.add_child(hl)
+		var assign := _button("Âlim ata", true)
+		assign.name = "AssignScholars"
+		assign.custom_minimum_size = Vector2(180, 52)
+		assign.pressed.connect(func():
+			_scholars = true
+			scroll.scroll_vertical = 0
+			_rebuild())
+		hint.add_child(assign)
 	if _branch == "":
 		_branch = GameData.branches[0]["id"]
 	var tabs := HBoxContainer.new()
@@ -531,9 +547,9 @@ func _fill_medrese() -> void:
 		var pick := _button(r.name, id == _study)
 		pick.name = "Study_" + id
 		pick.clip_text = true
-		pick.custom_minimum_size = Vector2(275, 56)
+		pick.custom_minimum_size = Vector2(275, 52)
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pick.add_theme_font_size_override("font_size", 17)
+		pick.add_theme_font_size_override("font_size", 20)
 		pick.tooltip_text = r.name
 		pick.pressed.connect(func():
 			_study = id
@@ -793,6 +809,10 @@ func _fill_market() -> void:
 	header.add_child(_thumb(_art(8, "terazi"), 50))
 	header.add_child(limit)
 	body.add_child(header)
+	if GameState.building_level("bedesten") < 1:
+		_empty_state(_art(8, "terazi").resource_path, "Şehrinde Bedesten yok",
+			"Tüccarla alım satım Bedesten'le açılır; her seviyesi tek alışverişte %s birim daha alıp satmanı sağlar. Boş bir arsaya Bedesten kur." % GameState.format_amount(int(GameData.econ("market", {}).get("units_per_level", 250))),
+			[["Şehre dön", func(): close()]])
 	for res in ["kereste", "mermer", "kahve", "cini", "guherchile"]:
 		var row := HBoxContainer.new()
 		row.name = "Trade_" + res
@@ -912,7 +932,10 @@ func _fill_missions() -> void:
 	to_reports.pressed.connect(open_reports)
 	body.add_child(to_reports)
 	if GameState.missions.is_empty():
-		body.add_child(_label("Denizde gemi yok. Boştaki şayka: %d" % GameState.ships_free(), 21, C_MUTED))
+		_empty_state("res://assets/ui/iznik_08/rota.webp", "Denizde gemin yok",
+			"Boştaki şayka: %d · Hamle: %d / %d. Adada bir komşuya dokun: yağma, hafiye, diplomasi ya da sancak kurmak için sefer buradan izlenir." % [
+				GameState.ships_free(), GameState.actions_free(), GameState.action_points()],
+			[["Adaya git", func(): view_wanted.emit("island"); close()], ["İskele", func(): open_iskele()]])
 		return
 	for m in GameState.missions:
 		var row := HBoxContainer.new()
@@ -1058,8 +1081,9 @@ func _refresh_sea() -> void:
 				_live_labels["buy"].disabled = not GameState.can_buy_ship()
 		"market":
 			if _live_labels.has("limit"):
-				_live_labels["limit"].text = "Tek alışverişte en çok %s birim · Akçe: %s" % [
-					GameState.format_amount(GameState.market_limit()), GameState.format_amount(GameState.amount("akce"))]
+				_live_labels["limit"].text = ("Tek alışverişte en çok %s birim · Akçe: %s" % [
+					GameState.format_amount(GameState.market_limit()), GameState.format_amount(GameState.amount("akce"))]) \
+					if GameState.market_limit() > 0 else "Bedesten kurulunca alım satım açılır · Akçe: %s" % GameState.format_amount(GameState.amount("akce"))
 				for res in ["kereste", "mermer", "kahve", "cini", "guherchile"]:
 					_live_labels["price_" + res].text = "100 adet · Al %d / Sat %d akçe · Stok %s" % [
 						100 * GameState.buy_price(res), floori(100 * GameState.sell_price(res)), GameState.format_amount(GameState.amount(res))]
@@ -1439,7 +1463,9 @@ static func round_guess(n: int) -> int:
 func _fill_reports() -> void:
 	title_label.text = "Raporlar ve mektuplar"
 	if GameState.reports.is_empty():
-		body.add_child(_label("Henüz rapor yok. Ada görünümünde bir komşu şehre dokunup \"Yağma et\" ya da \"Diplomasi\" de.", 21, C_MUTED))
+		_empty_state("res://assets/ui/iznik_07/guvercin.webp", "Posta güvercini boş döndü",
+			"Henüz rapor ya da mektup yok. Seferlerin, hafiyelerin ve komşu valilerin haberleri buraya gelir.",
+			[["Adaya git", func(): view_wanted.emit("island"); close()]])
 		return
 	body.add_child(_tab_row([["all", "Tümü"], ["letter", "Mektuplar"], ["spy", "Hafiye"], ["battle", "Savaş"]], _report_filter, func(key: String):
 		_report_filter = key
@@ -1902,8 +1928,8 @@ func _help_building(id: String) -> void:
 	var grid := GridContainer.new()
 	grid.name = "Levels"
 	grid.columns = 3 + effects.size()
-	grid.add_theme_constant_override("h_separation", 20)
-	grid.add_theme_constant_override("v_separation", 3)
+	grid.add_theme_constant_override("h_separation", 0)
+	grid.add_theme_constant_override("v_separation", 0)
 	body.add_child(grid)
 	for head in ["Sv.", "Maliyet", "Süre"]:
 		_cell(grid, head, C_MUTED, 16)
@@ -1947,8 +1973,8 @@ func _help_unit(id: String) -> void:
 	var grid := GridContainer.new()
 	grid.name = "Stats"
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 30)
-	grid.add_theme_constant_override("v_separation", 4)
+	grid.add_theme_constant_override("h_separation", 0)
+	grid.add_theme_constant_override("v_separation", 0)
 	body.add_child(grid)
 	for pair in rows:
 		_cell(grid, pair[0], C_MUTED, 19)
@@ -1977,8 +2003,9 @@ func _fill_empire() -> void:
 		tabs.add_child(b)
 	var grid := GridContainer.new()
 	grid.name = "Table"
-	grid.add_theme_constant_override("h_separation", 22)
-	grid.add_theme_constant_override("v_separation", 6)
+	# Cells touch so every other row reads as one striped band (see _cell).
+	grid.add_theme_constant_override("h_separation", 0)
+	grid.add_theme_constant_override("v_separation", 0)
 	body.add_child(grid)
 	match _empire_tab:
 		"inventory":
@@ -1999,8 +2026,20 @@ func _fill_empire() -> void:
 		"army":
 			_empire_army(grid)
 
+## A table cell: full width, a little larger than body text, every other row
+## on a darker stripe and the header row on its own band.
 func _cell(grid: GridContainer, text: String, color := C_TEXT, size := 18) -> Label:
-	var l := _label(text, size, color)
+	var l := _label(text, size + 2, color)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var row := grid.get_child_count() / maxi(1, grid.columns)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("0b1629", 0.95) if row == 0 else (Color(1, 1, 1, 0.06) if row % 2 == 0 else Color(0, 0, 0, 0))
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	l.add_theme_stylebox_override("normal", sb)
 	grid.add_child(l)
 	return l
 
@@ -2164,6 +2203,75 @@ func _resource_block(res: String, heading: bool) -> void:
 		bar.max_value = cap
 		bar.value = have
 		body.add_child(bar)
+	_resource_tips(res, have >= cap)
+
+## What the player can do about a resource, each with a button that goes there.
+func _resource_tips(res: String, full: bool) -> void:
+	var tips: Array = []
+	if res == "akce":
+		tips.append(["Vergiyi boştaki vatandaş öder: işçi sayısını Divan'da ayarla.", "Divan", func(): open_divan("isciler")])
+		tips.append(["Araştırmalar (Ölçü ve Tartı, Sarraflık) vergiyi artırır.", "Medrese", func(): open_medrese()])
+	else:
+		if res in GameState.city_sites():
+			tips.append(["Ocağa daha çok işçi ata ya da ocağı bağışla büyüt.", "Ocak", func(): open_site(res)])
+		else:
+			tips.append(["Bu adada ocağı yok: Bedesten'den al ya da başka şehrinden taşı.", "Bedesten", func(): open_market()])
+		if full:
+			tips.append(["Depo dolu: Ambar'ı yükselt, fazlasını sat ya da taşı.", "Ambar", func(): _go_building("ambar")])
+	_section("Ne yapabilirsin?")
+	for t in tips:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var l := _label(t[0], 19, C_TEXT)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(l)
+		var b := _button(t[1], false)
+		b.custom_minimum_size = Vector2(170, 48)
+		b.pressed.connect(t[2])
+		row.add_child(b)
+
+## Opens the building's page if the city has one, otherwise the free plot list.
+func _go_building(building_id: String) -> void:
+	var plot := GameState.plot_with(building_id)
+	if plot != "":
+		open_building(plot)
+	else:
+		notice.emit("%s henüz yok: boş bir arsaya kur." % GameData.building_name(building_id), false)
+		close()
+
+## A friendly empty page: a picture, a title, one sentence and what to do next.
+func _empty_state(picture: String, heading: String, text: String, actions: Array) -> void:
+	var card := HBoxContainer.new()
+	card.name = "Empty"
+	card.add_theme_constant_override("separation", 24)
+	card.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(card)
+	var pic := TextureRect.new()
+	pic.texture = load(picture)
+	pic.custom_minimum_size = Vector2(170, 170)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	card.add_child(pic)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 10)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(col)
+	col.add_child(UiTheme.label(heading, 26, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var l := _label(text, 20, C_TEXT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(l)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	for a in actions:
+		var b := _button(a[0], row.get_child_count() == 0)
+		b.name = "Empty_" + String(a[0]).replace(" ", "_")
+		b.custom_minimum_size = Vector2(190, 52)
+		b.pressed.connect(a[1])
+		row.add_child(b)
 
 # --- Advisors ----------------------------------------------------------------
 
@@ -2178,12 +2286,14 @@ func _fill_advisor() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
 	body.add_child(top)
-	var portrait := TextureRect.new()
-	portrait.texture = load(UiTheme.art_path("res://assets/ui/advisor_%s.svg" % _advisor))
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size = Vector2(96, 96)
-	top.add_child(portrait)
+	# The advisor himself stands large on the left of the page; no second portrait here.
+	if not is_page():
+		var portrait := TextureRect.new()
+		portrait.texture = load(UiTheme.art_path("res://assets/ui/advisor_%s.svg" % _advisor))
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.custom_minimum_size = Vector2(96, 96)
+		top.add_child(portrait)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 8)
@@ -2224,9 +2334,9 @@ func _fill_advisor() -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
-		var go := _button("Git", false)
+		var go := _button("Göster", false)
 		go.name = "Go"
-		go.custom_minimum_size = Vector2(110, 52)
+		go.custom_minimum_size = Vector2(140, 52)
 		go.pressed.connect(func(): _advisor_go(item))
 		row.add_child(go)
 	var items := GameState.news_of(_advisor)
@@ -3112,7 +3222,10 @@ func _fill_treaties() -> void:
 	body.add_child(_label("Anlaşma yeri: %d / %d · Her anlaşma memnuniyet +%d" % [
 		GameState.treaties.size(), GameState.max_treaties(), int(GameData.econ("diplomacy", {}).get("treaty_happiness", 12))], 21, C_TEXT))
 	if GameState.treaties.is_empty():
-		body.add_child(_label("Henüz anlaşma yok. Ada görünümünde bir komşu şehre dokun ve Diplomasi'yi aç.", 20, C_MUTED))
+		_empty_state("res://assets/ui/iznik_08/terazi.webp", "Henüz anlaşman yok",
+			"Her kültür anlaşması bütün şehirlerinde memnuniyeti artırır. Adada bir komşu şehre dokun ve Diplomasi'yi aç." if GameState.max_treaties() > 0
+			else "Anlaşma yeri Kervansaray'la açılır: her seviyesi bir anlaşma yeri verir.",
+			[["Adaya git", func(): view_wanted.emit("island"); close()]])
 	for owner in GameState.treaties:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
@@ -3798,7 +3911,7 @@ const BUTTON_ICONS := [
 	["Kilitli", "kilit"], ["Yetersiz", "kilit"], ["Sıra dolu", "kilit"], ["Kurulacak", "kilit"],
 	["Yükselt", "yukselt"], ["İnşa", "insa"], ["Kur", "insa"], ["Yetiştir", "harp"],
 	["Hafiye gönder", "hafiye"], ["Hafiyeyi geri", "geri"], ["Geri", "geri"], ["←", "geri"],
-	["Kaynak gönder", "git"], ["Asker gönder", "piyade"], ["Konuşlandır", "piyade"], ["Yola", "git"], ["Gönder", "git"], ["Git", "git"],
+	["Kaynak gönder", "git"], ["Asker gönder", "piyade"], ["Konuşlandır", "piyade"], ["Yola", "git"], ["Gönder", "git"], ["Git", "git"], ["Göster", "el"],
 	["Sancak kur", "sancak"], ["Liman ablukası", "gemi"], ["Şayka al", "gemi"],
 	["Yağma", "saldir"], ["Saldır", "saldir"], ["Baskın", "saldir"], ["İşgal", "saldir"],
 	["Anlaşma", "anlasma"], ["Boz", "anlasma"], ["Diplomasi", "anlasma"],

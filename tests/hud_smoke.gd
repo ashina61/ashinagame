@@ -39,7 +39,7 @@ func _test() -> void:
 		check(item.get_node("Icon").texture != null, "loaded icon: " + str(chip.name))
 		check(item.get_node("Col/Value").text != "—", "economy fills every chip")
 	check(hud.people_btn.text.contains("/"), "city panel shows people")
-	check(hud.city_panel.find_child("Mood", true, false) == null, "mood stays in Divan")
+	check(hud.city_panel.find_child("Mood", true, false) != null, "mood face in city panel")
 	hud.set_resource_amounts({"wood": 0, "marble": 42})
 	check(row.get_node("Wood/Margin/Row/Col/Value").text == "0", "zero is known")
 	check(row.get_node("Marble/Margin/Row/Col/Value").text == "42", "model value displays")
