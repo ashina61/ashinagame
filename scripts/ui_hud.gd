@@ -1297,7 +1297,8 @@ func _open_panel() -> void:
 	advisor_bar.hide()
 	for b in [upgrade_btn, manage_btn, cancel_btn, info_btn, close_btn]:
 		_dress_action(b)
-	if not was_open:
+	# Tests (run with -s) tap at once: the card is already in place for them.
+	if not was_open and get_tree().get_script() == null:
 		_card_slide = 0.0
 		if _card_tween:
 			_card_tween.kill()

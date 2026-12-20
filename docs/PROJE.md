@@ -16,7 +16,7 @@ riski doğar. Bu yüzden bütün isimler bize ait (Divan, Medrese, akçe, kerest
 | Konu | Karar | Neden |
 | --- | --- | --- |
 | Ekran | **Yatay** | Şehir, ada ve dünya haritası geniş; üst şeritte kaynaklar, solda menü rahat sığar |
-| Oyun motoru | **Godot 4.3** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
+| Oyun motoru | **Godot 4.5** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
 | Sunucu | **Nakama** (TypeScript) + PostgreSQL | Hazır hesap sistemi, sohbet, ittifak (grup), sıralama, bildirim. Hile olmasın diye kurallar sunucuda çalışır |
 | Görünüm | 2:1 izometrik, sıcak renkler | `docs/gorsel-standart.md` |
 | İlk platform | Android, sonra iOS | |
