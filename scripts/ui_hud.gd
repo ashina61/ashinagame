@@ -37,6 +37,7 @@ var world_btn: Button
 var missions_btn: Button
 var reports_btn: Button
 var settings_btn: Button
+var info_btn: Button
 ## The four advisors in the top right corner: {id: {"button", "badge", "glow"}}.
 var advisors: Dictionary = {}
 var advisor_bar: HBoxContainer
@@ -142,6 +143,17 @@ func _build_chrome() -> void:
 			fill.max_value = 1.0
 			chip.add_child(fill)
 			_fills[target] = fill
+	# "?" next to the bottom panel's buttons: the encyclopedia page of what is selected.
+	info_btn = UiTheme.button("?", false)
+	info_btn.name = "InfoButton"
+	info_btn.custom_minimum_size = Vector2(62, 0)
+	info_btn.add_theme_font_override("font", UiTheme.bold_font())
+	info_btn.add_theme_font_size_override("font_size", UiTheme.SIZE_BUTTON)
+	info_btn.pressed.connect(func():
+		if is_instance_valid(_active_slot) and _active_slot.building_id != "":
+			dialog.open_help("buildings", _active_slot.building_id))
+	close_btn.get_parent().add_child(info_btn)
+	close_btn.get_parent().move_child(info_btn, close_btn.get_index())
 	city_badge = Button.new()
 	city_badge.name = "CityBadge"
 	city_badge.flat = true
@@ -560,6 +572,7 @@ func close_panel() -> void:
 ## Bottom panel for something tapped on the island.
 func show_island_info(info: Dictionary) -> void:
 	_active_slot = null
+	info_btn.visible = false
 	_island_info = info
 	title_label.text = info.get("name", "")
 	manage_btn.visible = false
@@ -656,6 +669,7 @@ func _refresh_panel() -> void:
 	if not is_instance_valid(_active_slot):
 		return
 	var level: int = _active_slot.building_level
+	info_btn.visible = _active_slot.building_id != ""
 	title_label.text = _active_slot.building_name
 	meta_label.text = "%s  ·  %s" % [_active_slot.category, "Boş yuva" if level == 0 else "Seviye %d" % level]
 	var effect := _effect_text(_active_slot.building_id, level)

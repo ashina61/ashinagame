@@ -39,6 +39,8 @@ var _branch := ""
 var _advisor := ""
 var _resource := ""
 var _empire_tab := "resources"
+var _help_tab := "guide"
+var _help_item := ""
 
 
 func _ready() -> void:
@@ -1233,6 +1235,161 @@ static func army_text(result: int, unit_id := "") -> String:
 func open_quest() -> void:
 	_open("quest")
 
+# --- Help and encyclopedia ------------------------------------------------------
+
+const EFFECT_NAMES := {
+	"storage": "Depo", "safe": "Korunan mal", "housing": "Nüfus sınırı", "happiness": "Memnuniyet",
+	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "coffee_save_pct": "Kahve tasarrufu %",
+	"growth_pct": "Nüfus artışı +%", "wall": "Sur gücü", "treaties": "Anlaşma yeri", "spies": "Hafiye yeri",
+	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme",
+}
+
+const GUIDE := [
+	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir. Ambar depo sınırını belirler; sınırdaki üretim boşa gider."],
+	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
+	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür."],
+	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],
+	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır, yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın. Yeni şehir (sancak) kurmak için Saray ve boş bir şehir yeri gerekir."],
+	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
+	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
+	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut."],
+	["Diplomasi ve hafiyeler", "Kervansaray anlaşma yerleri açar. Hafiyeler komşu şehre sızar; ambarı, garnizonu, donanmayı ve valinin niyetini öğrenir. Yakalanan hafiye valiyi kızdırır."],
+	["Korsanlık ve abideler", "Korsan Kalesi'nden korsan seferleri ve reislere baskın yapılır; haftalık sezonda puanlar sıralanır. Abideye kereste bağışlanır; Cami'den bereket çağrılınca ada bir süre güçlenir."],
+	["Danışmanlar", "Sağ üstteki dört danışman olan biteni söyler: Kethüda şehirleri, Serasker orduyu, Müderris ilmi, Reisülküttap diplomasiyi. Kırmızı yanıp sönen danışmanı hemen dinle."],
+]
+
+func open_help(tab := "", item := "") -> void:
+	if tab != "":
+		_help_tab = tab
+	_help_item = item
+	_open("help")
+
+func _fill_help() -> void:
+	title_label.text = "Yardım ve ansiklopedi"
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	body.add_child(tabs)
+	for pair in [["guide", "Rehber"], ["buildings", "Binalar"], ["units", "Birlikler"]]:
+		var b := _button(pair[1], pair[0] == _help_tab)
+		b.name = "Help_" + pair[0]
+		b.custom_minimum_size = Vector2(180, 54)
+		var id: String = pair[0]
+		b.pressed.connect(func(): open_help(id))
+		tabs.add_child(b)
+	if _help_item != "":
+		var back := _button("← Liste", false)
+		back.name = "Back"
+		back.custom_minimum_size = Vector2(140, 54)
+		back.pressed.connect(func(): open_help(_help_tab))
+		tabs.add_child(back)
+	match _help_tab:
+		"guide":
+			for entry in GUIDE:
+				body.add_child(UiTheme.label(entry[0], 22, UiTheme.C_ACCENT, UiTheme.title_font()))
+				var t := _label(entry[1], 18, C_TEXT)
+				t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				t.custom_minimum_size = Vector2(780, 0)
+				body.add_child(t)
+		"buildings":
+			if _help_item == "":
+				_help_list(GameData.buildings.keys(), func(id): return GameData.building_name(id), func(id): return GameData.building(id).get("category", ""))
+			else:
+				_help_building(_help_item)
+		"units":
+			if _help_item == "":
+				_help_list(GameData.units.keys(), func(id): return GameData.unit_name(id), func(id): return GameData.role_name(GameData.unit(id).get("role", "")))
+			else:
+				_help_unit(_help_item)
+
+func _help_list(ids: Array, name_of: Callable, tag_of: Callable) -> void:
+	var grid := GridContainer.new()
+	grid.name = "List"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	body.add_child(grid)
+	for id in ids:
+		var b := _button("%s · %s" % [name_of.call(id), tag_of.call(id)], false)
+		b.name = "Item_" + id
+		b.custom_minimum_size = Vector2(250, 52)
+		var item: String = id
+		b.pressed.connect(func(): open_help(_help_tab, item))
+		grid.add_child(b)
+
+func _help_building(id: String) -> void:
+	var def := GameData.building(id)
+	body.add_child(UiTheme.label("%s · %s" % [def.get("name", id), def.get("category", "")], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var t := _label(def.get("summary", ""), 18, C_TEXT)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(780, 0)
+	body.add_child(t)
+	var needs := []
+	if def.has("requires"):
+		needs.append("Araştırma: " + GameData.research_def(def["requires"]).get("name", def["requires"]))
+	if def.get("city", "") == "capital":
+		needs.append("Yalnız başkentte")
+	elif def.get("city", "") == "colony":
+		needs.append("Yalnız sancaklarda")
+	if def.get("plot", "") == "sea":
+		needs.append("Liman yerine kurulur")
+	if not needs.is_empty():
+		body.add_child(_label(" · ".join(needs), 17, C_MUTED))
+	var effects: Dictionary = def.get("effects", {})
+	var grid := GridContainer.new()
+	grid.name = "Levels"
+	grid.columns = 3 + effects.size()
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 3)
+	body.add_child(grid)
+	for head in ["Sv.", "Maliyet", "Süre"]:
+		_cell(grid, head, C_MUTED, 16)
+	for key in effects:
+		_cell(grid, EFFECT_NAMES.get(key, key), C_MUTED, 16)
+	var top := int(def.get("max_level", 20))
+	var have := GameState.building_level(id)
+	for level in range(1, top + 1):
+		var color := UiTheme.C_ACCENT if level == have else C_TEXT
+		_cell(grid, str(level), color, 16)
+		_cell(grid, cost_text(GameData.build_cost(id, level)), color, 16)
+		_cell(grid, GameState.format_duration(GameData.build_seconds(id, level)), color, 16)
+		for key in effects:
+			_cell(grid, GameState.format_amount(roundi(GameData.effect(id, key, level))), color, 16)
+
+func _help_unit(id: String) -> void:
+	var u := GameData.unit(id)
+	body.add_child(UiTheme.label("%s · %s" % [u.get("name", id), GameData.role_name(u.get("role", ""))], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var t := _label(u.get("text", ""), 18, C_TEXT)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(780, 0)
+	body.add_child(t)
+	var rows := [
+		["Yetiştiği yer", "%s seviye %d" % [GameData.building_name(u.get("building", "")), int(u.get("min_level", 1))]],
+		["Araştırma", GameData.research_def(u["research"]).get("name", "") if u.has("research") else "Gerekmez"],
+		["Maliyet", cost_text(u.get("cost", {}))],
+		["Bakım", "%d akçe / saat" % int(u.get("upkeep", 0))],
+		["Talim süresi", GameState.format_duration(int(u.get("seconds", 60)))],
+		["Saldırı / Zırh / Can", "%d / %d / %d" % [int(u.get("attack", 0)), int(u.get("armor", 0)), int(u.get("hp", 0))]],
+	]
+	if u.has("ammo"):
+		rows.append(["Cephane", "%d tur, sonra yakın dövüşte %d" % [int(u["ammo"]), int(u.get("melee", 0))]])
+	if u.has("wall_damage"):
+		rows.append(["Sura zarar", str(int(u["wall_damage"]))])
+	if u.get("heal", false):
+		rows.append(["Özellik", "Savaştan sonra yaralıları kurtarır"])
+	if u.has("morale"):
+		rows.append(["Özellik", "Ordunun moral kaybını %%%d azaltır" % int(u["morale"])])
+	if u.get("kind", "") == "land":
+		rows.append(["Şaykada yer", str(int(u.get("size", 1)))])
+	var grid := GridContainer.new()
+	grid.name = "Stats"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 30)
+	grid.add_theme_constant_override("v_separation", 4)
+	body.add_child(grid)
+	for pair in rows:
+		_cell(grid, pair[0], C_MUTED, 19)
+		_cell(grid, pair[1], C_TEXT, 19)
+
 # --- Empire overview ------------------------------------------------------------
 
 func open_empire(tab := "") -> void:
@@ -1650,6 +1807,11 @@ func _fill_daily() -> void:
 
 func _fill_settings() -> void:
 	title_label.text = "Profil ve ayarlar"
+	var help := _button("Yardım ve ansiklopedi", true)
+	help.name = "Help"
+	help.custom_minimum_size = Vector2(320, 56)
+	help.pressed.connect(func(): open_help("guide"))
+	body.add_child(help)
 	# Profile.
 	body.add_child(UiTheme.label("Profil", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
 	var score := GameState.score()
@@ -2435,6 +2597,8 @@ func _rebuild() -> void:
 		_fill_resource()
 	elif _mode == "empire":
 		_fill_empire()
+	elif _mode == "help":
+		_fill_help()
 	elif _mode == "diplomacy":
 		_fill_diplomacy()
 	elif _mode == "treaties":

@@ -94,6 +94,12 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Araştırma ağacı 87 adım (İktisat 23, İlim 21, Denizcilik 20, Harp 23): bina ve asker ucuzlatma, lüks kaynak, şayka yükü, ganimet, haraç, hafiye şansı, saldırı/zırh, moral, sur yıkma; Medrese'de dal sekmeleri
 - [x] Yeni birlikler: Aşçı (moral), Mancınık, Deli, Tüfekçi, Şahi Topu; Çektiri, Levazım Gemisi (gemi onarır), Mavna
 - [x] Hamle: her şehir aynı anda 2 sefer gönderir, Divan'ın her 4 seviyesi ve iki araştırma birer hamle ekler
+- [x] Dört danışman (Kethüda, Serasker, Müderris, Reisülküttap): haber akışı, anlık uyarılar, sağ üstte parlayan ve sayı gösteren portreler, "Git" düğmeleri
+- [x] Üst bar: her kaynağa dokununca döküm penceresi (üretim, araştırma payı, yolsuzluk, harcama, dolma/bitme süresi, bütün şehirler), depo doluluk çubuğu, Seferler düğmesinde hamle
+- [x] Profil ve ayarlar: oyuncu adı, şehir adı, sancak rengi (haritalarda), ses, bildirim seçimleri, puan, gizlilik notu, sürüm, oyunu sıfırlama
+- [x] Genel bakış: bütün şehirlerin kaynakları, binaları (seviye ve inşaat) ve ordusu tek pencerede
+- [x] Yardım ve ansiklopedi: oyun rehberi, her binanın seviye tablosu, her birliğin kartı; seçili binada "?" düğmesi
+- [ ] Arayüz çerçeveleri ve danışman portreleri için asıl görseller (docs/VARLIKLAR.md 6b ve 6c)
 - [ ] Sefaret (ittifak; sunucu ister)
 - [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme
 - [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü
