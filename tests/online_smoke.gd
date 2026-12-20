@@ -1,0 +1,211 @@
+extends SceneTree
+## Online play against an in-memory stand-in for Supabase: two players join,
+## meet on one island, see each other's cities, sync saves and race for a spot.
+## The real SQL is tested separately (tests/sql/online_test.sql).
+
+var errors := 0
+
+## Just enough of Supabase's auth and REST API for the client, with the same rules as the SQL.
+class FakeSupabase:
+	var users := {}        # token -> user id
+	var profiles := {}     # user id -> name
+	var cities := {}       # "island:spot" -> row
+	var saves := {}        # user id -> data
+	var spots: Array = []  # [island, spot] in rank order
+	var next_user := 1
+	var calls := 0
+
+	func _init(world: Dictionary) -> void:
+		for island in world["islands"]:
+			var taken := {}
+			for n in island.get("neighbors", []):
+				taken[n["spot"]] = true
+			for s in world["spot_layout"]:
+				if not taken.has(s["id"]):
+					spots.append([island["id"], s["id"]])
+
+	func handle(method: String, path: String, body: Variant, headers: PackedStringArray) -> Dictionary:
+		calls += 1
+		var uid := ""
+		for h in headers:
+			if h.begins_with("Authorization: Bearer "):
+				uid = users.get(h.trim_prefix("Authorization: Bearer "), "")
+		if path == "/auth/v1/signup":
+			var id := "user-%d" % next_user
+			next_user += 1
+			users["tok-" + id] = id
+			return {"code": 200, "data": {"access_token": "tok-" + id, "refresh_token": "ref-" + id, "expires_in": 3600, "user": {"id": id}}}
+		if path.begins_with("/auth/v1/token"):
+			var id: String = String(body["refresh_token"]).trim_prefix("ref-")
+			users["tok-" + id] = id
+			return {"code": 200, "data": {"access_token": "tok-" + id, "refresh_token": "ref-" + id, "expires_in": 3600, "user": {"id": id}}}
+		if uid == "":
+			return {"code": 401, "data": {"message": "JWT"}}
+		if path == "/rest/v1/rpc/join_world":
+			for key in cities:
+				if cities[key]["user_id"] == uid and cities[key]["is_capital"]:
+					return {"code": 200, "data": [{"island_id": cities[key]["island_id"], "spot": cities[key]["spot"]}]}
+			profiles[uid] = body["player_name"]
+			var best: Array = []
+			var best_count := -1
+			for s in spots:
+				if cities.has("%s:%s" % s):
+					continue
+				var count := cities.values().filter(func(c): return c["island_id"] == s[0]).size()
+				if count > best_count:
+					best = s
+					best_count = count
+			cities["%s:%s" % best] = {"island_id": best[0], "spot": best[1], "user_id": uid, "city_id": "city_1", "name": "Payitaht", "level": 1, "is_capital": true}
+			return {"code": 200, "data": [{"island_id": best[0], "spot": best[1]}]}
+		if path == "/rest/v1/rpc/claim_spot":
+			var key := "%s:%s" % [body["p_island"], body["p_spot"]]
+			if cities.has(key):
+				return {"code": 200, "data": false}
+			cities[key] = {"island_id": body["p_island"], "spot": body["p_spot"], "user_id": uid, "city_id": body["p_city_id"], "name": body["p_name"], "level": 1, "is_capital": false}
+			return {"code": 200, "data": true}
+		if path == "/rest/v1/rpc/report_cities":
+			for c in body["p_cities"]:
+				for key in cities:
+					if cities[key]["user_id"] == uid and cities[key]["city_id"] == c["city_id"]:
+						cities[key]["name"] = c["name"]
+						cities[key]["level"] = int(c["level"])
+			return {"code": 204, "data": null}
+		if path.begins_with("/rest/v1/saves"):
+			if method == "POST":
+				if body["user_id"] != uid:
+					return {"code": 403, "data": {"message": "row level security"}}
+				saves[uid] = body["data"]
+				return {"code": 201, "data": null}
+			return {"code": 200, "data": [{"data": saves[uid]}] if saves.has(uid) else []}
+		if path.begins_with("/rest/v1/cities"):
+			var island := path.get_slice("island_id=eq.", 1)
+			var rows: Array = []
+			for key in cities:
+				var c: Dictionary = cities[key]
+				if c["island_id"] == island:
+					rows.append({"spot": c["spot"], "name": c["name"], "level": c["level"], "user_id": c["user_id"], "profiles": {"name": profiles.get(c["user_id"], "")}})
+			return {"code": 200, "data": rows}
+		return {"code": 404, "data": {"message": path}}
+
+func _initialize() -> void:
+	call_deferred("_test")
+
+func _test() -> void:
+	root.size = Vector2i(873, 393)
+	var gs: Node = root.get_node("GameState")
+	var online: Node = root.get_node("Online")
+	var gd: Node = root.get_node("GameData")
+	check(not online.enabled() and online.status == online.Status.OFFLINE, "offline without a project URL")
+	var server := FakeSupabase.new(gd.world)
+	gs.save_path = "user://test_online_a.json"
+	gs.clock_offset = 0.0
+	gs.new_game()
+
+	# Player A.
+	online.configure("https://test.supabase.co/", "anon")
+	online.session_path = "user://test_online_a_session.json"
+	online.forget_session()
+	online.transport = server.handle
+	check(await online.connect_and_sync(), "A connects: " + online.last_error)
+	check(online.is_online() and online.user_id == "user-1", "A signed in anonymously")
+	var home_a := [gs.cities[0]["island"], gs.cities[0]["spot"]]
+	check(home_a == ["zeytinli", "spot_01"], "A gets the first free spot of the first island (%s)" % [home_a])
+	check(gs.city_sites() == ["kereste", "mermer"], "capital uses its new island")
+	check(server.saves.has("user-1"), "A's save uploaded")
+
+	# Player B: a second phone with its own game.
+	var gs_b: Node = load("res://scripts/core/game_state.gd").new()
+	gs_b.save_path = "user://test_online_b.json"
+	gs_b.delete_save()
+	root.add_child(gs_b)
+	gs_b.new_game()
+	var online_b: Node = load("res://scripts/net/online.gd").new()
+	online_b.session_path = "user://test_online_b_session.json"
+	online_b.game_state = gs_b
+	root.add_child(online_b)
+	online_b.configure("https://test.supabase.co", "anon")
+	online_b.forget_session()
+	online_b.transport = server.handle
+	check(await online_b.connect_and_sync(), "B connects")
+	check(gs_b.cities[0]["island"] == "zeytinli" and gs_b.cities[0]["spot"] != home_a[1], "B lands next to A")
+
+	# They see each other.
+	await online.fetch_island("zeytinli", true)
+	var seen: Dictionary = online.remote_city("zeytinli", gs_b.cities[0]["spot"])
+	check(seen.get("owner", "") == online_b.player_name, "A sees B's city and name")
+	check(online.remote_city("zeytinli", home_a[1]).is_empty(), "own city is not remote")
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	await process_frame
+	var island: Node2D = game.get_node("IslandMap")
+	var hud: Control = game.get_node("UI/UiHud")
+	island.show_island("zeytinli")
+	await process_frame
+	check(island.element(gs_b.cities[0]["spot"]).get("kind", "") == "remote", "B's city drawn on A's island")
+	check(island.element(home_a[1]).get("kind", "") == "player", "A's city drawn as own")
+	hud.view_btn.emit_signal("pressed")
+	await process_frame
+	island.show_island("zeytinli")
+	var camera: Camera2D = game.get_node("Camera2D")
+	camera.position = island.element(gs_b.cities[0]["spot"])["pos"]
+	camera.force_update_scroll()
+	await process_frame
+	hud.show_island_info(island.element(gs_b.cities[0]["spot"]))
+	check(hud.meta_label.text.begins_with(online_b.player_name), "remote city card")
+	check(hud.online_btn.visible and hud.online_btn.text.contains("Çevrimiçi"), "online badge")
+	if "--capture" in OS.get_cmdline_user_args():
+		for i in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama7-Oyuncular.png")
+	check(gs.check_colony("zeytinli", gs_b.cities[0]["spot"]) == gs.Mission.SPOT_TAKEN, "cannot settle on a player")
+
+	# Names and sizes reach the map.
+	gs_b.cities[0]["name"] = "Bora Kalesi"
+	gs_b.cities[0]["plots"]["slot_01"]["level"] = 5
+	await online_b.push_state()
+	await online.fetch_island("zeytinli", true)
+	seen = online.remote_city("zeytinli", gs_b.cities[0]["spot"])
+	check(seen["name"] == "Bora Kalesi" and seen["level"] == 5, "renamed and grown city on the map")
+
+	# Racing for a colony spot.
+	var free := ""
+	for s in server.spots:
+		if s[0] == "ada_03" and not server.cities.has("%s:%s" % s):
+			free = s[1]
+			break
+	check(await online_b.claim_spot("ada_03", free, gs_b.reserve_city_id(), "B Sancağı"), "B claims a spot")
+	check(not await online.claim_spot("ada_03", free, gs.reserve_city_id(), "A Sancağı"), "A loses the race")
+
+	# Cloud save: A's progress comes back on a new phone.
+	gs.quest_step = 3
+	gs.resources["kereste"] = 777.0
+	await online.push_state()
+	gs.new_game()
+	online.access_token = ""
+	check(await online.connect_and_sync(), "A reconnects on a fresh install")
+	check(gs.quest_step == 3 and gs.amount("kereste") >= 777, "cloud save restored (%d, %d)" % [gs.quest_step, gs.amount("kereste")])
+	check(gs.cities[0]["spot"] == home_a[1], "same home after restore")
+	check(server.cities.values().filter(func(c): return c["user_id"] == "user-1" and c["is_capital"]).size() == 1, "no second capital")
+
+	# Bad session falls back to a fresh sign-in error, not a crash.
+	var dead := func(_m, _p, _b, _h): return {"code": 0, "data": null}
+	online.transport = dead
+	online.access_token = ""
+	online.refresh_token = ""
+	check(not await online.connect_and_sync() and online.status == online.Status.ERROR, "no network: error status")
+	check(online.last_error != "", "error explained")
+
+	online.forget_session()
+	online_b.forget_session()
+	online.configure("", "")
+	online.transport = online._http
+	gs.delete_save()
+	gs_b.delete_save()
+	print("Online: %d failures" % errors)
+	quit(1 if errors > 0 else 0)
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		errors += 1
+		printerr("FAIL: " + what)

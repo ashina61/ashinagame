@@ -65,6 +65,7 @@ var _level_text: Label
 var advisors: Dictionary = {}
 var advisor_bar: VBoxContainer
 var _advisor_pulse := 0.0
+var online_btn: Button
 var queue_chip: PanelContainer
 var quest_chip: PanelContainer
 var _quest_title: Label
@@ -130,6 +131,7 @@ func _ready() -> void:
 	GameState.mission_arrived.connect(_on_mission_arrived)
 	GameState.reports_changed.connect(_refresh_nav)
 	GameState.news_changed.connect(_refresh_advisors)
+	GameState.city_renamed.connect(func(_i): _refresh_nav())
 	GameState.report_added.connect(_on_report_added)
 	GameState.cruise_finished.connect(func(c: Dictionary):
 		show_toast("%s döndü: +%d korsan puanı" % [c["name"], int(c["points"])]))
@@ -143,6 +145,7 @@ func _ready() -> void:
 	_refresh_nav()
 	_refresh_advisors()
 	_apply_safe_area()
+	_refresh_online()
 
 ## The corners: goods top-right, plaque and settings top-left, menu medallions
 ## bottom-right, the construction pill, the Vezir and the toast.
@@ -268,6 +271,23 @@ func _build_chrome() -> void:
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	add_child(city_badge)
 	_refresh_profile()
+
+	# Connection state next to the city name; tap to retry after an error.
+	online_btn = Button.new()
+	online_btn.name = "OnlineButton"
+	online_btn.flat = true
+	online_btn.focus_mode = Control.FOCUS_NONE
+	online_btn.add_theme_font_override("font", UiTheme.bold_font())
+	online_btn.add_theme_font_size_override("font_size", 16)
+	online_btn.hide()
+	online_btn.pressed.connect(func():
+		var online := get_node_or_null("/root/Online")
+		if online and online.status == online.Status.ERROR:
+			online.connect_and_sync())
+	add_child(online_btn)
+	var online_node := get_node_or_null("/root/Online")
+	if online_node:
+		online_node.status_changed.connect(func(_s): _refresh_online())
 
 	# Main menu: three medallions in the bottom-right corner; the World map
 	# joins them once you are on the island or the sea.
@@ -724,6 +744,8 @@ func _refresh_nav() -> void:
 	tasks_btn.attention = waiting > 0
 	var badge: String = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
 	_refresh_profile()
+	if online_btn:
+		_refresh_online()
 	if badge != city_badge.text:
 		city_badge.text = badge
 		_apply_safe_area.call_deferred()
@@ -757,6 +779,19 @@ func _fit_profile() -> void:
 		profile_btn.reset_size()
 		if is_inside_tree():
 			_apply_safe_area.call_deferred()
+
+func _refresh_online() -> void:
+	var online := get_node_or_null("/root/Online")
+	online_btn.visible = online != null and online.enabled()
+	if not online_btn.visible:
+		return
+	var texts := {online.Status.ONLINE: "● Çevrimiçi", online.Status.CONNECTING: "● Bağlanıyor…",
+		online.Status.ERROR: "● Bağlantı yok · dokun", online.Status.OFFLINE: "● Çevrimdışı"}
+	online_btn.text = texts.get(online.status, "")
+	var color: Color = {online.Status.ONLINE: Color("7fc28a"), online.Status.ERROR: UiTheme.C_WARN}.get(online.status, UiTheme.C_MUTED)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		online_btn.add_theme_color_override(state, color)
+	online_btn.position = Vector2(city_badge.position.x + city_badge.size.x + 6, city_badge.position.y + 10)
 
 func _on_city_changed() -> void:
 	_refresh_resources()
@@ -1193,6 +1228,10 @@ func show_island_info(info: Dictionary) -> void:
 			else:
 				cost_label.text += "  ·  Bu adada şehrin yok"
 				upgrade_btn.visible = false
+		"remote":
+			meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
+			cost_label.text = "Başka bir oyuncunun şehri. Oyuncular arası ticaret ve savaş yakında."
+			upgrade_btn.visible = false
 		"settling":
 			meta_label.text = "Yerleşimciler yolda"
 			upgrade_btn.visible = false

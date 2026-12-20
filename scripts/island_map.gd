@@ -15,6 +15,7 @@ const HIT_RADIUS := 62.0
 const INK := Color("4a3a26")
 const C_PLAYER := Color("a0523a")
 const C_NEIGHBOR := Color("6f7f8c")
+const C_REMOTE := Color("3f7a5a")
 
 var elements: Array[Dictionary] = []   # {"kind", "id", "pos", ...}
 var island_id := ""
@@ -50,7 +51,18 @@ func _ready() -> void:
 	GameState.abide_changed.connect(func(_i): queue_redraw())
 	GameState.missions_changed.connect(_rebuild)
 	GameState.city_changed.connect(_rebuild)
+	var online := get_node_or_null("/root/Online")
+	if online:
+		online.remote_cities_changed.connect(func(id: String):
+			if id == island_id:
+				_rebuild())
 	queue_redraw()
+
+## Asks the server for other players on this island (no-op offline).
+func _fetch_remote() -> void:
+	var online := get_node_or_null("/root/Online")
+	if online and online.is_online():
+		online.fetch_island(island_id)
 
 ## Shows another island; the map keeps the same layout for every island.
 func show_island(id: String) -> void:
@@ -60,6 +72,11 @@ func show_island(id: String) -> void:
 	selected_id = ""
 	_apply_ground()
 	_rebuild()
+	_fetch_remote()
+
+func _remote(spot: String) -> Dictionary:
+	var online := get_node_or_null("/root/Online")
+	return online.remote_city(island_id, spot) if online else {}
 
 ## Each special resource has its own ground: quarry, coffee garden, clay pits or saltpetre flats.
 func _apply_ground() -> void:
@@ -97,6 +114,9 @@ func _build_elements() -> void:
 			var n: Dictionary = by_spot[spot["id"]]
 			info.merge({"kind": "neighbor", "name": n["city"], "owner": n["owner"], "level": int(n["level"]),
 				"held": GameState.stationed_at(island_id, spot["id"]).get("kind", "")})
+		elif not _remote(spot["id"]).is_empty():
+			var r := _remote(spot["id"])
+			info.merge({"kind": "remote", "name": r["name"], "owner": r["owner"], "level": int(r["level"])})
 		elif sailing.has(spot["id"]):
 			info.merge({"kind": "settling", "name": "Yerleşimciler yolda"})
 		else:
@@ -152,6 +172,8 @@ func _draw() -> void:
 		match e["kind"]:
 			"player":
 				_town(p, 4 if e["city_index"] == 0 else 3, GameState.flag_color())
+			"remote":
+				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_REMOTE)
 			"settling":
 				_tent(p)
 			"neighbor":
@@ -172,6 +194,8 @@ func _draw() -> void:
 				_caption(p, e["name"], "Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin", C_PLAYER)
 			"settling":
 				_caption(p, e["name"], "Sancak kuruluyor", Color("e5b76d"))
+			"remote":
+				_caption(p, e["name"], "%s · Oyuncu" % e["owner"], C_REMOTE)
 			"neighbor":
 				var sub := "%s · Sv. %d" % [e["owner"], e["level"]]
 				if e["held"] != "":
