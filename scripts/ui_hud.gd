@@ -53,6 +53,7 @@ var _queue_bar: ProgressBar
 var _toast_label: Label
 var _toast_tween: Tween
 var _rate_labels: Dictionary = {}
+var _fills: Dictionary = {}
 var _safe := Rect2()
 var _active_slot: Node2D = null
 var _island_info: Dictionary = {}
@@ -119,6 +120,28 @@ func _build_chrome() -> void:
 		rate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(rate)
 		_rate_labels[chip.name] = rate
+	# Every chip opens its details; a thin bar shows how full the Ambar is.
+	for chip in resource_row.get_children():
+		var target: String = {"Wood": "kereste", "Marble": "mermer", "Gold": "akce", "Population": "nufus"}.get(String(chip.name), "")
+		if target == "":
+			continue
+		chip.mouse_filter = Control.MOUSE_FILTER_STOP
+		chip.gui_input.connect(func(e: InputEvent):
+			if e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				if target == "nufus":
+					dialog.open_divan()
+				else:
+					dialog.open_resource(target))
+		if target in ["kereste", "mermer"]:
+			var fill := ProgressBar.new()
+			fill.name = "Fill"
+			fill.show_percentage = false
+			fill.custom_minimum_size = Vector2(0, 5)
+			fill.size_flags_vertical = Control.SIZE_SHRINK_END
+			fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			fill.max_value = 1.0
+			chip.add_child(fill)
+			_fills[target] = fill
 	city_badge = Button.new()
 	city_badge.name = "CityBadge"
 	city_badge.flat = true
@@ -352,8 +375,8 @@ func _refresh_queue() -> void:
 
 func _refresh_nav() -> void:
 	medrese_btn.disabled = GameState.building_level("medrese") < 1
-	var away := GameState.missions.size()
-	missions_btn.text = "Seferler (%d)" % away if away > 0 else "Seferler"
+	# Hamle: missions this city has under way / how many it may have.
+	missions_btn.text = "Seferler %d/%d" % [GameState.actions_used(), GameState.action_points()]
 	var threat := not GameState.incoming_attacks().is_empty()
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		if threat:
@@ -454,7 +477,7 @@ func _build_luxury_chip() -> void:
 	chip.mouse_filter = Control.MOUSE_FILTER_STOP
 	chip.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			show_toast(_luxury_summary()))
+			dialog.open_resource("lux"))
 	resource_row.add_child(chip)
 	resource_row.move_child(chip, template.get_index() + 1)
 	var margin := MarginContainer.new()
@@ -520,6 +543,10 @@ func _refresh_resources() -> void:
 		var value: Label = resource_row.get_node(pair[0] + "/Margin/Row/Value")
 		var full: bool = GameState.amount(pair[1]) >= cap
 		value.add_theme_color_override("font_color", C_WARN if full else Color(0.9529, 0.8941, 0.8, 1))
+		if _fills.has(pair[1]):
+			var share := clampf(GameState.amount(pair[1]) / maxf(1.0, float(cap)), 0.0, 1.0)
+			_fills[pair[1]].value = share
+			_fills[pair[1]].modulate = C_WARN if share >= 0.9 else Color.WHITE
 
 func set_view(view: String) -> void:
 	_view = view

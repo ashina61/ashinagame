@@ -99,7 +99,7 @@ func _test() -> void:
 	click(found.get_global_rect().get_center())
 	await frames()
 	check(gs.missions.size() == 1 and island.element(empty)["kind"] == "settling", "settlers under way")
-	check(hud.missions_btn.text == "Seferler (1)", "missions counter")
+	check(hud.missions_btn.text == "Seferler 1/2", "missions counter shows hamle")
 	gs.clock_offset += float(gs.missions[0]["arrive"]) - gs.now() + 1.0
 	await frames()
 	check(gs.cities.size() == 2 and island.element(empty)["kind"] == "player", "colony stands on the island")

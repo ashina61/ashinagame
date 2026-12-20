@@ -361,6 +361,35 @@ func _site_rate(res: String) -> float:
 	pct += production_boost(res) + bonus("site_pct")
 	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0) * (1.0 - corruption())
 
+## Where a resource's hourly figure comes from, for the top bar's detail window.
+## {"workers", "base", "pct", "corruption", "gross", "use", "tax", "upkeep", "net"}
+func production_breakdown(res: String) -> Dictionary:
+	var out := {"workers": 0, "base": 0.0, "pct": 0.0, "corruption": corruption(), "gross": 0.0, "use": 0.0, "tax": 0.0, "upkeep": 0.0, "net": rate_per_hour(res)}
+	if res == "akce":
+		out["workers"] = citizens()
+		out["base"] = citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0))
+		out["pct"] = bonus("tax_pct")
+		out["tax"] = out["base"] * (1.0 + out["pct"] / 100.0) * (1.0 - out["corruption"])
+		out["upkeep"] = upkeep()
+		return out
+	if res in city_sites():
+		var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
+		out["workers"] = int(workers.get(res, 0))
+		out["base"] = out["workers"] * float(per_worker.get(res, 0.0))
+		out["pct"] = (bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else bonus("lux_pct")) + production_boost(res) + bonus("site_pct")
+		out["gross"] = _site_rate(res)
+	if res == "kahve":
+		out["use"] = coffee_use_per_hour()
+	return out
+
+## Runs `f` with city `index` as the current one, quietly, and puts it back.
+func with_city(index: int, f: Callable) -> Variant:
+	var keep := current
+	current = index
+	var result: Variant = f.call()
+	current = keep
+	return result
+
 ## Percent added to a site's output by its workshop (Baltacı Ocağı, Taşçıbaşı...).
 func production_boost(res: String, index := -1) -> float:
 	var total := 0.0

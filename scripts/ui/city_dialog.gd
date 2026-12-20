@@ -37,6 +37,7 @@ var _report_id := ""
 ## Medrese tab: which research branch is shown.
 var _branch := ""
 var _advisor := ""
+var _resource := ""
 
 
 func _ready() -> void:
@@ -1226,6 +1227,86 @@ static func army_text(result: int, unit_id := "") -> String:
 func open_quest() -> void:
 	_open("quest")
 
+# --- Resource details (top bar) ----------------------------------------------
+
+## res: a resource id, or "lux" for the three luxury goods together.
+func open_resource(res: String) -> void:
+	_resource = res
+	_open("resource")
+
+func _fill_resource() -> void:
+	var list: Array = ["kahve", "cini", "guherchile"] if _resource == "lux" else [_resource]
+	title_label.text = "%s · %s" % ["Lüks kaynaklar" if _resource == "lux" else GameData.resource_name(_resource), GameState.city["name"]]
+	for res in list:
+		_resource_block(res, list.size() > 1)
+	# Every city at a glance.
+	if GameState.cities.size() > 1:
+		body.add_child(UiTheme.label("Bütün şehirler", 22, UiTheme.C_ACCENT, UiTheme.title_font()))
+		var grid := GridContainer.new()
+		grid.name = "Cities"
+		grid.columns = 1 + list.size()
+		grid.add_theme_constant_override("h_separation", 30)
+		grid.add_theme_constant_override("v_separation", 4)
+		body.add_child(grid)
+		grid.add_child(_label("Şehir", 17, C_MUTED))
+		for res in list:
+			grid.add_child(_label(GameData.resource_name(res), 17, C_MUTED))
+		for i in range(GameState.cities.size()):
+			grid.add_child(_label(GameState.cities[i]["name"], 19, C_TEXT))
+			for res in list:
+				var pair: Array = GameState.with_city(i, func(): return [GameState.amount(res), GameState.rate_per_hour(res)])
+				grid.add_child(_label("%s  (%+d/sa)" % [GameState.format_amount(pair[0]), roundi(pair[1])], 19, C_TEXT if pair[1] >= 0.0 else C_WARN))
+
+func _resource_block(res: String, heading: bool) -> void:
+	if heading:
+		body.add_child(UiTheme.label(GameData.resource_name(res), 22, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var b := GameState.production_breakdown(res)
+	var have := GameState.amount(res)
+	var cap := GameState.storage_cap()
+	var rows := []
+	if res == "akce":
+		rows.append(["Hazine", GameState.format_amount(have)])
+		rows.append(["Vergi", "%s vatandaş · +%s/sa%s" % [GameState.format_amount(int(b["workers"])), GameState.format_amount(roundi(b["tax"])),
+			("  (araştırma %+d%%)" % roundi(b["pct"])) if b["pct"] != 0.0 else ""]])
+		rows.append(["Asker bakımı", "-%s/sa" % GameState.format_amount(roundi(b["upkeep"]))])
+	else:
+		rows.append(["Depoda", "%s / %s" % [GameState.format_amount(have), GameState.format_amount(int(cap))]])
+		if res in GameState.city_sites():
+			rows.append(["Üretim", "%d işçi · %s/sa temel%s" % [int(b["workers"]), GameState.format_amount(roundi(b["base"])),
+				("  ·  %+d%% (araştırma, atölye)" % roundi(b["pct"])) if b["pct"] != 0.0 else ""]])
+		else:
+			rows.append(["Üretim", "Bu adada %s ocağı yok; ticaretle ya da başka şehirden gelir." % GameData.resource_name(res).to_lower()])
+		if b["use"] > 0.0:
+			rows.append(["Kahve ikramı", "-%s/sa" % GameState.format_amount(roundi(b["use"]))])
+		rows.append(["Yağmadan korunan", GameState.format_amount(GameState.safe_amount())])
+	if b["corruption"] > 0.0:
+		rows.append(["Yolsuzluk", "-%%%d" % roundi(b["corruption"] * 100.0)])
+	var net: float = b["net"]
+	rows.append(["Saatlik", "%+d" % roundi(net)])
+	if res != "akce" and net > 0.0:
+		rows.append(["Dolmasına", "Dolu: üretim boşa gidiyor" if have >= cap else GameState.format_duration(int((cap - have) / net * 3600.0))])
+	elif net < 0.0 and have > 0:
+		rows.append(["Bitmesine", GameState.format_duration(int(have / -net * 3600.0))])
+	var grid := GridContainer.new()
+	grid.name = "Detail_" + res
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 30)
+	grid.add_theme_constant_override("v_separation", 4)
+	body.add_child(grid)
+	for pair in rows:
+		grid.add_child(_label(pair[0], 19, C_MUTED))
+		var v := _label(pair[1], 19, C_WARN if pair[1].begins_with("Dolu") or (pair[0] == "Saatlik" and net < 0.0) else C_TEXT)
+		v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.custom_minimum_size = Vector2(560, 0)
+		grid.add_child(v)
+	if res != "akce":
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 14)
+		bar.max_value = cap
+		bar.value = have
+		body.add_child(bar)
+
 # --- Advisors ----------------------------------------------------------------
 
 func open_advisor(advisor: String) -> void:
@@ -2131,6 +2212,8 @@ func _rebuild() -> void:
 		_fill_quest()
 	elif _mode == "advisor":
 		_fill_advisor()
+	elif _mode == "resource":
+		_fill_resource()
 	elif _mode == "diplomacy":
 		_fill_diplomacy()
 	elif _mode == "treaties":
