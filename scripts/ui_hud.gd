@@ -1150,7 +1150,7 @@ func set_view(view: String) -> void:
 	view_btn.set_icon_name("ada" if view == "city" else "sehir")
 	world_btn.visible = view != "city"
 	world_btn.disabled = view == "world"
-	nav.columns = 4 if world_btn.visible else 3
+	nav.columns = 5 if world_btn.visible else 4
 	_apply_safe_area.call_deferred()
 
 func close_panel() -> void:

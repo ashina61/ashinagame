@@ -49,6 +49,10 @@ var _crest: TextureRect
 var _hero: Control
 var _hero_pic: TextureRect
 var _hero_line: Label
+var _speaker: HBoxContainer
+var _watermark: TextureRect
+var _speaker_pic: TextureRect
+var _speaker_line: Label
 var _divan_tab := "halk"
 ## Small, quick things stay a card over the city; the rest is a full page.
 const SMALL_MODES := ["building", "daily", "quest", "report"]
@@ -98,6 +102,19 @@ func _ready() -> void:
 	var lift := func(): crest.position = card.global_position + Vector2((card.size.x - crest.size.x) * 0.5, -34)
 	card.resized.connect(lift)
 	card.item_rect_changed.connect(lift)
+	# A faint large picture of the page's subject fills the quiet part of a page.
+	var mark_box := MarginContainer.new()
+	mark_box.name = "Watermark"
+	mark_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark_box.add_theme_constant_override("margin_top", 150)
+	mark_box.add_theme_constant_override("margin_bottom", 30)
+	card.add_child(mark_box)
+	_watermark = TextureRect.new()
+	_watermark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_watermark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_watermark.modulate = Color(1, 1, 1, 0.07)
+	_watermark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark_box.add_child(_watermark)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 8)
@@ -106,7 +123,9 @@ func _ready() -> void:
 	outer.add_theme_constant_override("separation", 14)
 	margin.add_child(outer)
 	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
 	outer.add_child(header)
+	_build_speaker(header)
 	title_label = UiTheme.title("")
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -143,6 +162,10 @@ func _ready() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
 	scroll.add_child(body)
+	# Wrapped text learns its height only after layout: refit small windows then.
+	body.minimum_size_changed.connect(func():
+		if visible and not is_page():
+			_fit_scroll())
 	visibility_changed.connect(func():
 		if visible:
 			_animate_open.call_deferred())
@@ -3108,6 +3131,8 @@ func _rebuild() -> void:
 		_fill_tasks()
 	_refresh_live()
 	_decorate()
+	if _phone():
+		_enlarge(body)
 	_fit_scroll()
 	# Wrapped text knows its height only after one layout pass.
 	_fit_scroll.call_deferred()
@@ -3123,16 +3148,18 @@ func _fit_scroll() -> void:
 			_center.offset_left = 0.0
 			card.custom_minimum_size.x = view.x - 12.0
 		return
-	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 222.0)
+	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - (170.0 if _phone() else 222.0))
 
 func _refresh_live() -> void:
 	if not visible and _mode == "":
 		return
 	_redecorate()
-	if _hero.visible:
+	if _hero.visible or _speaker.visible:
 		var line := _hero_text()
 		if _hero_line.text != line:
 			_hero_line.text = line
+		if _speaker_line.text != line:
+			_speaker_line.text = line
 	if _mode == "building" and _live_labels.has("upgrade"):
 		var up: Button = _live_labels["upgrade"]
 		var result := GameState.check_upgrade(_plot_id)
@@ -3368,12 +3395,83 @@ func _build_hero() -> void:
 		if visible:
 			_layout_page())
 
+## Until a speaker has a full-length picture, the page keeps its whole width and
+## the speaker sits small beside the title: a round portrait and a speech bubble.
+func _build_speaker(header: HBoxContainer) -> void:
+	_speaker = HBoxContainer.new()
+	_speaker.name = "Speaker"
+	_speaker.add_theme_constant_override("separation", 6)
+	_speaker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speaker.hide()
+	header.add_child(_speaker)
+	_speaker_pic = TextureRect.new()
+	_speaker_pic.custom_minimum_size = Vector2(70, 70)
+	_speaker_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_speaker_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_speaker_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speaker.add_child(_speaker_pic)
+	var bubble := PanelContainer.new()
+	var sb := UiTheme.box(Color("f6ecd6"), Color("b6885a"), 2, 14)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 6
+	bubble.add_theme_stylebox_override("panel", sb)
+	bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speaker.add_child(bubble)
+	_speaker_line = UiTheme.label("", 25, Color("3b2412"), UiTheme.bold_font())
+	_speaker_line.name = "SpeakerLine"
+	_speaker_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speaker_line.custom_minimum_size = Vector2(300, 0)
+	bubble.add_child(_speaker_line)
+
+## The faint picture behind each page.
+const PAGE_MARKS := {
+	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
+	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
+	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
+	"colony": "sancak", "advisor": "divan", "diplomacy": "anlasma", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"pirate": "gemi", "tophane": "topcu", "abide": "destek", "raid": "saldir", "deploy": "seferler",
+}
+
+## A real full-length picture of the speaker has been delivered.
+func _has_hero_art() -> bool:
+	for ext in ["png", "webp"]:
+		if ResourceLoader.exists("res://assets/ui/characters/%s_boy.%s" % [_hero_id(), ext]):
+			return true
+	return false
+
+## Phones (a short logical screen): text in windows is drawn larger.
+const PHONE_TEXT := 1.2
+
+func _phone() -> bool:
+	return get_viewport_rect().size.y < 680.0
+
+## Grows every text (and the little pictures beside prices) once, on phones.
+func _enlarge(node: Node) -> void:
+	for c in node.get_children():
+		if c.has_meta("big"):
+			continue
+		if c is Label or c is LineEdit or (c is Button and c.get_script() == null):
+			c.set_meta("big", true)
+			var size: int = c.get_theme_font_size("font_size")
+			if size < 34:
+				c.add_theme_font_size_override("font_size", roundi(size * PHONE_TEXT))
+		elif c is RichTextLabel:
+			c.set_meta("big", true)
+			c.add_theme_font_size_override("normal_font_size", roundi(c.get_theme_font_size("normal_font_size") * PHONE_TEXT))
+		elif c is TextureRect and c.custom_minimum_size.x > 0.0 and c.custom_minimum_size.x <= 40.0:
+			c.set_meta("big", true)
+			c.custom_minimum_size *= PHONE_TEXT
+		_enlarge(c)
+
 func is_page() -> bool:
 	return _mode != "" and not _mode in SMALL_MODES
 
 func _hero_width() -> float:
 	var view := get_viewport_rect().size
-	return 0.0 if view.x < 1000.0 else clampf(view.x * 0.26, 280.0, 380.0)
+	return 0.0 if view.x < 1000.0 or not _has_hero_art() else clampf(view.x * 0.26, 280.0, 380.0)
 
 ## Card or page: sizes the frame for the current mode and the screen.
 func _layout_page() -> void:
@@ -3384,11 +3482,20 @@ func _layout_page() -> void:
 	_crest.visible = not page
 	_hero.visible = page and hw > 0.0
 	_center.offset_left = hw
+	_speaker.visible = page and not _hero.visible
+	_watermark.get_parent().visible = page
+	if page:
+		_watermark.texture = UiTheme.icon(PAGE_MARKS.get(_mode, "sancak"))
+	if _speaker.visible:
+		_speaker_pic.texture = _hero_texture()
+		_speaker_line.text = _hero_text()
+		_speaker_line.custom_minimum_size.x = clampf(view.x * 0.24, 220.0, 380.0)
 	if page:
 		card.custom_minimum_size = Vector2(view.x - hw - 12.0, view.y - 12.0)
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	else:
-		card.custom_minimum_size = Vector2(840, 0)
+		# Phones: a wider card, so the window is not a narrow box in the middle.
+		card.custom_minimum_size = Vector2(minf(view.x - 80.0, 1040.0) if _phone() else 840.0, 0)
 		scroll.size_flags_vertical = Control.SIZE_FILL
 	if not _hero.visible:
 		return
