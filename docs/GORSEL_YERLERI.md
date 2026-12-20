@@ -151,3 +151,23 @@ türün simgesi yerine bu portre çıkar.
 | Çektiri | `cektiri.png` |
 | Levazım Gemisi | `levazim.png` |
 | Mavna | `mavna.png` |
+
+## 7. Arayüz çerçeveleri — `assets/ui/frames/`
+
+Bunlar **2 kat büyük** çizilir (oyun yarı boyda gösterir, telefonda keskin dursun diye).
+Kenar süsleri köşelerde kalmalı; orta kısım düz olmalı çünkü uzatılır.
+
+| Dosya | Boyut (2x) | Nerede | Ne çizilecek |
+|---|---|---|---|
+| `topbar.png` | 256×140 | üst bar | koyu cilalı ahşap, altta altın şerit |
+| `capsule.png` | 240×84 | üst bardaki kaynaklar, inşaat sırası | altın çerçeveli koyu hap |
+| `medallion.png` | 192×192 | alttaki menü düğmeleri | altın halka, çini mavisi mine, perçinler |
+| `medallion_active.png` | 192×192 | seçili/ana düğme | aynı halka, kırmızı mine |
+| `medallion_dark.png` | 192×192 | kapat, bilgi, danışmanların arkası | aynı halka, koyu kahve mine |
+| `panel.png` | 256×256 | pencereler, alttaki bina paneli | koyu deri, çift altın çerçeve, köşelerde rumi süs |
+| `row.png` | 96×80 | pencerelerdeki liste satırları | ince kenarlı koyu kutu |
+| `button.png`, `button_pressed.png` | 120×96 | sıradan düğmeler | altın kenarlı ahşap düğme (basılı: içe gömük) |
+| `button_primary.png`, `button_primary_pressed.png` | 120×96 | Yükselt gibi ana düğmeler | altın kenarlı kırmızı düğme |
+| `button_disabled.png` | 120×96 | kullanılamayan düğmeler | soluk gri-kahve |
+| `ribbon.png` | 480×96 | pencere başlıkları, bildirimler | uçları katlı kırmızı kurdele, altın kenar |
+| `scroll.png` | 200×120 | Vezir'in tavsiyesi | açık parşömen tomar, iki yanda altın sap |

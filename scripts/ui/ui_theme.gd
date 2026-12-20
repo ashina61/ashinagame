@@ -25,6 +25,22 @@ static var _theme: Theme
 static var _icons: Dictionary = {}
 
 const ICON_DIR := "res://assets/ui/icons/"
+const FRAME_DIR := "res://assets/ui/frames/"
+const FrameBox := preload("res://scripts/ui/frame_box.gd")
+## Slices (logical px: left, top, right, bottom) and content padding of each frame.
+const FRAMES := {
+	"topbar": {"slice": [20, 10, 20, 15], "pad": [14, 6, 14, 14]},
+	"capsule": {"slice": [22, 12, 22, 12], "pad": [10, 4, 16, 4]},
+	"panel": {"slice": [32, 32, 32, 32], "pad": [22, 16, 22, 16]},
+	"row": {"slice": [10, 10, 10, 10], "pad": [12, 8, 12, 8]},
+	"button": {"slice": [14, 12, 14, 16], "pad": [12, 8, 12, 12]},
+	"button_pressed": {"slice": [14, 12, 14, 16], "pad": [12, 11, 12, 9]},
+	"button_primary": {"slice": [14, 12, 14, 16], "pad": [12, 8, 12, 12]},
+	"button_primary_pressed": {"slice": [14, 12, 14, 16], "pad": [12, 11, 12, 9]},
+	"button_disabled": {"slice": [14, 12, 14, 16], "pad": [12, 8, 12, 12]},
+	"ribbon": {"slice": [40, 4, 40, 4], "pad": [46, 6, 46, 10]},
+	"scroll": {"slice": [20, 14, 20, 14], "pad": [22, 8, 22, 8]},
+}
 static var _fonts: Dictionary = {}
 
 static func body_font() -> Font:
@@ -62,6 +78,8 @@ static func build() -> Theme:
 	t.default_font = body_font()
 	t.default_font_size = SIZE_BODY
 	t.set_color("font_color", "Label", C_TEXT)
+	t.set_constant("outline_size", "Label", 3)
+	t.set_color("font_outline_color", "Label", Color("140c07"))
 	t.set_font("font", "Button", bold_font())
 	t.set_font_size("font_size", "Button", SIZE_BUTTON)
 	_style_button(t, "Button", C_SECONDARY, Color("956b48"))
@@ -90,12 +108,14 @@ static func build() -> Theme:
 	_theme = t
 	return t
 
-static func _style_button(t: Theme, type: String, base: Color, border: Color) -> void:
-	t.set_stylebox("normal", type, raised(base, border))
-	t.set_stylebox("hover", type, raised(base.lightened(0.08), border.lightened(0.2)))
-	t.set_stylebox("pressed", type, raised(base.darkened(0.15), border, true))
-	t.set_stylebox("disabled", type, box(Color("382d25"), Color("6b543d"), 1, 8))
+static func _style_button(t: Theme, type: String, _base: Color, _border: Color) -> void:
+	t.set_stylebox("normal", type, frame("button"))
+	t.set_stylebox("hover", type, frame("button"))
+	t.set_stylebox("pressed", type, frame("button_pressed"))
+	t.set_stylebox("disabled", type, frame("button_disabled"))
 	t.set_stylebox("focus", type, StyleBoxEmpty.new())
+	t.set_constant("outline_size", type, 4)
+	t.set_color("font_outline_color", type, Color("1a0f08"))
 
 ## A button that stands up from the panel: a darker lip under it, a light top
 ## edge, and pressed it sinks (the lip moves to the top).
@@ -115,12 +135,8 @@ static func raised(base: Color, border: Color, pressed := false) -> StyleBoxFlat
 	return b
 
 ## The window style: dark wood-brown card with a bronze edge and a soft shadow.
-static func card() -> StyleBoxFlat:
-	var b := box(C_BG, C_BORDER, 2, 12)
-	b.shadow_color = Color(0, 0, 0, 0.5)
-	b.shadow_size = 18
-	b.shadow_offset = Vector2(0, 6)
-	return b
+static func card() -> StyleBox:
+	return frame("panel")
 
 static func box(bg: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
@@ -152,9 +168,9 @@ static func button(text: String, primary: bool) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	if primary:
-		b.add_theme_stylebox_override("normal", raised(C_PRIMARY, Color("6e3424")))
-		b.add_theme_stylebox_override("hover", raised(C_PRIMARY.lightened(0.08), Color("7e3c2a")))
-		b.add_theme_stylebox_override("pressed", raised(C_PRIMARY.darkened(0.15), Color("6e3424"), true))
+		b.add_theme_stylebox_override("normal", frame("button_primary"))
+		b.add_theme_stylebox_override("hover", frame("button_primary"))
+		b.add_theme_stylebox_override("pressed", frame("button_primary_pressed"))
 	return b
 
 ## Phones: the 1280x720 design is shrunk to fit a ~390 dp tall screen, which makes
@@ -180,6 +196,29 @@ static func apply_phone_scale(win: Window) -> void:
 	var f := phone_scale(screen_height_dp(win))
 	if not is_equal_approx(win.content_scale_factor, f):
 		win.content_scale_factor = f
+
+## A painted frame as a StyleBox (nine-slice of a 2x picture). A PNG with the
+## same name in assets/ui/frames/ (also 2x) replaces the SVG placeholder.
+static func frame(name: String, fit := false) -> StyleBox:
+	var path := art_path(FRAME_DIR + name + ".svg")
+	if not ResourceLoader.exists(path):
+		return box(C_BG, C_BORDER, 1, 8)
+	var sb: StyleBox = FrameBox.new()
+	sb.texture = load(path)
+	sb.fit = fit
+	var spec: Dictionary = FRAMES.get(name, {"slice": [0, 0, 0, 0], "pad": [0, 0, 0, 0]})
+	sb.slice = spec["slice"]
+	var pad: Array = spec["pad"]
+	sb.content_margin_left = pad[0]
+	sb.content_margin_top = pad[1]
+	sb.content_margin_right = pad[2]
+	sb.content_margin_bottom = pad[3]
+	return sb
+
+## Outlined, game-like text (white or gold with a dark rim).
+static func outline(c: Control, size := 5, color := Color("1a0f08")) -> void:
+	c.add_theme_constant_override("outline_size", size)
+	c.add_theme_color_override("font_outline_color", color)
 
 ## A button icon by name. A painted PNG with the same name, once delivered,
 ## wins over the SVG placeholder: no code change is needed to swap art.

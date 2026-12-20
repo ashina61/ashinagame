@@ -63,13 +63,9 @@ func _ready() -> void:
 	card.custom_minimum_size = Vector2(840, 0)
 	card.add_theme_stylebox_override("panel", UiTheme.card())
 	center.add_child(card)
-	var frame := Control.new()
-	frame.name = "Frame"
-	frame.set_script(Ornament)
-	card.add_child(frame)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 22)
+		margin.add_theme_constant_override("margin_" + side, 8)
 	card.add_child(margin)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 14)
@@ -78,6 +74,13 @@ func _ready() -> void:
 	outer.add_child(header)
 	title_label = UiTheme.title("")
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_label.add_theme_stylebox_override("normal", UiTheme.frame("ribbon"))
+	title_label.add_theme_color_override("font_color", Color("fff3df"))
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_label.clip_text = true
+	UiTheme.outline(title_label, 7, Color("3a1008"))
 	header.add_child(title_label)
 	var close_btn := _button("", false)
 	close_btn.name = "CloseButton"
@@ -86,7 +89,9 @@ func _ready() -> void:
 	close_btn.expand_icon = true
 	close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close_btn.add_theme_constant_override("icon_max_width", 32)
-	close_btn.custom_minimum_size = Vector2(64, 64)
+	close_btn.custom_minimum_size = Vector2(66, 66)
+	for state in ["normal", "hover", "pressed"]:
+		close_btn.add_theme_stylebox_override(state, UiTheme.frame("medallion_dark", true))
 	close_btn.pressed.connect(close)
 	header.add_child(close_btn)
 	var rule := Control.new()
@@ -157,7 +162,7 @@ func _fill_build_menu() -> void:
 func _build_row(building_id: String) -> Control:
 	var row := PanelContainer.new()
 	row.name = "Row_" + building_id
-	row.add_theme_stylebox_override("panel", _box(C_ROW, Color("5d4532"), 1, 8))
+	row.add_theme_stylebox_override("panel", UiTheme.frame("row"))
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		m.add_theme_constant_override("margin_" + side, 10)
@@ -295,7 +300,7 @@ func _research_rank(r: Dictionary) -> int:
 func _research_row(r: Dictionary) -> Control:
 	var row := PanelContainer.new()
 	row.name = "Research_" + r["id"]
-	row.add_theme_stylebox_override("panel", _box(C_ROW, Color("5d4532"), 1, 8))
+	row.add_theme_stylebox_override("panel", UiTheme.frame("row"))
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		m.add_theme_constant_override("margin_" + side, 8)
@@ -790,7 +795,7 @@ func _unit_row(unit_id: String) -> Control:
 	var u := GameData.unit(unit_id)
 	var row := PanelContainer.new()
 	row.name = "Unit_" + unit_id
-	row.add_theme_stylebox_override("panel", _box(C_ROW, Color("5d4532"), 1, 8))
+	row.add_theme_stylebox_override("panel", UiTheme.frame("row"))
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		m.add_theme_constant_override("margin_" + side, 10)
@@ -2640,7 +2645,7 @@ func _rebuild() -> void:
 	_refresh_live()
 	_decorate()
 	# Scroll only when the content is taller than the screen allows.
-	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 214.0)
+	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - 222.0)
 
 func _refresh_live() -> void:
 	if not visible and _mode == "":

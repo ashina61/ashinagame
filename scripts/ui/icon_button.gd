@@ -1,32 +1,38 @@
 extends Button
-## A picture button: a big icon with a short caption under it, a count badge
-## in the corner, a springy press and a soft pulse when it wants attention.
-## The icon comes from assets/ui/icons/<name>.png if one has been delivered,
-## else the SVG placeholder of the same name (UiTheme.icon).
+## A round medallion button for the main menu: gilded ring, enamel centre with
+## the icon, an outlined caption under it, a count badge, a springy press and
+## a pulsing ring when it wants attention. Everything is drawn here; the
+## Button's own text stays (for code and tests) but is invisible.
+## Icon: assets/ui/icons/<name>.png if delivered, else the SVG (UiTheme.icon).
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const CAPTION_H := 22.0
 
-## Small text in a red (or gold) bubble on the top-right corner; "" hides it.
 var badge := "":
 	set(v):
 		if badge != v:
 			badge = v
 			queue_redraw()
 var badge_gold := false
-## Pulses the glow ring (unread reports, an attack coming).
 var attention := false:
 	set(v):
 		attention = v
 		set_process(v)
-		if not v:
-			_glow = 0.0
-			queue_redraw()
+		queue_redraw()
+## Red enamel: the button for the view you are in, or the main action.
+var active := false:
+	set(v):
+		active = v
+		queue_redraw()
 var icon_name := ""
-var _glow := 0.0
+var _icon: Texture2D
 var _time := 0.0
 var _tween: Tween
+var _ring: Texture2D
+var _ring_active: Texture2D
+var _ring_dark: Texture2D
 
-static func make(node_name: String, icon_id: String, caption: String, tile := Vector2(66, 70)) -> Button:
+static func make(node_name: String, icon_id: String, caption: String, tile := Vector2(84, 100)) -> Button:
 	var b: Button = new()
 	b.name = node_name
 	b.text = caption
@@ -36,38 +42,33 @@ static func make(node_name: String, icon_id: String, caption: String, tile := Ve
 
 func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
-	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	expand_icon = true
-	clip_text = false
-	add_theme_font_size_override("font_size", 17)
-	add_theme_constant_override("icon_max_width", 46)
-	add_theme_constant_override("h_separation", 0)
+	flat = true
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "font_focus_color", "font_hover_pressed_color"]:
+		add_theme_color_override(state, Color(0, 0, 0, 0))
+	add_theme_constant_override("outline_size", 0)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	set_process(false)
-	# Tight padding: the tile is mostly picture.
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var sb: StyleBoxFlat = (UiTheme.raised(UiTheme.C_SECONDARY, Color("956b48"), state == "pressed") if state != "disabled"
-			else UiTheme.box(Color("382d25"), Color("6b543d"), 1, 8))
-		if state == "hover":
-			sb.bg_color = UiTheme.C_SECONDARY.lightened(0.08)
-		sb.content_margin_left = 3
-		sb.content_margin_right = 3
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
-		add_theme_stylebox_override(state, sb)
 
 func _ready() -> void:
-	add_theme_font_override("font", UiTheme.bold_font())
-	resized.connect(func(): pivot_offset = size * 0.5)
-	pivot_offset = size * 0.5
-	button_down.connect(func(): _spring(0.88, 0.07))
-	button_up.connect(func(): _spring(1.0, 0.28))
-	mouse_entered.connect(func(): if not disabled: _spring(1.05, 0.12))
+	_ring = _frame_tex("medallion")
+	_ring_active = _frame_tex("medallion_active")
+	_ring_dark = _frame_tex("medallion_dark")
+	resized.connect(func(): pivot_offset = Vector2(size.x * 0.5, _disc() * 0.5))
+	pivot_offset = Vector2(size.x * 0.5, _disc() * 0.5)
+	button_down.connect(func(): _spring(0.86, 0.07))
+	button_up.connect(func(): _spring(1.0, 0.3))
+	mouse_entered.connect(func(): if not disabled: _spring(1.06, 0.12))
 	mouse_exited.connect(func(): _spring(1.0, 0.15))
+
+static func _frame_tex(n: String) -> Texture2D:
+	var path := UiTheme.art_path("res://assets/ui/frames/%s.svg" % n)
+	return load(path) if ResourceLoader.exists(path) else null
 
 func set_icon_name(id: String) -> void:
 	icon_name = id
-	icon = UiTheme.icon(id)
+	_icon = UiTheme.icon(id)
+	queue_redraw()
 
 func _spring(to: float, time: float) -> void:
 	if _tween:
@@ -77,21 +78,37 @@ func _spring(to: float, time: float) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_glow = 0.5 + 0.5 * sin(_time * 4.0)
 	queue_redraw()
 
+func _disc() -> float:
+	return minf(size.x, size.y - CAPTION_H)
+
 func _draw() -> void:
+	var d := _disc()
+	var disc := Rect2(Vector2((size.x - d) * 0.5, 0), Vector2(d, d))
+	var c := disc.get_center() + Vector2(0, -d * 0.03)
 	if attention:
-		var r := Rect2(Vector2.ZERO, size).grow(2.0)
-		draw_rect(r, Color(1.0, 0.55, 0.3, 0.35 + 0.45 * _glow), false, 3.0)
-	if badge == "":
-		return
+		var a := 0.5 + 0.5 * sin(_time * 4.5)
+		draw_circle(c, d * 0.52 + 3.0 * a, Color(1.0, 0.45, 0.25, 0.25 + 0.35 * a), true, -1.0, true)
+	var ring := _ring_dark if disabled else (_ring_active if active else _ring)
+	if ring:
+		draw_texture_rect(ring, disc, false)
+	if _icon:
+		var s := d * 0.5
+		var tint := Color(1, 1, 1, 0.45) if disabled else Color.WHITE
+		draw_texture_rect(_icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, tint)
+	# caption under the disc, outlined
 	var font := UiTheme.bold_font()
-	var fs := 17
-	var w := maxf(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 12.0, 24.0)
-	var box := Rect2(Vector2(size.x - w + 6.0, -6.0), Vector2(w, 24.0))
-	var fill := Color("d9a441") if badge_gold else Color("b8362b")
-	var sb := UiTheme.box(fill, Color("2b1d12"), 2, 12)
-	draw_style_box(sb, box)
-	draw_string(font, box.position + Vector2(0, 17), badge, HORIZONTAL_ALIGNMENT_CENTER, w, fs,
-		Color("2b1d12") if badge_gold else Color("fff3df"))
+	var fs := 18
+	var y := d + CAPTION_H - 4.0
+	var col := Color("cdb999") if disabled else Color("fff3df")
+	draw_string_outline(font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 6, Color("140c07"))
+	draw_string(font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, col)
+	if badge != "":
+		var bfs := 17
+		var w := maxf(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x + 14.0, 26.0)
+		var box := Rect2(Vector2(disc.end.x - w * 0.75, -2.0), Vector2(w, 26.0))
+		var fill := Color("e2b456") if badge_gold else Color("c0392b")
+		draw_style_box(UiTheme.box(fill, Color("2b1d12"), 2, 13), box)
+		draw_string(font, box.position + Vector2(0, 19), badge, HORIZONTAL_ALIGNMENT_CENTER, w, bfs,
+			Color("2b1d12") if badge_gold else Color("fff3df"))

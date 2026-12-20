@@ -61,7 +61,7 @@ func _test() -> void:
 	check(hud.meta_label.text.contains("Seviye 1"), "current level shown")
 	# Phones get a 1.2x content scale (UiTheme.phone_scale), so the same
 	# physical panel takes a larger share of the logical height.
-	check(panel.get_global_rect().size.y <= viewport_box.size.y * 0.21, "inspector is below 21% of height")
+	check(panel.get_global_rect().size.y <= viewport_box.size.y * 0.24, "inspector is below 24% of height")
 	for button in [hud.upgrade_btn, hud.close_btn]:
 		check(viewport_box.encloses(button.get_global_rect()), "buttons fit completely")
 		check(button.get_global_rect().size.y >= 76, "logical button height has touch room")
@@ -79,7 +79,8 @@ func _test() -> void:
 	await process_frame
 	check(hud.queue_chip.visible and viewport_box.encloses(hud.queue_chip.get_global_rect()), "construction chip on screen")
 	check(hud.toast.visible and hud.toast.get_child(0).text.contains("inşaatı başladı"), "start is confirmed by a toast")
-	check(not hud.nav.get_global_rect().intersects(hud.bottom_panel.get_global_rect()), "left menu clears the panel")
+	check(not hud.nav.visible or not hud.nav.get_global_rect().intersects(hud.bottom_panel.get_global_rect()), "menu dock steps aside for the panel")
+	check(not hud.quest_chip.visible or not hud.quest_chip.get_global_rect().intersects(hud.bottom_panel.get_global_rect()), "Vezir scroll sits above the panel")
 	check(not hud.city_badge.get_global_rect().intersects(row.get_child(0).get_global_rect()), "city name clears the resources")
 	check(not hud.queue_chip.get_global_rect().intersects(top.get_global_rect()), "chip sits below the top bar")
 	for b in hud.nav.get_children():

@@ -41,7 +41,7 @@ var settings_btn: IconButton
 var info_btn: Button
 ## The four advisors in the top right corner: {id: {"button", "badge", "glow"}}.
 var advisors: Dictionary = {}
-var advisor_bar: HBoxContainer
+var advisor_bar: VBoxContainer
 var _advisor_pulse := 0.0
 var queue_chip: PanelContainer
 var quest_chip: PanelContainer
@@ -102,6 +102,28 @@ func _ready() -> void:
 ## Everything around the map that is not in the scene file: city name, left
 ## navigation, construction chip and toasts.
 func _build_chrome() -> void:
+	var panel_style: StyleBox = UiTheme.frame("panel")
+	panel_style.content_margin_top = 10
+	panel_style.content_margin_bottom = 8
+	panel_style.content_margin_left = 10
+	panel_style.content_margin_right = 10
+	bottom_panel.add_theme_stylebox_override("panel", panel_style)
+	$BottomPanel/Margin/HBox/Portrait.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	title_label.add_theme_color_override("font_color", Color("f3d58a"))
+	UiTheme.outline(title_label, 6)
+	UiTheme.outline(meta_label, 4)
+	UiTheme.outline(cost_label, 4)
+	upgrade_btn.add_theme_stylebox_override("normal", UiTheme.frame("button_primary"))
+	upgrade_btn.add_theme_stylebox_override("hover", UiTheme.frame("button_primary"))
+	upgrade_btn.add_theme_stylebox_override("pressed", UiTheme.frame("button_primary_pressed"))
+	upgrade_btn.add_theme_stylebox_override("disabled", UiTheme.frame("button_disabled"))
+	for b in [manage_btn, cancel_btn]:
+		b.add_theme_stylebox_override("normal", UiTheme.frame("button"))
+		b.add_theme_stylebox_override("hover", UiTheme.frame("button"))
+		b.add_theme_stylebox_override("pressed", UiTheme.frame("button_pressed"))
+		b.add_theme_stylebox_override("disabled", UiTheme.frame("button_disabled"))
+	for b in [upgrade_btn, manage_btn, cancel_btn, close_btn]:
+		UiTheme.outline(b, 5)
 	title_label.add_theme_font_override("font", UiTheme.title_font())
 	title_label.add_theme_font_size_override("font_size", 30)
 	meta_label.add_theme_font_size_override("font_size", 22)
@@ -109,9 +131,19 @@ func _build_chrome() -> void:
 	for b in [upgrade_btn, manage_btn, cancel_btn, close_btn]:
 		b.add_theme_font_override("font", UiTheme.bold_font())
 		b.add_theme_font_size_override("font_size", UiTheme.SIZE_BUTTON)
+	var top_bar: PanelContainer = $TopBar
+	top_bar.add_theme_stylebox_override("panel", UiTheme.frame("topbar"))
+	top_bar.offset_bottom = 70.0
+	resource_row.add_theme_constant_override("separation", 8)
 	for chip in resource_row.get_children():
 		var row: HBoxContainer = chip.get_node("Margin/Row")
 		row.get_node("Name").hide()
+		chip.add_theme_stylebox_override("panel", UiTheme.frame("capsule"))
+		chip.custom_minimum_size.y = 46
+		row.add_theme_constant_override("separation", 6)
+		var big_icon := row.get_node_or_null("Icon") as Control
+		if big_icon:
+			big_icon.custom_minimum_size = Vector2(36, 36)
 		# A delivered painted icon (same name, .png) replaces the SVG.
 		var chip_icon := row.get_node_or_null("Icon") as TextureRect
 		if chip_icon and chip_icon.texture:
@@ -122,8 +154,11 @@ func _build_chrome() -> void:
 		value.size_flags_horizontal = 0
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		value.add_theme_font_override("font", UiTheme.bold_font())
-		value.add_theme_font_size_override("font_size", 24)
-		var rate := UiTheme.label("", UiTheme.SIZE_SMALL, UiTheme.C_MUTED)
+		value.add_theme_font_size_override("font_size", 25)
+		value.add_theme_color_override("font_color", Color("fff3df"))
+		UiTheme.outline(value, 6)
+		var rate := UiTheme.label("", 17, Color("9fd17a"))
+		UiTheme.outline(rate, 4)
 		rate.name = "Rate"
 		rate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(rate)
@@ -172,19 +207,23 @@ func _build_chrome() -> void:
 	city_badge.flat = true
 	city_badge.focus_mode = Control.FOCUS_NONE
 	city_badge.add_theme_font_override("font", UiTheme.title_font())
-	city_badge.add_theme_font_size_override("font_size", 26)
+	city_badge.add_theme_font_size_override("font_size", 28)
+	city_badge.icon = UiTheme.icon("sancak")
+	city_badge.expand_icon = false
+	city_badge.add_theme_constant_override("icon_max_width", 34)
+	UiTheme.outline(city_badge, 6)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		city_badge.add_theme_color_override(state, UiTheme.C_ACCENT)
 	city_badge.position = Vector2(10, 2)
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	add_child(city_badge)
 
-	# Left menu: a 2-column grid of picture tiles (icon + short caption).
+	# Main menu: a dock of round medallions in the bottom-right corner.
 	nav = GridContainer.new()
 	nav.name = "Nav"
-	nav.columns = 2
-	nav.add_theme_constant_override("h_separation", 6)
-	nav.add_theme_constant_override("v_separation", 6)
+	nav.columns = 7
+	nav.add_theme_constant_override("h_separation", 2)
+	nav.add_theme_constant_override("v_separation", 2)
 	add_child(nav)
 	view_btn = _nav_button("ViewButton", "Ada", "ada", true)
 	view_btn.pressed.connect(func(): view_requested.emit("island" if _view == "city" else "city"))
@@ -203,8 +242,8 @@ func _build_chrome() -> void:
 
 	queue_chip = PanelContainer.new()
 	queue_chip.name = "QueueChip"
-	queue_chip.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.C_BG, UiTheme.C_BORDER, 1, 8))
-	queue_chip.custom_minimum_size = Vector2(250, 0)
+	queue_chip.add_theme_stylebox_override("panel", UiTheme.frame("capsule"))
+	queue_chip.custom_minimum_size = Vector2(270, 0)
 	queue_chip.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and not e.pressed and not GameState.queue.is_empty():
 			focus_plot_requested.emit(GameState.queue[0]["plot"]))
@@ -215,7 +254,15 @@ func _build_chrome() -> void:
 	queue_chip.add_child(qv)
 	var qh := HBoxContainer.new()
 	qh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qh.add_theme_constant_override("separation", 6)
 	qv.add_child(qh)
+	var hammer := TextureRect.new()
+	hammer.texture = UiTheme.icon("insa")
+	hammer.custom_minimum_size = Vector2(26, 26)
+	hammer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hammer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hammer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qh.add_child(hammer)
 	_queue_label = UiTheme.label("", UiTheme.SIZE_SMALL, UiTheme.C_TEXT, UiTheme.bold_font())
 	_queue_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	qh.add_child(_queue_label)
@@ -246,10 +293,13 @@ func _build_chrome() -> void:
 	qc.add_theme_constant_override("separation", 2)
 	qc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qm.add_child(qc)
-	_quest_state = UiTheme.label("", 17, UiTheme.C_ACCENT, UiTheme.bold_font())
+	quest_chip.add_theme_stylebox_override("panel", UiTheme.frame("scroll"))
+	_quest_state = UiTheme.label("", 17, Color("8a2a1b"), UiTheme.bold_font())
+	UiTheme.outline(_quest_state, 0)
 	_quest_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qc.add_child(_quest_state)
-	_quest_title = UiTheme.label("", 21, UiTheme.C_TEXT, UiTheme.bold_font())
+	_quest_title = UiTheme.label("", 21, Color("3b2412"), UiTheme.bold_font())
+	UiTheme.outline(_quest_title, 0)
 	_quest_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quest_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quest_title.custom_minimum_size = Vector2(250, 0)
@@ -259,16 +309,17 @@ func _build_chrome() -> void:
 
 	toast = PanelContainer.new()
 	toast.name = "Toast"
-	toast.add_theme_stylebox_override("panel", UiTheme.box(Color("1d1511f2"), UiTheme.C_ACCENT, 1, 10))
+	toast.add_theme_stylebox_override("panel", UiTheme.frame("ribbon"))
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.hide()
 	add_child(toast)
-	_toast_label = UiTheme.label("", 21, UiTheme.C_TEXT, UiTheme.bold_font())
+	_toast_label = UiTheme.label("", 22, UiTheme.C_TEXT, UiTheme.bold_font())
+	UiTheme.outline(_toast_label, 5)
 	toast.add_child(_toast_label)
 
 ## Four round portraits; a gold ring when there is news, a red pulsing ring when something is urgent.
 func _build_advisors() -> void:
-	advisor_bar = HBoxContainer.new()
+	advisor_bar = VBoxContainer.new()
 	advisor_bar.name = "Advisors"
 	advisor_bar.add_theme_constant_override("separation", 8)
 	add_child(advisor_bar)
@@ -277,13 +328,18 @@ func _build_advisors() -> void:
 		b.name = "Advisor_" + id
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(62, 62)
+		b.custom_minimum_size = Vector2(66, 66)
+		var disc := Panel.new()
+		disc.add_theme_stylebox_override("panel", UiTheme.frame("medallion_dark", true))
+		disc.set_anchors_preset(Control.PRESET_FULL_RECT)
+		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(disc)
 		b.tooltip_text = Advisors.NAMES[id]
 		var glow := Panel.new()
 		glow.name = "Glow"
 		var ring := StyleBoxFlat.new()
 		ring.bg_color = Color(0, 0, 0, 0)
-		ring.set_corner_radius_all(31)
+		ring.set_corner_radius_all(33)
 		ring.set_border_width_all(4)
 		ring.border_color = UiTheme.C_ACCENT
 		glow.add_theme_stylebox_override("panel", ring)
@@ -296,17 +352,17 @@ func _build_advisors() -> void:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-		icon.offset_left = 4
-		icon.offset_top = 4
-		icon.offset_right = -4
-		icon.offset_bottom = -4
+		icon.offset_left = 10
+		icon.offset_top = 9
+		icon.offset_right = -10
+		icon.offset_bottom = -11
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(icon)
 		var badge := UiTheme.label("", 15, Color.WHITE, UiTheme.bold_font())
 		badge.name = "Badge"
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge.add_theme_stylebox_override("normal", UiTheme.box(Color("b3261e"), Color("f3d9a0"), 1, 10))
-		badge.position = Vector2(38, -4)
+		badge.position = Vector2(-8, -2)
 		badge.custom_minimum_size = Vector2(26, 22)
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.hide()
@@ -344,20 +400,18 @@ func _make_round(b: Button, icon_id: String) -> void:
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_theme_constant_override("icon_max_width", 34)
-	b.custom_minimum_size = Vector2(64, 64)
+	b.custom_minimum_size = Vector2(70, 70)
 	b.tooltip_text = "Kapat" if icon_id == "kapat" else "Bilgi"
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, UiTheme.frame("medallion_dark", true))
+	b.add_theme_constant_override("icon_max_width", 30)
 	b.resized.connect(func(): b.pivot_offset = b.size * 0.5)
 	b.button_down.connect(func(): create_tween().tween_property(b, "scale", Vector2.ONE * 0.88, 0.07))
 	b.button_up.connect(func(): create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(b, "scale", Vector2.ONE, 0.28))
 
 func _nav_button(node_name: String, text: String, icon_id: String, primary: bool) -> IconButton:
-	var b: IconButton = IconButton.make(node_name, icon_id, text, Vector2(74, 72))
-	if primary:
-		for state in ["normal", "hover", "pressed"]:
-			var sb: StyleBoxFlat = b.get_theme_stylebox(state).duplicate()
-			sb.bg_color = UiTheme.C_PRIMARY if state != "pressed" else UiTheme.C_PRIMARY.darkened(0.15)
-			sb.border_color = Color("6e3424") if state != "pressed" else sb.border_color
-			b.add_theme_stylebox_override(state, sb)
+	var b: IconButton = IconButton.make(node_name, icon_id, text, Vector2(84, 102))
+	b.active = primary
 	nav.add_child(b)
 	return b
 
@@ -375,32 +429,25 @@ func _apply_safe_area() -> void:
 	var right := maxf(view.x - safe.end.x, 0.0) + 14.0
 	var margin: MarginContainer = $TopBar/Margin
 	margin.add_theme_constant_override("margin_left", int(left + city_badge.get_combined_minimum_size().x + 4.0))
-	# The advisor medallions sit at the right end of the bar: keep the chips clear of them.
-	advisor_bar.reset_size()
-	margin.add_theme_constant_override("margin_right", int(right + advisor_bar.size.x + 6.0))
+	margin.add_theme_constant_override("margin_right", int(right))
 	var bottom_margin: MarginContainer = $BottomPanel/Margin
-	bottom_margin.add_theme_constant_override("margin_left", int(left + 10))
-	bottom_margin.add_theme_constant_override("margin_right", int(right + 10))
-	city_badge.position = Vector2(left - 4, 2)
+	bottom_margin.add_theme_constant_override("margin_left", int(left + 4))
+	bottom_margin.add_theme_constant_override("margin_right", int(right + 4))
+	city_badge.position = Vector2(left - 4, 6)
 	# Narrow phones: drop the "+40/sa" rates (they are one tap away) before chips overlap the city name.
 	for rate in _rate_labels.values():
 		rate.show()
-	var room := view.x - left - right - advisor_bar.size.x - 10.0 - city_badge.get_combined_minimum_size().x
+	var room := view.x - left - right - 10.0 - city_badge.get_combined_minimum_size().x
 	if resource_row.get_combined_minimum_size().x > room:
 		for rate in _rate_labels.values():
 			rate.hide()
-	nav.position = Vector2(left, 68)
-	# Short phone screens: the menu tiles shrink (not below thumb size) so that
-	# they end above the building panel.
-	var room_y := view.y - 68.0 - maxf(bottom_panel.size.y, bottom_panel.get_combined_minimum_size().y) - 12.0
-	var rows := ceili(nav.get_child_count() / 2.0)
-	var tile_h := clampf((room_y - (rows - 1) * 6.0) / rows, 60.0, 76.0)
-	for b in nav.get_children():
-		b.custom_minimum_size.y = tile_h
+	var bottom := maxf(view.y - safe.end.y, 0.0) + 4.0
 	nav.reset_size()
-	queue_chip.position = Vector2(view.x - right - queue_chip.size.x, 72)
+	nav.position = Vector2(view.x - right - nav.size.x, view.y - bottom - nav.size.y)
+	queue_chip.position = Vector2(left, 78)
 	advisor_bar.reset_size()
-	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, 0)
+	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, 78)
+	_place_quest()
 
 ## Greets the player with the daily reward when the game opens or comes back,
 ## once the first advice of the Vezir is done (no popup over the very first steps).
@@ -416,7 +463,7 @@ func show_toast(text: String, warn := false) -> void:
 	_toast_label.text = text
 	_toast_label.add_theme_color_override("font_color", UiTheme.C_WARN if warn else UiTheme.C_TEXT)
 	toast.reset_size()
-	toast.position = Vector2((get_viewport_rect().size.x - toast.size.x) * 0.5, 70)
+	toast.position = Vector2((get_viewport_rect().size.x - toast.size.x) * 0.5, 80)
 	toast.modulate.a = 1.0
 	toast.show()
 	if _toast_tween:
@@ -537,13 +584,19 @@ func _refresh_quest() -> void:
 	var ready := p[0] >= p[1]
 	_quest_title.text = q["title"]
 	_quest_state.text = "Vezir · Ödül hazır! Dokun" if ready else "Vezir'in tavsiyesi · %d / %d" % [p[0], p[1]]
-	if int(ready) != _quest_style:
-		_quest_style = int(ready)
-		quest_chip.add_theme_stylebox_override("panel", UiTheme.box(Color("3a2a1cf2") if ready else UiTheme.C_BG, UiTheme.C_ACCENT if ready else UiTheme.C_BORDER, 2 if ready else 1, 8))
+	# A ready reward makes the scroll glow gently.
+	quest_chip.self_modulate = Color(1.0, 1.0, 1.0) if not ready else Color(1.0, 0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.006), 0.75)
+	_place_quest()
+
+## The Vezir's scroll sits in the bottom-left corner, above the building panel when one is open.
+func _place_quest() -> void:
 	var view := get_viewport_rect().size
-	var right := maxf(view.x - _safe.end.x, 0.0) + 14.0
-	var top := 72.0 + (queue_chip.size.y + 8.0 if queue_chip.visible else 0.0)
-	quest_chip.position = Vector2(view.x - right - quest_chip.size.x, top)
+	var left := maxf(_safe.position.x, 0.0) + 14.0
+	var floor_y := view.y - maxf(view.y - _safe.end.y, 0.0) - 6.0
+	if bottom_panel.visible:
+		floor_y = bottom_panel.get_global_rect().position.y - 8.0
+	quest_chip.reset_size()
+	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
 
 # Only display values supplied by the economy. A real zero must not look unknown.
 ## Kahve, çini and güherçile share one chip in the top bar, like the other goods.
@@ -720,7 +773,7 @@ func show_island_info(info: Dictionary) -> void:
 			meta_label.text = "Boş şehir yeri"
 			cost_label.text = "Buraya yeni bir şehir (sancak) kurabilirsin."
 			upgrade_btn.text = "Sancak kur"
-	bottom_panel.show()
+	_open_panel()
 
 func _building_count() -> int:
 	var count := 0
@@ -734,7 +787,22 @@ func show_slot_info(slot: Node2D) -> void:
 	upgrade_btn.visible = true
 	_active_slot = slot
 	_refresh_panel()
+	_open_panel()
+
+## The building panel slides up from the bottom; the menu dock steps aside.
+func _open_panel() -> void:
+	var was_open := bottom_panel.visible
 	bottom_panel.show()
+	nav.hide()
+	_place_quest.call_deferred()
+	if was_open:
+		return
+	var margin: MarginContainer = $BottomPanel/Margin
+	margin.position.y = 60.0
+	bottom_panel.modulate.a = 0.0
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(margin, "position:y", 0.0, 0.22)
+	tw.tween_property(bottom_panel, "modulate:a", 1.0, 0.15)
 
 func _refresh_panel() -> void:
 	if not is_instance_valid(_active_slot):
@@ -913,3 +981,5 @@ func _on_close_pressed() -> void:
 	_island_info = {}
 	preview.texture = null
 	bottom_panel.hide()
+	nav.show()
+	_place_quest.call_deferred()
