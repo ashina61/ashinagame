@@ -93,7 +93,7 @@ func _island(id: String) -> void:
 	if not own.is_empty():
 		var top := p + Vector2(-8, -78)
 		draw_line(top + Vector2(0, 46), top, Color("3b2f25"), 3.5, true)
-		draw_colored_polygon(PackedVector2Array([top, top + Vector2(34, 9), top + Vector2(0, 19)]), C_PLAYER)
+		draw_colored_polygon(PackedVector2Array([top, top + Vector2(34, 9), top + Vector2(0, 19)]), GameState.flag_color())
 	var res: String = isl.get("resource", "")
 	var sub := GameData.resource_name(res)
 	if not own.is_empty():

@@ -149,11 +149,11 @@ func _draw() -> void:
 			_ring(p + Vector2(0, 4), Vector2(84, 42))
 		match e["kind"]:
 			"player":
-				_town(p, 4 if e["city_index"] == 0 else 3, C_PLAYER)
+				_town(p, 4 if e["city_index"] == 0 else 3, GameState.flag_color())
 			"settling":
 				_tent(p)
 			"neighbor":
-				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_PLAYER if e["held"] != "" else C_NEIGHBOR)
+				_town(p, clampi(1 + e["level"] / 2, 1, 4), GameState.flag_color() if e["held"] != "" else C_NEIGHBOR)
 			"camp":
 				draw_texture_rect(_camp, Rect2(p + TOWN_RECT.position, TOWN_RECT.size), false)
 			"monument":

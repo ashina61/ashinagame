@@ -1516,27 +1516,113 @@ func _fill_daily() -> void:
 	body.add_child(claim)
 
 func _fill_settings() -> void:
-	title_label.text = "Ayarlar"
-	for entry in [["Sfx", "Ses efektleri", Audio.sfx_on], ["Music", "Müzik ve liman sesi", Audio.music_on]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		body.add_child(row)
-		var l := UiTheme.label(entry[1], 23, C_TEXT, UiTheme.bold_font())
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(l)
-		var on: bool = entry[2]
-		var b := _button("Açık" if on else "Kapalı", on)
-		b.name = entry[0]
-		b.custom_minimum_size = Vector2(180, 60)
-		var key: String = entry[0]
+	title_label.text = "Profil ve ayarlar"
+	# Profile.
+	body.add_child(UiTheme.label("Profil", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var score := GameState.score()
+	body.add_child(_label("%s · %s puan  (binalar %s, ilim %s, ordu %s, şehirler %s)" % [GameState.profile["name"], GameState.format_amount(score["total"]),
+		GameState.format_amount(score["buildings"]), GameState.format_amount(score["research"]), GameState.format_amount(score["army"]), GameState.format_amount(score["cities"])], 19, C_TEXT))
+	_name_row("PlayerName", "Adın", GameState.profile["name"], func(t: String): return GameState.set_player_name(t))
+	_name_row("CityName", "Şehrin adı", GameState.city["name"], func(t: String): return GameState.rename_city(GameState.current, t))
+	var flags := HBoxContainer.new()
+	flags.name = "Flags"
+	flags.add_theme_constant_override("separation", 10)
+	body.add_child(flags)
+	var fl := _label("Sancak rengi", 20, C_MUTED)
+	fl.custom_minimum_size = Vector2(200, 0)
+	flags.add_child(fl)
+	for i in range(GameState.FLAG_COLORS.size()):
+		var b := Button.new()
+		b.name = "Flag_%d" % i
+		b.custom_minimum_size = Vector2(56, 48)
+		b.focus_mode = Control.FOCUS_NONE
+		var chosen: bool = i == int(GameState.profile["flag"])
+		b.add_theme_stylebox_override("normal", UiTheme.box(Color(GameState.FLAG_COLORS[i]), Color("ffe7a0") if chosen else Color("2a1f17"), 4 if chosen else 2, 6))
+		b.add_theme_stylebox_override("hover", UiTheme.box(Color(GameState.FLAG_COLORS[i]), Color("ffe7a0"), 3, 6))
+		var index := i
 		b.pressed.connect(func():
+			GameState.set_flag(index)
+			_rebuild())
+		flags.add_child(b)
+	# Sound.
+	body.add_child(UiTheme.label("Ses", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	for entry in [["Sfx", "Ses efektleri", Audio.sfx_on], ["Music", "Müzik ve liman sesi", Audio.music_on]]:
+		var key: String = entry[0]
+		_toggle_row(entry[0], entry[1], entry[2], func():
 			if key == "Sfx":
 				Audio.set_sfx(not Audio.sfx_on)
 			else:
-				Audio.set_music(not Audio.music_on)
-			_rebuild())
-		row.add_child(b)
-	body.add_child(_label("Sesler şimdilik geçici; asıl sesler ve Osmanlı havası müzik eklenecek.", 16, C_MUTED))
+				Audio.set_music(not Audio.music_on))
+	# Notifications.
+	body.add_child(UiTheme.label("Bildirimler", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	for entry in [["build", "İnşaat ve talim bitince"], ["attack", "Şehrine saldırı gelirken"], ["daily", "Günlük ödül hazır olunca"]]:
+		var key: String = entry[0]
+		_toggle_row("Notify_" + key, entry[1], GameState.profile["notify"][key], func():
+			GameState.set_notify(key, not GameState.profile["notify"][key]))
+	body.add_child(_label("Telefon bildirimleri Play Store sürümüyle çalışacak; seçimlerin şimdiden saklanıyor.", 16, C_MUTED))
+	# About, privacy, reset.
+	body.add_child(UiTheme.label("Hakkında", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var played := int(GameState.now() - GameState.created_at)
+	body.add_child(_label("Payitaht · sürüm %s · %s önce kuruldun" % [ProjectSettings.get_setting("application/config/version", "0.1"), GameState.format_duration(maxi(0, played))], 18, C_TEXT))
+	var privacy := _label("Gizlilik: Oyun şimdilik hiçbir kişisel bilgi toplamaz ve internete bir şey göndermez. Kayıt yalnızca bu cihazda durur; oyunu silince kayıt da silinir.", 17, C_MUTED)
+	privacy.name = "Privacy"
+	privacy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	privacy.custom_minimum_size = Vector2(760, 0)
+	body.add_child(privacy)
+	var reset := _button("Oyunu sıfırla", false)
+	reset.name = "Reset"
+	reset.custom_minimum_size = Vector2(260, 58)
+	reset.pressed.connect(func():
+		if reset.text == "Oyunu sıfırla":
+			reset.text = "Emin misin? Her şey silinir"
+			reset.add_theme_color_override("font_color", C_WARN)
+		else:
+			GameState.new_game()
+			GameState.save_game()
+			close()
+			get_tree().reload_current_scene())
+	body.add_child(reset)
+
+func _toggle_row(node_name: String, text: String, on: bool, flip: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	body.add_child(row)
+	var l := UiTheme.label(text, 21, C_TEXT, UiTheme.bold_font())
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var b := _button("Açık" if on else "Kapalı", on)
+	b.name = node_name
+	b.custom_minimum_size = Vector2(160, 56)
+	b.pressed.connect(func():
+		flip.call()
+		_rebuild())
+	row.add_child(b)
+
+func _name_row(node_name: String, text: String, value: String, apply: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.name = node_name
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var l := _label(text, 20, C_MUTED)
+	l.custom_minimum_size = Vector2(200, 0)
+	row.add_child(l)
+	var edit := LineEdit.new()
+	edit.name = "Edit"
+	edit.text = value
+	edit.max_length = GameState.NAME_MAX
+	edit.custom_minimum_size = Vector2(360, 52)
+	edit.add_theme_font_size_override("font_size", 21)
+	row.add_child(edit)
+	var save := _button("Kaydet", false)
+	save.name = "Save"
+	save.custom_minimum_size = Vector2(150, 52)
+	save.pressed.connect(func():
+		if apply.call(edit.text):
+			notice.emit("Kaydedildi", false)
+			_rebuild()
+		else:
+			notice.emit("%d–%d harf olmalı ve başka bir şehrin adı olmamalı" % [GameState.NAME_MIN, GameState.NAME_MAX], true))
+	row.add_child(save)
 
 func _fill_quest() -> void:
 	var q := GameState.current_quest()

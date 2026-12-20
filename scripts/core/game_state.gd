@@ -102,6 +102,11 @@ var spies: Array = []
 var daily: Dictionary = {}
 ## Advisor news, newest first: {"advisor", "text", "time", "read", "city"}.
 var news: Array = []
+## The player: {"name", "flag" (colour index), "notify": {"build", "attack", "daily"}}.
+var profile: Dictionary = {}
+const FLAG_COLORS := ["a0523a", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
+const NAME_MIN := 2
+const NAME_MAX := 20
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
 var _in_simulation := false
 
@@ -163,6 +168,7 @@ func new_game() -> void:
 	grudges.clear()
 	camps.clear()
 	news.clear()
+	profile = _default_profile()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
 	abides.clear()
 	upgrades.clear()
@@ -815,7 +821,7 @@ func to_dict() -> Dictionary:
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
-		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true),
+		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -879,6 +885,14 @@ func _load_empire(data: Dictionary) -> void:
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
 		grudges = data["grudges"].duplicate()
+	profile = _default_profile()
+	if typeof(data.get("profile")) == TYPE_DICTIONARY:
+		var p: Dictionary = data["profile"]
+		profile["name"] = _clean_name(String(p.get("name", ""))) if _clean_name(String(p.get("name", ""))) != "" else profile["name"]
+		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
+		if typeof(p.get("notify")) == TYPE_DICTIONARY:
+			for key in profile["notify"]:
+				profile["notify"][key] = bool(p["notify"].get(key, true))
 	if typeof(data.get("news")) == TYPE_ARRAY:
 		for item in data["news"]:
 			if typeof(item) == TYPE_DICTIONARY and String(item.get("advisor", "")) in ADVISORS:
@@ -2851,6 +2865,71 @@ func _report_news(r: Dictionary) -> String:
 func _city_name(city_id: String) -> String:
 	var i := city_index(city_id)
 	return cities[i]["name"] if i >= 0 else ""
+
+# --- Profile -----------------------------------------------------------------
+
+func _default_profile() -> Dictionary:
+	return {"name": "Bey", "flag": 0, "notify": {"build": true, "attack": true, "daily": true}}
+
+## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
+func _clean_name(text: String) -> String:
+	var t := " ".join(text.strip_edges().split(" ", false))
+	if t.length() < NAME_MIN or t.length() > NAME_MAX:
+		return ""
+	for ch in t:
+		if not (ch.is_valid_identifier() or ch in " -'.0123456789" or ch.unicode_at(0) > 127):
+			return ""
+	return t
+
+func set_player_name(text: String) -> bool:
+	var t := _clean_name(text)
+	if t == "":
+		return false
+	profile["name"] = t
+	_dirty = true
+	city_changed.emit()
+	return true
+
+func rename_city(index: int, text: String) -> bool:
+	var t := _clean_name(text)
+	if t == "" or index < 0 or index >= cities.size():
+		return false
+	if cities.any(func(c): return c["name"] == t and c != cities[index]):
+		return false
+	cities[index]["name"] = t
+	_dirty = true
+	city_changed.emit()
+	return true
+
+func set_flag(index: int) -> void:
+	profile["flag"] = clampi(index, 0, FLAG_COLORS.size() - 1)
+	_dirty = true
+	city_changed.emit()
+
+func flag_color() -> Color:
+	return Color(FLAG_COLORS[int(profile.get("flag", 0))])
+
+func set_notify(key: String, on: bool) -> void:
+	if profile.get("notify", {}).has(key):
+		profile["notify"][key] = on
+		_dirty = true
+
+## Points like a ranking would count them: building levels, research and army size.
+func score() -> Dictionary:
+	var buildings := 0
+	for c in cities:
+		for plot_id in c["plots"]:
+			buildings += int(c["plots"][plot_id]["level"])
+	var research_points := 0
+	for research_id in researched:
+		research_points += int(GameData.research_def(research_id).get("cost", 0))
+	var army := 0
+	for c in cities:
+		for unit_id in c.get("units", {}):
+			army += int(c["units"][unit_id]) * int(GameData.unit(unit_id).get("people", 1))
+	var out := {"buildings": buildings * 10, "research": research_points / 10, "army": army * 2, "cities": cities.size() * 100}
+	out["total"] = out["buildings"] + out["research"] + out["army"] + out["cities"]
+	return out
 
 # --- Advisors --------------------------------------------------------------
 
