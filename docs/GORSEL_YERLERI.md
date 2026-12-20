@@ -62,6 +62,8 @@ Divan seviyesine göre 4 aşama:
 | `city_ground_3.png` | 10–15 | sıkışık evler, kuleli surlar |
 | `city_ground_4.png` | 16+ | kulelerde sancaklar, servili çeşme meydanı |
 
+Şimdiki SVG zeminde evler kırma çatılı ve pencereli (bazıları iki katlı), aralarda servi ve bahçeler, aşamaya göre 0–3 mahalle mescidi ve taş yollu şehirde sokak çeşmeleri var.
+
 ## 3. Düğme simgeleri — `assets/ui/icons/`
 
 256×256, şeffaf, ortada tek nesne, kalın koyu kahve kontur, kenarda 16 px boşluk.
@@ -78,6 +80,9 @@ Divan seviyesine göre 4 aşama:
 | `ayarlar.png` | Sol menü: Profil ve ayarlar | pirinç çark |
 | `kapat.png` | Pencereleri ve seçimi kapatır | çarpı işareti |
 | `bilgi.png` | Seçili binanın ansiklopedi sayfası | soru işareti |
+| `memnuniyet.png` | Divan: memnuniyet | gül |
+| `yolsuzluk.png` | Divan: yolsuzluk | akçe kesesi |
+| `artis.png` | Divan: nüfus artışı | yukarı ok ve insan |
 | `yukselt.png` | Yükselt düğmesi | yukarı bakan altın ok |
 | `insa.png` | İnşa Et düğmesi | çekiç |
 | `yonet.png` | Yönet düğmesi | anahtar |
@@ -178,3 +183,20 @@ Kenar süsleri köşelerde kalmalı; orta kısım düz olmalı çünkü uzatıl�
 | `button_disabled.png` | 120×96 | kullanılamayan düğmeler | soluk gri-lacivert |
 | `ribbon.png` | 480×96 | pencere başlıkları, bildirimler | uçları katlı kırmızı kurdele, altın kenar |
 | `scroll.png` | 200×120 | Vezir'in tavsiyesi | açık parşömen tomar, iki yanda altın sap |
+
+## Armalar — `assets/ui/emblems/`
+
+128×128, şeffaf, krem renkli tek parça siluet (oyun arkasına bayrak rengini koyar). Profil sayfasında seçilir, sol üstteki profil plakasında görünür.
+
+| Dosya | Ne çizilecek |
+|---|---|
+| `hilal.png` | hilal |
+| `yildiz.png` | sekiz köşeli yıldız |
+| `lale.png` | lale |
+| `nar.png` | nar |
+| `selvi.png` | servi ağacı |
+| `gemi.png` | kadırga |
+| `kule.png` | burç |
+| `pala.png` | pala |
+| `kalkan.png` | kalkan |
+| `kartal.png` | kartal |

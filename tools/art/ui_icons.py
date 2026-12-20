@@ -150,6 +150,20 @@ ICONS = {
     # el: tutorial için işaret eden el (aşağıyı gösterir)
     "el": f'<path d="M40 86V50c0-6 10-6 10 0V32c0-6 10-6 10 0v6c0-6 10-6 10 0v6c0-6 10-6 10 0v22c0 12-8 20-20 20z" transform="rotate(180 56 59)" fill="{CREAM}"/>'
           f'<path d="M50 40v-10M60 40v-6M70 40v-4" transform="rotate(180 56 59)" fill="none" stroke-width="2"/>',
+    # memnuniyet: açmış gül
+    "memnuniyet": f'<circle cx="48" cy="44" r="30" fill="#d9478a"/>'
+                  f'<path d="M48 22c10 4 14 14 8 22-6 8-18 6-20-2-2-8 4-14 12-12" fill="none" stroke-width="3"/>'
+                  f'<path d="M30 40c-2 12 6 22 18 22s20-10 18-22" fill="none" stroke-width="3"/>'
+                  f'<path d="M48 74v14" fill="none" stroke-width="5"/><path d="M48 84c-8-2-14-8-16-14 8 0 14 6 16 14z" fill="{GREEN}"/>',
+    # yolsuzluk: delik kese, akçe dökülüyor
+    "yolsuzluk": f'<path d="M30 30c-14 12-18 30-12 42 6 10 18 14 30 14s24-4 30-14c6-12 2-30-12-42z" fill="#b08a52"/>'
+                 f'<path d="M34 30l-6-14h40l-6 14z" fill="#8a6a3a"/><path d="M30 30h36" fill="none" stroke-width="4"/>'
+                 f'<path d="M58 60l8 8-6 6" fill="none" stroke-width="3"/>'
+                 f'<circle cx="74" cy="80" r="6" fill="{GOLD}"/><circle cx="84" cy="70" r="5" fill="{GOLD}"/>',
+    # artış: yukarı ok ve insanlar
+    "artis": f'<circle cx="36" cy="40" r="10" fill="{STONE}"/><path d="M20 76c0-14 8-22 16-22s16 8 16 22z" fill="{STONE}"/>'
+             f'<path d="M70 78V34m-14 14l14-14 14 14" fill="none" stroke="#3f9a4a" stroke-width="8"/>'
+             f'<path d="M70 78V34m-14 14l14-14 14 14" fill="none" stroke="#7fd08a" stroke-width="3"/>',
 }
 
 

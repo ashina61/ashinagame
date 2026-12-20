@@ -8,7 +8,8 @@ signal notice(text: String, warn: bool)
 signal closed
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const CARD := Vector2(158, 170)
+## Wide, low cards: the strip stays under a third of a landscape phone.
+const CARD := Vector2(250, 96)
 
 var plot_id := ""
 var sheet: PanelContainer
@@ -29,11 +30,11 @@ func _ready() -> void:
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(sheet)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 2)
 	sheet.add_child(v)
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	title_label = UiTheme.title("", 26)
+	title_label = UiTheme.title("", 22)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.add_theme_color_override("font_color", UiTheme.C_CREAM)
 	UiTheme.outline(title_label, 6)
@@ -46,7 +47,7 @@ func _ready() -> void:
 	close_btn.expand_icon = true
 	close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close_btn.add_theme_constant_override("icon_max_width", 26)
-	close_btn.custom_minimum_size = Vector2(54, 54)
+	close_btn.custom_minimum_size = Vector2(46, 46)
 	for state in ["normal", "hover", "pressed"]:
 		close_btn.add_theme_stylebox_override(state, UiTheme.frame("medallion_dark", true))
 	close_btn.pressed.connect(close)
@@ -123,17 +124,17 @@ func _card(building_id: String) -> Control:
 	var face := UiTheme.frame("card_locked" if locked else "card")
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		card.add_theme_stylebox_override(state, face)
-	var v := VBoxContainer.new()
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 6
-	v.offset_right = -6
-	v.offset_top = 4
-	v.offset_bottom = -8
-	v.add_theme_constant_override("separation", 0)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(v)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 4
+	h.offset_right = -6
+	h.offset_top = 4
+	h.offset_bottom = -6
+	h.add_theme_constant_override("separation", 4)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(h)
 	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(0, 78)
+	pic.custom_minimum_size = Vector2(92, 0)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -150,21 +151,25 @@ func _card(building_id: String) -> Control:
 		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		lock.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		lock.custom_minimum_size = Vector2(44, 44)
-		lock.position = Vector2(-22, -22)
+		lock.custom_minimum_size = Vector2(38, 38)
+		lock.position = Vector2(-19, -19)
 		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pic.add_child(lock)
-	v.add_child(pic)
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
 	var name_label := UiTheme.label(GameData.building_name(building_id), 21, UiTheme.C_INK, UiTheme.title_font())
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.clip_text = true
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(name_label)
 	var price := VBoxContainer.new()
 	price.name = "Price"
-	price.alignment = BoxContainer.ALIGNMENT_CENTER
-	price.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	price.add_theme_constant_override("separation", 0)
 	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(price)
 	var b := building_id
@@ -201,20 +206,16 @@ func _refresh() -> void:
 			c.queue_free()
 		if result == GameState.Result.LOCKED:
 			var why := UiTheme.label(GameState.lock_reason(building_id), 17, Color("3a3f4c"))
-			why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			why.custom_minimum_size = Vector2(CARD.x - 16, 0)
+			why.custom_minimum_size = Vector2(CARD.x - 110, 0)
 			price.add_child(why)
 			continue
 		var cost := GameState.next_level_cost(plot_id, building_id)
 		var row := UiTheme.cost_row(cost, 18, -1, false)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 6)
 		price.add_child(row)
 		var time := UiTheme.cost_row({}, 18, GameState.build_time(building_id, 1), false)
-		time.alignment = BoxContainer.ALIGNMENT_CENTER
 		price.add_child(time)
 		if result == GameState.Result.BUSY:
 			var busy := UiTheme.label("Sıra dolu", 17, UiTheme.C_CORAL, UiTheme.bold_font())
-			busy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			price.add_child(busy)

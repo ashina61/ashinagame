@@ -40,12 +40,12 @@
 <rect x="244.8" y="238.1" width="5" height="6.5" rx="2.5" fill="#3b2f25" fill-opacity="0.7"/>
 <rect x="262.2" y="238.1" width="5" height="6.5" rx="2.5" fill="#3b2f25" fill-opacity="0.7"/>
 <rect x="279.7" y="238.1" width="5" height="6.5" rx="2.5" fill="#3b2f25" fill-opacity="0.7"/>
-<ellipse cx="256.0" cy="235.7" rx="42.0" ry="21.0" fill="#35302c"/>
-<path d="M 214.0 235.7 A 42.0 39.9 0 0 1 298.0 235.7 A 42.0 21.0 0 0 1 214.0 235.7 Z" fill="#4d4540" stroke="#2e2926" stroke-width="1.5"/>
+<ellipse cx="256.0" cy="235.7" rx="42.0" ry="21.0" fill="#576269"/>
+<path d="M 214.0 235.7 A 42.0 39.9 0 0 1 298.0 235.7 A 42.0 21.0 0 0 1 214.0 235.7 Z" fill="#7d8d96" stroke="#4b545a" stroke-width="1.5"/>
 <path d="M 256.0 195.8 A 42.0 39.9 0 0 1 298.0 235.7 A 42.0 21.0 0 0 1 256.0 256.7 Z" fill="#000" fill-opacity="0.18"/>
-<path d="M 232.9 243.7 Q 235.2 210.5 256.0 195.8" fill="none" stroke="#2f2a27" stroke-width="1.2"/>
-<path d="M 256.0 253.4 Q 256.0 210.5 256.0 195.8" fill="none" stroke="#2f2a27" stroke-width="1.2"/>
-<path d="M 279.1 243.7 Q 276.8 210.5 256.0 195.8" fill="none" stroke="#2f2a27" stroke-width="1.2"/>
+<path d="M 232.9 243.7 Q 235.2 210.5 256.0 195.8" fill="none" stroke="#4d575d" stroke-width="1.2"/>
+<path d="M 256.0 253.4 Q 256.0 210.5 256.0 195.8" fill="none" stroke="#4d575d" stroke-width="1.2"/>
+<path d="M 279.1 243.7 Q 276.8 210.5 256.0 195.8" fill="none" stroke="#4d575d" stroke-width="1.2"/>
 <path d="M 232.9 214.7 A 25.2 25.2 0 0 1 251.8 198.8" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="3" stroke-linecap="round"/>
 <line x1="256.0" y1="195.8" x2="256.0" y2="183.2" stroke="#d9a441" stroke-width="2.5"/>
 <circle cx="256.0" cy="188.9" r="2.5" fill="#d9a441"/>

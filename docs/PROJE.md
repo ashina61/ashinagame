@@ -121,7 +121,10 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın
-- [ ] Hazine (premium para), mağaza satın alımları, reklamsız
+- [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 10 arma ve bayrak rengi seçimi
+- [x] Divan penceresi resimli kutucuklar ve +/- düğmeli işçi satırları; inşa şeridi ekranın üçte birinden az
+- [x] Şehir zemini: kırma çatılı evler, mescitler, çeşmeler, servi bahçeleri
+- [ ] VIP ve Hazine (premium para), mağaza satın alımları, reklamsız
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
 - [ ] Etkinlikler

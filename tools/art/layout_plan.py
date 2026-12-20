@@ -295,13 +295,48 @@ def write_svg(path: str, stage: int = 3) -> None:
             _field(out, x, y, look[4])
         elif look[4] < 0.55:
             _tree(out, x, y, 15, "#6b8444")
-    for y, x, look in sorted(built):
-        w, h, wall_c, roof, _ = look
-        top = y - 16
-        out.append(f'<polygon points="{_pts([(x - w / 2, top + h / 2), (x, top + h), (x, top + h + 14), (x - w / 2, top + h / 2 + 14)])}" fill="{wall_c}"/>')
-        out.append(f'<polygon points="{_pts([(x, top + h), (x + w / 2, top + h / 2), (x + w / 2, top + h / 2 + 14), (x, top + h + 14)])}" fill="#c9b48f"/>')
-        out.append(f'<polygon points="{_pts([(x - w / 2, top + h / 2), (x, top), (x + w / 2, top + h / 2), (x, top + h)])}" fill="{roof}"/>')
-        out.append(f'<polygon points="{_pts([(x, top), (x + w / 2, top + h / 2), (x, top + h)])}" fill="#000" fill-opacity="0.18"/>')
+    # mahalle mescitleri: evlerin arasında, birbirinden uzak boş köşelerde
+    mosques = []
+    want = [0, 1, 2, 3][stage]
+    mr = random.Random(1299)
+    cands = built[:]
+    mr.shuffle(cands)
+    for y, x, look in cands:
+        if len(mosques) >= want:
+            break
+        if all(free(x + ox, y + oy) for ox, oy in ((-46, 0), (46, 0), (0, -26), (0, 26))) and \
+                all(math.hypot(x - mx, (y - my) * 2) > 700 for mx, my in mosques):
+            mosques.append((x, y))
+    def near_mosque(x, y):
+        return any(abs(x - mx) < 62 and abs(y - my) < 40 for mx, my in mosques)
+    items = []
+    for y, x, look in built:
+        if near_mosque(x, y):
+            continue
+        if look[4] > 0.9:      # bahçe: servi ya da meyve ağacı
+            items.append((y, 0, x, look, "garden"))
+        else:
+            items.append((y, 0, x, look, "house"))
+    for x, y in mosques:
+        items.append((y + 20, 1, x, None, "mosque"))
+    for y, _, x, look, kind in sorted(items, key=lambda t: (t[0], t[1])):
+        if kind == "house":
+            _house(out, x, y, look)
+        elif kind == "garden":
+            if look[3] in ("#b65a3c", "#c0674a"):
+                _cypress(out, x, y + 8)
+            else:
+                _tree(out, x, y, 16, "#5f7a3c")
+        else:
+            _mescit(out, x, y)
+    # sokak çeşmeleri (taş yollu şehirde)
+    if st["paved"]:
+        ring = catmull(STREETS[2])
+        for k in range(1 + stage, len(ring), max(1, len(ring) // (2 + 2 * stage))):
+            fx, fy = ring[k]
+            if ((fx - dx) / 380) ** 2 + ((fy - dy) / 200) ** 2 < 1:
+                continue
+            _fountain(out, fx, fy)
     # surlar: çit, alçak taş duvar, kuleli sur, bayraklı büyük sur
     if st["wall"] == "palisade":
         out.append(f'<polyline points="{_pts([(x, y + 6) for x, y in inner])}" fill="none" stroke="#5a4330" stroke-width="12" stroke-linejoin="round"/>')
@@ -345,6 +380,98 @@ def _tree(out, x, y, r, col):
     out.append(f'<ellipse cx="{x + 6:.0f}" cy="{y + r * 0.6:.0f}" rx="{r:.0f}" ry="{r * 0.45:.0f}" fill="#000" fill-opacity="0.15"/>')
     out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="{col}"/>')
     out.append(f'<circle cx="{x - r * 0.3:.0f}" cy="{y - r * 0.3:.0f}" r="{r * 0.45:.0f}" fill="#ffffff" fill-opacity="0.12"/>')
+
+
+def _house(out, x, y, look):
+    """Kırma çatılı, pencereli ev; bazıları iki katlı ve çıkmalı."""
+    w, h, wall_c, roof, seed = look
+    two = seed > 0.62
+    wh = 22 if two else 13
+    base = y + 2
+    L, B, R = (x - w / 2, base), (x, base + h / 2), (x + w / 2, base)
+    T = (x, base - h / 2)
+    up = lambda p, z: (p[0], p[1] - z)
+    out.append(f'<ellipse cx="{x + 5:.0f}" cy="{base + 5:.0f}" rx="{w * 0.62:.0f}" ry="{h * 0.5:.0f}" fill="#000" fill-opacity="0.13"/>')
+    out.append(f'<polygon points="{_pts([L, B, up(B, wh), up(L, wh)])}" fill="{wall_c}"/>')
+    out.append(f'<polygon points="{_pts([B, R, up(R, wh), up(B, wh)])}" fill="{_mix(wall_c, 0.8)}"/>')
+    if two:   # kat arası ahşap kuşak
+        out.append(f'<polyline points="{_pts([up(L, 12), up(B, 12), up(R, 12)])}" fill="none" stroke="#8a5a3a" stroke-width="2"/>')
+    # pencereler
+    rows = (4, 15) if two else (4,)
+    for z in rows:
+        for t in (0.3, 0.7):
+            px, py = L[0] + (B[0] - L[0]) * t, L[1] + (B[1] - L[1]) * t - z
+            out.append(f'<polygon points="{_pts([(px - 3, py - 1.5), (px + 3, py + 1.5), (px + 3, py - 4.5), (px - 3, py - 7.5)])}" fill="#4a3426"/>')
+        px, py = B[0] + (R[0] - B[0]) * 0.5, B[1] + (R[1] - B[1]) * 0.5 - z
+        out.append(f'<polygon points="{_pts([(px - 3, py + 1.5), (px + 3, py - 1.5), (px + 3, py - 7.5), (px - 3, py - 4.5)])}" fill="#3e2c20"/>')
+    # kırma çatı (saçaklı)
+    e = 1.18
+    cx, cy = x, base - wh
+    def roof_pt(p):
+        return (cx + (p[0] - x) * e, cy + (p[1] - base) * e)
+    rl, rb, rr, rt = roof_pt(L), roof_pt(B), roof_pt(R), roof_pt(T)
+    rise = h * 0.55
+    if seed % 0.1 < 0.05:   # mahya L-B yönünde
+        a = (cx - w * 0.12, cy - h * 0.06 - rise)
+        b = (cx + w * 0.12, cy + h * 0.06 - rise)
+        out.append(f'<polygon points="{_pts([rt, rr, b, a])}" fill="{_mix(roof, 0.75)}"/>')
+        out.append(f'<polygon points="{_pts([rl, rt, a])}" fill="{_mix(roof, 1.08)}"/>')
+        out.append(f'<polygon points="{_pts([rl, rb, b, a])}" fill="{roof}"/>')
+        out.append(f'<polygon points="{_pts([rb, rr, b])}" fill="{_mix(roof, 0.72)}"/>')
+    else:                    # mahya B-R yönünde
+        a = (cx - w * 0.12, cy + h * 0.06 - rise)
+        b = (cx + w * 0.12, cy - h * 0.06 - rise)
+        out.append(f'<polygon points="{_pts([rl, rt, b, a])}" fill="{_mix(roof, 1.08)}"/>')
+        out.append(f'<polygon points="{_pts([rt, rr, b])}" fill="{_mix(roof, 0.8)}"/>')
+        out.append(f'<polygon points="{_pts([rl, rb, a])}" fill="{roof}"/>')
+        out.append(f'<polygon points="{_pts([rb, rr, b, a])}" fill="{_mix(roof, 0.72)}"/>')
+    out.append(f'<line x1="{a[0]:.1f}" y1="{a[1]:.1f}" x2="{b[0]:.1f}" y2="{b[1]:.1f}" stroke="{_mix(roof, 1.25)}" stroke-width="2" stroke-linecap="round"/>')
+    if seed > 0.8:   # baca
+        out.append(f'<rect x="{b[0] - 3:.0f}" y="{b[1] - 8:.0f}" width="5" height="9" fill="#d8ccb4" stroke="#8a7a60" stroke-width="1"/>')
+
+
+def _mescit(out, x, y):
+    """Mahalle mescidi: kesme taş küp, kurşun kubbe, ince minare."""
+    w, h, wh = 84, 42, 30
+    L, B, R, T = (x - w / 2, y), (x, y + h / 2), (x + w / 2, y), (x, y - h / 2)
+    up = lambda p, z: (p[0], p[1] - z)
+    out.append(f'<ellipse cx="{x + 8}" cy="{y + 8}" rx="{w * 0.62:.0f}" ry="{h * 0.55:.0f}" fill="#000" fill-opacity="0.16"/>')
+    out.append(f'<polygon points="{_pts([L, B, up(B, wh), up(L, wh)])}" fill="#ece2cc"/>')
+    out.append(f'<polygon points="{_pts([B, R, up(R, wh), up(B, wh)])}" fill="#cbbd9f"/>')
+    out.append(f'<polygon points="{_pts([up(L, wh), up(T, wh), up(R, wh), up(B, wh)])}" fill="#ddd2b8"/>')
+    for t in (0.3, 0.7):  # sivri kemerli pencereler
+        px, py = L[0] + (B[0] - L[0]) * t, L[1] + (B[1] - L[1]) * t - 8
+        out.append(f'<path d="M{px - 4:.1f},{py:.1f} L{px - 4:.1f},{py - 9:.1f} Q{px:.1f},{py - 16:.1f} {px + 4:.1f},{py - 7:.1f} L{px + 4:.1f},{py + 2:.1f} Z" fill="#3a4a5a"/>')
+    cy = y - wh
+    out.append(f'<rect x="{x - 16}" y="{cy - 12}" width="32" height="12" fill="#d6c9ad"/>')
+    out.append(f'<path d="M{x - 20},{cy - 10} A20,20 0 0 1 {x + 20},{cy - 10} Z" fill="#6f7f86"/>')
+    out.append(f'<path d="M{x - 12},{cy - 22} A12,12 0 0 1 {x - 2},{cy - 29}" fill="none" stroke="#a9b6bb" stroke-width="3" stroke-linecap="round"/>')
+    out.append(f'<line x1="{x}" y1="{cy - 30}" x2="{x}" y2="{cy - 40}" stroke="{GOLD_HEX}" stroke-width="2.5"/>')
+    # minare
+    mx, my = R[0] - 6, R[1] - 2
+    out.append(f'<rect x="{mx - 5}" y="{my - 92}" width="10" height="92" fill="#f2ead8" stroke="#b9ab8c" stroke-width="1.5"/>')
+    out.append(f'<rect x="{mx - 8}" y="{my - 70}" width="16" height="5" fill="#cdbf9f"/>')
+    out.append(f'<polygon points="{_pts([(mx - 6, my - 92), (mx, my - 122), (mx + 6, my - 92)])}" fill="#6f7f86"/>')
+    out.append(f'<line x1="{mx}" y1="{my - 122}" x2="{mx}" y2="{my - 130}" stroke="{GOLD_HEX}" stroke-width="2"/>')
+
+
+def _fountain(out, x, y):
+    """Sokak çeşmesi: sekizgen taş havuz, turkuaz su, küçük kubbeli taş."""
+    out.append(f'<ellipse cx="{x + 4:.0f}" cy="{y + 6:.0f}" rx="30" ry="14" fill="#000" fill-opacity="0.14"/>')
+    out.append(f'<ellipse cx="{x:.0f}" cy="{y + 4:.0f}" rx="28" ry="13" fill="#9f927a"/>')
+    out.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="28" ry="13" fill="#e2d6bb" stroke="#9f927a" stroke-width="2"/>')
+    out.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="20" ry="9" fill="#3fb1b3"/>')
+    out.append(f'<ellipse cx="{x - 5:.0f}" cy="{y - 2:.0f}" rx="8" ry="3" fill="#ffffff" fill-opacity="0.45"/>')
+    out.append(f'<rect x="{x - 5:.0f}" y="{y - 22:.0f}" width="10" height="20" fill="#efe6d2" stroke="#a89a7c" stroke-width="1.2"/>')
+    out.append(f'<path d="M{x - 7:.0f},{y - 21:.0f} A7,7 0 0 1 {x + 7:.0f},{y - 21:.0f} Z" fill="#6f7f86"/>')
+
+
+GOLD_HEX = "#d9a441"
+
+
+def _mix(hex_color, f):
+    c = [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{max(0, min(255, int(v * f))):02x}" for v in c)
 
 
 def _cypress(out, x, y):

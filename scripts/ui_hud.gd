@@ -14,6 +14,7 @@ const BuildSheet := preload("res://scripts/ui/build_sheet.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
+const Avatar := preload("res://scripts/ui/avatar.gd")
 const RESOURCE_NODES := {
 	"wood": "Wood", "marble": "Marble", "gold": "Gold", "population": "Population"
 }
@@ -46,7 +47,12 @@ var city_badge: Button
 var world_btn: IconButton
 var missions_btn: IconButton
 var reports_btn: IconButton
-var settings_btn: IconButton
+## The profile plaque (top-left): opens the profile and the settings.
+var profile_btn: Button
+var avatar: Avatar
+var _player_name: Label
+var _level_bar: ProgressBar
+var _level_text: Label
 ## The four advisors; only those with news are shown: {id: {"button", "badge", "glow"}}.
 var advisors: Dictionary = {}
 var advisor_bar: VBoxContainer
@@ -189,28 +195,67 @@ func _build_chrome() -> void:
 			chip.add_child(fill)
 			_fills[target] = fill
 
-	# The player's plaque: banner and city name; tap for the city list.
+	# The player's plaque: arma medallion with the level, name and progress to
+	# the next level. Tap it for the profile and the settings.
+	profile_btn = Button.new()
+	profile_btn.name = "ProfileButton"
+	profile_btn.focus_mode = Control.FOCUS_NONE
+	profile_btn.tooltip_text = "Profil ve ayarlar"
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var plaque := UiTheme.frame("plaque")
+		plaque.content_margin_left = 4
+		profile_btn.add_theme_stylebox_override(state, plaque)
+	profile_btn.pressed.connect(func(): dialog.open_settings())
+	add_child(profile_btn)
+	var ph := HBoxContainer.new()
+	ph.name = "Inside"
+	ph.add_theme_constant_override("separation", 6)
+	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	profile_btn.add_child(ph)
+	avatar = Avatar.new()
+	avatar.name = "Avatar"
+	avatar.custom_minimum_size = Vector2(66, 66)
+	ph.add_child(avatar)
+	var pv := VBoxContainer.new()
+	pv.alignment = BoxContainer.ALIGNMENT_CENTER
+	pv.add_theme_constant_override("separation", 2)
+	pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ph.add_child(pv)
+	_player_name = UiTheme.title("", 23)
+	_player_name.add_theme_color_override("font_color", Color("f3d58a"))
+	UiTheme.outline(_player_name, 6)
+	_player_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pv.add_child(_player_name)
+	_level_bar = ProgressBar.new()
+	_level_bar.name = "LevelBar"
+	_level_bar.show_percentage = false
+	_level_bar.max_value = 1.0
+	_level_bar.custom_minimum_size = Vector2(120, 9)
+	_level_bar.add_theme_stylebox_override("fill", UiTheme.box(UiTheme.C_TURQ, UiTheme.C_TURQ, 0, 4))
+	_level_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pv.add_child(_level_bar)
+	_level_text = UiTheme.label("", 15, UiTheme.C_MUTED, UiTheme.bold_font())
+	UiTheme.outline(_level_text, 4)
+	_level_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pv.add_child(_level_text)
+	# The city in view, under the plaque: tap for the list of cities.
 	city_badge = Button.new()
 	city_badge.name = "CityBadge"
 	city_badge.focus_mode = Control.FOCUS_NONE
 	city_badge.add_theme_font_override("font", UiTheme.title_font())
-	city_badge.add_theme_font_size_override("font_size", 26)
+	city_badge.add_theme_font_size_override("font_size", 20)
 	city_badge.icon = UiTheme.icon("sancak")
 	city_badge.expand_icon = false
-	city_badge.add_theme_constant_override("icon_max_width", 34)
-	city_badge.add_theme_constant_override("h_separation", 8)
-	UiTheme.outline(city_badge, 6)
+	city_badge.add_theme_constant_override("icon_max_width", 24)
+	city_badge.add_theme_constant_override("h_separation", 6)
+	UiTheme.outline(city_badge, 5)
 	for state in ["normal", "hover", "pressed", "focus"]:
-		city_badge.add_theme_stylebox_override(state, UiTheme.frame("plaque"))
+		city_badge.add_theme_stylebox_override(state, UiTheme.frame("capsule"))
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		city_badge.add_theme_color_override(state, Color("f3d58a"))
+		city_badge.add_theme_color_override(state, C_VALUE)
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	add_child(city_badge)
-	settings_btn = IconButton.make("SettingsButton", "ayarlar", "Ayarlar", Vector2(56, 56))
-	settings_btn.show_caption = false
-	settings_btn.tone = "dark"
-	settings_btn.pressed.connect(func(): dialog.open_settings())
-	add_child(settings_btn)
+	_refresh_profile()
 
 	# Main menu: three medallions in the bottom-right corner; the World map
 	# joins them once you are on the island or the sea.
@@ -424,6 +469,7 @@ func _tick_advisors(delta: float) -> void:
 	_advisor_pulse += delta
 	if fmod(_advisor_pulse, 1.0) < delta:
 		_refresh_advisors()
+		_refresh_profile()
 	for id in advisors:
 		var entry: Dictionary = advisors[id]
 		entry["glow"].modulate.a = 0.55 + 0.45 * sin(_advisor_pulse * 5.0) if entry["level"] == 2 else 1.0
@@ -535,15 +581,16 @@ func _apply_safe_area() -> void:
 	var left := maxf(safe.position.x, 0.0) + 12.0
 	var right := maxf(view.x - safe.end.x, 0.0) + 12.0
 	var bottom := maxf(view.y - safe.end.y, 0.0) + 4.0
+	_fit_profile()
+	profile_btn.reset_size()
+	profile_btn.position = Vector2(left, 4)
 	city_badge.reset_size()
-	city_badge.position = Vector2(left, 6)
-	settings_btn.reset_size()
-	settings_btn.position = Vector2(city_badge.position.x + city_badge.size.x + 6, 6)
+	city_badge.position = Vector2(left + 4, profile_btn.position.y + profile_btn.size.y + 4)
 	# Narrow phones: drop the "+40/sa" rates (one tap away) before the goods reach the plaque.
 	var top_bar: PanelContainer = $TopBar
 	for rate in _rate_labels.values():
 		rate.show()
-	var room := view.x - right - (settings_btn.position.x + settings_btn.size.x) - 12.0
+	var room := view.x - right - (profile_btn.position.x + profile_btn.size.x) - 12.0
 	if resource_row.get_combined_minimum_size().x > room:
 		for rate in _rate_labels.values():
 			rate.hide()
@@ -599,9 +646,36 @@ func _refresh_nav() -> void:
 	reports_btn.badge = str(unread) if unread > 0 else ""
 	reports_btn.attention = unread > 0
 	var badge: String = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
+	_refresh_profile()
 	if badge != city_badge.text:
 		city_badge.text = badge
 		_apply_safe_area.call_deferred()
+
+## Name, arma, banner colour and level on the plaque.
+func _refresh_profile() -> void:
+	var lv := GameState.player_level()
+	avatar.emblem = String(GameState.profile.get("emblem", "hilal"))
+	avatar.color = GameState.flag_color()
+	avatar.level = int(lv["level"])
+	_player_name.text = String(GameState.profile.get("name", ""))
+	_level_bar.value = float(lv["progress"])
+	_level_text.text = "Seviye %d · %s / %s" % [lv["level"], GameState.format_amount(int(lv["have"])), GameState.format_amount(int(lv["need"]))]
+	_fit_profile()
+
+## A Button does not grow around its children: size the plaque to its contents.
+func _fit_profile() -> void:
+	var inside: Control = profile_btn.get_node("Inside")
+	var sb := profile_btn.get_theme_stylebox("normal")
+	var need := inside.get_combined_minimum_size()
+	var pad := Vector2(10, 4)
+	inside.position = Vector2(sb.get_margin(SIDE_LEFT), sb.get_margin(SIDE_TOP)) + pad * 0.5
+	inside.size = need
+	var full := need + sb.get_minimum_size() + pad + Vector2(8, 0)
+	if profile_btn.custom_minimum_size != full:
+		profile_btn.custom_minimum_size = full
+		profile_btn.reset_size()
+		if is_inside_tree():
+			_apply_safe_area.call_deferred()
 
 func _on_city_changed() -> void:
 	_refresh_resources()

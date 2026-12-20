@@ -10,6 +10,7 @@ signal view_wanted(view: String)
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
 const Ornament := preload("res://scripts/ui/ornament.gd")
+const Avatar := preload("res://scripts/ui/avatar.gd")
 const C_BG := Color("13233ffa")
 const C_ROW := Color("1d3157f5")
 const C_BORDER := Color("b6885a")
@@ -252,24 +253,55 @@ func open_divan() -> void:
 
 func _fill_divan() -> void:
 	title_label.text = "%s · Halk ve işçiler" % GameState.city.get("name", "")
+	# The city at a glance: picture tiles, one number each.
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 40)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.name = "Tiles"
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	body.add_child(grid)
-	for key in ["nufus", "memnuniyet", "kahve", "buyume", "vergi", "yolsuzluk", "hamle"]:
-		var name_text: String = {
-			"nufus": "Nüfus", "memnuniyet": "Memnuniyet", "buyume": "Nüfus artışı",
-			"vergi": "Vergi geliri", "yolsuzluk": "Yolsuzluk", "kahve": "Kahve ikramı", "hamle": "Hamle (aynı anda sefer)"}[key]
-		grid.add_child(_label(name_text, 21, C_MUTED))
-		var value := _label("", 21, C_TEXT)
-		value.name = "Stat_" + key
-		grid.add_child(value)
-		_live_labels[key] = value
+	var tiles := [
+		["nufus", "Nüfus", UiTheme.resource_icon("nufus")], ["memnuniyet", "Memnuniyet", UiTheme.icon("memnuniyet")],
+		["buyume", "Nüfus artışı", UiTheme.icon("artis")], ["vergi", "Vergi geliri", UiTheme.resource_icon("akce")],
+		["kahve", "Kahve ikramı", UiTheme.resource_icon("kahve")], ["yolsuzluk", "Yolsuzluk", UiTheme.icon("yolsuzluk")],
+		["hamle", "Hamle · Divan 4 sv.de +1", UiTheme.icon("seferler")],
+	]
+	for entry in tiles:
+		var tile := _info_tile(entry[0], entry[1], entry[2])
+		grid.add_child(tile)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for res in GameState.city_sites():
-		body.add_child(HSeparator.new())
 		_worker_row(res)
 	body.add_child(_label("Ocakta çalışan işçi vergi ödemez ama kaynak üretir.", 16, C_MUTED))
+
+## A tile with a picture, a small caption and a live value (Stat_<key>).
+func _info_tile(key: String, caption: String, tex: Texture2D) -> PanelContainer:
+	var tile := PanelContainer.new()
+	tile.name = "Tile_" + key
+	tile.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	tile.add_child(h)
+	var pic := TextureRect.new()
+	pic.texture = tex
+	pic.custom_minimum_size = Vector2(42, 42)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(_label(caption, 16, C_MUTED))
+	var value := UiTheme.label("", 22, Color("fff3df"), UiTheme.bold_font())
+	value.name = "Stat_" + key
+	UiTheme.outline(value, 4)
+	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	value.custom_minimum_size = Vector2(130, 0)
+	v.add_child(value)
+	_live_labels[key] = value
+	return tile
 
 # --- Medrese ----------------------------------------------------------------
 
@@ -410,14 +442,30 @@ func _fill_site() -> void:
 	body.add_child(_label("Adadaki herkes bağış yapar; ocak büyüdükçe daha çok işçi çalışır.", 16, C_MUTED))
 
 func _worker_row(res: String) -> void:
-	var title := _label("", 21, C_TEXT)
-	body.add_child(title)
+	var box := PanelContainer.new()
+	box.name = "WorkerRow_" + res
+	box.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	body.add_child(box)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	box.add_child(h)
+	var pic := TextureRect.new()
+	pic.texture = UiTheme.icon("ilim") if res == "ilim" else (UiTheme.icon("destek") if res == "imam" else UiTheme.resource_icon(res))
+	pic.custom_minimum_size = Vector2(58, 58)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 2)
+	h.add_child(v)
+	var title := _label("", 20, C_TEXT)
+	v.add_child(title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	body.add_child(row)
-	var minus := _button("−", false)
-	minus.name = "Minus_" + res
-	minus.custom_minimum_size = Vector2(72, 60)
+	v.add_child(row)
+	var minus := _round_step("Minus_" + res, "−")
 	row.add_child(minus)
 	var slider := HSlider.new()
 	slider.name = "Workers_" + res
@@ -425,17 +473,32 @@ func _worker_row(res: String) -> void:
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.custom_minimum_size = Vector2(0, 48)
 	slider.step = 1
-	slider.value_changed.connect(func(v: float):
-		if int(v) != int(GameState.workers[res]):
-			GameState.set_workers(res, int(v)))
+	slider.value_changed.connect(func(val: float):
+		if int(val) != int(GameState.workers[res]):
+			GameState.set_workers(res, int(val)))
 	row.add_child(slider)
-	var plus := _button("+", false)
-	plus.name = "Plus_" + res
-	plus.custom_minimum_size = Vector2(72, 60)
+	var plus := _round_step("Plus_" + res, "+")
 	row.add_child(plus)
 	minus.pressed.connect(func(): GameState.set_workers(res, int(GameState.workers[res]) - 1))
 	plus.pressed.connect(func(): GameState.set_workers(res, int(GameState.workers[res]) + 1))
 	_worker_rows[res] = {"title": title, "slider": slider}
+
+## A round enamel step button (+ / −) for the worker sliders.
+func _round_step(node_name: String, sign: String) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = sign
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(60, 60)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, UiTheme.frame("medallion_teal", true))
+	b.add_theme_font_override("font", UiTheme.bold_font())
+	b.add_theme_font_size_override("font_size", 34)
+	UiTheme.outline(b, 6)
+	b.resized.connect(func(): b.pivot_offset = b.size * 0.5)
+	b.button_down.connect(func(): b.scale = Vector2.ONE * 0.9)
+	b.button_up.connect(func(): b.scale = Vector2.ONE)
+	return b
 
 # --- Sea: İskele, transport, colony, missions, cities ---------------------
 
@@ -1762,6 +1825,16 @@ func open_kahvehane() -> void:
 	_open("kahvehane")
 
 ## Coffee serving in one line, for the Divan.
+## The coffee in a few words, for the Divan tile.
+static func coffee_short() -> String:
+	if GameState.coffee_max() <= 0:
+		return "Kahvehane yok"
+	if GameState.coffee_step() <= 0:
+		return "İkram yok"
+	if not GameState.coffee_serving():
+		return "Kahve bitti!"
+	return "+%d memnuniyet" % roundi(GameState.coffee_happiness())
+
 static func coffee_text() -> String:
 	var step := GameState.coffee_step()
 	if GameState.coffee_max() <= 0:
@@ -1878,13 +1951,70 @@ func _fill_settings() -> void:
 	help.custom_minimum_size = Vector2(320, 56)
 	help.pressed.connect(func(): open_help("guide"))
 	body.add_child(help)
-	# Profile.
-	body.add_child(UiTheme.label("Profil", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	# Profile: the medallion large, the level and where the points come from.
+	var lv := GameState.player_level()
+	var top := HBoxContainer.new()
+	top.name = "ProfileCard"
+	top.add_theme_constant_override("separation", 18)
+	body.add_child(top)
+	var big := Avatar.new()
+	big.name = "BigAvatar"
+	big.custom_minimum_size = Vector2(130, 130)
+	big.emblem = String(GameState.profile.get("emblem", "hilal"))
+	big.color = GameState.flag_color()
+	big.level = int(lv["level"])
+	top.add_child(big)
+	var who := VBoxContainer.new()
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.alignment = BoxContainer.ALIGNMENT_CENTER
+	who.add_theme_constant_override("separation", 6)
+	top.add_child(who)
+	var name_label := UiTheme.title(String(GameState.profile["name"]), 30)
+	name_label.add_theme_color_override("font_color", Color("f3d58a"))
+	who.add_child(name_label)
+	who.add_child(_label("Seviye %d  ·  sonraki seviyeye %s puan" % [lv["level"], GameState.format_amount(maxi(0, int(lv["need"]) - int(lv["have"])))], 19, C_TEXT))
+	var bar := ProgressBar.new()
+	bar.name = "LevelBar"
+	bar.show_percentage = false
+	bar.max_value = 1.0
+	bar.value = float(lv["progress"])
+	bar.custom_minimum_size = Vector2(0, 14)
+	bar.add_theme_stylebox_override("fill", UiTheme.box(UiTheme.C_TURQ, UiTheme.C_TURQ, 0, 6))
+	who.add_child(bar)
 	var score := GameState.score()
-	body.add_child(_label("%s · %s puan  (binalar %s, ilim %s, ordu %s, şehirler %s)" % [GameState.profile["name"], GameState.format_amount(score["total"]),
-		GameState.format_amount(score["buildings"]), GameState.format_amount(score["research"]), GameState.format_amount(score["army"]), GameState.format_amount(score["cities"])], 19, C_TEXT))
+	var tiles := HBoxContainer.new()
+	tiles.name = "Score"
+	tiles.add_theme_constant_override("separation", 8)
+	who.add_child(tiles)
+	for entry in [["divan", "Binalar", score["buildings"]], ["ilim", "İlim", score["research"]], ["harp", "Ordu", score["army"]], ["sancak", "Şehirler", score["cities"]]]:
+		tiles.add_child(_stat_tile(entry[0], entry[1], GameState.format_amount(int(entry[2]))))
 	_name_row("PlayerName", "Adın", GameState.profile["name"], func(t: String): return GameState.set_player_name(t))
 	_name_row("CityName", "Şehrin adı", GameState.city["name"], func(t: String): return GameState.rename_city(GameState.current, t))
+	# Arma: the symbol on the medallion and on your banners.
+	body.add_child(UiTheme.label("Arma", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var emblems := HFlowContainer.new()
+	emblems.name = "Emblems"
+	emblems.add_theme_constant_override("h_separation", 8)
+	emblems.add_theme_constant_override("v_separation", 8)
+	body.add_child(emblems)
+	for id in GameState.EMBLEMS:
+		var b := Button.new()
+		b.name = "Emblem_" + id
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(72, 72)
+		b.tooltip_text = GameState.EMBLEM_NAMES.get(id, id)
+		var pic := Avatar.new()
+		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		pic.emblem = id
+		pic.color = GameState.flag_color()
+		pic.chosen = id == GameState.profile.get("emblem", "hilal")
+		b.add_child(pic)
+		var chosen_id: String = id
+		b.pressed.connect(func():
+			GameState.set_emblem(chosen_id)
+			_rebuild())
+		emblems.add_child(b)
 	var flags := HBoxContainer.new()
 	flags.name = "Flags"
 	flags.add_theme_constant_override("separation", 10)
@@ -1895,11 +2025,12 @@ func _fill_settings() -> void:
 	for i in range(GameState.FLAG_COLORS.size()):
 		var b := Button.new()
 		b.name = "Flag_%d" % i
-		b.custom_minimum_size = Vector2(56, 48)
+		b.custom_minimum_size = Vector2(52, 52)
 		b.focus_mode = Control.FOCUS_NONE
 		var chosen: bool = i == int(GameState.profile["flag"])
-		b.add_theme_stylebox_override("normal", UiTheme.box(Color(GameState.FLAG_COLORS[i]), Color("ffe7a0") if chosen else Color("2a1f17"), 4 if chosen else 2, 6))
-		b.add_theme_stylebox_override("hover", UiTheme.box(Color(GameState.FLAG_COLORS[i]), Color("ffe7a0"), 3, 6))
+		b.add_theme_stylebox_override("normal", UiTheme.box(Color(GameState.FLAG_COLORS[i]), Color("ffe28a") if chosen else Color("0b1629"), 5 if chosen else 2, 26))
+		b.add_theme_stylebox_override("hover", UiTheme.box(Color(GameState.FLAG_COLORS[i]), Color("ffe28a"), 3, 26))
+		b.add_theme_stylebox_override("pressed", UiTheme.box(Color(GameState.FLAG_COLORS[i]), Color("ffe28a"), 5, 26))
 		var index := i
 		b.pressed.connect(func():
 			GameState.set_flag(index)
@@ -1943,6 +2074,34 @@ func _fill_settings() -> void:
 			close()
 			get_tree().reload_current_scene())
 	body.add_child(reset)
+
+## A small tile: picture on top, a number, and a word under it.
+func _stat_tile(icon_id: String, caption: String, value: String, tex: Texture2D = null) -> PanelContainer:
+	var tile := PanelContainer.new()
+	tile.name = "Tile_" + icon_id
+	tile.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	tile.add_child(v)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 6)
+	v.add_child(h)
+	var pic := TextureRect.new()
+	pic.texture = tex if tex else UiTheme.icon(icon_id)
+	pic.custom_minimum_size = Vector2(34, 34)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	h.add_child(pic)
+	var number := UiTheme.label(value, 24, Color("fff3df"), UiTheme.bold_font())
+	number.name = "Value"
+	UiTheme.outline(number, 5)
+	h.add_child(number)
+	var word := UiTheme.label(caption, 16, C_MUTED)
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(word)
+	return tile
 
 func _toggle_row(node_name: String, text: String, on: bool, flip: Callable) -> void:
 	var row := HBoxContainer.new()
@@ -2710,8 +2869,9 @@ func _refresh_live() -> void:
 		var c := GameState.corruption()
 		_live_labels["yolsuzluk"].text = "Yok" if c <= 0.0 else "%%%d · %s" % [roundi(c * 100.0), "Saray'ı yükselt" if GameState.is_capital() else "Sancakbeyi Konağı'nı yükselt"]
 		_live_labels["yolsuzluk"].add_theme_color_override("font_color", C_TEXT if c <= 0.0 else C_WARN)
-		_live_labels["kahve"].text = coffee_text()
-		_live_labels["hamle"].text = "%d / %d boşta · Divan her 4 seviyede +1" % [GameState.actions_free(), GameState.action_points()]
+		_live_labels["kahve"].text = coffee_short()
+		_live_labels["kahve"].tooltip_text = coffee_text()
+		_live_labels["hamle"].text = "%d / %d boşta" % [GameState.actions_free(), GameState.action_points()]
 		_live_labels["kahve"].add_theme_color_override("font_color", C_WARN if GameState.coffee_step() > 0 and not GameState.coffee_serving() else C_TEXT)
 	if _mode == "site" and _live_labels.has("need"):
 		var need := GameState.site_next_need(_site)

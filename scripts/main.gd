@@ -35,7 +35,7 @@ func _ready() -> void:
 	ui_hud.city_map = city_map
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav,
-		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_badge, ui_hud.settings_btn, ui_hud.advisor_bar,
+		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_badge, ui_hud.profile_btn, ui_hud.advisor_bar,
 		ui_hud.build_sheet.sheet])
 	ui_hud.selection_closed.connect(_clear_selection)
 	ui_hud.view_requested.connect(show_view)
@@ -111,9 +111,9 @@ func _bring_into_view(slot: Node2D) -> void:
 	var view := get_viewport_rect().size
 	var at: Vector2 = slot.get_global_transform_with_canvas().origin
 	var empty: bool = slot.building_id == ""
-	# Building cards cover the lower half: an empty plot goes up to a third.
-	var goal := Vector2(view.x * 0.5, view.y * (0.32 if empty else 0.45))
-	var room := Rect2(view * Vector2(0.22, 0.3 if not empty else 0.2), view * Vector2(0.56, 0.3 if not empty else 0.25))
+	# The build cards cover the lowest third: an empty plot stays above them.
+	var goal := Vector2(view.x * 0.5, view.y * (0.38 if empty else 0.45))
+	var room := Rect2(view * Vector2(0.22, 0.3 if not empty else 0.18), view * Vector2(0.56, 0.3 if not empty else 0.4))
 	if room.has_point(at):
 		return
 	var target := camera.position + (at - goal) / camera.zoom

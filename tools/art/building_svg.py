@@ -27,7 +27,7 @@ def shade(hex_color, f):
 
 STONE = "#d8c6a3"
 ROOF = "#a85e46"
-LEAD = "#4d4540"
+LEAD = "#7d8d96"  # kurşun kubbe: açık mavi-gri
 GOLD = "#d9a441"
 FACE_LEN = ((HW / 2) ** 2 + (HH / 2) ** 2) ** 0.5  # pixels per unit along a face
 

@@ -33,7 +33,7 @@ func _test() -> void:
 	check(row != null and sheet.cards.get_node_or_null("Row_tersane") == null, "land menu lists Ambar, not Tersane")
 	check(sheet.cards.get_node_or_null("Row_divan") == null, "existing Divan is not offered again")
 	check(view.grow(1.0).encloses(sheet.sheet.get_global_rect()), "build cards fit on screen")
-	check(sheet.sheet.get_global_rect().size.y <= view.size.y * 0.55, "the city stays in view above the cards")
+	check(sheet.sheet.get_global_rect().size.y <= view.size.y * 0.34, "the cards take under a third of the screen")
 	check(row.find_child("Need_kereste", true, false) != null, "price shown as pictures")
 	if capture:
 		await RenderingServer.frame_post_draw

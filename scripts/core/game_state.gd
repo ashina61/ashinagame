@@ -105,6 +105,10 @@ var news: Array = []
 ## The player: {"name", "flag" (colour index), "notify": {"build", "attack", "daily"}}.
 var profile: Dictionary = {}
 const FLAG_COLORS := ["a0523a", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
+## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
+const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal"]
+const EMBLEM_NAMES := {"hilal": "Ay yıldız", "yildiz": "Sekiz köşeli yıldız", "lale": "Lale", "nar": "Nar",
+	"selvi": "Selvi", "gemi": "Kadırga", "kule": "Kule", "pala": "Pala", "kalkan": "Kalkan", "kartal": "Kartal"}
 const NAME_MIN := 2
 const NAME_MAX := 20
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
@@ -890,6 +894,7 @@ func _load_empire(data: Dictionary) -> void:
 		var p: Dictionary = data["profile"]
 		profile["name"] = _clean_name(String(p.get("name", ""))) if _clean_name(String(p.get("name", ""))) != "" else profile["name"]
 		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
+		profile["emblem"] = String(p.get("emblem", "hilal")) if String(p.get("emblem", "")) in EMBLEMS else "hilal"
 		if typeof(p.get("notify")) == TYPE_DICTIONARY:
 			for key in profile["notify"]:
 				profile["notify"][key] = bool(p["notify"].get(key, true))
@@ -2869,7 +2874,7 @@ func _city_name(city_id: String) -> String:
 # --- Profile -----------------------------------------------------------------
 
 func _default_profile() -> Dictionary:
-	return {"name": "Bey", "flag": 0, "notify": {"build": true, "attack": true, "daily": true}}
+	return {"name": "Bey", "flag": 0, "emblem": "hilal", "notify": {"build": true, "attack": true, "daily": true}}
 
 ## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
 func _clean_name(text: String) -> String:
@@ -2905,6 +2910,26 @@ func set_flag(index: int) -> void:
 	profile["flag"] = clampi(index, 0, FLAG_COLORS.size() - 1)
 	_dirty = true
 	city_changed.emit()
+
+func set_emblem(id: String) -> void:
+	if id in EMBLEMS:
+		profile["emblem"] = id
+		_dirty = true
+		city_changed.emit()
+
+## Points (score total) a player needs to reach a level; level 1 starts at 0.
+static func level_points(level: int) -> int:
+	return 0 if level <= 1 else roundi(80.0 * pow(level - 1, 1.6))
+
+## The player's level from the score: {"level", "have", "need", "progress" 0..1}.
+func player_level() -> Dictionary:
+	var total := int(score()["total"])
+	var level := 1
+	while total >= level_points(level + 1) and level < 99:
+		level += 1
+	var lo := level_points(level)
+	var hi := level_points(level + 1)
+	return {"level": level, "have": total, "need": hi, "progress": clampf(float(total - lo) / maxf(1.0, float(hi - lo)), 0.0, 1.0)}
 
 func flag_color() -> Color:
 	return Color(FLAG_COLORS[int(profile.get("flag", 0))])

@@ -38,7 +38,7 @@ func _test() -> void:
 	root.add_child(game)
 	await process_frame
 	var hud: Control = game.get_node("UI/UiHud")
-	var nav_btn: Button = hud.settings_btn
+	var nav_btn: Button = hud.profile_btn
 	check(root.get_visible_rect().encloses(nav_btn.get_global_rect()), "settings button on screen")
 	nav_btn.pressed.emit()
 	await process_frame
