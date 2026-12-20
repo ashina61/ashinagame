@@ -1,5 +1,5 @@
 {
-	"version": 1,
+	"version": 2,
 	"branches": [
 		{
 			"id": "iktisat",
@@ -273,7 +273,7 @@
 			"id": "sarraflik",
 			"branch": "iktisat",
 			"name": "Sarraflık",
-			"cost": 1200,
+			"cost": 1300,
 			"requires": [
 				"olcu_tarti"
 			],
@@ -286,7 +286,7 @@
 			"id": "kahve_kulturu",
 			"branch": "iktisat",
 			"name": "Kahve Kültürü",
-			"cost": 1100,
+			"cost": 1150,
 			"requires": [
 				"kahve_ticareti"
 			],
@@ -299,7 +299,7 @@
 			"id": "kervan_yollari",
 			"branch": "iktisat",
 			"name": "Kervan Yolları",
-			"cost": 2000,
+			"cost": 2600,
 			"requires": [
 				"vakif_usulu"
 			],
@@ -312,7 +312,7 @@
 			"id": "kantar_usulu",
 			"branch": "iktisat",
 			"name": "Kantar Usulü",
-			"cost": 1500,
+			"cost": 1800,
 			"requires": [
 				"timar_defteri"
 			],
@@ -325,7 +325,7 @@
 			"id": "tahrir_defteri",
 			"branch": "iktisat",
 			"name": "Tahrir Defteri",
-			"cost": 1800,
+			"cost": 2300,
 			"requires": [
 				"timar_defteri"
 			],
@@ -338,7 +338,7 @@
 			"id": "iltizam",
 			"branch": "iktisat",
 			"name": "İltizam",
-			"cost": 2400,
+			"cost": 3250,
 			"requires": [
 				"sarraflik"
 			],
@@ -351,7 +351,7 @@
 			"id": "usta_cirak",
 			"branch": "iktisat",
 			"name": "Usta-Çırak Usulü",
-			"cost": 2600,
+			"cost": 3550,
 			"requires": [
 				"lonca_nizami"
 			],
@@ -364,7 +364,7 @@
 			"id": "nufus_sayimi",
 			"branch": "iktisat",
 			"name": "Nüfus Sayımı",
-			"cost": 3000,
+			"cost": 4200,
 			"requires": [
 				"tahrir_defteri"
 			],
@@ -377,7 +377,7 @@
 			"id": "hazine_i_amire",
 			"branch": "iktisat",
 			"name": "Hazine-i Amire",
-			"cost": 3500,
+			"cost": 5000,
 			"requires": [
 				"iltizam"
 			],
@@ -390,7 +390,7 @@
 			"id": "menzil_teskilati",
 			"branch": "iktisat",
 			"name": "Menzil Teşkilatı",
-			"cost": 3200,
+			"cost": 4500,
 			"requires": [
 				"kervan_yollari"
 			],
@@ -403,7 +403,7 @@
 			"id": "miri_arazi",
 			"branch": "iktisat",
 			"name": "Miri Arazi",
-			"cost": 4200,
+			"cost": 6100,
 			"requires": [
 				"kantar_usulu"
 			],
@@ -416,7 +416,7 @@
 			"id": "esnaf_loncalari",
 			"branch": "iktisat",
 			"name": "Esnaf Loncaları",
-			"cost": 5000,
+			"cost": 7400,
 			"requires": [
 				"usta_cirak",
 				"hazine_i_amire"
@@ -430,7 +430,7 @@
 			"id": "bayindirlik",
 			"branch": "iktisat",
 			"name": "Bayındırlık",
-			"cost": 6500,
+			"cost": 9800,
 			"requires": [
 				"miri_arazi"
 			],
@@ -443,7 +443,7 @@
 			"id": "darphane",
 			"branch": "iktisat",
 			"name": "Darphane",
-			"cost": 8000,
+			"cost": 12200,
 			"requires": [
 				"esnaf_loncalari"
 			],
@@ -456,7 +456,7 @@
 			"id": "ahilik",
 			"branch": "iktisat",
 			"name": "Ahilik",
-			"cost": 9000,
+			"cost": 13800,
 			"requires": [
 				"bayindirlik"
 			],
@@ -469,7 +469,7 @@
 			"id": "ilm_i_iktisat",
 			"branch": "iktisat",
 			"name": "İlm-i İktisat",
-			"cost": 12000,
+			"cost": 18600,
 			"requires": [
 				"darphane",
 				"ahilik"
@@ -510,7 +510,7 @@
 			"id": "hendese",
 			"branch": "ilim",
 			"name": "Hendese",
-			"cost": 1200,
+			"cost": 1300,
 			"requires": [
 				"mimarbasi"
 			],
@@ -523,7 +523,7 @@
 			"id": "darussifa",
 			"branch": "ilim",
 			"name": "Darüşşifa",
-			"cost": 1600,
+			"cost": 1950,
 			"requires": [
 				"cerrahname"
 			],
@@ -536,7 +536,7 @@
 			"id": "hat_sanati",
 			"branch": "ilim",
 			"name": "Hat Sanatı",
-			"cost": 1800,
+			"cost": 2300,
 			"requires": [
 				"kutuphane"
 			],
@@ -549,7 +549,7 @@
 			"id": "su_terazisi",
 			"branch": "ilim",
 			"name": "Su Terazisi",
-			"cost": 2200,
+			"cost": 2900,
 			"requires": [
 				"hendese"
 			],
@@ -562,7 +562,7 @@
 			"id": "kimya",
 			"branch": "ilim",
 			"name": "Kimya",
-			"cost": 2600,
+			"cost": 3550,
 			"requires": [
 				"rasathane"
 			],
@@ -575,7 +575,7 @@
 			"id": "muvakkithane",
 			"branch": "ilim",
 			"name": "Muvakkithane",
-			"cost": 2800,
+			"cost": 3900,
 			"requires": [
 				"rasathane"
 			],
@@ -588,7 +588,7 @@
 			"id": "matbaa",
 			"branch": "ilim",
 			"name": "Matbaa",
-			"cost": 3000,
+			"cost": 4200,
 			"requires": [
 				"rasathane"
 			],
@@ -601,7 +601,7 @@
 			"id": "cografya",
 			"branch": "ilim",
 			"name": "Coğrafya",
-			"cost": 3500,
+			"cost": 5000,
 			"requires": [
 				"rasathane"
 			],
@@ -614,7 +614,7 @@
 			"id": "sifahane",
 			"branch": "ilim",
 			"name": "Şifahane",
-			"cost": 4000,
+			"cost": 5800,
 			"requires": [
 				"darussifa"
 			],
@@ -628,7 +628,7 @@
 			"id": "riyaziye",
 			"branch": "ilim",
 			"name": "Riyaziye",
-			"cost": 4500,
+			"cost": 6600,
 			"requires": [
 				"matbaa"
 			],
@@ -641,7 +641,7 @@
 			"id": "mekanik",
 			"branch": "ilim",
 			"name": "Mekanik",
-			"cost": 5000,
+			"cost": 7400,
 			"requires": [
 				"su_terazisi",
 				"makara"
@@ -655,7 +655,7 @@
 			"id": "kutuphane_i_amire",
 			"branch": "ilim",
 			"name": "Kütüphane-i Amire",
-			"cost": 7000,
+			"cost": 10600,
 			"requires": [
 				"riyaziye"
 			],
@@ -668,7 +668,7 @@
 			"id": "muhendishane",
 			"branch": "ilim",
 			"name": "Mühendishane",
-			"cost": 9000,
+			"cost": 13800,
 			"requires": [
 				"mekanik"
 			],
@@ -682,7 +682,7 @@
 			"id": "hikmet",
 			"branch": "ilim",
 			"name": "Hikmet-i Tabiiye",
-			"cost": 14000,
+			"cost": 21800,
 			"requires": [
 				"kutuphane_i_amire",
 				"muhendishane"
@@ -749,7 +749,7 @@
 			"id": "kitab_i_bahriye",
 			"branch": "denizcilik",
 			"name": "Kitab-ı Bahriye",
-			"cost": 1400,
+			"cost": 1650,
 			"requires": [
 				"pusula"
 			],
@@ -762,7 +762,7 @@
 			"id": "levazim",
 			"branch": "denizcilik",
 			"name": "Levazım Gemileri",
-			"cost": 1600,
+			"cost": 1950,
 			"requires": [
 				"cektiri_insasi"
 			],
@@ -775,7 +775,7 @@
 			"id": "tersane_i_amire",
 			"branch": "denizcilik",
 			"name": "Tersane-i Amire",
-			"cost": 1800,
+			"cost": 2300,
 			"requires": [
 				"gemi_kerestesi"
 			],
@@ -788,7 +788,7 @@
 			"id": "akdeniz_seferleri",
 			"branch": "denizcilik",
 			"name": "Akdeniz Seferleri",
-			"cost": 2000,
+			"cost": 2600,
 			"requires": [
 				"korsan_ocagi"
 			],
@@ -801,7 +801,7 @@
 			"id": "liman_reisligi",
 			"branch": "denizcilik",
 			"name": "Liman Reisliği",
-			"cost": 2400,
+			"cost": 3250,
 			"requires": [
 				"kitab_i_bahriye"
 			],
@@ -814,7 +814,7 @@
 			"id": "harac_usulu",
 			"branch": "denizcilik",
 			"name": "Haraç Usulü",
-			"cost": 2800,
+			"cost": 3900,
 			"requires": [
 				"akdeniz_seferleri"
 			],
@@ -827,7 +827,7 @@
 			"id": "mavna_insasi",
 			"branch": "denizcilik",
 			"name": "Mavna İnşası",
-			"cost": 3000,
+			"cost": 4200,
 			"requires": [
 				"tersane_i_amire"
 			],
@@ -840,7 +840,7 @@
 			"id": "fener_kuleleri",
 			"branch": "denizcilik",
 			"name": "Fener Kuleleri",
-			"cost": 3300,
+			"cost": 4700,
 			"requires": [
 				"liman_reisligi"
 			],
@@ -853,7 +853,7 @@
 			"id": "deniz_topculugu",
 			"branch": "denizcilik",
 			"name": "Deniz Topçuluğu",
-			"cost": 3500,
+			"cost": 5000,
 			"requires": [
 				"mavna_insasi",
 				"barut"
@@ -867,7 +867,7 @@
 			"id": "ulak_gemileri",
 			"branch": "denizcilik",
 			"name": "Ulak Gemileri",
-			"cost": 4000,
+			"cost": 5800,
 			"requires": [
 				"fener_kuleleri"
 			],
@@ -880,7 +880,7 @@
 			"id": "kaptan_i_derya",
 			"branch": "denizcilik",
 			"name": "Kaptan-ı Deryalık",
-			"cost": 6000,
+			"cost": 9000,
 			"requires": [
 				"deniz_topculugu"
 			],
@@ -894,7 +894,7 @@
 			"id": "bahriye_mektebi",
 			"branch": "denizcilik",
 			"name": "Bahriye Mektebi",
-			"cost": 8000,
+			"cost": 12200,
 			"requires": [
 				"kaptan_i_derya"
 			],
@@ -907,7 +907,7 @@
 			"id": "buyuk_kalyon",
 			"branch": "denizcilik",
 			"name": "Büyük Kalyon Usulü",
-			"cost": 11000,
+			"cost": 17000,
 			"requires": [
 				"bahriye_mektebi"
 			],
@@ -973,7 +973,7 @@
 			"id": "zirh_dokumu",
 			"branch": "harp",
 			"name": "Zırh Dökümü",
-			"cost": 1200,
+			"cost": 1300,
 			"requires": [
 				"talimhane"
 			],
@@ -986,7 +986,7 @@
 			"id": "sifreli_mektup",
 			"branch": "harp",
 			"name": "Şifreli Mektup",
-			"cost": 1400,
+			"cost": 1650,
 			"requires": [
 				"hafiye_teskilati"
 			],
@@ -999,7 +999,7 @@
 			"id": "kilic_ustaligi",
 			"branch": "harp",
 			"name": "Kılıç Ustalığı",
-			"cost": 1500,
+			"cost": 1800,
 			"requires": [
 				"zirh_dokumu"
 			],
@@ -1012,7 +1012,7 @@
 			"id": "erzak_usulu",
 			"branch": "harp",
 			"name": "Erzak Usulü",
-			"cost": 1800,
+			"cost": 2300,
 			"requires": [
 				"ocak_kazani"
 			],
@@ -1025,7 +1025,7 @@
 			"id": "seferberlik",
 			"branch": "harp",
 			"name": "Seferberlik",
-			"cost": 2000,
+			"cost": 2600,
 			"requires": [
 				"talimhane"
 			],
@@ -1038,7 +1038,7 @@
 			"id": "tufek",
 			"branch": "harp",
 			"name": "Tüfek",
-			"cost": 2200,
+			"cost": 2900,
 			"requires": [
 				"barut"
 			],
@@ -1051,7 +1051,7 @@
 			"id": "ganimet_usulu",
 			"branch": "harp",
 			"name": "Ganimet Usulü",
-			"cost": 2500,
+			"cost": 3400,
 			"requires": [
 				"talimhane"
 			],
@@ -1064,7 +1064,7 @@
 			"id": "kale_muhendisligi",
 			"branch": "harp",
 			"name": "Kale Mühendisliği",
-			"cost": 2800,
+			"cost": 3900,
 			"requires": [
 				"lagim_usulu"
 			],
@@ -1077,7 +1077,7 @@
 			"id": "hafiye_aglari",
 			"branch": "harp",
 			"name": "Hafiye Ağları",
-			"cost": 3200,
+			"cost": 4500,
 			"requires": [
 				"sifreli_mektup"
 			],
@@ -1090,7 +1090,7 @@
 			"id": "harp_sanati",
 			"branch": "harp",
 			"name": "Harp Sanatı",
-			"cost": 3600,
+			"cost": 5150,
 			"requires": [
 				"kilic_ustaligi",
 				"mehterhane"
@@ -1105,7 +1105,7 @@
 			"id": "sahi_topu",
 			"branch": "harp",
 			"name": "Şahi Topu",
-			"cost": 4500,
+			"cost": 6600,
 			"requires": [
 				"tophane_i_amire"
 			],
@@ -1118,7 +1118,7 @@
 			"id": "tabur_nizami",
 			"branch": "harp",
 			"name": "Tabur Nizamı",
-			"cost": 6000,
+			"cost": 9000,
 			"requires": [
 				"harp_sanati"
 			],
@@ -1132,7 +1132,7 @@
 			"id": "harbiye",
 			"branch": "harp",
 			"name": "Harbiye",
-			"cost": 8000,
+			"cost": 12200,
 			"requires": [
 				"tabur_nizami",
 				"seferberlik"
@@ -1146,7 +1146,7 @@
 			"id": "nizam_i_cedid",
 			"branch": "harp",
 			"name": "Nizam-ı Cedid",
-			"cost": 12000,
+			"cost": 18600,
 			"requires": [
 				"tabur_nizami",
 				"sahi_topu"

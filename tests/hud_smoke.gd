@@ -32,19 +32,17 @@ func _test() -> void:
 	var slots: Array[Node] = game.get_node("CityMap/Slots").get_children()
 	var camera: Camera2D = game.get_node("Camera2D")
 	var viewport_box := root.get_visible_rect()
-	check(row.get_child_count() == 5, "five resource chips (luxuries share one)")
+	check(row.get_child_count() == 6, "one chip per good")
 	for chip in row.get_children():
 		var item: HBoxContainer = chip.get_node("Margin/Row")
 		check(viewport_box.encloses(item.get_global_rect()), "resource stays in frame")
-		if chip.name == "Luxury":
-			for res in ["kahve", "cini", "guherchile"]:
-				check(item.get_node("Lux_" + res).text != "", "luxury shown: " + res)
-			continue
 		check(item.get_node("Icon").texture != null, "loaded icon: " + str(chip.name))
-		check(item.get_node("Value").text != "—", "economy fills every chip")
+		check(item.get_node("Col/Value").text != "—", "economy fills every chip")
+	check(hud.people_btn.text.contains("/") and hud.hamle_btn.text.begins_with("Hamle"), "city panel shows people and Hamle")
+	check(hud.mood_icon.texture != null, "mood face")
 	hud.set_resource_amounts({"wood": 0, "marble": 42})
-	check(row.get_node("Wood/Margin/Row/Value").text == "0", "zero is known")
-	check(row.get_node("Marble/Margin/Row/Value").text == "42", "model value displays")
+	check(row.get_node("Wood/Margin/Row/Col/Value").text == "0", "zero is known")
+	check(row.get_node("Marble/Margin/Row/Col/Value").text == "42", "model value displays")
 	hud.set_resource_amounts({})
 	check(not panel.visible, "inspector is hidden initially")
 
