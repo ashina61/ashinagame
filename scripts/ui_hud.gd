@@ -8,6 +8,7 @@ signal island_requested(island_id: String)
 const PLOT_PREVIEW: Texture2D = preload("res://assets/ui/plot.svg")
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Advisors := preload("res://scripts/core/advisors.gd")
 const ART_THUMBNAIL := Rect2(28, 84, 200, 160)
 const RESOURCE_NODES := {
 	"wood": "Wood", "marble": "Marble", "gold": "Gold", "population": "Population"
@@ -36,6 +37,10 @@ var world_btn: Button
 var missions_btn: Button
 var reports_btn: Button
 var settings_btn: Button
+## The four advisors in the top right corner: {id: {"button", "badge", "glow"}}.
+var advisors: Dictionary = {}
+var advisor_bar: HBoxContainer
+var _advisor_pulse := 0.0
 var queue_chip: PanelContainer
 var quest_chip: PanelContainer
 var _quest_title: Label
@@ -61,6 +66,7 @@ func _ready() -> void:
 	dialog.name = "Dialog"
 	add_child(dialog)
 	dialog.notice.connect(show_toast)
+	dialog.view_wanted.connect(func(v: String): view_requested.emit(v))
 	move_child(toast, -1)
 	_offer_daily.call_deferred()
 	upgrade_btn.pressed.connect(_on_upgrade_pressed)
@@ -76,6 +82,7 @@ func _ready() -> void:
 	GameState.missions_changed.connect(_refresh_nav)
 	GameState.mission_arrived.connect(_on_mission_arrived)
 	GameState.reports_changed.connect(_refresh_nav)
+	GameState.news_changed.connect(_refresh_advisors)
 	GameState.report_added.connect(_on_report_added)
 	GameState.cruise_finished.connect(func(c: Dictionary):
 		show_toast("%s döndü: +%d korsan puanı" % [c["name"], int(c["points"])]))
@@ -197,6 +204,8 @@ func _build_chrome() -> void:
 	_quest_title.custom_minimum_size = Vector2(250, 0)
 	qc.add_child(_quest_title)
 
+	_build_advisors()
+
 	toast = PanelContainer.new()
 	toast.name = "Toast"
 	toast.add_theme_stylebox_override("panel", UiTheme.box(Color("1d1511f2"), UiTheme.C_ACCENT, 1, 10))
@@ -205,6 +214,77 @@ func _build_chrome() -> void:
 	add_child(toast)
 	_toast_label = UiTheme.label("", 21, UiTheme.C_TEXT, UiTheme.bold_font())
 	toast.add_child(_toast_label)
+
+## Four round portraits; a gold ring when there is news, a red pulsing ring when something is urgent.
+func _build_advisors() -> void:
+	advisor_bar = HBoxContainer.new()
+	advisor_bar.name = "Advisors"
+	advisor_bar.add_theme_constant_override("separation", 8)
+	add_child(advisor_bar)
+	for id in GameState.ADVISORS:
+		var b := Button.new()
+		b.name = "Advisor_" + id
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(62, 62)
+		b.tooltip_text = Advisors.NAMES[id]
+		var glow := Panel.new()
+		glow.name = "Glow"
+		var ring := StyleBoxFlat.new()
+		ring.bg_color = Color(0, 0, 0, 0)
+		ring.set_corner_radius_all(31)
+		ring.set_border_width_all(4)
+		ring.border_color = UiTheme.C_ACCENT
+		glow.add_theme_stylebox_override("panel", ring)
+		glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glow.hide()
+		b.add_child(glow)
+		var icon := TextureRect.new()
+		icon.texture = load("res://assets/ui/advisor_%s.svg" % id)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 4
+		icon.offset_top = 4
+		icon.offset_right = -4
+		icon.offset_bottom = -4
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(icon)
+		var badge := UiTheme.label("", 15, Color.WHITE, UiTheme.bold_font())
+		badge.name = "Badge"
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.add_theme_stylebox_override("normal", UiTheme.box(Color("b3261e"), Color("f3d9a0"), 1, 10))
+		badge.position = Vector2(38, -4)
+		badge.custom_minimum_size = Vector2(26, 22)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.hide()
+		b.add_child(badge)
+		var a: String = id
+		b.pressed.connect(func(): dialog.open_advisor(a))
+		advisor_bar.add_child(b)
+		advisors[id] = {"button": b, "badge": badge, "glow": glow, "level": 0}
+
+func _refresh_advisors() -> void:
+	for id in advisors:
+		var entry: Dictionary = advisors[id]
+		var level := Advisors.alert(id)
+		var n := Advisors.count(id)
+		entry["level"] = level
+		entry["badge"].text = str(mini(n, 99))
+		entry["badge"].visible = n > 0
+		entry["glow"].visible = level > 0
+		var ring: StyleBoxFlat = entry["glow"].get_theme_stylebox("panel")
+		ring.border_color = C_WARN if level == 2 else UiTheme.C_ACCENT
+
+func _tick_advisors(delta: float) -> void:
+	# The advisors are read once a second; urgent rings pulse every frame.
+	_advisor_pulse += delta
+	if fmod(_advisor_pulse, 1.0) < delta:
+		_refresh_advisors()
+	for id in advisors:
+		var entry: Dictionary = advisors[id]
+		entry["glow"].modulate.a = 0.55 + 0.45 * sin(_advisor_pulse * 5.0) if entry["level"] == 2 else 1.0
 
 func _nav_button(node_name: String, text: String, primary: bool) -> Button:
 	var b := UiTheme.button(text, primary)
@@ -234,6 +314,8 @@ func _apply_safe_area() -> void:
 	city_badge.position = Vector2(left - 4, 2)
 	nav.position = Vector2(left, 74)
 	queue_chip.position = Vector2(view.x - right - queue_chip.size.x, 72)
+	advisor_bar.reset_size()
+	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, 0)
 
 ## Greets the player with the daily reward when the game opens or comes back,
 ## once the first advice of the Vezir is done (no popup over the very first steps).
@@ -332,7 +414,8 @@ func _on_job_finished(job: Dictionary) -> void:
 	show_toast("%s tamamlandı" % name if int(job["target_level"]) == 1 else "%s seviye %d oldu" % [name, job["target_level"]])
 	_refresh_nav()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_tick_advisors(delta)
 	if bottom_panel.visible:
 		_refresh_actions()
 	if queue_chip.visible:

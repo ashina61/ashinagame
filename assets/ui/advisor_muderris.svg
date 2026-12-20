@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<defs><radialGradient id="g" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#7d8fb3"/><stop offset="1" stop-color="#2f3c5c"/></radialGradient><clipPath id="c"><circle cx="64" cy="64" r="52"/></clipPath></defs>
+<circle cx="64" cy="64" r="60" fill="#3a2a1c" stroke="#c9a04a" stroke-width="5"/>
+<circle cx="64" cy="64" r="52" fill="url(#g)"/>
+<g clip-path="url(#c)">
+<path d="M34 118 q4 -30 30 -32 q26 2 30 32 z" fill="#3b3f6b" stroke="#2a1a10" stroke-width="2"/>
+<ellipse cx="64" cy="66" rx="15" ry="17" fill="#d9a77c" stroke="#6b4426" stroke-width="2"/>
+<path d="M52 74 q12 16 24 0 q-2 12 -12 14 q-10 -2 -12 -14 z" fill="#e9e4d8"/>
+<path d="M40 60 q-4 -34 24 -36 q28 2 24 36 q-24 -10 -48 0 z" fill="#f4efe2" stroke="#8c8270" stroke-width="2"/>
+<path d="M44 52 q20 -8 40 0 M46 44 q18 -7 36 0" stroke="#c9b98f" stroke-width="2" fill="none"/>
+<g transform="translate(64 100)"><path d="M-26 -6 q13 -6 26 0 q13 -6 26 0 v14 q-13 -6 -26 0 q-13 -6 -26 0 z" fill="#f3e6c2" stroke="#7a5a2c" stroke-width="2"/><line x1="0" y1="-6" x2="0" y2="8" stroke="#7a5a2c" stroke-width="2"/></g>
+</g>
+<circle cx="64" cy="64" r="52" fill="none" stroke="#e8cf8a" stroke-opacity="0.5" stroke-width="2"/>
+</svg>

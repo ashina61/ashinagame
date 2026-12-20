@@ -28,10 +28,14 @@ signal upgrade_started(plot_id: String)
 signal training_started(unit_id: String)
 signal quest_claimed
 signal daily_claimed(reward: Dictionary)
+signal news_changed
 
 const SAVE_VERSION := 10
 const Battle := preload("res://scripts/core/battle.gd")
 const MAX_REPORTS := 30
+const MAX_NEWS := 60
+## The four advisors, as in the top right corner of the screen.
+const ADVISORS := ["kethuda", "serasker", "muderris", "reisulkuttap"]
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
 const QUEUE_SLOTS := 1
 ## Longest step used when integrating offline time; population growth and
@@ -96,6 +100,8 @@ var forge_job: Dictionary = {}
 var spies: Array = []
 ## Daily reward streak: {"last": "YYYY-MM-DD", "streak": n}.
 var daily: Dictionary = {}
+## Advisor news, newest first: {"advisor", "text", "time", "read", "city"}.
+var news: Array = []
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
 var _in_simulation := false
 
@@ -156,6 +162,7 @@ func new_game() -> void:
 	treaties.clear()
 	grudges.clear()
 	camps.clear()
+	news.clear()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
 	abides.clear()
 	upgrades.clear()
@@ -569,8 +576,12 @@ func _handle_events(t: float) -> void:
 			job["city"] = cities[i]["name"]
 			job["city_index"] = i
 			done.append(job)
-		trained = _finish_training(t) or trained
+		if _finish_training(t):
+			trained = true
+			add_news("serasker", "%s: talim bitti, yeni birlikler garnizona katıldı." % cities[i]["name"], t, i)
 	current = keep
+	for job in done:
+		add_news("kethuda", "%s: %s seviye %d oldu." % [job["city"], GameData.building_name(job["building"]), int(job["target_level"])], t, job["city_index"])
 	# Signals go out only after the current city is restored, so screens
 	# never redraw with another city's data.
 	if not done.is_empty():
@@ -775,7 +786,7 @@ func to_dict() -> Dictionary:
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
-		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(),
+		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -839,6 +850,10 @@ func _load_empire(data: Dictionary) -> void:
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
 		grudges = data["grudges"].duplicate()
+	if typeof(data.get("news")) == TYPE_ARRAY:
+		for item in data["news"]:
+			if typeof(item) == TYPE_DICTIONARY and String(item.get("advisor", "")) in ADVISORS:
+				news.append(item.duplicate())
 	if typeof(data.get("camps")) == TYPE_DICTIONARY:
 		for island_id in data["camps"]:
 			if not GameData.island_data(island_id).is_empty():
@@ -1125,6 +1140,13 @@ func _arrive(m: Dictionary) -> void:
 		m["units"] = {}
 		m["fleet"] = {}
 		army_changed.emit()
+	match m["kind"]:
+		"transport":
+			add_news("kethuda", "Yük %s şehrine teslim edildi." % _city_name(m["to"]), float(m["arrive"]), city_index(m["to"]))
+		"colonize":
+			add_news("kethuda", "Yeni sancak kuruldu: %s." % GameData.island_data(m["island"]).get("name", ""), float(m["arrive"]))
+		"deploy":
+			add_news("serasker", "Birlikler %s şehrine konuşlandı." % _city_name(m["to"]), float(m["arrive"]), city_index(m["to"]))
 	mission_arrived.emit(m)
 	resources_changed.emit()
 
@@ -2772,12 +2794,60 @@ func _new_report(kind: String, t: float, fields: Dictionary) -> Dictionary:
 	return r
 
 func _add_report(report: Dictionary) -> void:
+	var advisor := "reisulkuttap" if report.get("kind", "") in ["letter", "spy"] else "serasker"
+	add_news(advisor, _report_news(report), float(report.get("time", now())))
 	reports.push_front(report)
 	while reports.size() > MAX_REPORTS:
 		reports.pop_back()
 	_dirty = true
 	report_added.emit(report)
 	reports_changed.emit()
+
+func _report_news(r: Dictionary) -> String:
+	match r.get("kind", "raid"):
+		"letter":
+			return "Mektup geldi: %s" % r.get("title", "")
+		"spy":
+			return ("Hafiye haberi: %s" if r["won"] else "Hafiyemiz yakalandı: %s") % r.get("target", "")
+		"defense":
+			return ("%s saldırıyı püskürttü." if r["won"] else "%s yağmalandı!") % r.get("target", "")
+		"pirate_raid":
+			return ("Korsan baskını kazanıldı: %s" if r["won"] else "Korsan baskını kaybedildi: %s") % r.get("target", "")
+		"pirate_defense":
+			return ("Korsan Kalesi savunuldu." if r["won"] else "Korsan Kalesi yağmalandı!")
+	if r.get("mode", "") == "blockade":
+		return ("Abluka kuruldu: %s" if r["won"] else "Abluka kırıldı: %s") % r.get("target", "")
+	return ("Zafer: %s" if r["won"] else "Yenilgi: %s") % r.get("target", "")
+
+func _city_name(city_id: String) -> String:
+	var i := city_index(city_id)
+	return cities[i]["name"] if i >= 0 else ""
+
+# --- Advisors --------------------------------------------------------------
+
+## A line in an advisor's news, newest first. city: the city it is about, or -1.
+func add_news(advisor: String, text: String, t := -1.0, city_i := -1) -> void:
+	news.push_front({"advisor": advisor, "text": text, "time": now() if t < 0.0 else t, "read": false, "city": city_i})
+	while news.size() > MAX_NEWS:
+		news.pop_back()
+	_dirty = true
+	news_changed.emit()
+
+func news_of(advisor: String) -> Array:
+	return news.filter(func(n): return n["advisor"] == advisor)
+
+func unread_news(advisor: String) -> int:
+	return news.filter(func(n): return n["advisor"] == advisor and not n.get("read", false)).size()
+
+func mark_news_read(advisor: String) -> void:
+	var changed := false
+	for n in news:
+		if n["advisor"] == advisor and not n.get("read", false):
+			n["read"] = true
+			changed = true
+	if changed:
+		_dirty = true
+		news_changed.emit()
 
 func _letter(sender: String, title: String, text: String) -> void:
 	_add_report(_new_report("letter", now(), {"from": sender, "title": title, "text": text, "won": true}))
@@ -2822,6 +2892,7 @@ func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: 
 	_next_id += 1
 	_dirty = true
 	missions_changed.emit()
+	add_news("serasker", "%s öç almak için %s şehrine asker topluyor." % [owner, target["name"]], t, i)
 	attack_incoming.emit(missions[-1])
 	return arrive
 

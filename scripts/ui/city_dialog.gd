@@ -4,8 +4,11 @@ extends Control
 
 signal closed
 signal notice(text: String, warn: bool)
+## Asks the HUD to show the city, island or world.
+signal view_wanted(view: String)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Advisors := preload("res://scripts/core/advisors.gd")
 const C_BG := Color("241a14fa")
 const C_ROW := Color("33251cf5")
 const C_BORDER := Color("b6885a")
@@ -33,6 +36,7 @@ var _raid_counts: Dictionary = {}
 var _report_id := ""
 ## Medrese tab: which research branch is shown.
 var _branch := ""
+var _advisor := ""
 
 
 func _ready() -> void:
@@ -1222,6 +1226,94 @@ static func army_text(result: int, unit_id := "") -> String:
 func open_quest() -> void:
 	_open("quest")
 
+# --- Advisors ----------------------------------------------------------------
+
+func open_advisor(advisor: String) -> void:
+	_advisor = advisor
+	_open("advisor")
+	# What he had to tell is now told.
+	GameState.mark_news_read(advisor)
+
+func _fill_advisor() -> void:
+	title_label.text = "%s · %s" % [Advisors.NAMES[_advisor], Advisors.ROLES[_advisor]]
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	body.add_child(top)
+	var portrait := TextureRect.new()
+	portrait.texture = load("res://assets/ui/advisor_%s.svg" % _advisor)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.custom_minimum_size = Vector2(96, 96)
+	top.add_child(portrait)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	top.add_child(right)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	right.add_child(tabs)
+	for id in GameState.ADVISORS:
+		var tab := _button(Advisors.NAMES[id], id == _advisor)
+		tab.name = "Advisor_" + id
+		tab.custom_minimum_size = Vector2(170, 52)
+		var a: String = id
+		tab.pressed.connect(func(): open_advisor(a))
+		tabs.add_child(tab)
+	var w := Advisors.warnings(_advisor)
+	right.add_child(UiTheme.label("Şimdi dikkat" if not w.is_empty() else "Her şey yolunda, efendim.", 22, UiTheme.C_ACCENT, UiTheme.title_font()))
+	for i in range(w.size()):
+		var item: Dictionary = w[i]
+		var row := HBoxContainer.new()
+		row.name = "Warning_%d" % i
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var l := _label(("⚠ " if item["urgent"] else "• ") + item["text"], 19, C_WARN if item["urgent"] else C_TEXT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var go := _button("Git", false)
+		go.name = "Go"
+		go.custom_minimum_size = Vector2(110, 52)
+		go.pressed.connect(func(): _advisor_go(item))
+		row.add_child(go)
+	var items := GameState.news_of(_advisor)
+	body.add_child(UiTheme.label("Son haberler", 22, UiTheme.C_ACCENT, UiTheme.title_font()))
+	if items.is_empty():
+		body.add_child(_label("Henüz haber yok.", 18, C_MUTED))
+	for i in range(mini(items.size(), 15)):
+		var n: Dictionary = items[i]
+		var line := _label("%s%s  ·  %s önce" % ["● " if not n.get("read", false) else "", n["text"],
+			GameState.format_duration(maxi(0, int(GameState.now() - float(n["time"]))))], 18, C_TEXT if not n.get("read", false) else C_MUTED)
+		line.name = "News_%d" % i
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(760, 0)
+		body.add_child(line)
+
+## Takes the player to what a warning is about.
+func _advisor_go(item: Dictionary) -> void:
+	var i := int(item.get("city", -1))
+	if i >= 0 and i != GameState.current and i < GameState.cities.size():
+		GameState.switch_city(i)
+	match item.get("go", ""):
+		"divan":
+			open_divan()
+		"medrese":
+			open_medrese()
+		"kahvehane":
+			open_kahvehane()
+		"missions":
+			open_missions()
+		"reports":
+			open_reports()
+		"treaties":
+			open_treaties()
+		"island":
+			close()
+			view_wanted.emit("island")
+		_:
+			close()
+			view_wanted.emit("city")
+
 func open_diplomacy(island_id: String, spot: String) -> void:
 	_raid = {"island": island_id, "spot": spot}
 	_open("diplomacy")
@@ -2037,6 +2129,8 @@ func _rebuild() -> void:
 		_fill_report()
 	elif _mode == "quest":
 		_fill_quest()
+	elif _mode == "advisor":
+		_fill_advisor()
 	elif _mode == "diplomacy":
 		_fill_diplomacy()
 	elif _mode == "treaties":
