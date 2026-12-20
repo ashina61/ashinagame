@@ -36,7 +36,7 @@ func _ready() -> void:
 	ui_hud.city_map = city_map
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav,
-		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_badge, ui_hud.profile_btn, ui_hud.advisor_bar,
+		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
 		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip])
 	ui_hud.selection_closed.connect(_clear_selection)
 	ui_hud.selection_closed.connect(_release_card_room)

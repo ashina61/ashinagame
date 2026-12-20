@@ -103,11 +103,15 @@ func build_cost(building_id: String, target_level: int) -> Dictionary:
 		cost[res] = amount
 	return cost
 
-## Value of a building effect at a level: base + per_level * (level - 1); 0 when not built.
+## Value of a building effect at a level: base + per_level * (level - 1), or with a
+## third number base + per_level * (level - 1)^curve so later levels give more;
+## 0 when not built.
 func effect(building_id: String, key: String, level: int) -> float:
 	var rule: Array = building(building_id).get("effects", {}).get(key, [])
 	if rule.is_empty() or level < 1:
 		return 0.0
+	if rule.size() > 2:
+		return float(roundi(float(rule[0]) + float(rule[1]) * pow(level - 1, float(rule[2]))))
 	return float(rule[0]) + float(rule[1]) * (level - 1)
 
 func research_def(research_id: String) -> Dictionary:

@@ -66,14 +66,15 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Sunucuyu internete kurmak (ayda ~10-20 $'lık bir sunucu yeter)
 - [ ] Telefon oyununun sunucuya bağlanması: misafir girişi, Google ile giriş
 - [ ] Seferler, ordu, savaş ve casusluğun sunucuya taşınması
-- [ ] Gerçek oyuncuları yağmalama, savunma, uyarı bildirimi
+- [ ] Gerçek oyuncuları yağmalama, savunma, uyarı bildirimi (sunucu kuralları hazır, kilitli)
 
 ### 3. Toplum
 - [x] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Kervansaray; çevrimdışı örnek ittifaklar, Supabase kuralları hazır — docs/cevrimici.md)
-- [ ] Oyuncular arası mektup, genel sohbet
-- [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, altın
-- [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al)
-- [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı
+- [ ] Oyuncular arası mektup, genel sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
+- [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, şehir (altyapı hazır, kilitli)
+- [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al) (altyapı hazır, kilitli)
+- [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı (altyapı hazır, kilitli)
+- [ ] İttifaklar arası anlaşmalar (altyapı hazır, kilitli)
 
 ### 4. Eksik kalan tür özellikleri
 - [x] Üretim artıran binalar: Baltacı Ocağı, Taşçıbaşı, Kahve Değirmeni, Çinihane, Baruthane (her seviye %2)
@@ -99,6 +100,8 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Profil ve ayarlar: oyuncu adı, şehir adı, sancak rengi (haritalarda), ses, bildirim seçimleri, puan, gizlilik notu, sürüm, oyunu sıfırlama
 - [x] Genel bakış: bütün şehirlerin kaynakları, binaları (seviye ve inşaat) ve ordusu tek pencerede
 - [x] Yardım ve ansiklopedi: oyun rehberi, her binanın seviye tablosu, her birliğin kartı; seçili binada "?" düğmesi
+- [x] Üst bar ve şehir paneli (0.15): her kaynak ayrı çipte, miktar üstte, saatlik değişim altta; sol üstte arma madalyonu, şehir adı "(1/3) ▾", oyuncu ve seviye, nüfus/sınır ile memnuniyet yüzü ve Hamle
+- [x] Ikariam temposunda ekonomi (0.15): orta oyunda saatler, sonda günler süren inşaatlar, 4. seviyeden mermer, eğriyle büyüyen nüfus ve depo, pahalılaşan geç araştırmalar (docs/EKONOMI.md)
 - [ ] Arayüz çerçeveleri ve danışman portreleri için asıl görseller (docs/VARLIKLAR.md 6b ve 6c)
 - [x] Şehir büyüdükçe zemin değişir (Divan 1/5/10/16): az ev ve toprak yol → taş sokak ve rıhtım → kuleli sur → bayraklı sur, servili çeşme meydanı; boş yerlerde bostanlar
 - [x] Binalar seviyeyle görünür büyür: 6. seviyede taş avlu ve sancaklar, 13. seviyede yaldızlı kenar, lale tarhları, çatal sancaklar ve fenerler; her binanın önünde seviye madalyonu
@@ -131,7 +134,8 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Hediye keseleri: 20 dakikada bir bir binanın üstünde kese çıkar (en çok 3, oyun kapalıyken de birikir), dokununca toplanır
 - [x] Kutlamalar: bina bitince şerit, seviye atlayınca ışınlı ve konfetili tam ekran
 - [x] Görevler sayfası: günün 3 görevi ve sandığı, 11 başarı ve ödülleri; alt menüde rozetli Görevler düğmesi
-- [ ] VIP ve Hazine (premium para), mağaza satın alımları, reklamsız
+- [x] VIP: Hünkâr Beratı, fermanlar, rütbeler, Tuğra cüzdanı (docs/VIP.md)
+- [ ] Mağazadan gerçek para ile Tuğra satın alma (Play Billing), reklamsız
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
 - [ ] Etkinlikler

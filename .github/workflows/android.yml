@@ -107,7 +107,7 @@ jobs:
           sudo systemctl start postgresql.service
       - name: SQL testleri
         run: |
-          for t in tests/sql/online_test.sql tests/sql/alliance_test.sql tests/sql/wallet_test.sql; do
+          for t in tests/sql/*_test.sql; do
             sudo -u postgres dropdb --if-exists payitaht
             sudo -u postgres createdb payitaht
             for f in tests/sql/supabase_stub.sql supabase/migrations/*.sql supabase/seed_world.sql "$t"; do

@@ -20,7 +20,7 @@ func _test() -> void:
 	check(gs.building_of("slot_02") == "", "other plots start empty")
 	check(data.build_seconds("palace", 3) > data.build_seconds("palace", 2), "later levels take longer")
 	check(data.build_cost("divan", 2)["kereste"] > data.build_cost("divan", 1)["kereste"], "later levels cost more")
-	check(data.build_cost("divan", 5)["mermer"] == 0 and data.build_cost("divan", 6)["mermer"] > 0, "marble from level 6")
+	check(data.build_cost("divan", 3)["mermer"] == 0 and data.build_cost("divan", 4)["mermer"] > 0, "marble from level 4")
 	check(data.build_cost("ambar", 1)["kereste"] % 5 == 0, "prices are multiples of 5")
 	check(data.tier_for_level(5) == 0 and data.tier_for_level(6) == 1 and data.tier_for_level(13) == 2, "tiers 1-5, 6-12, 13+")
 	check(data.building_texture("palace", 15) != null, "missing tier falls back to drawn art")
@@ -205,7 +205,7 @@ func _test() -> void:
 	gs.clock_offset = finish - Time.get_unix_time_from_system() + 7200.0
 	check(gs.load_game(), "save loads")
 	check(gs.level_of("slot_01") == 2 and gs.queue.is_empty(), "offline time finishes the job")
-	check(gs.housing_cap() == 100.0, "new level counts after the job")
+	check(gs.housing_cap() == 90.0, "new level counts after the job")
 	check(gs.resources["kereste"] > wood_at_save + 70.0, "offline time produces kereste")
 
 	# Save and load keep a job that is still running and the economy.

@@ -8,3 +8,6 @@ do $$ begin
 	if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
 end $$;
 grant usage on schema public to authenticated, anon;
+-- As in Supabase, signed-in requests may call auth.uid() (row level policies use it).
+grant usage on schema auth to authenticated, anon;
+grant execute on function auth.uid() to authenticated, anon;

@@ -80,12 +80,13 @@ namespace Rules {
     return Math.max(1, Math.round(base * Math.pow(growth, target - 1)));
   }
 
-  /** Bina etkisi: taban + seviye başı artış; yapılmamışsa 0. */
+  /** Bina etkisi: taban + seviye başı artış (üçüncü sayı varsa artış eğrisi); yapılmamışsa 0. */
   export function effect(buildingId: string, key: string, level: number): number {
     var def = building(buildingId);
     var rule = def && def.effects ? def.effects[key] : null;
     if (!rule || level < 1) return 0;
-    return rule[0] + rule[1] * (level - 1);
+    var curve = rule.length > 2 ? rule[2] : 1;
+    return Math.round(rule[0] + rule[1] * Math.pow(level - 1, curve));
   }
 
   // --- Yeni oyun ------------------------------------------------------------
