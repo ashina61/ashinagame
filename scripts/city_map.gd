@@ -48,9 +48,17 @@ func _spawn_slots() -> void:
 		slots_container.add_child(slot)
 	_refresh_progress()
 
-## The town grows with its Divan: more houses, paved streets, walls and towers.
+# Decorations live on the terrain, below walkers and every selectable plot.
+var district: Node2D
+
 func _refresh_ground() -> void:
-	var tex := GameData.ground_texture(GameState.building_level("divan"))
+	var level := GameState.building_level("divan")
+	if island_art.visible:
+		if district == null:
+			district = preload("res://scripts/district.gd").new()
+			island_art.add_child(district)
+		district.set_stage(GameData.ground_stage(level))
+	var tex := GameData.ground_texture(level)
 	if tex and island_art.texture != tex:
 		island_art.texture = tex
 
