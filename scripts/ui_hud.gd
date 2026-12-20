@@ -47,6 +47,7 @@ var close_btn: IconButton
 var view_btn: IconButton
 var nav: GridContainer
 var city_badge: Button
+var tugra_chip: Button
 var world_btn: IconButton
 var missions_btn: IconButton
 var reports_btn: IconButton
@@ -277,6 +278,22 @@ func _build_chrome() -> void:
 		city_badge.add_theme_color_override(state, C_VALUE)
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	add_child(city_badge)
+	# Tuğra and the Berat, one tap from the VIP page.
+	tugra_chip = Button.new()
+	tugra_chip.name = "TugraChip"
+	tugra_chip.focus_mode = Control.FOCUS_NONE
+	tugra_chip.add_theme_font_override("font", UiTheme.bold_font())
+	tugra_chip.add_theme_font_size_override("font_size", 18)
+	tugra_chip.icon = preload("res://assets/ui/iznik_07/muhur.webp")
+	tugra_chip.expand_icon = true
+	tugra_chip.add_theme_constant_override("icon_max_width", 26)
+	tugra_chip.add_theme_constant_override("h_separation", 4)
+	UiTheme.outline(tugra_chip, 5)
+	for state in ["normal", "hover", "pressed"]:
+		tugra_chip.add_theme_stylebox_override(state, UiTheme.frame("capsule"))
+		tugra_chip.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, Color("f3d58a"))
+	tugra_chip.pressed.connect(func(): dialog.open_vip())
+	add_child(tugra_chip)
 	_refresh_profile()
 
 	# Connection state next to the city name; tap to retry after an error.
@@ -689,6 +706,8 @@ func _apply_safe_area() -> void:
 	profile_btn.position = Vector2(left, safe.position.y + 4)
 	city_badge.reset_size()
 	city_badge.position = Vector2(left + 4, profile_btn.position.y + profile_btn.size.y + 4)
+	tugra_chip.reset_size()
+	tugra_chip.position = Vector2(city_badge.position.x + city_badge.size.x + 6, city_badge.position.y)
 	# Narrow phones: drop the "+40/sa" rates (one tap away) before the goods reach the plaque.
 	var top_bar: PanelContainer = $TopBar
 	var room := maxf(1.0, safe.end.x - 12.0 - profile_btn.get_rect().end.x - 12.0)
@@ -761,6 +780,11 @@ func _refresh_nav() -> void:
 ## Name, arma, banner colour and level on the plaque.
 func _refresh_profile() -> void:
 	var lv := GameState.player_level()
+	if tugra_chip:
+		var chip := "%s%s" % [GameState.format_amount(GameState.tugra()), "  · Berat" if GameState.berat_active() else ""]
+		if chip != tugra_chip.text:
+			tugra_chip.text = chip
+			_apply_safe_area.call_deferred()
 	avatar.emblem = String(GameState.profile.get("emblem", "hilal"))
 	avatar.color = GameState.flag_color()
 	avatar.level = int(lv["level"])
@@ -799,7 +823,7 @@ func _refresh_online() -> void:
 	var color: Color = {online.Status.ONLINE: Color("7fc28a"), online.Status.ERROR: UiTheme.C_WARN}.get(online.status, UiTheme.C_MUTED)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		online_btn.add_theme_color_override(state, color)
-	online_btn.position = Vector2(city_badge.position.x + city_badge.size.x + 6, city_badge.position.y + 10)
+	online_btn.position = Vector2(tugra_chip.position.x + tugra_chip.size.x + 6, city_badge.position.y + 10)
 
 func _on_city_changed() -> void:
 	_refresh_resources()
@@ -1405,8 +1429,10 @@ func _refresh_actions() -> void:
 	cancel_btn.visible = not job.is_empty()
 	cost_label.add_theme_color_override("font_color", C_COST)
 	if not job.is_empty():
-		upgrade_btn.text = "İnşa ediliyor · %s" % GameState.format_duration(GameState.seconds_left(job))
-		upgrade_btn.disabled = true
+		# A running job: the big button finishes it now, for Tuğra or free.
+		var price := GameState.speedup_cost(job)
+		upgrade_btn.text = "%s · Bitir: %s" % [GameState.format_duration(GameState.seconds_left(job)), "bedava" if price == 0 else "%d Tuğra" % price]
+		upgrade_btn.disabled = price > GameState.tugra()
 		_show_cost({}, -1, "%s, seviye %d oluyor" % [GameData.building_name(job["building"]), job["target_level"]])
 		_dress_action(upgrade_btn)
 		return
@@ -1424,7 +1450,7 @@ func _refresh_actions() -> void:
 		GameState.Result.OK, GameState.Result.NOT_ENOUGH:
 			upgrade_btn.text = "Yükselt · %s" % GameState.format_duration(seconds)
 		GameState.Result.BUSY:
-			upgrade_btn.text = "İnşaat sırası dolu"
+			upgrade_btn.text = "Usta meşgul" if GameState.berat_active() else "Usta meşgul · Berat 2. usta verir"
 		GameState.Result.MAX_LEVEL:
 			upgrade_btn.text = "En üst seviye"
 		_:
@@ -1492,11 +1518,20 @@ func _on_upgrade_pressed() -> void:
 		return
 	if not is_instance_valid(_active_slot):
 		return
-	if _active_slot.building_id == "":
-		build_sheet.open(_active_slot.slot_id)
+	var plot_id: String = _active_slot.slot_id
+	if not GameState.job_for(plot_id).is_empty():
+		var err: String = await Vip.speed_up(plot_id)
+		if err != "":
+			show_toast(err, true)
+		else:
+			Audio.play("reward")
+			show_toast("İnşaat bitti")
+	elif _active_slot.building_id == "":
+		build_sheet.open(plot_id)
 	else:
-		_report(GameState.start_upgrade(_active_slot.slot_id), _active_slot.building_id)
-	_refresh_actions()
+		_report(GameState.start_upgrade(plot_id), _active_slot.building_id)
+	if is_instance_valid(_active_slot):
+		_refresh_actions()
 
 ## Short feedback after a construction request.
 func _report(result: int, building_id: String) -> void:

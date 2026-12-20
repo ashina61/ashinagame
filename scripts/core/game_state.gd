@@ -474,7 +474,7 @@ func bonus(key: String) -> float:
 	var total := 0.0
 	for research_id in researched:
 		total += float(GameData.research_def(research_id).get("effects", {}).get(key, 0.0))
-	return total + _abide_bonus(key)
+	return total + _abide_bonus(key) + vip_bonus(key)
 
 ## Tophane upgrades plus research bonuses, as the battle engine takes them.
 func battle_bonus() -> Dictionary:
@@ -814,7 +814,7 @@ func check_upgrade(plot_id: String, building_id := "") -> Result:
 			return Result.LOCKED
 	if level_of(plot_id) >= GameData.max_level(target):
 		return Result.MAX_LEVEL
-	if queue.size() >= QUEUE_SLOTS:
+	if queue.size() >= queue_slots():
 		return Result.BUSY
 	if not can_afford(next_level_cost(plot_id, target)):
 		return Result.NOT_ENOUGH
@@ -949,6 +949,16 @@ func _load_empire(data: Dictionary) -> void:
 		profile["tugra"] = clampi(int(p.get("tugra", 20)), 0, 1000000)
 		profile["reward_level"] = clampi(int(p.get("reward_level", 1)), 1, 99)
 		profile["ledger_until"] = maxi(0, int(p.get("ledger_until", 0)))
+		profile["berat_until"] = maxi(0, int(p.get("berat_until", 0)))
+		profile["vip_points"] = clampi(int(p.get("vip_points", 0)), 0, 100000000)
+		if typeof(p.get("boosts")) == TYPE_DICTIONARY:
+			for key in p["boosts"]:
+				if FERMANS.has(key):
+					profile["boosts"][key] = maxi(0, int(p["boosts"][key]))
+		if typeof(p.get("tugra_log")) == TYPE_ARRAY:
+			for line in p["tugra_log"]:
+				if typeof(line) == TYPE_DICTIONARY:
+					profile["tugra_log"].append({"at": int(line.get("at", 0)), "amount": int(line.get("amount", 0)), "why": String(line.get("why", "")).left(60)})
 		profile["intro"] = bool(p.get("intro", true))
 		if typeof(p.get("notify")) == TYPE_DICTIONARY:
 			for key in profile["notify"]:
@@ -2013,9 +2023,9 @@ func _grow_gifts(t: float) -> bool:
 			c["gift_at"] = t + GIFT_FIRST
 			continue
 		# Long absences fill the bags, they do not loop through every missed one.
-		at = maxf(at, t - GIFT_EVERY * GIFT_MAX)
+		at = maxf(at, t - GIFT_EVERY * gift_max())
 		while at <= t:
-			if list.size() < GIFT_MAX:
+			if list.size() < gift_max():
 				var g := _make_gift(i, at)
 				if not g.is_empty():
 					list.append(g)
@@ -2173,6 +2183,7 @@ func claim_tasks() -> Dictionary:
 	var reward := task_reward()
 	_pay(reward)
 	tasks["claimed"] = true
+	_earn(chest_tugra(), "Günün sandığı")
 	tasks_changed.emit()
 	return reward
 
@@ -3217,7 +3228,8 @@ func _city_name(city_id: String) -> String:
 # --- Profile -----------------------------------------------------------------
 
 func _default_profile() -> Dictionary:
-	return {"tugra": 20, "reward_level": 1, "ledger_until": 0, "name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
+	return {"tugra": 20, "reward_level": 1, "ledger_until": 0, "berat_until": 0, "boosts": {}, "vip_points": 0, "tugra_log": [],
+		"name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
 
 ## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
 func _clean_name(text: String) -> String:
@@ -3283,8 +3295,9 @@ const LEDGER_SECONDS := 7 * 86400
 func pending_tugra() -> int:
 	return maxi(0, int(player_level()["level"]) - int(profile["reward_level"])) * TUGRA_PER_LEVEL
 
+## The Divan Defteri is open: bought alone, part of the Berat, or kept for good at the top rank.
 func ledger_active() -> bool:
-	return int(profile["ledger_until"]) > now()
+	return int(profile["ledger_until"]) > now() or berat_active() or vip_rank() >= VIP_RANKS.size() - 1
 
 func claim_level_reward() -> bool:
 	var reward := pending_tugra()
@@ -3292,16 +3305,221 @@ func claim_level_reward() -> bool:
 		return false
 	var old := profile.duplicate(true)
 	profile["reward_level"] = int(player_level()["level"])
-	profile["tugra"] += reward
+	_earn(reward, "Seviye ödülü")
 	return _commit_wallet(old)
 
 func activate_ledger() -> bool:
 	if ledger_active() or int(profile["tugra"]) < LEDGER_COST:
 		return false
+	return buy("ledger_7") == ""
+
+# --- VIP: Tuğra, Hünkâr Beratı, fermanlar, hızlandırma, sadakat rütbesi ---------
+#
+# Everything sold for Tuğra, with its price. supabase/migrations/0003_wallet.sql holds the
+# same prices: the server charges by item, never by a price the phone sends
+# (tests/vip_smoke.gd checks the two lists agree).
+const SHOP := {
+	"berat_7": {"cost": 40, "days": 7, "name": "Hünkâr Beratı · 7 gün"},
+	"berat_30": {"cost": 140, "days": 30, "name": "Hünkâr Beratı · 30 gün"},
+	"ledger_7": {"cost": 20, "days": 7, "name": "Divan Defteri · 7 gün"},
+	"ferman_kereste": {"cost": 10, "days": 7, "name": "Orman Fermanı"},
+	"ferman_mermer": {"cost": 10, "days": 7, "name": "Taşçı Fermanı"},
+	"ferman_luks": {"cost": 10, "days": 7, "name": "Kervan Fermanı"},
+	"ferman_akce": {"cost": 10, "days": 7, "name": "Hazine Fermanı"},
+}
+## Production fermans: +25 % of one kind for seven days.
+const FERMANS := {
+	"kereste": {"bonus": "wood_pct", "pct": 25.0, "icon": "kereste", "text": "Kereste üretimi"},
+	"mermer": {"bonus": "marble_pct", "pct": 25.0, "icon": "mermer", "text": "Mermer üretimi"},
+	"luks": {"bonus": "lux_pct", "pct": 25.0, "icon": "kahve", "text": "Kahve, çini ve güherçile üretimi"},
+	"akce": {"bonus": "tax_pct", "pct": 25.0, "icon": "akce", "text": "Vergi geliri (akçe)"},
+}
+## While the Berat lasts: one more builder in every city, these bonuses and the Defter.
+const BERAT_BONUS := {"site_pct": 10.0, "tax_pct": 10.0, "safe_pct": 25.0, "build_time_pct": -10.0}
+## Loyalty: every Tuğra spent is a point; ranks give lasting perks.
+const VIP_RANKS := [
+	{"name": "Halk", "points": 0, "perk": "Tuğra harcadıkça rütben yükselir."},
+	{"name": "Ağa", "points": 20, "perk": "Şehir başına 1 hediye kesesi daha birikir."},
+	{"name": "Bey", "points": 80, "perk": "Depo koruması kalıcı olarak %10 artar."},
+	{"name": "Paşa", "points": 200, "perk": "5 dakikadan kısa inşaatlar bedava biter."},
+	{"name": "Vezir", "points": 450, "perk": "Günün sandığından 2 Tuğra fazla çıkar."},
+	{"name": "Sadrazam", "points": 900, "perk": "Divan Defteri kalıcı olarak açık."},
+]
+const SPEEDUP_FREE_SECONDS := 300
+const SPEEDUP_MINUTES_PER_TUGRA := 15
+const SPEEDUP_MAX := 500
+const CHEST_TUGRA := 2
+const TUGRA_LOG_MAX := 30
+
+func tugra() -> int:
+	return int(profile.get("tugra", 0))
+
+func berat_active() -> bool:
+	return int(profile.get("berat_until", 0)) > now()
+
+## Long spans read in days: "6 gün 23 sa"; shorter ones as format_duration.
+static func format_span(seconds: int) -> String:
+	if seconds < 86400:
+		return format_duration(seconds)
+	var hours := (seconds % 86400) / 3600
+	return "%d gün" % (seconds / 86400) + (" %d sa" % hours if hours > 0 else "")
+
+## Seconds the Defter stays open; -1 when it is kept for good.
+func ledger_left() -> int:
+	if vip_rank() >= VIP_RANKS.size() - 1:
+		return -1
+	return maxi(0, maxi(int(profile["ledger_until"]), int(profile.get("berat_until", 0))) - int(now()))
+
+func berat_left() -> int:
+	return maxi(0, int(profile.get("berat_until", 0)) - int(now()))
+
+func ferman_left(id: String) -> int:
+	return maxi(0, int(profile.get("boosts", {}).get(id, 0)) - int(now()))
+
+func vip_points() -> int:
+	return int(profile.get("vip_points", 0))
+
+func vip_rank() -> int:
+	var r := 0
+	for i in range(VIP_RANKS.size()):
+		if vip_points() >= int(VIP_RANKS[i]["points"]):
+			r = i
+	return r
+
+func vip_rank_name() -> String:
+	return VIP_RANKS[vip_rank()]["name"]
+
+## Points still needed for the next rank, or 0 at the top.
+func vip_next() -> int:
+	var r := vip_rank()
+	return 0 if r >= VIP_RANKS.size() - 1 else int(VIP_RANKS[r + 1]["points"]) - vip_points()
+
+## Builders per city: one, two while the Berat lasts.
+func queue_slots() -> int:
+	return QUEUE_SLOTS + (1 if berat_active() else 0)
+
+func gift_max() -> int:
+	return GIFT_MAX + (1 if vip_rank() >= 1 else 0)
+
+## Tuğra from the day's chest: doubled by the Berat, more at the Vezir rank.
+func chest_tugra() -> int:
+	return CHEST_TUGRA * (2 if berat_active() else 1) + (2 if vip_rank() >= 4 else 0)
+
+## What the Berat, the fermans and the rank add to one bonus key.
+func vip_bonus(key: String) -> float:
+	var total := 0.0
+	if berat_active():
+		total += float(BERAT_BONUS.get(key, 0.0))
+	for id in FERMANS:
+		if FERMANS[id]["bonus"] == key and ferman_left(id) > 0:
+			total += float(FERMANS[id]["pct"])
+	if key == "safe_pct" and vip_rank() >= 2:
+		total += 10.0
+	return total
+
+## Tuğra to finish a job now: one per started quarter hour; 0 when free.
+func speedup_cost(job: Dictionary) -> int:
+	var left := seconds_left(job)
+	if left <= 0:
+		return 0
+	if left <= SPEEDUP_FREE_SECONDS and (berat_active() or vip_rank() >= 3):
+		return 0
+	return clampi(ceili(left / (SPEEDUP_MINUTES_PER_TUGRA * 60.0)), 1, SPEEDUP_MAX)
+
+## Why an item cannot be bought now, or "".
+func shop_check(item: String) -> String:
+	if not SHOP.has(item):
+		return "Böyle bir şey satılmıyor."
+	if tugra() < int(SHOP[item]["cost"]):
+		return "Yetersiz Tuğra: %d gerekiyor." % int(SHOP[item]["cost"])
+	if item == "ledger_7" and ledger_active():
+		return "Divan Defteri zaten açık."
+	return ""
+
+## Buys an item from SHOP with Tuğra. Time-limited items add to what is left.
+## Returns "" or why not. (Online, scripts/net/vip.gd asks the server first.)
+func buy(item: String) -> String:
+	var err := shop_check(item)
+	if err != "":
+		return err
 	var old := profile.duplicate(true)
-	profile["tugra"] -= LEDGER_COST
-	profile["ledger_until"] = int(now()) + LEDGER_SECONDS
-	return _commit_wallet(old)
+	_spend(int(SHOP[item]["cost"]), SHOP[item]["name"])
+	apply_item(item)
+	return "" if _commit_wallet(old) else "Kayıt yazılamadı."
+
+## What an item does once paid for (by this phone or by the server).
+func apply_item(item: String) -> void:
+	var seconds := int(SHOP[item]["days"]) * 86400
+	var t := int(now())
+	if item.begins_with("berat_"):
+		profile["berat_until"] = maxi(int(profile["berat_until"]), t) + seconds
+	elif item == "ledger_7":
+		profile["ledger_until"] = maxi(int(profile["ledger_until"]), t) + seconds
+	elif item.begins_with("ferman_"):
+		var id := item.trim_prefix("ferman_")
+		profile["boosts"][id] = maxi(int(profile["boosts"].get(id, 0)), t) + seconds
+	resources_changed.emit()
+
+## Finishes a building at once for Tuğra (or free, see speedup_cost).
+func speed_up(plot_id: String) -> String:
+	advance()
+	var job := job_for(plot_id)
+	if job.is_empty():
+		return "Bu arsada süren bir inşaat yok."
+	var cost := speedup_cost(job)
+	if tugra() < cost:
+		return "Yetersiz Tuğra: %d gerekiyor." % cost
+	var old := profile.duplicate(true)
+	if cost > 0:
+		_spend(cost, "Hızlandırma · " + GameData.building_name(job["building"]))
+	job["finish"] = now()
+	if not _commit_wallet(old):
+		return "Kayıt yazılamadı."
+	advance()
+	return ""
+
+## Ends a job now without charging (the server already took the Tuğra).
+func finish_now(plot_id: String) -> void:
+	var job := job_for(plot_id)
+	if not job.is_empty():
+		job["finish"] = now()
+		advance()
+
+## Online: the server's wallet replaces the one on the phone.
+func set_wallet(w: Dictionary) -> void:
+	profile["tugra"] = maxi(0, int(w.get("tugra", tugra())))
+	profile["vip_points"] = maxi(0, int(w.get("vip_points", vip_points())))
+	profile["reward_level"] = clampi(int(w.get("reward_level", profile["reward_level"])), 1, 99)
+	profile["berat_until"] = maxi(0, int(w.get("berat_until", 0)))
+	profile["ledger_until"] = maxi(0, int(w.get("ledger_until", 0)))
+	if typeof(w.get("boosts")) == TYPE_DICTIONARY:
+		var b := {}
+		for key in w["boosts"]:
+			if FERMANS.has(key):
+				b[key] = int(w["boosts"][key])
+		profile["boosts"] = b
+	_dirty = true
+	profile_changed.emit()
+	resources_changed.emit()
+
+func _spend(amount: int, why: String) -> void:
+	profile["tugra"] = tugra() - amount
+	profile["vip_points"] = vip_points() + amount
+	_log_tugra(-amount, why)
+
+func _earn(amount: int, why: String) -> void:
+	if amount <= 0:
+		return
+	profile["tugra"] = tugra() + amount
+	_log_tugra(amount, why)
+	_dirty = true
+	profile_changed.emit()
+
+func _log_tugra(amount: int, why: String) -> void:
+	var lines: Array = profile["tugra_log"]
+	lines.push_front({"at": int(now()), "amount": amount, "why": why})
+	while lines.size() > TUGRA_LOG_MAX:
+		lines.pop_back()
 
 func _commit_wallet(old: Dictionary) -> bool:
 	if not save_game():
