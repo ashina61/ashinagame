@@ -38,6 +38,7 @@ var _report_id := ""
 var _branch := ""
 var _advisor := ""
 var _resource := ""
+var _empire_tab := "resources"
 
 
 func _ready() -> void:
@@ -611,6 +612,11 @@ func _fill_cities() -> void:
 			GameState.switch_city(index)
 			close())
 		row.add_child(go)
+	var overview := _button("Genel bakış: kaynaklar, binalar, ordu", false)
+	overview.name = "Overview"
+	overview.custom_minimum_size = Vector2(420, 56)
+	overview.pressed.connect(func(): open_empire("resources"))
+	body.add_child(overview)
 	if GameState.cities.size() < GameState.max_cities():
 		body.add_child(_label("Yeni şehir için adada boş bir yere dokun ve \"Sancak kur\" de.", UiTheme.SIZE_SMALL, C_MUTED))
 	else:
@@ -1227,6 +1233,126 @@ static func army_text(result: int, unit_id := "") -> String:
 func open_quest() -> void:
 	_open("quest")
 
+# --- Empire overview ------------------------------------------------------------
+
+func open_empire(tab := "") -> void:
+	if tab != "":
+		_empire_tab = tab
+	_open("empire")
+
+func _fill_empire() -> void:
+	title_label.text = "Genel bakış · %d şehir" % GameState.cities.size()
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	body.add_child(tabs)
+	for pair in [["resources", "Kaynaklar"], ["buildings", "Binalar"], ["army", "Ordu"]]:
+		var b := _button(pair[1], pair[0] == _empire_tab)
+		b.name = "Tab_" + pair[0]
+		b.custom_minimum_size = Vector2(180, 54)
+		var id: String = pair[0]
+		b.pressed.connect(func():
+			_empire_tab = id
+			_rebuild())
+		tabs.add_child(b)
+	var grid := GridContainer.new()
+	grid.name = "Table"
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 6)
+	body.add_child(grid)
+	match _empire_tab:
+		"resources":
+			_empire_resources(grid)
+		"buildings":
+			_empire_buildings(grid)
+		"army":
+			_empire_army(grid)
+
+func _cell(grid: GridContainer, text: String, color := C_TEXT, size := 18) -> Label:
+	var l := _label(text, size, color)
+	grid.add_child(l)
+	return l
+
+func _empire_resources(grid: GridContainer) -> void:
+	var list: Array = GameData.econ("resources", [])
+	grid.columns = 2 + list.size()
+	_cell(grid, "Şehir", C_MUTED, 16)
+	_cell(grid, "Nüfus", C_MUTED, 16)
+	for res in list:
+		_cell(grid, GameData.resource_name(res), C_MUTED, 16)
+	var totals := {}
+	for i in range(GameState.cities.size()):
+		var c: Dictionary = GameState.cities[i]
+		var row: Dictionary = GameState.with_city(i, func():
+			var r := {"pop": "%s/%s" % [GameState.format_amount(GameState.amount("nufus")), GameState.format_amount(int(GameState.housing_cap()))], "cap": GameState.storage_cap()}
+			for res in list:
+				r[res] = [GameState.amount(res), GameState.rate_per_hour(res)]
+			return r)
+		_cell(grid, c["name"] + (" ◂" if i == GameState.current else ""), UiTheme.C_ACCENT if i == GameState.current else C_TEXT)
+		_cell(grid, row["pop"])
+		for res in list:
+			var pair: Array = row[res]
+			var full: bool = res != "akce" and float(pair[0]) >= float(row["cap"])
+			_cell(grid, "%s\n%+d/sa" % [GameState.format_amount(pair[0]), roundi(pair[1])], C_WARN if full or pair[1] < 0.0 else C_TEXT, 17)
+			totals[res] = float(totals.get(res, 0.0)) + float(pair[1])
+	_cell(grid, "Toplam / saat", C_MUTED, 16)
+	_cell(grid, "")
+	for res in list:
+		_cell(grid, "%+d" % roundi(totals.get(res, 0.0)), UiTheme.C_ACCENT, 17)
+
+func _empire_buildings(grid: GridContainer) -> void:
+	grid.columns = 1 + GameState.cities.size()
+	_cell(grid, "Bina", C_MUTED, 16)
+	for c in GameState.cities:
+		_cell(grid, c["name"], C_MUTED, 16)
+	var ids: Array = []
+	for building_id in GameData.buildings:
+		for c in GameState.cities:
+			for plot_id in c["plots"]:
+				if c["plots"][plot_id]["building"] == building_id and not ids.has(building_id):
+					ids.append(building_id)
+	for building_id in ids:
+		_cell(grid, GameData.building_name(building_id))
+		for i in range(GameState.cities.size()):
+			var c: Dictionary = GameState.cities[i]
+			var level := GameState.building_level(building_id, i)
+			var rising: bool = c.get("queue", []).any(func(j): return j["building"] == building_id)
+			_cell(grid, ("%d%s" % [level, " ▲" if rising else ""]) if level > 0 or rising else "—", UiTheme.C_ACCENT if rising else (C_TEXT if level > 0 else C_MUTED))
+
+func _empire_army(grid: GridContainer) -> void:
+	grid.columns = 2 + GameState.cities.size()
+	_cell(grid, "Birlik", C_MUTED, 16)
+	for c in GameState.cities:
+		_cell(grid, c["name"], C_MUTED, 16)
+	_cell(grid, "Seferde", C_MUTED, 16)
+	var away := {}
+	for m in GameState.missions:
+		if m["kind"] == "attack_in":
+			continue
+		for key in ["units", "fleet"]:
+			for unit_id in m.get(key, {}):
+				away[unit_id] = int(away.get(unit_id, 0)) + int(m[key][unit_id])
+	var any := false
+	for unit_id in GameData.units:
+		var counts := []
+		var total := int(away.get(unit_id, 0))
+		for c in GameState.cities:
+			var n := int(c.get("units", {}).get(unit_id, 0))
+			counts.append(n)
+			total += n
+		if total <= 0:
+			continue
+		any = true
+		_cell(grid, GameData.unit_name(unit_id))
+		for n in counts:
+			_cell(grid, str(n) if n > 0 else "—", C_TEXT if n > 0 else C_MUTED)
+		_cell(grid, str(away.get(unit_id, 0)) if away.has(unit_id) else "—", UiTheme.C_ACCENT if away.has(unit_id) else C_MUTED)
+	if not any:
+		body.add_child(_label("Henüz asker yok. Kışla'da yetiştir.", 19, C_MUTED))
+	var bakim := 0.0
+	for i in range(GameState.cities.size()):
+		bakim += float(GameState.with_city(i, func(): return GameState.upkeep()))
+	body.add_child(_label("Bütün ordunun bakımı: %s akçe / saat" % GameState.format_amount(roundi(bakim)), 18, C_MUTED))
+
 # --- Resource details (top bar) ----------------------------------------------
 
 ## res: a resource id, or "lux" for the three luxury goods together.
@@ -1340,6 +1466,13 @@ func _fill_advisor() -> void:
 		var a: String = id
 		tab.pressed.connect(func(): open_advisor(a))
 		tabs.add_child(tab)
+	if _advisor in ["kethuda", "serasker"]:
+		var overview := _button("Genel bakış", false)
+		overview.name = "Overview"
+		overview.custom_minimum_size = Vector2(200, 50)
+		var tab := "buildings" if _advisor == "kethuda" else "army"
+		overview.pressed.connect(func(): open_empire(tab))
+		right.add_child(overview)
 	var w := Advisors.warnings(_advisor)
 	right.add_child(UiTheme.label("Şimdi dikkat" if not w.is_empty() else "Her şey yolunda, efendim.", 22, UiTheme.C_ACCENT, UiTheme.title_font()))
 	for i in range(w.size()):
@@ -2300,6 +2433,8 @@ func _rebuild() -> void:
 		_fill_advisor()
 	elif _mode == "resource":
 		_fill_resource()
+	elif _mode == "empire":
+		_fill_empire()
 	elif _mode == "diplomacy":
 		_fill_diplomacy()
 	elif _mode == "treaties":
