@@ -1,4 +1,6 @@
 extends Node2D
+
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 ## The island around the player's city: 16 city spots, the shared Koru and
 ## the island's special site, and the monument. The ground is an SVG made by
 ## tools/art/island_plan.py around the same coordinates as data/world.json.
@@ -39,8 +41,8 @@ func _ready() -> void:
 	_ground.show_behind_parent = true
 	add_child(_ground)
 	for size in range(1, 5):
-		_towns.append(load("res://assets/map/town_%d.svg" % size))
-	_camp = load("res://assets/map/eskiya.svg")
+		_towns.append(load(UiTheme.art_path("res://assets/map/town_%d.svg" % size)))
+	_camp = load(UiTheme.art_path("res://assets/map/eskiya.svg"))
 	island_id = GameData.home_island()
 	_apply_ground()
 	_build_elements()
@@ -63,13 +65,13 @@ func show_island(id: String) -> void:
 func _apply_ground() -> void:
 	var res: String = GameData.island_data(island_id).get("resource", "mermer")
 	var path := "res://assets/map/island_%s.svg" % res
-	_ground.texture = load(path if ResourceLoader.exists(path) else "res://assets/map/island_mermer.svg")
+	_ground.texture = load(UiTheme.art_path(path if ResourceLoader.exists(path) else "res://assets/map/island_mermer.svg"))
 
 func _monument_texture() -> Texture2D:
 	var id: String = GameData.island_abide(island_id).get("id", "")
 	if not _monuments.has(id):
 		var path := "res://assets/map/abide_%s.svg" % id
-		_monuments[id] = load(path) if ResourceLoader.exists(path) else null
+		_monuments[id] = load(UiTheme.art_path(path)) if ResourceLoader.exists(path) else null
 	return _monuments[id]
 
 func _rebuild() -> void:

@@ -31,7 +31,7 @@ func _test() -> void:
 	var hud: Control = game.get_node("UI/UiHud")
 	var row: HBoxContainer = hud.get_node("TopBar/Margin/HBox")
 	check(hud._fills["kereste"].value > 0.9, "Ambar fill bar")
-	check(hud.missions_btn.text == "Seferler 0/2", "hamle on the missions button")
+	check(hud.missions_btn.badge == "0/2", "hamle on the missions button")
 	click(row.get_node("Wood").get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.visible and hud.dialog.title_label.text.begins_with("Kereste"), "wood chip opens its details")

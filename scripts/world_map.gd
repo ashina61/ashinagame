@@ -1,4 +1,6 @@
 extends Node2D
+
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 ## The sea with every island on a grid, the player's cities and ships under
 ## way. Sea and islands are one SVG from tools/art/world_plan.py; flags, names,
 ## routes and ships are drawn here.
@@ -28,7 +30,7 @@ func _ready() -> void:
 	add_child(sea)
 	var chart := Sprite2D.new()
 	chart.name = "Chart"
-	chart.texture = load("res://assets/map/world_sea.svg")
+	chart.texture = load(UiTheme.art_path("res://assets/map/world_sea.svg"))
 	chart.show_behind_parent = true
 	add_child(chart)
 	GameState.missions_changed.connect(queue_redraw)

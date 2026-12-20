@@ -140,6 +140,8 @@ Kare (1:1): `Mobile game app icon: a golden Ottoman dome with a crescent finial 
 
 ## Gönderirken
 
+**Dosya adları ve yerleri için `docs/GORSEL_YERLERI.md` tablosu geçerlidir** (aynı adla gelen PNG oyunda SVG'nin yerini kendiliğinden alır).
+
 Dosyaları yukarıdaki adlarla adlandır (ör. `palace_kucuk.png`, `palace_orta.png`, `palace_buyuk.png`),
 tek bir zip yap ve sohbete ekle. Her adımdan sonra gönderebilirsin; ben yerleştirip
 oyundaki hâlinin ekran görüntüsünü gösteririm.

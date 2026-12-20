@@ -102,7 +102,7 @@ func _test() -> void:
 		gs.clock_offset += float(gs.missions[0]["next_round"]) - gs.now() + 1.0
 		await frames()
 	check(gs.reports.size() == 1, "report written")
-	check(hud.reports_btn.text == "Raporlar (1)", "unread report on the menu")
+	check(hud.reports_btn.badge == "1", "unread report on the menu")
 
 	# Report.
 	hud.close_panel()
@@ -112,7 +112,7 @@ func _test() -> void:
 	click(hud.dialog.body.get_node("Report_0").find_child("Open", true, false).get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.title_label.text.begins_with("Zafer") or hud.dialog.title_label.text.begins_with("Yenilgi"), "report opened")
-	check(gs.unread_reports() == 0 and hud.reports_btn.text == "Raporlar", "report marked read")
+	check(gs.unread_reports() == 0 and hud.reports_btn.badge == "", "report marked read")
 	check(view.encloses(hud.dialog.card.get_global_rect()), "report fits on screen")
 	if capture:
 		await RenderingServer.frame_post_draw

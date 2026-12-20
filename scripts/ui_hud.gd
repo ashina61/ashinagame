@@ -8,6 +8,7 @@ signal island_requested(island_id: String)
 const PLOT_PREVIEW: Texture2D = preload("res://assets/ui/plot.svg")
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const IconButton := preload("res://scripts/ui/icon_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
 const ART_THUMBNAIL := Rect2(28, 84, 200, 160)
 const RESOURCE_NODES := {
@@ -28,15 +29,15 @@ const C_WARN := Color(0.88, 0.54, 0.42, 1)
 @onready var close_btn: Button = $BottomPanel/Margin/HBox/ActionsHBox/CloseButton
 
 var dialog: Control
-var view_btn: Button
-var divan_btn: Button
-var medrese_btn: Button
-var nav: VBoxContainer
+var view_btn: IconButton
+var divan_btn: IconButton
+var medrese_btn: IconButton
+var nav: GridContainer
 var city_badge: Button
-var world_btn: Button
-var missions_btn: Button
-var reports_btn: Button
-var settings_btn: Button
+var world_btn: IconButton
+var missions_btn: IconButton
+var reports_btn: IconButton
+var settings_btn: IconButton
 var info_btn: Button
 ## The four advisors in the top right corner: {id: {"button", "badge", "glow"}}.
 var advisors: Dictionary = {}
@@ -111,6 +112,12 @@ func _build_chrome() -> void:
 	for chip in resource_row.get_children():
 		var row: HBoxContainer = chip.get_node("Margin/Row")
 		row.get_node("Name").hide()
+		# A delivered painted icon (same name, .png) replaces the SVG.
+		var chip_icon := row.get_node_or_null("Icon") as TextureRect
+		if chip_icon and chip_icon.texture:
+			var painted := UiTheme.art_path(chip_icon.texture.resource_path)
+			if painted != chip_icon.texture.resource_path:
+				chip_icon.texture = load(painted)
 		var value: Label = row.get_node("Value")
 		value.size_flags_horizontal = 0
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -152,6 +159,12 @@ func _build_chrome() -> void:
 	info_btn.pressed.connect(func():
 		if is_instance_valid(_active_slot) and _active_slot.building_id != "":
 			dialog.open_help("buildings", _active_slot.building_id))
+	_make_round(info_btn, "bilgi")
+	_make_round(close_btn, "kapat")
+	for b in [upgrade_btn, manage_btn, cancel_btn]:
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 34)
+		b.add_theme_constant_override("h_separation", 8)
 	close_btn.get_parent().add_child(info_btn)
 	close_btn.get_parent().move_child(info_btn, close_btn.get_index())
 	city_badge = Button.new()
@@ -166,23 +179,26 @@ func _build_chrome() -> void:
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	add_child(city_badge)
 
-	nav = VBoxContainer.new()
+	# Left menu: a 2-column grid of picture tiles (icon + short caption).
+	nav = GridContainer.new()
 	nav.name = "Nav"
-	nav.add_theme_constant_override("separation", 10)
+	nav.columns = 2
+	nav.add_theme_constant_override("h_separation", 6)
+	nav.add_theme_constant_override("v_separation", 6)
 	add_child(nav)
-	view_btn = _nav_button("ViewButton", "Ada", true)
+	view_btn = _nav_button("ViewButton", "Ada", "ada", true)
 	view_btn.pressed.connect(func(): view_requested.emit("island" if _view == "city" else "city"))
-	world_btn = _nav_button("WorldButton", "Dünya", false)
+	world_btn = _nav_button("WorldButton", "Dünya", "dunya", false)
 	world_btn.pressed.connect(func(): view_requested.emit("world"))
-	divan_btn = _nav_button("DivanButton", "Divan", false)
+	divan_btn = _nav_button("DivanButton", "Divan", "divan", false)
 	divan_btn.pressed.connect(func(): dialog.open_divan())
-	medrese_btn = _nav_button("MedreseButton", "Medrese", false)
+	medrese_btn = _nav_button("MedreseButton", "Medrese", "medrese", false)
 	medrese_btn.pressed.connect(_on_medrese_nav)
-	missions_btn = _nav_button("MissionsButton", "Seferler", false)
+	missions_btn = _nav_button("MissionsButton", "Seferler", "seferler", false)
 	missions_btn.pressed.connect(func(): dialog.open_missions())
-	reports_btn = _nav_button("ReportsButton", "Raporlar", false)
+	reports_btn = _nav_button("ReportsButton", "Raporlar", "raporlar", false)
 	reports_btn.pressed.connect(func(): dialog.open_reports())
-	settings_btn = _nav_button("SettingsButton", "Ayarlar", false)
+	settings_btn = _nav_button("SettingsButton", "Ayarlar", "ayarlar", false)
 	settings_btn.pressed.connect(func(): dialog.open_settings())
 
 	queue_chip = PanelContainer.new()
@@ -276,7 +292,7 @@ func _build_advisors() -> void:
 		glow.hide()
 		b.add_child(glow)
 		var icon := TextureRect.new()
-		icon.texture = load("res://assets/ui/advisor_%s.svg" % id)
+		icon.texture = load(UiTheme.art_path("res://assets/ui/advisor_%s.svg" % id))
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -321,10 +337,27 @@ func _tick_advisors(delta: float) -> void:
 		var entry: Dictionary = advisors[id]
 		entry["glow"].modulate.a = 0.55 + 0.45 * sin(_advisor_pulse * 5.0) if entry["level"] == 2 else 1.0
 
-func _nav_button(node_name: String, text: String, primary: bool) -> Button:
-	var b := UiTheme.button(text, primary)
-	b.name = node_name
-	b.custom_minimum_size = Vector2(136, 62)
+## An icon-only square button (close, help) that springs when pressed.
+func _make_round(b: Button, icon_id: String) -> void:
+	b.text = ""
+	b.icon = UiTheme.icon(icon_id)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 34)
+	b.custom_minimum_size = Vector2(64, 64)
+	b.tooltip_text = "Kapat" if icon_id == "kapat" else "Bilgi"
+	b.resized.connect(func(): b.pivot_offset = b.size * 0.5)
+	b.button_down.connect(func(): create_tween().tween_property(b, "scale", Vector2.ONE * 0.88, 0.07))
+	b.button_up.connect(func(): create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(b, "scale", Vector2.ONE, 0.28))
+
+func _nav_button(node_name: String, text: String, icon_id: String, primary: bool) -> IconButton:
+	var b: IconButton = IconButton.make(node_name, icon_id, text, Vector2(74, 72))
+	if primary:
+		for state in ["normal", "hover", "pressed"]:
+			var sb: StyleBoxFlat = b.get_theme_stylebox(state).duplicate()
+			sb.bg_color = UiTheme.C_PRIMARY if state != "pressed" else UiTheme.C_PRIMARY.darkened(0.15)
+			sb.border_color = Color("6e3424") if state != "pressed" else sb.border_color
+			b.add_theme_stylebox_override(state, sb)
 	nav.add_child(b)
 	return b
 
@@ -357,15 +390,13 @@ func _apply_safe_area() -> void:
 		for rate in _rate_labels.values():
 			rate.hide()
 	nav.position = Vector2(left, 68)
-	# Short phone screens: the seven menu buttons shrink (not below thumb size)
-	# so that they end above the building panel.
+	# Short phone screens: the menu tiles shrink (not below thumb size) so that
+	# they end above the building panel.
 	var room_y := view.y - 68.0 - maxf(bottom_panel.size.y, bottom_panel.get_combined_minimum_size().y) - 12.0
-	var count := nav.get_child_count()
-	var sep := 10 if room_y >= count * 62.0 + (count - 1) * 10.0 else 6
-	nav.add_theme_constant_override("separation", sep)
-	var btn_h := clampf((room_y - (count - 1) * sep) / count, 52.0, 62.0)
+	var rows := ceili(nav.get_child_count() / 2.0)
+	var tile_h := clampf((room_y - (rows - 1) * 6.0) / rows, 60.0, 76.0)
 	for b in nav.get_children():
-		b.custom_minimum_size.y = btn_h
+		b.custom_minimum_size.y = tile_h
 	nav.reset_size()
 	queue_chip.position = Vector2(view.x - right - queue_chip.size.x, 72)
 	advisor_bar.reset_size()
@@ -407,15 +438,12 @@ func _refresh_queue() -> void:
 func _refresh_nav() -> void:
 	medrese_btn.disabled = GameState.building_level("medrese") < 1
 	# Hamle: missions this city has under way / how many it may have.
-	missions_btn.text = "Seferler %d/%d" % [GameState.actions_used(), GameState.action_points()]
-	var threat := not GameState.incoming_attacks().is_empty()
-	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-		if threat:
-			missions_btn.add_theme_color_override(state, UiTheme.C_WARN)
-		else:
-			missions_btn.remove_theme_color_override(state)
+	missions_btn.badge = "%d/%d" % [GameState.actions_used(), GameState.action_points()]
+	missions_btn.badge_gold = true
+	missions_btn.attention = not GameState.incoming_attacks().is_empty()
 	var unread := GameState.unread_reports()
-	reports_btn.text = "Raporlar (%d)" % unread if unread > 0 else "Raporlar"
+	reports_btn.badge = str(unread) if unread > 0 else ""
+	reports_btn.attention = unread > 0
 	var badge: String = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
 	if badge != city_badge.text:
 		city_badge.text = badge
@@ -475,9 +503,29 @@ func _process(delta: float) -> void:
 	_tick_advisors(delta)
 	if bottom_panel.visible:
 		_refresh_actions()
+		_refresh_action_icons()
 	if queue_chip.visible:
 		_refresh_queue()
 	_refresh_quest()
+
+## Every action button carries a picture that matches what it does.
+const ACTION_ICONS := {
+	"Yükselt": "yukselt", "İnşa": "insa", "Kurulacak": "insa", "Yönet": "yonet", "Diplomasi": "raporlar",
+	"Adaya git": "git", "Şehre git": "sehir", "Şehre geç": "sehir", "Kaynak gönder": "git", "Sancak kur": "git",
+	"Saldır": "saldir", "Yağma et": "saldir", "İptal": "iptal",
+}
+
+func _refresh_action_icons() -> void:
+	for b in [upgrade_btn, manage_btn, cancel_btn]:
+		if b.get_meta("icon_for", "") == b.text:
+			continue
+		b.set_meta("icon_for", b.text)
+		var id := ""
+		for key in ACTION_ICONS:
+			if b.text.begins_with(key):
+				id = ACTION_ICONS[key]
+				break
+		b.icon = UiTheme.icon(id) if id != "" else null
 
 ## The Vezir's current advice under the construction chip; glows when the reward is ready.
 func _refresh_quest() -> void:
@@ -525,7 +573,7 @@ func _build_luxury_chip() -> void:
 	margin.add_child(row)
 	for res in LUXURIES:
 		var icon := TextureRect.new()
-		icon.texture = load("res://assets/ui/%s.svg" % res)
+		icon.texture = load(UiTheme.art_path("res://assets/ui/%s.svg" % res))
 		icon.custom_minimum_size = Vector2(27, 27)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -585,6 +633,7 @@ func _refresh_resources() -> void:
 func set_view(view: String) -> void:
 	_view = view
 	view_btn.text = "Ada" if view == "city" else "Şehir"
+	view_btn.set_icon_name("ada" if view == "city" else "sehir")
 	world_btn.disabled = view == "world"
 
 func close_panel() -> void:

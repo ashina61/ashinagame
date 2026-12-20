@@ -202,10 +202,33 @@ func building_texture(building_id: String, level: int) -> Texture2D:
 	var art: Array = building(building_id).get("art", [])
 	if art.is_empty():
 		return null
-	var path: String = art[mini(tier_for_level(maxi(level, 1)), art.size() - 1)]
+	var tier := tier_for_level(maxi(level, 1))
+	var path: String = _delivered(art[mini(tier, art.size() - 1)])
+	# A delivered tier painting (e.g. divan_lvl6.png next to divan_lvl1.png) is
+	# picked up by its name alone; otherwise the highest lower tier is used.
+	var first: String = art[0]
+	if first.contains("_lvl1."):
+		for t in range(tier, 0, -1):
+			var stem := first.get_base_dir().path_join(first.get_file().get_slice("_lvl1.", 0) + "_lvl%d" % tier_levels[t])
+			var found := ""
+			for ext in [".png", ".webp", ".svg"]:
+				if ResourceLoader.exists(stem + ext):
+					found = stem + ext
+					break
+			if found != "":
+				path = _delivered(found)
+				break
 	if not _textures.has(path):
 		_textures[path] = load(path)
 	return _textures[path]
+
+## A delivered painting (PNG/WebP with the same name) replaces its SVG placeholder.
+func _delivered(path: String) -> String:
+	if path.ends_with(".svg"):
+		for ext in [".png", ".webp"]:
+			if ResourceLoader.exists(path.get_basename() + ext):
+				return path.get_basename() + ext
+	return path
 
 ## 0-based ground stage for a Divan level.
 func ground_stage(divan_level: int) -> int:
@@ -218,7 +241,7 @@ func ground_stage(divan_level: int) -> int:
 func ground_texture(divan_level: int) -> Texture2D:
 	if ground_stages.is_empty():
 		return null
-	var path: String = ground_stages[ground_stage(divan_level)]["art"]
+	var path: String = _delivered(ground_stages[ground_stage(divan_level)]["art"])
 	if not _textures.has(path):
 		_textures[path] = load(path)
 	return _textures[path]

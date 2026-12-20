@@ -1,0 +1,104 @@
+# Hangi görsel nereye? (dosya adı = yer)
+
+Kural tek: **dosyayı aşağıdaki adla gönder, oyun onu kendiliğinden kullanır.**
+Şu an oyunda her yerde benim çizdiğim SVG yer tutucular var. Aynı adla bir `.png`
+(ya da `.webp`) gelince oyun SVG yerine onu gösterir; kod değişmez. Ben yalnızca
+dosyayı klasörüne koyar, Godot'ya tanıtır ve ekran görüntüsünü sana gösteririm.
+
+Genel kurallar:
+- Arka plan **şeffaf** PNG (zemin görselleri hariç).
+- Yazı yok, logo yok, filigran yok.
+- Tarz: `docs/VARLIKLAR.md` "Altın kurallar" (sıcak, elle boyanmış, net çizgili).
+- Birden çok dosyayı tek zip yapıp gönderebilirsin.
+
+## 1. Binalar — `assets/buildings/`
+
+512×512, şeffaf. Taş temel elmasının genişliği 360 px, köşeleri y=372'de, ortası
+x=256'da (örnek: `palace_lvl1.png`). Her bina 3 görünüm alabilir; **yalnız lvl1
+gönderirsen** oyun ona seviye 6 ve 13'te sancak, avlu, fener ekler. lvl6 ve
+lvl13 gelirse o seviyelerde çizdiğin görünüm çıkar.
+
+| Bina | Seviye 1–5 | Seviye 6–12 | Seviye 13+ | Şu an |
+|---|---|---|---|---|
+| Payitaht Sarayı | `palace_lvl1.png` | `palace_lvl6.png` | `palace_lvl13.png` | ✅ boyalı |
+| Divan-ı Hümayun | `divan_lvl1.png` | `divan_lvl6.png` | `divan_lvl13.png` | ✅ boyalı |
+| Bedesten | `bedesten_lvl1.png` | `bedesten_lvl6.png` | `bedesten_lvl13.png` | ✅ boyalı |
+| Tersane | `tersane_lvl1.png` | `tersane_lvl6.png` | `tersane_lvl13.png` | ✅ boyalı |
+| Kışla | `kisla_lvl1.png` | `kisla_lvl6.png` | `kisla_lvl13.png` | ✅ boyalı |
+| Medrese | `medrese_lvl1.png` | `medrese_lvl6.png` | `medrese_lvl13.png` | ✅ boyalı |
+| Ambar | `ambar_lvl1.png` | `ambar_lvl6.png` | `ambar_lvl13.png` | ✅ boyalı |
+| Surlar | `surlar_lvl1.png` | `surlar_lvl6.png` | `surlar_lvl13.png` | ✅ boyalı |
+| Kahvehane | `kahvehane_lvl1.png` | `kahvehane_lvl6.png` | `kahvehane_lvl13.png` | SVG yer tutucu |
+| Hamam | `hamam_lvl1.png` | `hamam_lvl6.png` | `hamam_lvl13.png` | SVG yer tutucu |
+| İskele | `iskele_lvl1.png` | `iskele_lvl6.png` | `iskele_lvl13.png` | SVG yer tutucu |
+| Kervansaray | `kervansaray_lvl1.png` | `kervansaray_lvl6.png` | `kervansaray_lvl13.png` | SVG yer tutucu |
+| Hafiyehane | `hafiyehane_lvl1.png` | `hafiyehane_lvl6.png` | `hafiyehane_lvl13.png` | SVG yer tutucu |
+| Korsan Kalesi | `korsan_kalesi_lvl1.png` | `korsan_kalesi_lvl6.png` | `korsan_kalesi_lvl13.png` | SVG yer tutucu |
+| Baltacı Ocağı | `baltaci_ocagi_lvl1.png` | `baltaci_ocagi_lvl6.png` | `baltaci_ocagi_lvl13.png` | SVG yer tutucu |
+| Taşçıbaşı | `tascibasi_lvl1.png` | `tascibasi_lvl6.png` | `tascibasi_lvl13.png` | SVG yer tutucu |
+| Kahve Değirmeni | `kahve_degirmeni_lvl1.png` | `kahve_degirmeni_lvl6.png` | `kahve_degirmeni_lvl13.png` | SVG yer tutucu |
+| Çinihane | `cinihane_lvl1.png` | `cinihane_lvl6.png` | `cinihane_lvl13.png` | SVG yer tutucu |
+| Baruthane | `baruthane_lvl1.png` | `baruthane_lvl6.png` | `baruthane_lvl13.png` | SVG yer tutucu |
+| Neccarhane | `neccarhane_lvl1.png` | `neccarhane_lvl6.png` | `neccarhane_lvl13.png` | SVG yer tutucu |
+| Mimar Odası | `mimar_odasi_lvl1.png` | `mimar_odasi_lvl6.png` | `mimar_odasi_lvl13.png` | SVG yer tutucu |
+| Sancakbeyi Konağı | `sancakbeyi_konagi_lvl1.png` | `sancakbeyi_konagi_lvl6.png` | `sancakbeyi_konagi_lvl13.png` | SVG yer tutucu |
+| Cami | `cami_lvl1.png` | `cami_lvl6.png` | `cami_lvl13.png` | SVG yer tutucu |
+| Antrepo | `antrepo_lvl1.png` | `antrepo_lvl6.png` | `antrepo_lvl13.png` | SVG yer tutucu |
+| Tophane | `tophane_lvl1.png` | `tophane_lvl6.png` | `tophane_lvl13.png` | SVG yer tutucu |
+| Nakkaşhane | `nakkashane_lvl1.png` | `nakkashane_lvl6.png` | `nakkashane_lvl13.png` | SVG yer tutucu |
+| Fişekhane | `fisekhane_lvl1.png` | `fisekhane_lvl6.png` | `fisekhane_lvl13.png` | SVG yer tutucu |
+| Kilerhane | `kilerhane_lvl1.png` | `kilerhane_lvl6.png` | `kilerhane_lvl13.png` | SVG yer tutucu |
+
+## 2. Şehir zemini — `assets/map/`
+
+2560×1440, şeffaf değil. Arsaların yeri değişmemeli: Gemini'ye
+`docs/referans/yerlesim_plani_gemini.png` şemasını ver, "bu düzeni aynen boya" de.
+Divan seviyesine göre 4 aşama:
+
+| Dosya | Divan | Görünüm |
+|---|---|---|
+| `city_ground_1.png` | 1–4 | az ev, toprak yollar, ahşap çit, bostanlar |
+| `city_ground_2.png` | 5–9 | taş sokaklar, taş rıhtım, alçak taş sur |
+| `city_ground_3.png` | 10–15 | sıkışık evler, kuleli surlar |
+| `city_ground_4.png` | 16+ | kulelerde sancaklar, servili çeşme meydanı |
+
+## 3. Düğme simgeleri — `assets/ui/icons/`
+
+256×256, şeffaf, ortada tek nesne, kalın koyu kahve kontur, kenarda 16 px boşluk.
+
+| Dosya | Nerede | Ne çizilecek |
+|---|---|---|
+| `ada.png` | Sol menü: adaya geç | yeşil ada, palmiye, küçük ev |
+| `sehir.png` | Sol menü: şehre dön | kubbeli yapı ve evler |
+| `dunya.png` | Sol menü: dünya haritası | pusula gülü |
+| `divan.png` | Sol menü: Divan | sütunlu, kubbeli yönetim binası |
+| `medrese.png` | Sol menü: Medrese / araştırma | açık kitap ve divit |
+| `seferler.png` | Sol menü: Seferler | çapraz iki kılıç |
+| `raporlar.png` | Sol menü: Raporlar, Diplomasi | mühürlü ferman tomarı |
+| `ayarlar.png` | Sol menü: Profil ve ayarlar | pirinç çark |
+| `kapat.png` | Pencereleri ve alt paneli kapatır | çarpı işareti |
+| `bilgi.png` | Seçili binanın ansiklopedi sayfası | soru işareti |
+| `yukselt.png` | Yükselt düğmesi | yukarı bakan altın ok |
+| `insa.png` | İnşa Et düğmesi | çekiç |
+| `yonet.png` | Yönet düğmesi | anahtar |
+| `iptal.png` | İptal düğmesi | kırmızı yasak işareti |
+| `git.png` | Adaya git, Kaynak gönder, Sancak kur | yelkenli gemi |
+| `saldir.png` | Saldır, Yağma et | kırmızı kalkan üstünde kılıç |
+
+## 4. Kaynak simgeleri ve danışmanlar — `assets/ui/`
+
+| Dosya | Boyut | Nerede |
+|---|---|---|
+| `wood.png`, `marble.png`, `gold.png`, `population.png` | 128×128 | üst bar |
+| `kahve.png`, `cini.png`, `guherchile.png` | 128×128 | üst bar, lüks kaynaklar |
+| `advisor_kethuda.png`, `advisor_serasker.png`, `advisor_muderris.png`, `advisor_reisulkuttap.png` | 256×256, yuvarlak çerçeveye sığacak | sağ üst danışmanlar |
+
+## 5. Ada ve dünya — `assets/map/`
+
+| Dosya | Boyut | Nerede |
+|---|---|---|
+| `island_mermer.png`, `island_kahve.png`, `island_cini.png`, `island_guherchile.png` | mevcut SVG ile aynı oran | ada haritası (özel kaynağa göre) |
+| `town_1.png` … `town_4.png` | 256×256, şeffaf | adadaki şehirler, küçükten büyüğe |
+| `eskiya.png` | 256×256, şeffaf | Eşkıya Yatağı |
+| `abide_<ad>.png` (8 tane, adlar klasörde) | 256×256, şeffaf | ada abideleri |
+| `world_sea.png` | mevcut SVG ile aynı oran | dünya haritası |

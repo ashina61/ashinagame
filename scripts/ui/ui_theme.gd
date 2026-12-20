@@ -22,6 +22,9 @@ const SIZE_TITLE := 30
 const FONT_DIR := "res://assets/fonts/"
 
 static var _theme: Theme
+static var _icons: Dictionary = {}
+
+const ICON_DIR := "res://assets/ui/icons/"
 static var _fonts: Dictionary = {}
 
 static func body_font() -> Font:
@@ -177,6 +180,22 @@ static func apply_phone_scale(win: Window) -> void:
 	var f := phone_scale(screen_height_dp(win))
 	if not is_equal_approx(win.content_scale_factor, f):
 		win.content_scale_factor = f
+
+## A button icon by name. A painted PNG with the same name, once delivered,
+## wins over the SVG placeholder: no code change is needed to swap art.
+static func icon(id: String) -> Texture2D:
+	if not _icons.has(id):
+		_icons[id] = load(art_path(ICON_DIR + id + ".svg")) if ResourceLoader.exists(art_path(ICON_DIR + id + ".svg")) else null
+	return _icons[id]
+
+## For any SVG placeholder path: the PNG (or WebP) of the same name if it exists.
+static func art_path(svg_path: String) -> String:
+	if svg_path.ends_with(".svg"):
+		var stem := svg_path.get_basename()
+		for ext in [".png", ".webp"]:
+			if ResourceLoader.exists(stem + ext):
+				return stem + ext
+	return svg_path
 
 static func _knob(size: int, color: Color) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)

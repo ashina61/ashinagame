@@ -14,6 +14,12 @@ func _test() -> void:
 	gs.clock_offset = 0.0
 	gs.new_game()
 	var capture := "--capture" in OS.get_cmdline_user_args()
+	# Picture buttons: every icon exists, and a delivered PNG beats its SVG placeholder.
+	var UiTheme = load("res://scripts/ui/ui_theme.gd")
+	for id in ["ada", "sehir", "dunya", "divan", "medrese", "seferler", "raporlar", "ayarlar", "kapat", "bilgi", "yukselt", "insa", "yonet", "iptal", "git", "saldir"]:
+		check(UiTheme.icon(id) != null, "icon " + id)
+	check(UiTheme.art_path("res://assets/buildings/palace_lvl1.svg") == "res://assets/buildings/palace_lvl1.png", "PNG wins over SVG of the same name")
+	check(UiTheme.art_path("res://assets/ui/icons/kapat.svg") == "res://assets/ui/icons/kapat.svg", "SVG stays until a PNG arrives")
 	for size in [Vector2i(873, 393), Vector2i(740, 340)]:
 		root.size = size
 		var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -40,6 +46,7 @@ func _test() -> void:
 			var close: Control = hud.dialog.find_child("CloseButton", true, false)
 			check(close != null and Rect2(Vector2.ZERO, view).encloses(close.get_global_rect()), "%s close button on screen" % key)
 			check(close.size.y >= 56.0, "%s close button is thumb sized" % key)
+			check(close.icon != null, "%s close button is a picture" % key)
 			if capture and size.x == 873:
 				await snap("Telefon-" + key)
 			hud.dialog.close()

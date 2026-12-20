@@ -79,9 +79,14 @@ func _ready() -> void:
 	title_label = UiTheme.title("")
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_label)
-	var close_btn := _button("Kapat", false)
+	var close_btn := _button("", false)
 	close_btn.name = "CloseButton"
-	close_btn.custom_minimum_size = Vector2(129, 64)
+	close_btn.tooltip_text = "Kapat"
+	close_btn.icon = UiTheme.icon("kapat")
+	close_btn.expand_icon = true
+	close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close_btn.add_theme_constant_override("icon_max_width", 32)
+	close_btn.custom_minimum_size = Vector2(64, 64)
 	close_btn.pressed.connect(close)
 	header.add_child(close_btn)
 	var rule := Control.new()
@@ -1615,7 +1620,7 @@ func _fill_advisor() -> void:
 	top.add_theme_constant_override("separation", 16)
 	body.add_child(top)
 	var portrait := TextureRect.new()
-	portrait.texture = load("res://assets/ui/advisor_%s.svg" % _advisor)
+	portrait.texture = load(UiTheme.art_path("res://assets/ui/advisor_%s.svg" % _advisor))
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size = Vector2(96, 96)
