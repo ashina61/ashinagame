@@ -1,7 +1,12 @@
 # Divanhane · C3
 
-![Haritada beş aşama ve eski referans](preview.jpg)
+![Beş gelişim evresi ve önceki çizim](preview.jpg)
 
-Soldan sağa üst sırada 1, 5, 10 ve alt sırada 15, 20. Sağ altta karşılaştırma için eski zemine gömülü yapı var.
+Üst sıra 1, 5, 10. Alt sıra 15, 20 ve sağda karşılaştırma için eski platformlu görünüm.
 
-Her PNG 624 × 576. Ortak taban 624 × 280, merkez (312,416). Sahne ölçeği 0,25 ile taban 156 × 70. Merkez (835,356). divanhane.gd betiğini 1672 × 941 haritanın sol üst başlangıcına hizalı bir Node2D üzerine bağla. Altındaki kilitli görsel değişmez. plaza.png eski kubbeyi örter. level özelliği çizimi değiştirir. Bu paket henüz ana oyun sahnesine bağlı değildir.
+## Bina yerleşim standardı
+
+- 1672 × 941 haritada arsa tabanı 156 × 70. Her aşama 624 × 576 şeffaf tuvalde, ölçek 0,25. Bina genişliği yaklaşık 156 px. Taş karo çizime dahil edilmez.
+- Taban merkezi (312,416). Merdiven uçları yaklaşık y=564. Çatı, kule ve çıkmalar komşu dokunma alanına girmemeli. 156 × 126 görünür alan C3 için denendi. Diğer konumlarda yükseklik ayrıca kontrol edilmeli.
+- Gölge zeminde ayrı katmandır. Meydan kaplaması ve gölge 360 × 288, C3 referans noktası (180,178). Diğer binalar kendi cephe ve girişleri için temas gölgesini uyarlamalı.
+- divanhane.gd betiğini haritanın sol üst başlangıcına hizalı Node2D üzerine bağla. Bina merkezi (835,356). level değiştikçe görünüm güncellenir. Arka plan korunur. Çalışan ana sahneye bağlanmadı.

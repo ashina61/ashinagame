@@ -14,6 +14,10 @@ func _ready() -> void:
 	ground.texture = load(get_script().resource_path.get_base_dir()+"/plaza.png")
 	ground.position = Vector2(835,322)
 	add_child(ground)
+	var shade := Sprite2D.new()
+	shade.texture = load(get_script().resource_path.get_base_dir()+"/shadow.png")
+	shade.position = ground.position
+	add_child(shade)
 	building.centered = false
 	building.position = CENTER
 	building.offset = -Vector2(312,416)

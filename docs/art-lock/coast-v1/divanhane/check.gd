@@ -3,7 +3,8 @@ func _initialize():
 	var folder: String = get_script().resource_path.get_base_dir()
 	var data = JSON.parse_string(FileAccess.get_file_as_string(folder+"/../coast.json"))
 	for i in range(1,6):
-		var img := Image.load_from_file(folder+"/divan_%d.png"%i)
+		var texture := load(folder+"/divan_%d.png"%i) as Texture2D
+		var img := texture.get_image()
 		assert(img.get_size() == Vector2i(624,576))
 		assert(img.get_pixel(0,0).a == 0)
 		img.resize(156,144,Image.INTERPOLATE_LANCZOS)
