@@ -74,6 +74,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, şehir (altyapı hazır, kilitli)
 - [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al) (altyapı hazır, kilitli)
 - [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı (altyapı hazır, kilitli)
+- [x] Haftalık ittifak görevleri: her hafta 3 ortak hedef (hazine + 2 değişen), kişisel pay şartı, ödüller, haftanın sandığı, katkı sıralaması (`data/alliance_tasks.json`, sunucu `supabase/migrations/0006_alliance_tasks.sql`)
 - [ ] İttifaklar arası anlaşmalar (altyapı hazır, kilitli)
 
 ### 4. Eksik kalan tür özellikleri

@@ -54,3 +54,16 @@ godot --headless --path . -s tests/social_smoke.gd   # kilitler, sahte sunucuyla
 # SQL kuralları (boş veritabanında stub, bütün migration'lar ve seed_world.sql'den sonra):
 #   ... -f tests/sql/social_test.sql
 ```
+
+## Haftalık ittifak görevleri (açık)
+
+- Her Pazartesi 00:00'da (İstanbul) ittifaka 3 görev gelir: **İttifak hazinesi** her hafta vardır; diğer ikisi
+  ittifaka ve haftaya göre şu listeden seçilir: inşaat başlatmak, asker yetiştirmek, araştırma, ada ocaklarına bağış,
+  Bedesten alışverişi, seferde zafer.
+- Hedef = görevin üye başı payı × üye sayısı (en az 3). Üyelerin işleri toplanır.
+- Hedef dolunca, payının en az dörtte birini yapan her üye ödülünü ayrı ayrı alır. Üçünü de alan "haftanın sandığını" açar.
+- İttifak değiştiren oyuncunun işleri eski ittifakta kalır; aynı hafta ödülü iki kez alınamaz.
+- Sayılar ve ödüller `data/alliance_tasks.json` içinde; sunucudaki karşılığı `alliance_task_defs` tablosu.
+- Çevrimdışı örnek üyeler hafta boyunca kendi hızlarında ilerler (hedefin yaklaşık %75–100'ü).
+- Sunucu: `alliance_task_add` (oyuncunun sayaçları, dakikada bir), `alliance_tasks_state`, `alliance_task_claim`.
+  Ekonomi henüz sunucuda olmadığı için miktarlar istemciden gelir; her çağrı ve her hafta için üst sınır var.

@@ -35,7 +35,11 @@ func fill(body: VBoxContainer) -> void:
 		tabs = [["liste", "İttifaklar"], ["kur", "İttifak kur"]]
 	else:
 		var waiting: int = m["applications"].size()
-		tabs = [["genel", "Genel"], ["uyeler", "Üyeler (%d)" % m["members"].size()], ["sohbet", "Sohbet"],
+		var ready := 0
+		for t in al().tasks().get("list", []):
+			if t["state"] == "ready":
+				ready += 1
+		tabs = [["genel", "Genel"], ["gorev", "Görevler" + (" (%d)" % ready if ready > 0 else "")], ["uyeler", "Üyeler (%d)" % m["members"].size()], ["sohbet", "Sohbet"],
 			["liste", "İttifaklar"], ["yonet", "Yönet" + (" (%d)" % waiting if waiting > 0 else "")]]
 	var ids := tabs.map(func(p): return p[0])
 	if not tab in ids:
@@ -46,12 +50,13 @@ func fill(body: VBoxContainer) -> void:
 		d._rebuild())
 	row.name = "AllianceTabs"
 	for b in row.get_children():
-		b.custom_minimum_size.x = 170
+		b.custom_minimum_size.x = 150 if tabs.size() > 5 else 170
 	body.add_child(row)
 	if not al().remote():
 		body.add_child(_note("Çevrimdışı: ittifaklar ve üyeleri örnektir. Sunucu açılınca gerçek oyuncularla oynanır."))
 	match tab:
 		"genel": _overview(body, m)
+		"gorev": _tasks(body)
 		"uyeler": _members(body, m)
 		"sohbet": _chat(body, m)
 		"liste": _list(body, m)
@@ -96,6 +101,7 @@ func _overview(body: VBoxContainer, m: Dictionary) -> void:
 	var pledge := _action("Pledge", "1 puan aktar", func(): return await al().contribute(), "Diplomasi puanı aktarıldı.", true)
 	pledge.disabled = free == 0 or int(m.get("capacity", al().CAP)) >= al().CAP
 	council.add_child(pledge)
+	_task_teaser(body)
 	if m["about"] != "":
 		var about := UiTheme.label(m["about"], 20, C_MUTED)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -114,6 +120,125 @@ func _overview(body: VBoxContainer, m: Dictionary) -> void:
 			tab = "sohbet"
 			d._rebuild())
 		body.add_child(go)
+
+# --- Görevler ----------------------------------------------------------------------
+
+func _task_teaser(body: VBoxContainer) -> void:
+	var t: Dictionary = al().tasks()
+	if t.is_empty():
+		return
+	var done := 0
+	for row in t["list"]:
+		if row["state"] in ["ready", "claimed"]:
+			done += 1
+	var h := HBoxContainer.new()
+	h.name = "TaskTeaser"
+	h.add_theme_constant_override("separation", 12)
+	body.add_child(h)
+	h.add_child(_pic(_task_icon("gorev"), 50))
+	var l := _note("Haftanın ittifak görevleri  ·  %d / %d tamam  ·  %s kaldı" % [done, t["list"].size(), _short_left(int(t["left"]))])
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	var go: Button = d._button("Görevlere git", true)
+	go.name = "GoTasks"
+	go.custom_minimum_size = Vector2(220, 54)
+	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	go.pressed.connect(func():
+		tab = "gorev"
+		d._rebuild())
+	h.add_child(go)
+
+func _tasks(body: VBoxContainer) -> void:
+	var t: Dictionary = al().tasks()
+	if t.is_empty():
+		return
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	body.add_child(head)
+	head.add_child(_pic(_task_icon("takvim"), 56))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(v)
+	v.add_child(UiTheme.label("Bu haftanın ittifak görevleri", 23, C_GOLD, UiTheme.title_font()))
+	var rules := _note("Hedefe bütün üyeler birlikte ulaşır. Ödülü, payının en az dörtte birini yapan her üye ayrı ayrı alır. Görevler Pazartesi yenilenir  ·  %s kaldı" % _short_left(int(t["left"])))
+	v.add_child(rules)
+	var steps: Array = al().task_rules().get("hazine_steps", [500, 2000])
+	for row in t["list"]:
+		var key: String = row["key"]
+		var tex: Texture2D = _task_icon(String(row["icon"]))
+		var text := "%s  ·  %s" % [row["title"], row["text"]]
+		var claim := func():
+			var err: String = await al().claim_task(key)
+			if err != "":
+				d.notice.emit(err, true)
+			else:
+				d.get_node("/root/Audio").play("reward")
+				d.notice.emit("%s ödülü alındı." % row["title"], false)
+			d._rebuild()
+		var card: PanelContainer = d._goal_row("Task_" + key, tex, text, int(row["total"]), int(row["goal"]), row["reward"],
+			"open" if row["state"] == "short" else String(row["state"]), claim)
+		body.add_child(card)
+		var lines: VBoxContainer = card.get_child(0).get_child(1)
+		var share_ok: bool = int(row["mine"]) >= int(row["need"])
+		var share := UiTheme.label("Senin katkın: %s %s  ·  ödül için en az %s" % [GameState.format_amount(int(row["mine"])), row["unit"],
+			GameState.format_amount(int(row["need"]))], 18, C_GOLD if share_ok else Color("e08a6a"), UiTheme.bold_font())
+		share.name = "Share"
+		lines.add_child(share)
+		if row["state"] == "short":
+			lines.add_child(_note("Hedef doldu; ödülü almak için kendi payını tamamla.", true))
+		if key == "hazine" and row["state"] != "claimed":
+			var gifts := HBoxContainer.new()
+			gifts.name = "Treasury"
+			gifts.add_theme_constant_override("separation", 10)
+			lines.add_child(gifts)
+			for amount in steps:
+				var n := int(amount)
+				var b := _action("Give_%d" % n, "%s akçe bağışla" % GameState.format_amount(n), func(): return await al().give_treasury(n),
+					"Hazineye %s akçe bağışlandı." % GameState.format_amount(n))
+				b.custom_minimum_size = Vector2(210, 50)
+				b.disabled = GameState.amount("akce") < n
+				gifts.add_child(b)
+	# The week's chest for finishing all three.
+	var bonus: Dictionary = t["bonus"]
+	var chest: PanelContainer = d._goal_row("Task_bonus", preload("res://assets/ui/iznik_07/sandik.webp"), "Haftanın sandığı  ·  üç görevin ödülünü de al",
+		t["list"].filter(func(x): return x["state"] == "claimed").size(), t["list"].size(), bonus["reward"], String(bonus["state"]), func():
+			var err: String = await al().claim_bonus()
+			if err != "":
+				d.notice.emit(err, true)
+			else:
+				d.get_node("/root/Audio").play("reward")
+				d.notice.emit("Haftanın sandığı açıldı!", false)
+			d._rebuild())
+	body.add_child(chest)
+	# Who did the most this week.
+	var board: Array = t["board"]
+	if not board.is_empty():
+		body.add_child(UiTheme.label("Haftanın katkı sıralaması", 21, C_GOLD, UiTheme.bold_font()))
+		var grid := GridContainer.new()
+		grid.name = "Board"
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 24)
+		body.add_child(grid)
+		for i in range(mini(board.size(), 10)):
+			var b: Dictionary = board[i]
+			var c := C_GOLD if b["me"] else C_TEXT
+			grid.add_child(UiTheme.label("%d." % (i + 1), 19, C_MUTED, UiTheme.bold_font()))
+			var who := UiTheme.label(String(b["name"]) + ("  (sen)" if b["me"] else ""), 19, c, UiTheme.bold_font())
+			who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(who)
+			grid.add_child(UiTheme.label("%d puan" % int(b["amount"]), 19, c))
+		body.add_child(_note("Puan: bir üyenin payının onda biri kadar iş 1 puan sayılır."))
+
+func _task_icon(id: String) -> Texture2D:
+	var tex: Texture2D = UiTheme.icon(id)
+	if tex == null and ResourceLoader.exists("res://assets/ui/iznik_07/%s.webp" % id):
+		tex = load("res://assets/ui/iznik_07/%s.webp" % id)
+	return tex if tex != null else load("res://assets/ui/icons/gorev.webp")
+
+static func _short_left(seconds: int) -> String:
+	var days := seconds / 86400
+	var hours := (seconds % 86400) / 3600
+	return "%d gün %d saat" % [days, hours] if days > 0 else "%d saat %d dk" % [hours, (seconds % 3600) / 60]
 
 # --- Üyeler ----------------------------------------------------------------------
 

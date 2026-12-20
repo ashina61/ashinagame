@@ -33,6 +33,8 @@ signal news_changed
 signal gifts_changed
 signal tasks_changed
 signal city_renamed(index: int)
+## Every counted deed (builds, trained, donated…) for weekly goals such as alliance tasks.
+signal counted(key: String, n: int)
 
 const SAVE_VERSION := 10
 const Battle := preload("res://scripts/core/battle.gd")
@@ -1771,7 +1773,7 @@ func _finish_raid(m: Dictionary, t: float) -> void:
 	}
 	m["report"] = report["id"]
 	if report["won"]:
-		stats["raids_won"] = int(stats.get("raids_won", 0)) + 1
+		_count("raids_won")
 	if report["won"] and m["kind"] == "occupy":
 		m["phase"] = "station"
 		m["station_at"] = t
@@ -2092,8 +2094,15 @@ const FESTIVALS := [
 ]
 const FESTIVAL_STEPS := [5, 12, 24]
 
+## The game week (Monday 00:00 Istanbul time) shared by festivals and alliance tasks.
+func week_number() -> int:
+	return floori((now() + 3 * 3600 - 4 * 86400) / 604800)
+
+func week_left() -> int:
+	return ceili((week_number() + 1) * 604800 + 4 * 86400 - 3 * 3600 - now())
+
 func festival() -> Dictionary:
-	var week := floori((now() + 3 * 3600 - 4 * 86400) / 604800)
+	var week := week_number()
 	var theme: Array = FESTIVALS[posmod(week, FESTIVALS.size())]
 	var current := int(stats.get("festival_week", -1)) == week
 	var score_now := int(stats.get("festival_score", 0)) if current else 0
@@ -2125,6 +2134,7 @@ func _count(key: String, n := 1) -> void:
 			stats.festival_score += n * int(event.weight)
 		_dirty = true
 	stats[key] = int(stats.get(key, 0)) + n
+	counted.emit(key, n)
 	tasks_changed.emit()
 
 ## A day's tasks: the gift task always, two more the town can already do.
