@@ -9,7 +9,9 @@ const SPECIAL_SITE_IDS := {"mermer": "tas_ocagi", "kahve": "kahve_bahcesi", "cin
 const RESEARCH_PATH := "res://data/research.json"
 const UNITS_PATH := "res://data/units.json"
 const QUESTS_PATH := "res://data/quests.json"
-const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Kıyı arsası", "wall": "Sur hattı"}
+const PIRACY_PATH := "res://data/piracy.json"
+const ABIDES_PATH := "res://data/abides.json"
+const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Liman arsası", "wall": "Sur kapısı", "pirate": "Korsan burnu"}
 
 var buildings: Dictionary = {}
 var plots: Array[Dictionary] = []
@@ -27,6 +29,15 @@ var units: Dictionary = {}
 ## Vezir advice chain, in order.
 var quests: Array = []
 var advisor := ""
+## Korsan Kalesi: cruises, crew, rival captains, season rewards.
+var piracy: Dictionary = {}
+## Island monuments: levels, donations, blessings.
+var abides: Dictionary = {}
+## Streets, piers and the sea lane for the animated town (world units).
+var city_life: Dictionary = {}
+## The town's ground art by Divan level: few houses and dirt roads at first,
+## stone streets, then walls with towers, then a grand flagged city.
+var ground_stages: Array = []
 var _textures: Dictionary = {}
 
 func _init() -> void:
@@ -35,6 +46,7 @@ func _init() -> void:
 	tier_levels.assign(table.get("tier_levels", [1]))
 	economy = _read_json(ECONOMY_PATH)
 	world = _read_json(WORLD_PATH)
+	abides = _read_json(ABIDES_PATH)
 	for raw in world.get("islands", []):
 		_islands[raw["id"]] = _expand_island(raw)
 	island = island_data(home_island())
@@ -46,7 +58,11 @@ func _init() -> void:
 	var quest_file := _read_json(QUESTS_PATH)
 	quests = quest_file.get("quests", [])
 	advisor = quest_file.get("advisor", "Vezir")
-	for raw in _read_json(LAYOUT_PATH).get("plots", []):
+	piracy = _read_json(PIRACY_PATH)
+	var layout := _read_json(LAYOUT_PATH)
+	city_life = layout.get("life", {})
+	ground_stages = layout.get("ground_stages", [])
+	for raw in layout.get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])
 		if plot.has("art_pos"):
@@ -153,7 +169,7 @@ func _expand_island(raw: Dictionary) -> Dictionary:
 		spots.append({"id": s["id"], "pos": _vec(s["pos"])})
 	var site_pos: Dictionary = world.get("site_positions", {})
 	var special: String = raw.get("resource", "mermer")
-	var monument_name: String = raw.get("monument", "Kandil Kulesi")
+	var monument_id: String = raw.get("monument", "kandil_kulesi")
 	return {
 		"id": raw["id"], "name": raw["name"], "grid": _vec(raw["pos"]), "resource": special,
 		"spots": spots, "neighbors": raw.get("neighbors", []),
@@ -161,7 +177,8 @@ func _expand_island(raw: Dictionary) -> Dictionary:
 			{"id": "koru", "resource": "kereste", "name": site_name("kereste"), "pos": _vec(site_pos.get("kereste", [0, 0]))},
 			{"id": SPECIAL_SITE_IDS.get(special, special), "resource": special, "name": site_name(special), "pos": _vec(site_pos.get("special", [0, 0]))},
 		],
-		"monument": {"id": monument_name.to_lower().replace(" ", "_"), "name": monument_name, "pos": _vec(world.get("monument_pos", [0, 0]))},
+		"camp": {"id": "eskiya", "name": army.get("ai", {}).get("camp", {}).get("name", "Eşkıya Yatağı"), "pos": _vec(world.get("camp_pos", [0, 150]))},
+		"monument": {"id": monument_id, "name": abide(monument_id).get("name", monument_id), "pos": _vec(world.get("monument_pos", [0, 0]))},
 		"player_spot": world.get("home_spot", "") if raw["id"] == world.get("home_island") else "",
 		"player_city": world.get("home_city", "Payitaht"),
 	}
@@ -185,10 +202,71 @@ func building_texture(building_id: String, level: int) -> Texture2D:
 	var art: Array = building(building_id).get("art", [])
 	if art.is_empty():
 		return null
-	var path: String = art[mini(tier_for_level(maxi(level, 1)), art.size() - 1)]
+	var tier := tier_for_level(maxi(level, 1))
+	var path: String = _delivered(art[mini(tier, art.size() - 1)])
+	# A delivered tier painting (e.g. divan_lvl6.png next to divan_lvl1.png) is
+	# picked up by its name alone; otherwise the highest lower tier is used.
+	var first: String = art[0]
+	if first.contains("_lvl1."):
+		for t in range(tier, 0, -1):
+			var stem := first.get_base_dir().path_join(first.get_file().get_slice("_lvl1.", 0) + "_lvl%d" % tier_levels[t])
+			var found := ""
+			for ext in [".png", ".webp", ".svg"]:
+				if ResourceLoader.exists(stem + ext):
+					found = stem + ext
+					break
+			if found != "":
+				path = _delivered(found)
+				break
 	if not _textures.has(path):
 		_textures[path] = load(path)
 	return _textures[path]
+
+## A delivered painting (PNG/WebP with the same name) replaces its SVG placeholder.
+func _delivered(path: String) -> String:
+	if path.ends_with(".svg"):
+		for ext in [".png", ".webp"]:
+			if ResourceLoader.exists(path.get_basename() + ext):
+				return path.get_basename() + ext
+	return path
+
+## 0-based ground stage for a Divan level.
+func ground_stage(divan_level: int) -> int:
+	var stage := 0
+	for i in ground_stages.size():
+		if divan_level >= int(ground_stages[i]["level"]):
+			stage = i
+	return stage
+
+func ground_texture(divan_level: int) -> Texture2D:
+	if ground_stages.is_empty():
+		return null
+	var path: String = _delivered(ground_stages[ground_stage(divan_level)]["art"])
+	if not _textures.has(path):
+		_textures[path] = load(path)
+	return _textures[path]
+
+func abide(abide_id: String) -> Dictionary:
+	for a in abides.get("abides", []):
+		if a["id"] == abide_id:
+			return a
+	return {}
+
+## The monument standing on an island.
+func island_abide(island_id: String) -> Dictionary:
+	return abide(island_data(island_id).get("monument", {}).get("id", ""))
+
+func cruise(cruise_id: String) -> Dictionary:
+	for c in piracy.get("cruises", []):
+		if c["id"] == cruise_id:
+			return c
+	return {}
+
+func captain(captain_id: String) -> Dictionary:
+	for c in piracy.get("captains", []):
+		if c["id"] == captain_id:
+			return c
+	return {}
 
 func plot(plot_id: String) -> Dictionary:
 	for p in plots:

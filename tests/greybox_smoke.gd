@@ -84,15 +84,16 @@ func _test() -> void:
 		await frames()
 		button(p, MOUSE_BUTTON_LEFT, false)
 		await frames()
-		if slot.is_selected and panel.visible and hud._active_slot == slot:
+		# A building gets its buttons; a free plot its build cards.
+		var shown: bool = panel.visible or hud.build_sheet.visible
+		if slot.is_selected and shown and hud._active_slot == slot:
 			selected_count += 1
-		check(slot.is_selected and panel.visible and hud._active_slot == slot, "select "+slot.slot_id)
+		check(slot.is_selected and shown and hud._active_slot == slot, "select "+slot.slot_id)
 		check(slots.filter(func(s: Node): return s.is_selected).size() == 1, "mutually exclusive "+slot.slot_id)
 	print("Selected with pointer: ",selected_count," / ",slots.size())
 	var level: int = slots[-1].building_level
-	var actions = panel.get_node("Margin/HBox/ActionsHBox")
-	var upgrade: Button = actions.get_node("UpgradeButton")
-	var close: Button = actions.get_node("CloseButton")
+	var upgrade: Button = hud.upgrade_btn
+	var close: Button = hud.close_btn
 	var p := upgrade.get_global_rect().get_center()
 	button(p, MOUSE_BUTTON_LEFT, true)
 	button(p, MOUSE_BUTTON_LEFT, false)

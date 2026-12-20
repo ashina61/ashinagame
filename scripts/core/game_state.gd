@@ -18,22 +18,42 @@ signal reports_changed
 signal quest_changed
 signal treaties_changed
 signal attack_incoming(mission: Dictionary)
+signal pirate_changed
+signal abide_changed(island_id: String)
+signal forge_finished(job: Dictionary)
+signal cruise_finished(cruise: Dictionary)
+signal spies_changed
+## Player actions, for sounds and effects.
+signal upgrade_started(plot_id: String)
+signal training_started(unit_id: String)
+signal quest_claimed
+signal daily_claimed(reward: Dictionary)
+signal news_changed
+signal gifts_changed
+signal tasks_changed
 signal city_renamed(index: int)
 
-const SAVE_VERSION := 7
+const SAVE_VERSION := 10
 const Battle := preload("res://scripts/core/battle.gd")
 const MAX_REPORTS := 30
+const MAX_NEWS := 60
+## The four advisors, as in the top right corner of the screen.
+const ADVISORS := ["kethuda", "serasker", "muderris", "reisulkuttap"]
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
 const QUEUE_SLOTS := 1
 ## Longest step used when integrating offline time; population growth and
 ## storage caps stay accurate without simulating every second.
 const MAX_STEP := 300.0
 
-enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH }
+enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH, LOCKED }
 
-enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS }
+enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS, NO_ACTIONS }
+enum SpyTask { OK, UNKNOWN, NO_SPY, BUSY, NOT_ENOUGH }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
+enum Forge { OK, UNKNOWN, NO_TOPHANE, LEVEL_LOW, MAX, BUSY, NOT_ENOUGH }
+enum Abide { OK, NO_CAMI, ACTIVE, RESTING }
+enum Pirate { OK, UNKNOWN, NO_FORTRESS, LEVEL_LOW, BUSY, NOT_ENOUGH, BAD_COUNT, FULL, COOLDOWN, NO_CREW }
 
 var save_path := DEFAULT_SAVE_PATH
 ## Added to the system clock. Tests and debug tools move time with it.
@@ -70,6 +90,38 @@ var stats: Dictionary = {}
 var treaties: Array[String] = []
 ## Governor -> Unix time until which they refuse friendship.
 var grudges: Dictionary = {}
+## Eşkıya yatakları: island id -> level (each win makes the band stronger and richer).
+var camps: Dictionary = {}
+## Korsanlık, shared by the empire: {"points", "crew", "cruise", "convert", "raid",
+## "season", "season_start", "captains": id -> {"stolen", "lost"}, "cooldowns", "next_attack", "attacker"}.
+var pirate: Dictionary = {}
+## island_id -> {"level", "progress", "active_until", "ready_at"}; islands never touched are level 1.
+var abides: Dictionary = {}
+## Tophane levels for the whole empire: unit_id -> {"attack": n, "armor": n}.
+var upgrades: Dictionary = {}
+## The running Tophane job: {"unit", "kind", "level", "city", "start", "finish", "cost"} or {}.
+var forge_job: Dictionary = {}
+## Spies planted in foreign towns: {"id", "from", "island", "spot", "since", "task", "task_end", "chance"}.
+var spies: Array = []
+## Daily reward streak: {"last": "YYYY-MM-DD", "streak": n}.
+var daily: Dictionary = {}
+## Today's three tasks: {"day", "list": [ids], "base": {id: counter at dawn}, "claimed"}.
+var tasks: Dictionary = {}
+## Achievements whose reward was taken.
+var achievements: Array = []
+## Advisor news, newest first: {"advisor", "text", "time", "read", "city"}.
+var news: Array = []
+## The player: {"name", "flag" (colour index), "intro" (story seen), "notify": {"build", "attack", "daily"}}.
+var profile: Dictionary = {}
+const FLAG_COLORS := ["a0523a", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
+## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
+const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal"]
+const EMBLEM_NAMES := {"hilal": "Ay yıldız", "yildiz": "Sekiz köşeli yıldız", "lale": "Lale", "nar": "Nar",
+	"selvi": "Selvi", "gemi": "Kadırga", "kule": "Kule", "pala": "Pala", "kalkan": "Kalkan", "kartal": "Kartal"}
+const NAME_MIN := 2
+const NAME_MAX := 20
+## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
+var _in_simulation := false
 
 var city: Dictionary:
 	get: return cities[current] if current < cities.size() else {}
@@ -128,6 +180,17 @@ func new_game() -> void:
 	stats.clear()
 	treaties.clear()
 	grudges.clear()
+	camps.clear()
+	news.clear()
+	profile = _default_profile()
+	pirate = {"points": 0.0, "crew": 0, "season": 1}
+	abides.clear()
+	upgrades.clear()
+	forge_job = {}
+	spies.clear()
+	daily = {}
+	tasks = {}
+	achievements = []
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -155,7 +218,7 @@ func _make_city(city_name: String, island_id: String, spot: String) -> Dictionar
 	var c := {
 		"id": "city_%d" % _next_id, "name": city_name, "island": island_id, "spot": spot,
 		"plots": {}, "queue": [], "resources": {}, "population": 0.0, "workers": {},
-		"units": {}, "training": [],
+		"units": {}, "training": [], "coffee": 0, "gifts": [], "gift_at": 0.0,
 	}
 	_next_id += 1
 	for p in GameData.plots:
@@ -166,6 +229,7 @@ func _make_city(city_name: String, island_id: String, spot: String) -> Dictionar
 	for res in island_resources(island_id):
 		c["workers"][res] = 0
 	c["workers"]["ilim"] = 0
+	c["workers"]["imam"] = 0
 	_ensure_sites(island_id)
 	return c
 
@@ -235,16 +299,6 @@ func _remote_taken(island_id: String, spot: String) -> bool:
 	var online := get_node_or_null("/root/Online")
 	return online != null and not online.remote_city(island_id, spot).is_empty()
 
-## Renames a city; 2 to 24 characters after trimming. Returns false if refused.
-func rename_city(index: int, new_name: String) -> bool:
-	var clean := new_name.strip_edges()
-	if index < 0 or index >= cities.size() or clean.length() < 2 or clean.length() > 24:
-		return false
-	cities[index]["name"] = clean
-	_dirty = true
-	city_renamed.emit(index)
-	return true
-
 func is_capital() -> bool:
 	return current == 0
 
@@ -292,7 +346,8 @@ func amount(res: String) -> int:
 	return floori(resources.get(res, 0.0))
 
 func storage_cap() -> float:
-	var cap := float(GameData.econ("base_storage", 1500)) + GameData.effect("ambar", "storage", building_level("ambar"))
+	var cap := float(GameData.econ("base_storage", 1500)) + GameData.effect("ambar", "storage", building_level("ambar")) \
+		+ GameData.effect("antrepo", "storage", building_level("antrepo"))
 	return cap * (1.0 + bonus("storage_pct") / 100.0)
 
 func housing_cap() -> float:
@@ -301,8 +356,9 @@ func housing_cap() -> float:
 func happiness() -> float:
 	var total := float(GameData.econ("base_happiness", 150)) + bonus("happiness")
 	total += treaties.size() * float(GameData.econ("diplomacy", {}).get("treaty_happiness", 12))
-	for building_id in ["kahvehane", "hamam"]:
+	for building_id in ["kahvehane", "hamam", "cami"]:
 		total += GameData.effect(building_id, "happiness", building_level(building_id))
+	total += coffee_happiness()
 	# The palace only cheers the capital.
 	if is_capital():
 		total += GameData.effect("palace", "happiness", building_level("palace"))
@@ -311,6 +367,8 @@ func happiness() -> float:
 ## Citizens per hour; negative when the city is unhappy.
 func growth_per_hour() -> float:
 	var g := happiness() * float(GameData.econ("growth_per_happiness_hour", 0.1))
+	if g > 0.0:
+		g *= 1.0 + (GameData.effect("cami", "growth_pct", building_level("cami")) + bonus("growth_pct")) / 100.0
 	if g > 0.0 and population >= housing_cap():
 		return 0.0
 	return g
@@ -324,7 +382,8 @@ func total_workers() -> int:
 ## Most workers this site can take: its level's limit and the free citizens.
 func max_workers(res: String) -> int:
 	var free := floori(population) - total_workers() + int(workers.get(res, 0))
-	var cap := int(GameData.effect("medrese", "scholars", building_level("medrese"))) if res == "ilim" else site_worker_cap(res)
+	var cap := int(GameData.effect("medrese", "scholars", building_level("medrese"))) if res == "ilim" \
+		else int(GameData.effect("cami", "imams", building_level("cami"))) if res == "imam" else site_worker_cap(res)
 	return maxi(0, mini(cap, free))
 
 func citizens() -> int:
@@ -333,21 +392,97 @@ func citizens() -> int:
 func rate_per_hour(res: String) -> float:
 	match res:
 		"akce":
-			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0) - upkeep()
+			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0) * (1.0 - corruption()) - upkeep()
 		"ilim":
 			return int(workers.get("ilim", 0)) * float(GameData.econ("science_per_scholar_hour", 2.0)) * (1.0 + bonus("science_pct") / 100.0)
+	var made := _site_rate(res)
+	if res == "kahve":
+		made -= coffee_use_per_hour()
+	return made
+
+## What the city's workers make of a resource per hour (before any use).
+func _site_rate(res: String) -> float:
 	if not res in city_sites():
 		return 0.0
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
-	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else 0.0
-	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0)
+	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else bonus("lux_pct")
+	pct += production_boost(res) + bonus("site_pct")
+	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0) * (1.0 - corruption())
+
+## Where a resource's hourly figure comes from, for the top bar's detail window.
+## {"workers", "base", "pct", "corruption", "gross", "use", "tax", "upkeep", "net"}
+func production_breakdown(res: String) -> Dictionary:
+	var out := {"workers": 0, "base": 0.0, "pct": 0.0, "corruption": corruption(), "gross": 0.0, "use": 0.0, "tax": 0.0, "upkeep": 0.0, "net": rate_per_hour(res)}
+	if res == "akce":
+		out["workers"] = citizens()
+		out["base"] = citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0))
+		out["pct"] = bonus("tax_pct")
+		out["tax"] = out["base"] * (1.0 + out["pct"] / 100.0) * (1.0 - out["corruption"])
+		out["upkeep"] = upkeep()
+		return out
+	if res in city_sites():
+		var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
+		out["workers"] = int(workers.get(res, 0))
+		out["base"] = out["workers"] * float(per_worker.get(res, 0.0))
+		out["pct"] = (bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else bonus("lux_pct")) + production_boost(res) + bonus("site_pct")
+		out["gross"] = _site_rate(res)
+	if res == "kahve":
+		out["use"] = coffee_use_per_hour()
+	return out
+
+## Runs `f` with city `index` as the current one, quietly, and puts it back.
+func with_city(index: int, f: Callable) -> Variant:
+	var keep := current
+	current = index
+	var result: Variant = f.call()
+	current = keep
+	return result
+
+## Percent added to a site's output by its workshop (Baltacı Ocağı, Taşçıbaşı...).
+func production_boost(res: String, index := -1) -> float:
+	var total := 0.0
+	for building_id in GameData.buildings:
+		if GameData.building(building_id).get("boosts", "") == res:
+			total += GameData.effect(building_id, "prod_pct", building_level(building_id, index))
+	return total
+
+## Percent taken off construction costs of a resource (Neccarhane, Mimar Odası).
+func cost_discount(res: String, index := -1) -> float:
+	var total := 0.0
+	for building_id in GameData.buildings:
+		if GameData.building(building_id).get("discounts", "") == res:
+			total += GameData.effect(building_id, "discount_pct", building_level(building_id, index))
+	return minf(total, float(GameData.econ("max_discount_pct", 50)))
+
+## Share of tax and site output lost to bribery, 0..1. The capital is ruled by its
+## Saray, a colony by its Sancakbeyi Konağı; each level short of the colony count costs a share.
+func corruption(index := -1) -> float:
+	var i := current if index < 0 else index
+	if i >= cities.size():
+		return 0.0
+	var colonies := cities.size() - 1
+	var level := building_level("palace" if i == 0 else "sancakbeyi_konagi", i)
+	var share := (colonies - level) * float(GameData.econ("corruption_per_missing_level", 0.25))
+	return clampf(share * maxf(0.0, 1.0 + bonus("corruption_pct") / 100.0), 0.0, 1.0)
 
 ## Sum of one research effect, e.g. "tax_pct" -> 10.
 func bonus(key: String) -> float:
 	var total := 0.0
 	for research_id in researched:
 		total += float(GameData.research_def(research_id).get("effects", {}).get(key, 0.0))
-	return total
+	return total + _abide_bonus(key)
+
+## Tophane upgrades plus research bonuses, as the battle engine takes them.
+func battle_bonus() -> Dictionary:
+	var up := upgrades.duplicate(true)
+	var extra := {}
+	for key in ["attack_pct", "armor", "naval_attack_pct", "naval_armor", "morale", "wall_damage_pct"]:
+		var v := bonus(key)
+		if v != 0.0:
+			extra[key] = v
+	if not extra.is_empty():
+		up["_bonus"] = extra
+	return up
 
 ## Construction time after research bonuses.
 func build_time(building_id: String, target_level: int) -> int:
@@ -383,6 +518,7 @@ func do_research(research_id: String) -> Research:
 		return result
 	ilim -= float(GameData.research_def(research_id)["cost"])
 	researched.append(research_id)
+	_count("researched")
 	_dirty = true
 	research_changed.emit()
 	resources_changed.emit()
@@ -438,6 +574,7 @@ func donate(res: String, amount_wanted: int) -> int:
 		return 0
 	resources["kereste"] -= given
 	_add_site_progress(res, given)
+	_count("donated", given)
 	_dirty = true
 	resources_changed.emit()
 	return given
@@ -476,7 +613,9 @@ func advance(to := -1.0) -> void:
 		var segment_end := minf(target, _next_event_after(last_tick))
 		while last_tick < segment_end:
 			var step := minf(MAX_STEP, segment_end - last_tick)
+			_in_simulation = true
 			_simulate(step)
+			_in_simulation = false
 			last_tick += step
 		_handle_events(last_tick)
 
@@ -488,8 +627,23 @@ func _next_event_after(t: float) -> float:
 		for batch in c.get("training", []):
 			next = minf(next, maxf(float(batch["finish"]), t))
 	for m in missions:
-		next = minf(next, maxf(float(m["arrive"] if m["phase"] == "out" else m["back"]), t))
-	return next
+		match m["phase"]:
+			"out":
+				next = minf(next, maxf(float(m["arrive"]), t))
+			"back":
+				next = minf(next, maxf(float(m["back"]), t))
+			"siege":
+				next = minf(next, maxf(float(m["next_round"]), t))
+	if not forge_job.is_empty():
+		next = minf(next, maxf(float(forge_job["finish"]), t))
+	for s in spies:
+		if s.get("task", "") != "":
+			next = minf(next, maxf(float(s["task_end"]), t))
+	for island_id in abides:
+		var until := float(abides[island_id].get("active_until", 0.0))
+		if until > t:
+			next = minf(next, until)
+	return minf(next, _pirate_next_event(t))
 
 func _handle_events(t: float) -> void:
 	var keep := current
@@ -501,8 +655,12 @@ func _handle_events(t: float) -> void:
 			job["city"] = cities[i]["name"]
 			job["city_index"] = i
 			done.append(job)
-		trained = _finish_training(t) or trained
+		if _finish_training(t):
+			trained = true
+			add_news("serasker", "%s: talim bitti, yeni birlikler garnizona katıldı." % cities[i]["name"], t, i)
 	current = keep
+	for job in done:
+		add_news("kethuda", "%s: %s seviye %d oldu." % [job["city"], GameData.building_name(job["building"]), int(job["target_level"])], t, job["city_index"])
 	# Signals go out only after the current city is restored, so screens
 	# never redraw with another city's data.
 	if not done.is_empty():
@@ -514,6 +672,11 @@ func _handle_events(t: float) -> void:
 	if trained:
 		army_changed.emit()
 	_process_missions(t)
+	_process_piracy(t)
+	_finish_forge(t)
+	_process_spies(t)
+	if _grow_gifts(t):
+		gifts_changed.emit()
 
 func _simulate(seconds: float) -> void:
 	var keep := current
@@ -527,6 +690,7 @@ func _simulate(seconds: float) -> void:
 	for island_id in island_sites:
 		for res in island_sites[island_id]:
 			_add_site_progress_on(island_id, res, neighbour)
+		_add_abide_progress(island_id, float(GameData.abides.get("neighbor_donation_per_hour", 0.0)) * hours)
 
 func _simulate_city(hours: float) -> void:
 	var cap := storage_cap()
@@ -534,13 +698,13 @@ func _simulate_city(hours: float) -> void:
 		var value: float = resources[res] + rate_per_hour(res) * hours
 		# Gold is not stored in the Ambar (and upkeep cannot push it below zero);
 		# goods above the cap are lost.
-		resources[res] = maxf(value, 0.0) if res == "akce" else minf(value, maxf(cap, resources[res]))
+		resources[res] = maxf(value, 0.0) if res == "akce" else clampf(value, 0.0, maxf(cap, resources[res]))
 	ilim += rate_per_hour("ilim") * hours
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
 	# A shrinking town loses scholars first, then site workers.
 	var excess := total_workers() - floori(population)
-	var order: Array = ["ilim"] + city_sites()
+	var order: Array = ["imam", "ilim"] + city_sites()
 	for res in order:
 		if excess <= 0:
 			break
@@ -576,6 +740,10 @@ func buildable_on(plot_id: String) -> Array[String]:
 		var def := GameData.building(building_id)
 		if def.has("requires") and not has_research(def["requires"]):
 			continue
+		if def.get("boosts", "") != "" and not def["boosts"] in city_sites():
+			continue
+		if def.get("city", "") == "capital" and not is_capital() or def.get("city", "") == "colony" and is_capital():
+			continue
 		if def.get("plot", "land") == kind and not _built_or_queued(building_id):
 			result.append(building_id)
 	return result
@@ -592,7 +760,35 @@ func next_level_cost(plot_id: String, building_id := "") -> Dictionary:
 	var target := building_of(plot_id)
 	if target == "":
 		target = building_id
-	return GameData.build_cost(target, level_of(plot_id) + 1)
+	var cost := discounted(GameData.build_cost(target, level_of(plot_id) + 1))
+	var cut := clampf(-bonus("build_cost_pct"), 0.0, 60.0)
+	if cut > 0.0:
+		for res in cost:
+			cost[res] = int(cost[res]) - floori(int(cost[res]) * cut / 100.0)
+	return cost
+
+func discounted(cost: Dictionary) -> Dictionary:
+	var out := {}
+	for res in cost:
+		out[res] = int(cost[res]) - floori(int(cost[res]) * cost_discount(res) / 100.0)
+	return out
+
+## Why a building cannot go up in this city, or "" when it can: capital-only,
+## colony-only, a site the island lacks, or another building's level.
+func lock_reason(building_id: String) -> String:
+	var def := GameData.building(building_id)
+	match def.get("city", ""):
+		"capital":
+			if not is_capital():
+				return "Yalnız başkentte kurulur"
+		"colony":
+			if is_capital():
+				return "Yalnız sancaklarda kurulur"
+	var needs: Dictionary = def.get("needs", {})
+	for other in needs:
+		if building_level(other) < int(needs[other]):
+			return "%s %d. seviye gerekir" % [GameData.building_name(other), int(needs[other])]
+	return ""
 
 ## Why construction cannot start right now, or Result.OK.
 func check_upgrade(plot_id: String, building_id := "") -> Result:
@@ -610,6 +806,8 @@ func check_upgrade(plot_id: String, building_id := "") -> Result:
 		var needs: String = GameData.building(target).get("requires", "")
 		if needs != "" and not has_research(needs):
 			return Result.NO_BUILDING
+		if lock_reason(target) != "":
+			return Result.LOCKED
 	if level_of(plot_id) >= GameData.max_level(target):
 		return Result.MAX_LEVEL
 	if queue.size() >= QUEUE_SLOTS:
@@ -628,7 +826,7 @@ func start_upgrade(plot_id: String, building_id := "") -> Result:
 	if target == "":
 		target = building_id
 	var target_level := level_of(plot_id) + 1
-	var cost := GameData.build_cost(target, target_level)
+	var cost := next_level_cost(plot_id, target)
 	for res in cost:
 		resources[res] -= cost[res]
 	var start := now()
@@ -640,6 +838,8 @@ func start_upgrade(plot_id: String, building_id := "") -> Result:
 	queue_changed.emit()
 	plot_changed.emit(plot_id)
 	resources_changed.emit()
+	_count("builds")
+	upgrade_started.emit(plot_id)
 	return Result.OK
 
 ## Stops a running job and returns its full cost.
@@ -667,6 +867,9 @@ func to_dict() -> Dictionary:
 		"missions": missions.duplicate(true), "next_id": _next_id,
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
 		"game_id": game_id, "quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
+		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
+		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -731,6 +934,66 @@ func _load_empire(data: Dictionary) -> void:
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
 		grudges = data["grudges"].duplicate()
+	profile = _default_profile()
+	if typeof(data.get("profile")) == TYPE_DICTIONARY:
+		var p: Dictionary = data["profile"]
+		profile["name"] = _clean_name(String(p.get("name", ""))) if _clean_name(String(p.get("name", ""))) != "" else profile["name"]
+		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
+		profile["emblem"] = String(p.get("emblem", "hilal")) if String(p.get("emblem", "")) in EMBLEMS else "hilal"
+		profile["intro"] = bool(p.get("intro", true))
+		if typeof(p.get("notify")) == TYPE_DICTIONARY:
+			for key in profile["notify"]:
+				profile["notify"][key] = bool(p["notify"].get(key, true))
+	if typeof(data.get("news")) == TYPE_ARRAY:
+		for item in data["news"]:
+			if typeof(item) == TYPE_DICTIONARY and String(item.get("advisor", "")) in ADVISORS:
+				news.append(item.duplicate())
+	if typeof(data.get("camps")) == TYPE_DICTIONARY:
+		for island_id in data["camps"]:
+			if not GameData.island_data(island_id).is_empty():
+				camps[island_id] = clampi(int(data["camps"][island_id]), 1, int(_camp_rule().get("max_level", 30)))
+	if typeof(data.get("upgrades")) == TYPE_DICTIONARY:
+		for unit_id in data["upgrades"]:
+			if GameData.units.has(unit_id) and typeof(data["upgrades"][unit_id]) == TYPE_DICTIONARY:
+				var cap := int(GameData.army.get("tophane", {}).get("max_level", 3))
+				upgrades[unit_id] = {}
+				for kind in ["attack", "armor"]:
+					var n := clampi(int(data["upgrades"][unit_id].get(kind, 0)), 0, cap)
+					if n > 0:
+						upgrades[unit_id][kind] = n
+	if typeof(data.get("forge_job")) == TYPE_DICTIONARY and GameData.units.has(String(data["forge_job"].get("unit", ""))) and data["forge_job"].has("finish"):
+		forge_job = data["forge_job"].duplicate(true)
+	if typeof(data.get("daily")) == TYPE_DICTIONARY:
+		daily = {"last": String(data["daily"].get("last", "")), "streak": int(data["daily"].get("streak", 0))}
+	if typeof(data.get("tasks")) == TYPE_DICTIONARY and typeof(data["tasks"].get("list")) == TYPE_ARRAY \
+			and typeof(data["tasks"].get("base")) == TYPE_DICTIONARY:
+		var t: Dictionary = data["tasks"]
+		var ids: Array = []
+		for id in t["list"]:
+			if not _task_def(String(id)).is_empty():
+				ids.append(String(id))
+		var base := {}
+		for id in ids:
+			base[id] = int(t["base"].get(id, 0))
+		tasks = {"day": String(t.get("day", "")), "list": ids, "base": base, "claimed": bool(t.get("claimed", false))}
+	for id in data.get("achievements", []):
+		if not _achievement_def(String(id)).is_empty() and not String(id) in achievements:
+			achievements.append(String(id))
+	if typeof(data.get("spies")) == TYPE_ARRAY:
+		for s in data["spies"]:
+			if typeof(s) == TYPE_DICTIONARY and s.has("from") and s.has("island") and s.has("spot") and s.has("id"):
+				var entry: Dictionary = s.duplicate(true)
+				if not GameData.army.get("spy", {}).get("tasks", {}).has(String(entry.get("task", ""))):
+					entry["task"] = ""
+				spies.append(entry)
+	if typeof(data.get("abides")) == TYPE_DICTIONARY:
+		for island_id in data["abides"]:
+			if not GameData.island_data(island_id).is_empty() and typeof(data["abides"][island_id]) == TYPE_DICTIONARY:
+				var raw: Dictionary = data["abides"][island_id]
+				abides[island_id] = {"level": clampi(int(raw.get("level", 1)), 1, int(GameData.abides.get("max_level", 5))),
+					"progress": float(raw.get("progress", 0.0)), "active_until": float(raw.get("active_until", 0.0)), "ready_at": float(raw.get("ready_at", 0.0))}
+	if typeof(data.get("pirate")) == TYPE_DICTIONARY:
+		pirate.merge(data["pirate"].duplicate(true), true)
 	current = clampi(int(data.get("current", 0)), 0, cities.size() - 1)
 
 func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
@@ -749,6 +1012,11 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	for res in c["resources"]:
 		c["resources"][res] = float(raw.get("resources", {}).get(res, c["resources"][res]))
 	c["population"] = float(raw.get("population", c["population"]))
+	c["coffee"] = maxi(0, int(raw.get("coffee", 0)))
+	c["gift_at"] = float(raw.get("gift_at", 0.0))
+	for g in raw.get("gifts", []):
+		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL:
+			c["gifts"].append({"plot": String(g["plot"]), "res": String(g["res"]), "amount": maxi(1, int(g.get("amount", 1)))})
 	for res in c["workers"]:
 		c["workers"][res] = int(raw.get("workers", {}).get(res, 0))
 	for unit_id in raw.get("units", {}):
@@ -785,8 +1053,22 @@ func _load_single_city(data: Dictionary, version: int) -> void:
 
 # --- Ships and sea missions -------------------------------------------------
 
+## Hamle: how many missions a city may have under way at once (Divan level and research).
+func action_points(index := -1) -> int:
+	var rule: Dictionary = GameData.econ("actions", {})
+	var level := building_level("divan", index)
+	return int(rule.get("base", 2)) + floori(level / float(rule.get("divan_levels_per_point", 4))) + int(bonus("action_points"))
+
+## Missions this city has sent that are not home yet (enemy attacks do not count).
+func actions_used(index := -1) -> int:
+	var c: Dictionary = city if index < 0 else cities[index]
+	return missions.filter(func(m): return m.get("from", "") == c["id"] and m["kind"] != "attack_in").size()
+
+func actions_free(index := -1) -> int:
+	return action_points(index) - actions_used(index)
+
 func ship_capacity() -> int:
-	return int(GameData.econ("ships", {}).get("capacity", 500))
+	return roundi(int(GameData.econ("ships", {}).get("capacity", 500)) * (1.0 + bonus("ship_capacity_pct") / 100.0))
 
 func ships_away() -> int:
 	var n := 0
@@ -842,6 +1124,8 @@ func check_transport(to_index: int, cargo: Dictionary) -> Mission:
 		return Mission.NO_CARGO
 	if ships_for(cargo) > ships_free():
 		return Mission.NO_SHIPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
 ## Loads goods from the current city and sails them to another of the player's cities.
@@ -884,6 +1168,8 @@ func check_colony(island_id: String, spot: String) -> Mission:
 		return Mission.NOT_ENOUGH
 	if ships_free() < int(GameData.econ("colony", {}).get("ships", 1)):
 		return Mission.NO_SHIPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
 ## A fresh city id, reserved so the server and the save agree on it.
@@ -925,7 +1211,15 @@ func _process_missions(t: float) -> void:
 	for m in missions.duplicate():
 		if m["phase"] == "out" and float(m["arrive"]) <= t:
 			_arrive(m)
-			m["phase"] = "back"
+			if m["phase"] == "out":
+				m["phase"] = "back"
+			changed = true
+			if m["kind"] == "spy":
+				# The spy stays in the town (or was caught); nobody sails home.
+				missions.erase(m)
+				continue
+		while m["phase"] == "siege" and float(m["next_round"]) <= t:
+			_siege_round(m, float(m["next_round"]))
 			changed = true
 		if m["phase"] == "back" and float(m["back"]) <= t:
 			_return_home(m)
@@ -949,12 +1243,32 @@ func _arrive(m: Dictionary) -> void:
 		c["population"] = float(GameData.econ("colony", {}).get("population", 40))
 		c["name"] = "%s Sancağı" % isl.get("name", "Yeni").replace(" Adası", "").replace(" Ada", "")
 		cities.append(c)
-	elif m["kind"] == "raid":
+	elif m["kind"] in ["raid", "occupy"]:
 		_resolve_raid(m)
+	elif m["kind"] == "blockade":
+		_resolve_blockade(m)
 	elif m["kind"] == "spy":
 		_resolve_spy(m)
 	elif m["kind"] == "attack_in":
 		_resolve_defense(m)
+	elif m["kind"] == "deploy":
+		var i := city_index(m["to"])
+		if i < 0:
+			i = city_index(m["from"])
+		if i >= 0:
+			for key in ["units", "fleet"]:
+				for unit_id in m.get(key, {}):
+					cities[i]["units"][unit_id] = int(cities[i]["units"].get(unit_id, 0)) + int(m[key][unit_id])
+		m["units"] = {}
+		m["fleet"] = {}
+		army_changed.emit()
+	match m["kind"]:
+		"transport":
+			add_news("kethuda", "Yük %s şehrine teslim edildi." % _city_name(m["to"]), float(m["arrive"]), city_index(m["to"]))
+		"colonize":
+			add_news("kethuda", "Yeni sancak kuruldu: %s." % GameData.island_data(m["island"]).get("name", ""), float(m["arrive"]))
+		"deploy":
+			add_news("serasker", "Birlikler %s şehrine konuşlandı." % _city_name(m["to"]), float(m["arrive"]), city_index(m["to"]))
 	mission_arrived.emit(m)
 	resources_changed.emit()
 
@@ -990,7 +1304,7 @@ func upkeep() -> float:
 				var army: Dictionary = m.get(key, {})
 				for unit_id in army:
 					total += int(army[unit_id]) * float(GameData.unit(unit_id).get("upkeep", 0))
-	return total
+	return total * maxf(0.0, 1.0 + bonus("upkeep_pct") / 100.0)
 
 ## Whether the current city can train this unit at all (building, level, research).
 func unit_available(unit_id: String) -> Army:
@@ -1011,13 +1325,20 @@ func unit_cost(unit_id: String, n: int) -> Dictionary:
 	var base: Dictionary = GameData.unit(unit_id).get("cost", {})
 	for res in base:
 		cost[res] = int(base[res]) * n
+	# The Fişekhane saves güherçile on soldiers and ships too.
+	if cost.has("guherchile"):
+		cost["guherchile"] -= floori(cost["guherchile"] * cost_discount("guherchile") / 100.0)
+	var cut := clampf(-bonus("unit_cost_pct"), 0.0, 50.0)
+	if cut > 0.0:
+		for res in cost:
+			cost[res] = int(cost[res]) - floori(int(cost[res]) * cut / 100.0)
 	return cost
 
 ## Seconds for a batch; each building level above 1 trains 3 % faster.
 func train_seconds(unit_id: String, n: int) -> int:
 	var u := GameData.unit(unit_id)
 	var speed := maxf(0.4, 1.0 - 0.03 * (building_level(u.get("building", "")) - 1))
-	return maxi(1, roundi(float(u.get("seconds", 60)) * n * speed))
+	return maxi(1, roundi(float(u.get("seconds", 60)) * n * speed * maxf(0.3, 1.0 + bonus("train_time_pct") / 100.0)))
 
 ## Most units of this kind the city can pay for and man right now.
 func max_trainable(unit_id: String) -> int:
@@ -1068,6 +1389,8 @@ func train(unit_id: String, n: int) -> Army:
 	_dirty = true
 	resources_changed.emit()
 	army_changed.emit()
+	_count("trained", n)
+	training_started.emit(unit_id)
 	return Army.OK
 
 ## Stops a batch and gives back its goods and people.
@@ -1099,14 +1422,34 @@ func _finish_training(t: float) -> bool:
 # --- Raids on neighbour towns ------------------------------------------------
 
 func neighbor_at(island_id: String, spot: String) -> Dictionary:
+	if spot == CAMP_SPOT:
+		if GameData.island_data(island_id).is_empty():
+			return {}
+		return {"spot": CAMP_SPOT, "city": _camp_rule().get("name", "Eşkıya Yatağı"), "owner": "", "level": camp_level(island_id), "camp": true}
 	for n in GameData.island_data(island_id).get("neighbors", []):
 		if n["spot"] == spot:
 			return n
 	return {}
 
-## A neighbour town at full strength, from its level.
-func _ai_base(island_id: String, level: int) -> Dictionary:
-	var rule: Dictionary = GameData.army.get("ai", {})
+const CAMP_SPOT := "eskiya"
+
+func _camp_rule() -> Dictionary:
+	return GameData.army.get("ai", {}).get("camp", {})
+
+## The bandits' level on an island: farther islands start stronger, every win adds one.
+func camp_level(island_id: String) -> int:
+	if camps.has(island_id):
+		return int(camps[island_id])
+	var rule := _camp_rule()
+	var far := GameData.island_distance(GameData.home_island(), island_id)
+	return clampi(int(rule.get("start_level", 1)) + floori(far * float(rule.get("levels_per_tile", 0.5))), 1, int(rule.get("max_level", 30)))
+
+func is_camp(spot: String) -> bool:
+	return spot == CAMP_SPOT
+
+## A neighbour town (or bandit camp) at full strength, from its level.
+func _ai_base(island_id: String, level: int, camp := false) -> Dictionary:
+	var rule: Dictionary = _camp_rule() if camp else GameData.army.get("ai", {})
 	var garrison := {}
 	for unit_id in rule.get("garrison_per_level", {}):
 		garrison[unit_id] = int(rule["garrison_per_level"][unit_id]) * level
@@ -1134,22 +1477,32 @@ func ai_city(island_id: String, spot: String, at := -1.0) -> Dictionary:
 	if n.is_empty():
 		return {}
 	var level := int(n.get("level", 1))
-	var base := _ai_base(island_id, level)
+	var camp: bool = n.get("camp", false)
+	var rule: Dictionary = _camp_rule() if camp else GameData.army.get("ai", {})
+	var base := _ai_base(island_id, level, camp)
 	var state: Dictionary = base.duplicate(true)
 	state["level"] = level
-	state["wall"] = floori(level * float(GameData.army.get("ai", {}).get("wall_per_level", 0.5)))
-	state["protected"] = int(GameData.army.get("ai", {}).get("protected_per_level", 40)) * level
+	state["camp"] = camp
+	state["wall"] = floori(level * float(rule.get("wall_per_level", 0.5)))
+	state["protected"] = 0 if camp else int(rule.get("protected_per_level", 40)) * level
 	var saved: Dictionary = ai_cities.get("%s:%s" % [island_id, spot], {})
 	if saved.is_empty():
 		return state
 	var t := now() if at < 0.0 else at
-	var hours := float(GameData.army.get("ai", {}).get("recover_hours", 8))
+	var hours := float(rule.get("recover_hours", 8))
 	var frac := clampf((t - float(saved.get("at", t))) / (hours * 3600.0), 0.0, 1.0)
+	# An occupied town cannot rebuild at all; a blockaded port rebuilds slowly and has no fleet.
+	var held := stationed_at(island_id, spot)
 	for key in ["units", "fleet", "stock"]:
+		var f := frac
+		if held.get("kind", "") == "occupy":
+			f = 0.0
+		elif held.get("kind", "") == "blockade":
+			f = 0.0 if key == "fleet" else frac * float(GameData.army.get("ai", {}).get("station", {}).get("blockade_recover_factor", 0.5))
 		for id in base[key]:
 			var full := int(base[key][id])
 			var now_value := int(saved.get(key, {}).get(id, 0))
-			state[key][id] = mini(full, now_value + floori(full * frac))
+			state[key][id] = mini(full, now_value + floori(full * f))
 	return state
 
 ## Land soldiers' ship places ("size") divided by places per şayka.
@@ -1159,8 +1512,11 @@ func ships_for_troops(army: Dictionary) -> int:
 		size += int(army[unit_id]) * int(GameData.unit(unit_id).get("size", 1))
 	return ceili(float(size) / float(GameData.battle_rule("troops_per_ship", 25)))
 
-func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}) -> Mission:
-	if neighbor_at(island_id, spot).is_empty():
+## kind: "raid" (plunder and sail home) or "occupy" (plunder, then hold the town).
+func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid") -> Mission:
+	if neighbor_at(island_id, spot).is_empty() or not kind in ["raid", "occupy"]:
+		return Mission.BAD_TARGET
+	if kind == "occupy" and (is_camp(spot) or not stationed_at(island_id, spot).is_empty()):
 		return Mission.BAD_TARGET
 	var land := 0
 	for unit_id in army:
@@ -1176,72 +1532,269 @@ func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}) 
 		return Mission.NO_TROOPS
 	if ships_for_troops(army) > ships_free():
 		return Mission.NO_SHIPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
-## Sends soldiers on şaykas, with warships as escort, to plunder a neighbour town.
-func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}) -> Mission:
+## A port blockade: warships only. They beat the town's galleys and stay at anchor.
+func check_blockade(island_id: String, spot: String, fleet: Dictionary) -> Mission:
+	if neighbor_at(island_id, spot).is_empty() or is_camp(spot) or not stationed_at(island_id, spot).is_empty():
+		return Mission.BAD_TARGET
+	var total := 0
+	for unit_id in fleet:
+		var n := int(fleet[unit_id])
+		if n < 0 or n > unit_count(unit_id) or GameData.unit(unit_id).get("kind", "") != "sea":
+			return Mission.NOT_ENOUGH
+		total += n
+	if total <= 0:
+		return Mission.NO_TROOPS
+	return Mission.NO_ACTIONS if actions_free() <= 0 else Mission.OK
+
+func send_blockade(island_id: String, spot: String, fleet: Dictionary) -> Mission:
 	advance()
-	var result := check_raid(island_id, spot, army, fleet)
+	var result := check_blockade(island_id, spot, fleet)
+	if result != Mission.OK:
+		return result
+	var escort := _take_home(fleet)
+	_launch("blockade", island_id, spot, {}, 0, "")
+	missions[-1]["units"] = {}
+	missions[-1]["fleet"] = escort
+	army_changed.emit()
+	return Mission.OK
+
+## Our fleet or garrison holding this town, or {}.
+func stationed_at(island_id: String, spot: String) -> Dictionary:
+	for m in missions:
+		if m["phase"] == "station" and m["island"] == island_id and m["spot"] == spot:
+			return m
+	return {}
+
+## Haraç the occupiers have gathered so far: akçe by the hour, as much as the şaykas carry.
+func tribute_of(m: Dictionary, t := -1.0) -> int:
+	if m.get("kind", "") != "occupy" or m["phase"] != "station":
+		return 0
+	var at := now() if t < 0.0 else t
+	var hours := maxf(0.0, at - float(m.get("station_at", at))) / 3600.0
+	var level := int(neighbor_at(m["island"], m["spot"]).get("level", 1))
+	var room := int(m["ships"]) * ship_capacity()
+	for res in m.get("cargo", {}):
+		room -= int(m["cargo"][res])
+	var rate := float(GameData.army.get("ai", {}).get("station", {}).get("tribute_per_level_hour", 25)) * (1.0 + bonus("tribute_pct") / 100.0)
+	return clampi(floori(hours * level * rate), 0, maxi(room, 0))
+
+## Brings a blockading fleet or an occupying army home. The haraç sails with it.
+func recall_station(mission_id: String) -> bool:
+	advance()
+	for m in missions:
+		if m["id"] == mission_id and m["phase"] == "station":
+			var t := now()
+			var tribute := tribute_of(m, t)
+			if tribute > 0:
+				m["cargo"]["akce"] = int(m["cargo"].get("akce", 0)) + tribute
+			# The town starts to rebuild from what was left.
+			var key := "%s:%s" % [m["island"], m["spot"]]
+			var town := ai_city(m["island"], m["spot"], t)
+			m["phase"] = "back"
+			ai_cities[key] = {"units": town["units"], "fleet": town["fleet"], "stock": town["stock"], "at": t}
+			m["back"] = t + _home_trip(m)
+			_dirty = true
+			missions_changed.emit()
+			return true
+	return false
+
+## Pulls the army back from a siege. The battle ends as a loss; nobody else dies.
+func retreat_battle(mission_id: String) -> bool:
+	advance()
+	for m in missions:
+		if m["id"] == mission_id and m["phase"] == "siege":
+			Battle.retreat(m["battle"])
+			_finish_raid(m, now())
+			_dirty = true
+			missions_changed.emit()
+			return true
+	return false
+
+func _home_trip(m: Dictionary) -> int:
+	var i := city_index(m["from"])
+	return travel_seconds(cities[i]["island"] if i >= 0 else m["island"], m["island"])
+
+## Takes units out of the current city's garrison; returns what was taken.
+func _take_home(army: Dictionary) -> Dictionary:
+	var home := units_home()
+	var taken := {}
+	for unit_id in army:
+		var n := int(army[unit_id])
+		if n <= 0:
+			continue
+		taken[unit_id] = n
+		home[unit_id] = int(home[unit_id]) - n
+		if int(home[unit_id]) <= 0:
+			home.erase(unit_id)
+	return taken
+
+## Moving soldiers and warships to another city of the empire: they join its garrison.
+func check_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
+	if to_index < 0 or to_index >= cities.size() or to_index == current:
+		return Mission.BAD_TARGET
+	var total := 0
+	for group in [[army, "land"], [fleet, "sea"]]:
+		for unit_id in group[0]:
+			var n := int(group[0][unit_id])
+			if n < 0 or n > unit_count(unit_id) or GameData.unit(unit_id).get("kind", "") != group[1]:
+				return Mission.NOT_ENOUGH
+			total += n
+	if total <= 0:
+		return Mission.NO_TROOPS
+	if ships_for_troops(army) > ships_free():
+		return Mission.NO_SHIPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
+	return Mission.OK
+
+func send_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
+	advance()
+	var result := check_deploy(to_index, army, fleet)
 	if result != Mission.OK:
 		return result
 	var home := units_home()
-	var sent := {}
-	var escort := {}
-	for unit_id in army:
-		if int(army[unit_id]) > 0:
-			sent[unit_id] = int(army[unit_id])
-	for unit_id in fleet:
-		if int(fleet[unit_id]) > 0:
-			escort[unit_id] = int(fleet[unit_id])
-	for group in [sent, escort]:
-		for unit_id in group:
-			home[unit_id] = int(home[unit_id]) - int(group[unit_id])
+	var moved := {"units": {}, "fleet": {}}
+	for pair in [[army, "units"], [fleet, "fleet"]]:
+		for unit_id in pair[0]:
+			var n := int(pair[0][unit_id])
+			if n <= 0:
+				continue
+			moved[pair[1]][unit_id] = n
+			home[unit_id] = int(home[unit_id]) - n
 			if int(home[unit_id]) <= 0:
 				home.erase(unit_id)
-	_launch("raid", island_id, spot, {}, ships_for_troops(sent), "")
+	var target: Dictionary = cities[to_index]
+	_launch("deploy", target["island"], target["spot"], {}, ships_for_troops(moved["units"]), target["id"])
+	missions[-1]["units"] = moved["units"]
+	missions[-1]["fleet"] = moved["fleet"]
+	army_changed.emit()
+	return Mission.OK
+
+## Sends soldiers on şaykas, with warships as escort, to plunder (or occupy) a neighbour town.
+func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid") -> Mission:
+	advance()
+	var result := check_raid(island_id, spot, army, fleet, kind)
+	if result != Mission.OK:
+		return result
+	var sent := _take_home(army)
+	var escort := _take_home(fleet)
+	_launch(kind, island_id, spot, {}, ships_for_troops(sent), "")
 	missions[-1]["units"] = sent
 	missions[-1]["fleet"] = escort
 	army_changed.emit()
 	return Mission.OK
 
-## Sea battle against the town's fleet, then the land battle under its walls, then plunder.
+## Landing: a sea battle against the town's fleet (unless our ships blockade it),
+## then the siege starts. The first round is fought at once, the rest one every
+## "round_seconds", so the player can watch it and pull back.
 func _resolve_raid(m: Dictionary) -> void:
 	var t := float(m["arrive"])
 	var target := ai_city(m["island"], m["spot"], t)
-	var n := neighbor_at(m["island"], m["spot"])
-	var report := _new_report("raid", t, {
-		"island": m["island"], "spot": m["spot"],
-		"target": n.get("city", "?"), "owner": n.get("owner", ""), "level": target.get("level", 1),
-		"from": cities[city_index(m["from"])]["name"] if city_index(m["from"]) >= 0 else "",
-		"won": false, "landed": true, "sea": {}, "land": {}, "loot": {},
-	})
-	if Battle.count(target["fleet"]) > 0:
-		var sea := Battle.fight(m.get("fleet", {}), target["fleet"])
-		report["sea"] = sea
+	m["sea"] = {}
+	m["landed"] = true
+	# An attack ends any treaty with the governor at once.
+	_add_grudge(neighbor_at(m["island"], m["spot"]).get("owner", ""), t)
+	var held := stationed_at(m["island"], m["spot"])
+	if Battle.count(target["fleet"]) > 0 and held.is_empty():
+		var sea := Battle.fight(m.get("fleet", {}), target["fleet"], 0, battle_bonus())
+		m["sea"] = sea
 		m["fleet"] = sea["attacker"]["end"]
 		target["fleet"] = sea["defender"]["end"]
-		if not sea["won"]:
-			# The town's galleys keep the transports off the beach.
-			report["landed"] = false
-	if report["landed"]:
-		var land := Battle.fight(m["units"], target["units"], int(target["wall"]))
+		# The town's galleys keep the transports off the beach.
+		m["landed"] = sea["won"]
+		ai_cities["%s:%s" % [m["island"], m["spot"]]] = {"units": target["units"], "fleet": target["fleet"], "stock": target["stock"], "at": t}
+	if not m["landed"]:
+		_finish_raid(m, t)
+		return
+	m["battle"] = Battle.start(m["units"], target["units"], int(target["wall"]), int(target["level"]), battle_bonus())
+	m["phase"] = "siege"
+	m["next_round"] = t
+	_siege_round(m, t)
+
+## One round of a siege. When the battle is over the army plunders and sails home.
+func _siege_round(m: Dictionary, t: float) -> void:
+	Battle.step(m["battle"], battle_bonus(), {})
+	if m["battle"]["over"]:
+		_finish_raid(m, t)
+	else:
+		m["next_round"] = t + float(GameData.battle_rule("round_seconds", 600))
+	_dirty = true
+
+## Report, plunder and the trip home (or the start of an occupation).
+func _finish_raid(m: Dictionary, t: float) -> void:
+	var target := ai_city(m["island"], m["spot"], t)
+	var n := neighbor_at(m["island"], m["spot"])
+	var report := _new_report("raid", t, {
+		"island": m["island"], "spot": m["spot"], "mode": m["kind"], "camp": n.get("camp", false),
+		"target": n.get("city", "?"), "owner": n.get("owner", ""), "level": target.get("level", 1),
+		"from": cities[city_index(m["from"])]["name"] if city_index(m["from"]) >= 0 else "",
+		"won": false, "landed": m.get("landed", true), "sea": m.get("sea", {}), "land": {}, "loot": {},
+	})
+	if m.has("battle"):
+		var land := Battle.result(m["battle"])
 		report["land"] = land
 		m["units"] = land["attacker"]["end"]
 		target["units"] = land["defender"]["end"]
 		report["won"] = land["won"]
 		if land["won"]:
-			var loot := _plunder(target, int(m["ships"]) * ship_capacity())
+			var loot := _plunder(target, roundi(int(m["ships"]) * ship_capacity() * (1.0 + bonus("loot_pct") / 100.0)))
 			report["loot"] = loot
 			m["cargo"] = loot
+		m.erase("battle")
+	m.erase("sea")
 	ai_cities["%s:%s" % [m["island"], m["spot"]]] = {
 		"units": target["units"], "fleet": target["fleet"], "stock": target["stock"], "at": t,
 	}
 	m["report"] = report["id"]
 	if report["won"]:
 		stats["raids_won"] = int(stats.get("raids_won", 0)) + 1
-	_add_grudge(n.get("owner", ""), t)
-	if report["won"]:
+	if report["won"] and m["kind"] == "occupy":
+		m["phase"] = "station"
+		m["station_at"] = t
+		report["occupied"] = true
+	else:
+		m["phase"] = "back"
+		m["back"] = t + _home_trip(m)
+	if n.get("camp", false):
+		if report["won"]:
+			camps[m["island"]] = mini(int(n["level"]) + 1, int(_camp_rule().get("max_level", 30)))
+	elif report["won"]:
 		report["revenge_at"] = _schedule_revenge(n, m["island"], m["spot"], m["from"], t)
+	_add_report(report)
+	missions_changed.emit()
+
+## A blockade fleet fights the town's galleys; if it wins it stays at anchor.
+func _resolve_blockade(m: Dictionary) -> void:
+	var t := float(m["arrive"])
+	var target := ai_city(m["island"], m["spot"], t)
+	var n := neighbor_at(m["island"], m["spot"])
+	var report := _new_report("raid", t, {
+		"island": m["island"], "spot": m["spot"], "mode": "blockade",
+		"target": n.get("city", "?"), "owner": n.get("owner", ""), "level": target.get("level", 1),
+		"from": cities[city_index(m["from"])]["name"] if city_index(m["from"]) >= 0 else "",
+		"won": true, "landed": false, "sea": {}, "land": {}, "loot": {},
+	})
+	if Battle.count(target["fleet"]) > 0:
+		var sea := Battle.fight(m["fleet"], target["fleet"], 0, battle_bonus())
+		report["sea"] = sea
+		report["won"] = sea["won"]
+		m["fleet"] = sea["attacker"]["end"]
+		target["fleet"] = sea["defender"]["end"]
+	ai_cities["%s:%s" % [m["island"], m["spot"]]] = {"units": target["units"], "fleet": target["fleet"], "stock": target["stock"], "at": t}
+	if report["won"] and Battle.count(m["fleet"]) > 0:
+		m["phase"] = "station"
+		m["station_at"] = t
+		report["blockade"] = true
+	else:
+		report["won"] = false
+		m["phase"] = "back"
+		m["back"] = t + _home_trip(m)
+	m["report"] = report["id"]
+	_add_grudge(n.get("owner", ""), t, 0.5)
 	_add_report(report)
 
 ## Takes goods above the protected amount, as much as the ships hold, evenly by stock.
@@ -1266,7 +1819,7 @@ func _plunder(target: Dictionary, capacity: int) -> Dictionary:
 
 ## Ships home: survivors rejoin the garrison and plunder goes into the stores.
 func _return_home(m: Dictionary) -> void:
-	if not m["kind"] in ["raid", "spy"]:
+	if not m["kind"] in ["raid", "occupy", "blockade", "spy", "recall"]:
 		return
 	var i := city_index(m["from"])
 	if i < 0:
@@ -1322,6 +1875,10 @@ func quest_progress(q: Dictionary) -> Array[int]:
 			have = treaties.size()
 		"cities":
 			have = cities.size()
+		"coffee":
+			for i in range(cities.size()):
+				if coffee_serving(i):
+					have = maxi(have, coffee_step(i))
 	return [mini(have, need), need]
 
 func quest_done() -> bool:
@@ -1343,6 +1900,404 @@ func claim_quest() -> bool:
 	_dirty = true
 	resources_changed.emit()
 	quest_changed.emit()
+	quest_claimed.emit()
+	return true
+
+# --- Günlük ödül: 7 günlük seri ------------------------------------------------
+
+## Local calendar day of a Unix time, as "YYYY-MM-DD".
+func day_key(t: float) -> String:
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var d := Time.get_datetime_dict_from_unix_time(int(t) + bias)
+	return "%04d-%02d-%02d" % [d["year"], d["month"], d["day"]]
+
+func daily_rewards() -> Array:
+	return GameData.econ("daily", {}).get("rewards", [])
+
+func can_claim_daily() -> bool:
+	return not daily_rewards().is_empty() and String(daily.get("last", "")) != day_key(now())
+
+## The day of the 7-day row that today pays (1-based); a missed day starts over.
+func daily_day() -> int:
+	var count := maxi(1, daily_rewards().size())
+	var streak := int(daily.get("streak", 0))
+	var last := String(daily.get("last", ""))
+	if last == day_key(now()):
+		return (streak - 1) % count + 1
+	if last == day_key(now() - 86400.0):
+		return streak % count + 1
+	return 1
+
+## Reward of a day, growing with the capital's Divan.
+func daily_reward(day: int) -> Dictionary:
+	var list := daily_rewards()
+	if list.is_empty():
+		return {}
+	var base: Dictionary = list[clampi(day - 1, 0, list.size() - 1)]
+	var divan := 0
+	if not cities.is_empty():
+		divan = building_level("divan", 0)
+	var scale := 1.0 + maxi(0, divan - 1) * float(GameData.econ("daily", {}).get("scale_per_divan_level", 0.2))
+	var out := {}
+	for res in base:
+		out[res] = roundi(float(base[res]) * scale)
+	return out
+
+## Pays today's reward into the current city; {} when already taken today.
+func claim_daily() -> Dictionary:
+	advance()
+	if not can_claim_daily():
+		return {}
+	var day := daily_day()
+	var reward := daily_reward(day)
+	for res in reward:
+		resources[res] = float(resources.get(res, 0.0)) + float(reward[res])
+	var streak := int(daily.get("streak", 0))
+	daily = {"last": day_key(now()), "streak": streak + 1 if day > 1 else 1}
+	_dirty = true
+	resources_changed.emit()
+	daily_claimed.emit(reward)
+	return reward
+
+# --- Hediye keseleri: binaların üstünde biriken, dokununca toplanan ödüller ----
+
+## A new bag every GIFT_EVERY seconds (also while away), at most GIFT_MAX waiting.
+const GIFT_EVERY := 1200.0
+const GIFT_MAX := 3
+## The first bag of a new (or older) save comes quickly, so the player learns it.
+const GIFT_FIRST := 45.0
+const GIFT_RES_ALL := ["akce", "kereste", "mermer", "kahve", "cini", "guherchile", "ilim"]
+## What a building's bag holds; others give gold or timber.
+const GIFT_RES := {
+	"palace": "akce", "divan": "akce", "bedesten": "akce", "sancakbeyi_konagi": "akce", "kervansaray": "akce",
+	"iskele": "akce", "medrese": "ilim", "ambar": "kereste", "antrepo": "kereste", "neccarhane": "kereste",
+	"mimar_odasi": "kereste", "kilerhane": "kereste", "tascibasi": "mermer", "kahvehane": "kahve",
+	"kahve_degirmeni": "kahve", "cinihane": "cini", "nakkashane": "cini", "baruthane": "guherchile",
+	"fisekhane": "guherchile",
+}
+## A bag holds about this many hours of the city's making (with a floor for new towns).
+const GIFT_HOURS := 0.4
+const GIFT_FLOOR := {"akce": 120.0, "kereste": 80.0, "ilim": 24.0}
+
+## Bags waiting in a city: [{"plot", "res", "amount"}].
+func gifts(index := -1) -> Array:
+	if cities.is_empty():
+		return []
+	var c: Dictionary = cities[current if index < 0 else index]
+	if not c.has("gifts"):
+		c["gifts"] = []
+	return c["gifts"]
+
+func gift_on(plot_id: String) -> Dictionary:
+	for g in gifts():
+		if g["plot"] == plot_id:
+			return g
+	return {}
+
+func _grow_gifts(t: float) -> bool:
+	var grew := false
+	for i in range(cities.size()):
+		var c: Dictionary = cities[i]
+		var list := gifts(i)
+		var at := float(c.get("gift_at", 0.0))
+		if at <= 0.0:
+			c["gift_at"] = t + GIFT_FIRST
+			continue
+		# Long absences fill the bags, they do not loop through every missed one.
+		at = maxf(at, t - GIFT_EVERY * GIFT_MAX)
+		while at <= t:
+			if list.size() < GIFT_MAX:
+				var g := _make_gift(i, at)
+				if not g.is_empty():
+					list.append(g)
+					grew = true
+			at += GIFT_EVERY
+		c["gift_at"] = at
+	if grew:
+		_dirty = true
+	return grew
+
+func _make_gift(index: int, t: float) -> Dictionary:
+	var c: Dictionary = cities[index]
+	var taken := {}
+	for g in c["gifts"]:
+		taken[g["plot"]] = true
+	for job in c["queue"]:
+		taken[job["plot"]] = true
+	var places: Array = []
+	for plot_id in c["plots"]:
+		var p: Dictionary = c["plots"][plot_id]
+		if String(p["building"]) != "" and int(p["level"]) > 0 and not taken.has(plot_id):
+			places.append(plot_id)
+	if places.is_empty():
+		return {}
+	places.sort()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%d" % [c["id"], int(t)])
+	var plot_id: String = places[rng.randi() % places.size()]
+	var building := String(c["plots"][plot_id]["building"])
+	var res := String(GIFT_RES.get(building, "akce" if rng.randf() < 0.5 else "kereste"))
+	var keep := current
+	current = index
+	var rate := maxf(rate_per_hour(res), float(GIFT_FLOOR.get(res, 40.0)))
+	current = keep
+	var level := int(c["plots"][plot_id]["level"])
+	return {"plot": plot_id, "res": res, "amount": maxi(5, roundi(rate * GIFT_HOURS * (1.0 + 0.05 * level)))}
+
+## Opens the bag over a plot; returns it ({} when there is none).
+func collect_gift(plot_id: String) -> Dictionary:
+	var g := gift_on(plot_id)
+	if g.is_empty():
+		return {}
+	gifts().erase(g)
+	if g["res"] == "ilim":
+		ilim += float(g["amount"])
+		research_changed.emit()
+	else:
+		resources[g["res"]] = float(resources.get(g["res"], 0.0)) + float(g["amount"])
+	_count("gifts")
+	_dirty = true
+	resources_changed.emit()
+	gifts_changed.emit()
+	return g
+
+# --- Günlük görevler ve başarılar ---------------------------------------------
+
+## Counters for tasks and achievements (kept in stats, saved with the game).
+func _count(key: String, n := 1) -> void:
+	stats[key] = int(stats.get(key, 0)) + n
+	tasks_changed.emit()
+
+## A day's tasks: the gift task always, two more the town can already do.
+const DAY_TASKS := [
+	{"id": "gifts", "text": "%d hediye kesesi topla", "need": 3, "icon": "akce"},
+	{"id": "builds", "text": "%d inşaat ya da yükseltme başlat", "need": 2, "icon": "insa"},
+	{"id": "donated", "text": "Adadaki ocaklara %d kereste bağışla", "need": 150, "icon": "kereste"},
+	{"id": "trained", "text": "%d asker ya da gemi yetiştir", "need": 5, "icon": "seferler", "needs": ["kisla", "tersane"]},
+	{"id": "trades", "text": "Bedesten'de %d alışveriş yap", "need": 2, "icon": "akce", "needs": ["bedesten"]},
+	{"id": "researched", "text": "Medrese'de %d araştırma bitir", "need": 1, "icon": "ilim", "needs": ["medrese"]},
+]
+const TASK_REWARD := {"akce": 400, "kereste": 250, "mermer": 60}
+
+const ACHIEVEMENTS := [
+	{"id": "divan_3", "text": "Divan'ı 3. seviyeye çıkar", "kind": "divan", "need": 3, "reward": {"akce": 500, "kereste": 300}},
+	{"id": "divan_6", "text": "Divan'ı 6. seviyeye çıkar", "kind": "divan", "need": 6, "reward": {"akce": 1500, "mermer": 300}},
+	{"id": "divan_10", "text": "Divan'ı 10. seviyeye çıkar", "kind": "divan", "need": 10, "reward": {"akce": 4000, "mermer": 1000}},
+	{"id": "builds_10", "text": "10 inşaat ya da yükseltme başlat", "kind": "builds", "need": 10, "reward": {"kereste": 800}},
+	{"id": "builds_50", "text": "50 inşaat ya da yükseltme başlat", "kind": "builds", "need": 50, "reward": {"kereste": 3000, "mermer": 600}},
+	{"id": "gifts_25", "text": "25 hediye kesesi topla", "kind": "gifts", "need": 25, "reward": {"akce": 1000}},
+	{"id": "research_5", "text": "5 araştırma bitir", "kind": "research", "need": 5, "reward": {"kereste": 800, "mermer": 200}},
+	{"id": "colony", "text": "İkinci şehrini kur", "kind": "cities", "need": 2, "reward": {"akce": 2000, "kereste": 1000}},
+	{"id": "victory", "text": "İlk zaferini kazan", "kind": "raids_won", "need": 1, "reward": {"akce": 1000}},
+	{"id": "level_5", "text": "5. seviyeye ulaş", "kind": "level", "need": 5, "reward": {"akce": 1000, "kereste": 500}},
+	{"id": "level_10", "text": "10. seviyeye ulaş", "kind": "level", "need": 10, "reward": {"akce": 3000, "mermer": 800}},
+]
+
+func _task_def(id: String) -> Dictionary:
+	for t in DAY_TASKS:
+		if t["id"] == id:
+			return t
+	return {}
+
+func _achievement_def(id: String) -> Dictionary:
+	for a in ACHIEVEMENTS:
+		if a["id"] == id:
+			return a
+	return {}
+
+## Draws today's tasks once a day.
+func _ensure_tasks() -> void:
+	var key := day_key(now())
+	if String(tasks.get("day", "")) == key:
+		return
+	var pool: Array = []
+	for t in DAY_TASKS:
+		if t["id"] == "gifts":
+			continue
+		var ok: bool = not t.has("needs")
+		for b in t.get("needs", []):
+			ok = ok or building_level(b, 0) > 0
+		if ok:
+			pool.append(t["id"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var list: Array = ["gifts"]
+	while list.size() < 3 and not pool.is_empty():
+		list.append(pool.pop_at(rng.randi() % pool.size()))
+	var base := {}
+	for id in list:
+		base[id] = int(stats.get(id, 0))
+	tasks = {"day": key, "list": list, "base": base, "claimed": false}
+	_dirty = true
+
+## Today's tasks: [{"id", "text", "have", "need", "icon", "done"}].
+func day_tasks() -> Array:
+	_ensure_tasks()
+	var out: Array = []
+	for id in tasks["list"]:
+		var t := _task_def(id)
+		var have := mini(int(t["need"]), int(stats.get(id, 0)) - int(tasks["base"].get(id, 0)))
+		out.append({"id": id, "text": String(t["text"]) % int(t["need"]), "have": maxi(0, have), "need": int(t["need"]),
+			"icon": t["icon"], "done": have >= int(t["need"])})
+	return out
+
+func tasks_done() -> bool:
+	for t in day_tasks():
+		if not t["done"]:
+			return false
+	return true
+
+func task_reward() -> Dictionary:
+	var scale := 1.0 + maxi(0, building_level("divan", 0) - 1) * 0.2
+	var out := {}
+	for res in TASK_REWARD:
+		out[res] = roundi(float(TASK_REWARD[res]) * scale)
+	return out
+
+func can_claim_tasks() -> bool:
+	return tasks_done() and not bool(tasks.get("claimed", false))
+
+## Opens the day's chest when all three tasks are done; {} otherwise.
+func claim_tasks() -> Dictionary:
+	if not can_claim_tasks():
+		return {}
+	var reward := task_reward()
+	_pay(reward)
+	tasks["claimed"] = true
+	tasks_changed.emit()
+	return reward
+
+func _pay(reward: Dictionary) -> void:
+	for res in reward:
+		resources[res] = float(resources.get(res, 0.0)) + float(reward[res])
+	_dirty = true
+	resources_changed.emit()
+
+func achievement_value(kind: String) -> int:
+	match kind:
+		"divan":
+			var best := 0
+			for i in range(cities.size()):
+				best = maxi(best, building_level("divan", i))
+			return best
+		"research":
+			return researched.size()
+		"cities":
+			return cities.size()
+		"level":
+			return int(player_level()["level"])
+	return int(stats.get(kind, 0))
+
+## Every achievement: [{"id", "text", "have", "need", "reward", "done", "claimed"}], unclaimed done ones first.
+func achievement_list() -> Array:
+	var out: Array = []
+	for a in ACHIEVEMENTS:
+		var have := achievement_value(a["kind"])
+		var claimed: bool = a["id"] in achievements
+		out.append({"id": a["id"], "text": a["text"], "have": mini(have, int(a["need"])), "need": int(a["need"]),
+			"reward": a["reward"], "done": have >= int(a["need"]), "claimed": claimed})
+	var order := func(x: Dictionary) -> int:
+		return 0 if x["done"] and not x["claimed"] else (2 if x["claimed"] else 1)
+	out.sort_custom(func(x, y): return order.call(x) < order.call(y))
+	return out
+
+func claim_achievement(id: String) -> Dictionary:
+	var a := _achievement_def(id)
+	if a.is_empty() or id in achievements or achievement_value(a["kind"]) < int(a["need"]):
+		return {}
+	achievements.append(id)
+	_pay(a["reward"])
+	tasks_changed.emit()
+	return a["reward"]
+
+## Rewards waiting: the day's chest and finished achievements.
+func rewards_waiting() -> int:
+	var n := 1 if can_claim_tasks() else 0
+	for a in ACHIEVEMENTS:
+		if not a["id"] in achievements and achievement_value(a["kind"]) >= int(a["need"]):
+			n += 1
+	return n
+
+# --- Lüks kaynaklar: Kahvehane ikramı, Medrese tecrübesi ------------------------
+
+## Highest serving step the Kahvehane allows (its level).
+func coffee_max(index := -1) -> int:
+	return building_level("kahvehane", index)
+
+## Serving step chosen for the city, never above what the Kahvehane allows.
+func coffee_step(index := -1) -> int:
+	var c: Dictionary = city if index < 0 else cities[index]
+	return mini(int(c.get("coffee", 0)), coffee_max(index))
+
+## Percent the Kilerhane saves on coffee.
+func coffee_save_pct(index := -1) -> float:
+	return minf(GameData.effect("kilerhane", "coffee_save_pct", building_level("kilerhane", index)) + bonus("coffee_save_pct"),
+		float(GameData.econ("coffee", {}).get("max_save_pct", 50)))
+
+## Coffee per hour a serving step needs.
+func coffee_use(step: int, index := -1) -> float:
+	if step <= 0:
+		return 0.0
+	var rule: Dictionary = GameData.econ("coffee", {})
+	var raw := float(rule.get("use_base", 2.0)) * pow(step, float(rule.get("use_exp", 1.4)))
+	return snappedf(raw * (1.0 - coffee_save_pct(index) / 100.0), 0.1)
+
+func coffee_use_per_hour(index := -1) -> float:
+	return coffee_use(coffee_step(index), index)
+
+## True while the cups keep coming: coffee in the stores, or made as fast as it is drunk.
+func coffee_serving(index := -1) -> bool:
+	var c: Dictionary = city if index < 0 else cities[index]
+	if coffee_step(index) <= 0:
+		return false
+	return float(c["resources"].get("kahve", 0.0)) >= 1.0 or _coffee_made(index) >= coffee_use_per_hour(index)
+
+func coffee_happiness(index := -1) -> float:
+	if not coffee_serving(index):
+		return 0.0
+	return coffee_step(index) * float(GameData.econ("coffee", {}).get("happiness_per_step", 20))
+
+func set_coffee(step: int) -> bool:
+	if step < 0 or step > coffee_max():
+		return false
+	city["coffee"] = step
+	_dirty = true
+	resources_changed.emit()
+	return true
+
+func _coffee_made(index := -1) -> float:
+	var keep := current
+	if index >= 0:
+		current = index
+	var made := _site_rate("kahve")
+	current = keep
+	return made
+
+## Medrese tecrübesi: çini spent on experiments turns into ilim at once.
+func experiment_cost() -> Dictionary:
+	var rule: Dictionary = GameData.econ("experiment", {})
+	var lvl := maxi(1, building_level("medrese"))
+	return discounted({"cini": int(rule.get("cini", 300)) + int(rule.get("cini_per_level", 40)) * (lvl - 1)})
+
+func experiment_gain() -> int:
+	var rule: Dictionary = GameData.econ("experiment", {})
+	var lvl := maxi(1, building_level("medrese"))
+	return int(rule.get("ilim", 150)) + int(rule.get("ilim_per_level", 40)) * (lvl - 1)
+
+func can_experiment() -> bool:
+	return building_level("medrese") >= 1 and can_afford(experiment_cost())
+
+func run_experiment() -> bool:
+	advance()
+	if not can_experiment():
+		return false
+	var cost := experiment_cost()
+	for res in cost:
+		resources[res] = float(resources.get(res, 0.0)) - float(cost[res])
+	ilim += experiment_gain()
+	_dirty = true
+	resources_changed.emit()
+	research_changed.emit()
 	return true
 
 func _empire_units(kind: String) -> int:
@@ -1371,6 +2326,9 @@ func spies_total() -> int:
 	for m in missions:
 		if m.get("from", "") == city.get("id", ""):
 			total += int(m.get("units", {}).get("hafiye", 0))
+	for s in spies:
+		if s["from"] == city.get("id", ""):
+			total += 1
 	var batch := training_in("hafiyehane")
 	if not batch.is_empty():
 		total += int(batch["count"])
@@ -1381,7 +2339,7 @@ func spy_chance(island_id: String, spot: String) -> float:
 	var rule: Dictionary = GameData.army.get("spy", {})
 	var level := int(neighbor_at(island_id, spot).get("level", 1))
 	var p := float(rule.get("base_success", 0.9)) - level * float(rule.get("per_target_level", 0.05)) \
-		+ (building_level("hafiyehane") - 1) * float(rule.get("per_hafiyehane_level", 0.04))
+		+ (building_level("hafiyehane") - 1) * float(rule.get("per_hafiyehane_level", 0.04)) + bonus("spy_pct") / 100.0
 	return clampf(p, float(rule.get("min_success", 0.25)), float(rule.get("max_success", 0.95)))
 
 func check_spy(island_id: String, spot: String) -> Mission:
@@ -1389,6 +2347,8 @@ func check_spy(island_id: String, spot: String) -> Mission:
 		return Mission.BAD_TARGET
 	if unit_count("hafiye") < 1:
 		return Mission.NO_TROOPS
+	if actions_free() <= 0:
+		return Mission.NO_ACTIONS
 	return Mission.OK
 
 func send_spy(island_id: String, spot: String) -> Mission:
@@ -1416,22 +2376,160 @@ func _resolve_spy(m: Dictionary) -> void:
 		"level": int(n.get("level", 1)), "won": ok,
 	})
 	if ok:
+		# Planted: from outside he can only see the walls; tasks tell the rest.
 		var town := ai_city(m["island"], m["spot"], t)
-		report["town"] = {"units": town["units"], "fleet": town["fleet"], "wall": town["wall"],
-			"stock": town["stock"], "protected": town["protected"]}
+		report["task"] = "plant"
+		report["town"] = {"wall": town["wall"]}
+		spies.append({"id": "s_%d" % _next_id, "from": m["from"], "island": m["island"], "spot": m["spot"],
+			"since": t, "task": "", "task_end": 0.0, "chance": 0.0})
+		_next_id += 1
+		m["units"] = {}
+		spies_changed.emit()
 	else:
 		# Caught: the spy is lost and the governor bears a grudge.
 		m["units"] = {}
 		_add_grudge(n.get("owner", ""), t, 0.5)
 	_add_report(report)
 
-## Latest town details from a spy who came back within "fresh_hours", or {}.
+## Town details gathered by spies within "fresh_hours", newest first, merged
+## into one dictionary; {} when nothing fresh is known.
 func intel(island_id: String, spot: String) -> Dictionary:
 	var fresh := float(GameData.army.get("spy", {}).get("fresh_hours", 6)) * 3600.0
+	var out := {}
 	for r in reports:
-		if r.get("kind") == "spy" and r.get("won", false) and r["island"] == island_id and r["spot"] == spot:
-			return r["town"] if now() - float(r["time"]) <= fresh else {}
+		if r.get("kind") == "spy" and r.get("won", false) and r["island"] == island_id and r["spot"] == spot \
+				and now() - float(r["time"]) <= fresh:
+			for key in r.get("town", {}):
+				if not out.has(key):
+					out[key] = r["town"][key]
+	return out
+
+# --- Hafiye missions: a planted spy watches a town from inside --------------------
+
+func spy_tasks() -> Dictionary:
+	return GameData.army.get("spy", {}).get("tasks", {})
+
+## The empire's spies planted at a town.
+func spies_at(island_id: String, spot: String) -> Array:
+	return spies.filter(func(s): return s["island"] == island_id and s["spot"] == spot)
+
+func _idle_spy(island_id: String, spot: String) -> Dictionary:
+	for s in spies_at(island_id, spot):
+		if s.get("task", "") == "":
+			return s
 	return {}
+
+## The spy at a town who is on a task, or {}.
+func spy_on_task(island_id: String, spot: String) -> Dictionary:
+	for s in spies_at(island_id, spot):
+		if s.get("task", "") != "":
+			return s
+	return {}
+
+## Odds of a task: the harder the task, the likelier the spy is seen.
+func spy_task_chance(island_id: String, spot: String, task: String) -> float:
+	var rule: Dictionary = GameData.army.get("spy", {})
+	var p := spy_chance(island_id, spot) - float(spy_tasks().get(task, {}).get("risk", 0.0))
+	return clampf(p, float(rule.get("min_success", 0.25)), float(rule.get("max_success", 0.95)))
+
+func check_spy_task(island_id: String, spot: String, task: String) -> SpyTask:
+	var rule: Dictionary = spy_tasks().get(task, {})
+	if rule.is_empty():
+		return SpyTask.UNKNOWN
+	if spies_at(island_id, spot).is_empty():
+		return SpyTask.NO_SPY
+	if _idle_spy(island_id, spot).is_empty():
+		return SpyTask.BUSY
+	if not can_afford(rule.get("cost", {})):
+		return SpyTask.NOT_ENOUGH
+	return SpyTask.OK
+
+func start_spy_task(island_id: String, spot: String, task: String) -> SpyTask:
+	advance()
+	var result := check_spy_task(island_id, spot, task)
+	if result != SpyTask.OK:
+		return result
+	var rule: Dictionary = spy_tasks()[task]
+	for res in rule.get("cost", {}):
+		resources[res] = float(resources.get(res, 0.0)) - float(rule["cost"][res])
+	var s := _idle_spy(island_id, spot)
+	s["task"] = task
+	s["task_end"] = now() + float(rule.get("seconds", 300))
+	s["chance"] = spy_task_chance(island_id, spot, task)
+	_dirty = true
+	resources_changed.emit()
+	spies_changed.emit()
+	return SpyTask.OK
+
+func spy_task_left(island_id: String, spot: String) -> int:
+	var s := spy_on_task(island_id, spot)
+	return 0 if s.is_empty() else maxi(0, ceili(float(s["task_end"]) - now()))
+
+## An idle spy leaves the town and sails home. Returns false when none is idle.
+func recall_spy(island_id: String, spot: String) -> bool:
+	advance()
+	var s := _idle_spy(island_id, spot)
+	if s.is_empty():
+		return false
+	spies.erase(s)
+	var i := city_index(s["from"])
+	if i < 0:
+		i = current
+	var t := now()
+	missions.append({
+		"id": "m_%d" % _next_id, "kind": "recall", "from": cities[i]["id"], "to": "",
+		"island": island_id, "spot": spot, "cargo": {}, "ships": 0, "units": {"hafiye": 1},
+		"depart": t, "arrive": t, "back": t + travel_seconds(cities[i]["island"], island_id), "phase": "back",
+	})
+	_next_id += 1
+	_dirty = true
+	spies_changed.emit()
+	missions_changed.emit()
+	return true
+
+func _process_spies(t: float) -> void:
+	for s in spies.duplicate():
+		if s.get("task", "") != "" and float(s["task_end"]) <= t:
+			_resolve_spy_task(s)
+
+func _resolve_spy_task(s: Dictionary) -> void:
+	var t := float(s["task_end"])
+	var task: String = s["task"]
+	var n := neighbor_at(s["island"], s["spot"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%s:%s" % [s["id"], t, created_at])
+	var ok := rng.randf() < float(s.get("chance", 0.5))
+	var owner: String = n.get("owner", "")
+	var report := _new_report("spy", t, {
+		"island": s["island"], "spot": s["spot"], "target": n.get("city", "?"), "owner": owner,
+		"level": int(n.get("level", 1)), "won": ok, "task": task,
+	})
+	s["task"] = ""
+	s["task_end"] = 0.0
+	if ok:
+		var town := ai_city(s["island"], s["spot"], t)
+		match task:
+			"ambar":
+				report["town"] = {"stock": town["stock"], "protected": town["protected"]}
+			"garnizon":
+				report["town"] = {"units": town["units"], "wall": town["wall"]}
+			"donanma":
+				report["town"] = {"fleet": town["fleet"]}
+			"niyet":
+				var attack := {}
+				for m in missions:
+					if m["kind"] == "attack_in" and m.get("owner", "") == owner:
+						var c := city_index(m["to"])
+						attack = {"arrive": m["arrive"], "units": m["units"], "city": cities[c]["name"] if c >= 0 else ""}
+				report["town"] = {"intent": {"treaty": has_treaty(owner),
+					"grudge_until": float(grudges.get(owner, 0.0)), "attack": attack}}
+	else:
+		# Caught at work: the spy is lost and the governor is angered.
+		spies.erase(s)
+		_add_grudge(owner, t, 0.5)
+	_dirty = true
+	spies_changed.emit()
+	_add_report(report)
 
 # --- Diplomacy: Kervansaray and culture treaties ------------------------------
 
@@ -1490,6 +2588,585 @@ func cancel_treaty(owner: String) -> bool:
 	resources_changed.emit()
 	return true
 
+# --- Tophane: attack and armour upgrades ----------------------------------------
+
+func _forge_rule() -> Dictionary:
+	return GameData.army.get("tophane", {})
+
+## Units the Tophane can improve: everything that fights.
+func forgeable_units() -> Array[String]:
+	var out: Array[String] = []
+	for unit_id in GameData.units:
+		var u: Dictionary = GameData.unit(unit_id)
+		if u.get("kind", "") in ["land", "sea"] and (float(u.get("attack", 0)) > 0.0 or float(u.get("armor", 0)) > 0.0):
+			out.append(unit_id)
+	return out
+
+func upgrade_level(unit_id: String, kind: String) -> int:
+	return int(upgrades.get(unit_id, {}).get(kind, 0))
+
+## Highest step the current city's Tophane allows: 1 at level 1, 2 at 7, 3 at 13.
+func forge_cap() -> int:
+	var level := building_level("tophane")
+	if level < 1:
+		return 0
+	var rule := _forge_rule()
+	return mini(int(rule.get("max_level", 3)), 1 + (level - 1) / int(rule.get("tophane_level_per_step", 6)))
+
+func forge_cost(unit_id: String, kind: String) -> Dictionary:
+	var step := upgrade_level(unit_id, kind)
+	var rule: Dictionary = _forge_rule().get("cost", {})
+	if step >= int(_forge_rule().get("max_level", 3)):
+		return {}
+	var akce := int(rule.get("akce", [0])[step])
+	# Stronger units cost more to improve.
+	akce += int(float(GameData.unit(unit_id).get("attack", 0)) * float(_forge_rule().get("attack_cost_per_point", 15)) * (step + 1))
+	return discounted({"akce": akce, "guherchile": int(rule.get("guherchile", [0])[step])})
+
+func forge_seconds(unit_id: String, kind: String) -> int:
+	var step := upgrade_level(unit_id, kind)
+	var times: Array = _forge_rule().get("cost", {}).get("seconds", [1800])
+	var faster := clampf(1.0 - 0.03 * maxi(0, building_level("tophane") - 1), 0.4, 1.0)
+	return maxi(60, roundi(float(times[mini(step, times.size() - 1)]) * faster))
+
+func check_forge(unit_id: String, kind: String) -> Forge:
+	if not unit_id in forgeable_units() or not kind in ["attack", "armor"]:
+		return Forge.UNKNOWN
+	if building_level("tophane") < 1:
+		return Forge.NO_TOPHANE
+	if upgrade_level(unit_id, kind) >= int(_forge_rule().get("max_level", 3)):
+		return Forge.MAX
+	if upgrade_level(unit_id, kind) >= forge_cap():
+		return Forge.LEVEL_LOW
+	if not forge_job.is_empty():
+		return Forge.BUSY
+	if not can_afford(forge_cost(unit_id, kind)):
+		return Forge.NOT_ENOUGH
+	return Forge.OK
+
+## Pays now; the new level counts for every army of the empire when the job ends.
+func start_forge(unit_id: String, kind: String) -> Forge:
+	advance()
+	var result := check_forge(unit_id, kind)
+	if result != Forge.OK:
+		return result
+	var cost := forge_cost(unit_id, kind)
+	for res in cost:
+		resources[res] = float(resources.get(res, 0.0)) - float(cost[res])
+	var t := now()
+	forge_job = {"unit": unit_id, "kind": kind, "level": upgrade_level(unit_id, kind) + 1, "city": city["id"],
+		"start": t, "finish": t + forge_seconds(unit_id, kind), "cost": cost}
+	_dirty = true
+	army_changed.emit()
+	resources_changed.emit()
+	return Forge.OK
+
+func cancel_forge() -> bool:
+	if forge_job.is_empty():
+		return false
+	var i := city_index(forge_job["city"])
+	if i >= 0:
+		for res in forge_job.get("cost", {}):
+			cities[i]["resources"][res] = float(cities[i]["resources"].get(res, 0.0)) + float(forge_job["cost"][res])
+	forge_job = {}
+	_dirty = true
+	army_changed.emit()
+	resources_changed.emit()
+	return true
+
+func forge_seconds_left() -> int:
+	return 0 if forge_job.is_empty() else maxi(0, ceili(float(forge_job["finish"]) - now()))
+
+func _finish_forge(t: float) -> void:
+	if forge_job.is_empty() or float(forge_job["finish"]) > t:
+		return
+	var entry: Dictionary = upgrades.get(forge_job["unit"], {})
+	entry[forge_job["kind"]] = int(forge_job["level"])
+	upgrades[forge_job["unit"]] = entry
+	var done := forge_job
+	forge_job = {}
+	_dirty = true
+	forge_finished.emit(done)
+	army_changed.emit()
+
+# --- Ada abideleri: donations, blessings, imams --------------------------------
+
+func _abide_state(island_id: String) -> Dictionary:
+	if not abides.has(island_id):
+		abides[island_id] = {"level": 1, "progress": 0.0, "active_until": 0.0, "ready_at": 0.0}
+	return abides[island_id]
+
+func abide_level(island_id := "") -> int:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	return int(abides.get(id, {}).get("level", 1))
+
+func abide_progress(island_id := "") -> float:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	return float(abides.get(id, {}).get("progress", 0.0))
+
+## Kereste still needed for the next level, 0 at the top.
+func abide_next_need(island_id := "") -> int:
+	var table: Array = GameData.abides.get("donation", [])
+	var level := abide_level(island_id)
+	return int(table[level - 1]) if level - 1 < table.size() else 0
+
+## The blessing's strength at the monument's level.
+func abide_value(island_id := "") -> float:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	var def := GameData.island_abide(id)
+	var values: Array = def.get("values", [0])
+	return float(values[clampi(abide_level(id) - 1, 0, values.size() - 1)])
+
+func abide_hours(island_id := "") -> float:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	var hours: Array = GameData.island_abide(id).get("hours", [4])
+	return float(hours[clampi(abide_level(id) - 1, 0, hours.size() - 1)])
+
+func abide_active_left(island_id := "") -> int:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	return maxi(0, ceili(float(abides.get(id, {}).get("active_until", 0.0)) - now()))
+
+func abide_ready_left(island_id := "") -> int:
+	var id: String = city.get("island", "") if island_id == "" else island_id
+	return maxi(0, ceili(float(abides.get(id, {}).get("ready_at", 0.0)) - now()))
+
+func _abide_active_at(island_id: String, t: float) -> bool:
+	return t < float(abides.get(island_id, {}).get("active_until", 0.0))
+
+## Percent of the rest time the current city's imams save.
+func imam_cut_pct() -> float:
+	var rule: Dictionary = GameData.abides.get("imam", {})
+	return minf(int(workers.get("imam", 0)) * float(rule.get("cooldown_cut_pct", 1)), float(rule.get("max_cut_pct", 50)))
+
+func abide_cooldown_seconds() -> int:
+	var hours := float(GameData.island_abide(city.get("island", "")).get("cooldown_hours", 72))
+	return roundi(hours * 3600.0 * (1.0 - imam_cut_pct() / 100.0))
+
+## Gives kereste to the monument on the current city's island.
+func donate_abide(amount_wanted: int) -> int:
+	advance()
+	if abide_next_need() == 0:
+		return 0
+	var given := mini(amount_wanted, amount("kereste"))
+	if given <= 0:
+		return 0
+	resources["kereste"] -= given
+	_add_abide_progress(city.get("island", ""), given)
+	_dirty = true
+	resources_changed.emit()
+	return given
+
+func _add_abide_progress(island_id: String, value: float) -> void:
+	var st := _abide_state(island_id)
+	st["progress"] = float(st["progress"]) + value
+	var leveled := false
+	while abide_next_need(island_id) > 0 and float(st["progress"]) >= abide_next_need(island_id):
+		st["progress"] = float(st["progress"]) - abide_next_need(island_id)
+		st["level"] = int(st["level"]) + 1
+		leveled = true
+	if abide_next_need(island_id) == 0:
+		st["progress"] = 0.0
+	if leveled:
+		abide_changed.emit(island_id)
+
+func check_abide() -> Abide:
+	if building_level("cami") < 1:
+		return Abide.NO_CAMI
+	var id: String = city.get("island", "")
+	if abide_active_left(id) > 0:
+		return Abide.ACTIVE
+	if abide_ready_left(id) > 0:
+		return Abide.RESTING
+	return Abide.OK
+
+## The current city's Cami calls the island monument's blessing for every city on the island.
+func activate_abide() -> Abide:
+	advance()
+	var result := check_abide()
+	if result != Abide.OK:
+		return result
+	var st := _abide_state(city.get("island", ""))
+	var t := now()
+	st["active_until"] = t + abide_hours() * 3600.0
+	st["ready_at"] = t + abide_cooldown_seconds()
+	_dirty = true
+	abide_changed.emit(city.get("island", ""))
+	resources_changed.emit()
+	return Abide.OK
+
+## Blessing of the current city's island monument for one bonus key.
+func _abide_bonus(key: String) -> float:
+	var id: String = city.get("island", "")
+	if GameData.island_abide(id).get("key", "") != key or not _abide_active_at(id, last_tick if _in_simulation else now()):
+		return 0.0
+	return abide_value(id)
+
+# --- Korsan Kalesi: cruises, crew, raids on rival captains, seasons ----------
+
+## Highest Korsan Kalesi level in the empire; crew cap and speed follow it.
+func pirate_level() -> int:
+	var best := 0
+	for i in range(cities.size()):
+		best = maxi(best, building_level("korsan_kalesi", i))
+	return best
+
+func _pirate_rule(key: String) -> Dictionary:
+	return GameData.piracy.get(key, {})
+
+func pirate_points() -> int:
+	return floori(float(pirate.get("points", 0.0)))
+
+## Crew at home, counting conversions finished by now.
+func pirate_crew() -> int:
+	var conv: Dictionary = pirate.get("convert", {})
+	return int(pirate.get("crew", 0)) + (_convert_done(conv, now()) if not conv.is_empty() else 0)
+
+func crew_cap() -> int:
+	return int(GameData.effect("korsan_kalesi", "crew_cap", pirate_level()))
+
+## Crew at home, at sea and still in training: what the cap counts.
+func crew_total() -> int:
+	return int(pirate.get("crew", 0)) + int(pirate.get("convert", {}).get("count", 0)) + int(pirate.get("raid", {}).get("crew", 0))
+
+func crew_seconds() -> float:
+	var rule := _pirate_rule("crew")
+	var faster := float(rule.get("faster_per_level_pct", 2)) / 100.0 * maxi(0, pirate_level() - 1)
+	return float(rule.get("seconds", 60)) * maxf(float(rule.get("fastest_pct", 30)) / 100.0, 1.0 - faster)
+
+func season_end() -> float:
+	return float(pirate.get("season_start", created_at)) + float(GameData.piracy.get("season_days", 7)) * 86400.0
+
+func _convert_done(conv: Dictionary, t: float) -> int:
+	return clampi(floori((t - float(conv["start"])) / float(conv["per"])), 0, int(conv["count"]))
+
+func check_cruise(cruise_id: String) -> Pirate:
+	var c := GameData.cruise(cruise_id)
+	if c.is_empty():
+		return Pirate.UNKNOWN
+	if building_level("korsan_kalesi") < 1:
+		return Pirate.NO_FORTRESS
+	if pirate_level() < int(c.get("level", 1)):
+		return Pirate.LEVEL_LOW
+	if not pirate.get("cruise", {}).is_empty():
+		return Pirate.BUSY
+	if not can_afford(c.get("cost", {})):
+		return Pirate.NOT_ENOUGH
+	return Pirate.OK
+
+func start_cruise(cruise_id: String) -> Pirate:
+	advance()
+	var result := check_cruise(cruise_id)
+	if result != Pirate.OK:
+		return result
+	var c := GameData.cruise(cruise_id)
+	for res in c.get("cost", {}):
+		resources[res] = float(resources.get(res, 0.0)) - float(c["cost"][res])
+	var t := now()
+	pirate["cruise"] = {"id": cruise_id, "city": city["id"], "start": t, "finish": t + float(c["seconds"])}
+	_pirate_touch()
+	resources_changed.emit()
+	return Pirate.OK
+
+func cruise_seconds_left() -> int:
+	var cr: Dictionary = pirate.get("cruise", {})
+	return 0 if cr.is_empty() else maxi(0, ceili(float(cr["finish"]) - now()))
+
+func check_convert(n: int) -> Pirate:
+	if building_level("korsan_kalesi") < 1:
+		return Pirate.NO_FORTRESS
+	if n < 1:
+		return Pirate.BAD_COUNT
+	if not pirate.get("convert", {}).is_empty():
+		return Pirate.BUSY
+	if crew_total() + n > crew_cap():
+		return Pirate.FULL
+	if pirate_points() < n * int(_pirate_rule("crew").get("point_cost", 6)):
+		return Pirate.NOT_ENOUGH
+	return Pirate.OK
+
+## Most crew the points and the cap allow right now.
+func max_convert() -> int:
+	var by_points := pirate_points() / maxi(1, int(_pirate_rule("crew").get("point_cost", 6)))
+	return maxi(0, mini(by_points, crew_cap() - crew_total()))
+
+## Turns korsan puanı into crew; one sailor joins every crew_seconds().
+func start_convert(n: int) -> Pirate:
+	advance()
+	var result := check_convert(n)
+	if result != Pirate.OK:
+		return result
+	pirate["points"] = float(pirate.get("points", 0.0)) - n * int(_pirate_rule("crew").get("point_cost", 6))
+	pirate["convert"] = {"count": n, "start": now(), "per": crew_seconds()}
+	_pirate_touch()
+	return Pirate.OK
+
+## Stops the batch: sailors already trained stay, the rest give their points back.
+func cancel_convert() -> bool:
+	advance()
+	if pirate.get("convert", {}).is_empty():
+		return false
+	_settle_convert(now())
+	var conv: Dictionary = pirate.get("convert", {})
+	if not conv.is_empty():
+		pirate["points"] = float(pirate.get("points", 0.0)) + int(conv["count"]) * int(_pirate_rule("crew").get("point_cost", 6))
+		pirate["convert"] = {}
+	_pirate_touch()
+	return true
+
+func _settle_convert(t: float) -> void:
+	var conv: Dictionary = pirate.get("convert", {})
+	if conv.is_empty():
+		return
+	var done := _convert_done(conv, t)
+	pirate["crew"] = int(pirate.get("crew", 0)) + done
+	conv["count"] = int(conv["count"]) - done
+	conv["start"] = float(conv["start"]) + done * float(conv["per"])
+	if int(conv["count"]) <= 0:
+		pirate["convert"] = {}
+
+## A rival captain as he stands at time t (default now).
+func captain_state(captain_id: String, t := -1.0) -> Dictionary:
+	var at := now() if t < 0.0 else t
+	var def := GameData.captain(captain_id)
+	if def.is_empty():
+		return {}
+	var hours := maxf(0.0, at - float(pirate.get("season_start", created_at))) / 3600.0
+	var hurt: Dictionary = pirate.get("captains", {}).get(captain_id, {})
+	return {
+		"id": captain_id, "name": def["name"],
+		"points": maxf(0.0, float(def["points"]) + float(def["per_hour"]) * hours - float(hurt.get("stolen", 0.0))),
+		"crew": maxf(3.0, float(def["crew"]) + float(def["crew_per_hour"]) * hours - float(hurt.get("lost", 0.0))),
+	}
+
+func _hurt_captain(captain_id: String, key: String, value: float) -> void:
+	var all: Dictionary = pirate.get("captains", {})
+	var hurt: Dictionary = all.get(captain_id, {})
+	hurt[key] = float(hurt.get(key, 0.0)) + value
+	all[captain_id] = hurt
+	pirate["captains"] = all
+
+## Season table, best first: [{"id", "name", "points", "player"}].
+func pirate_ranking(t := -1.0) -> Array:
+	var rows: Array = []
+	for def in GameData.piracy.get("captains", []):
+		var s := captain_state(def["id"], t)
+		rows.append({"id": def["id"], "name": def["name"], "points": floori(s["points"]), "player": false})
+	rows.append({"id": "", "name": city_name_for_rank(), "points": pirate_points(), "player": true})
+	rows.sort_custom(func(a, b): return a["points"] > b["points"] or (a["points"] == b["points"] and a["player"]))
+	return rows
+
+func city_name_for_rank() -> String:
+	return "%s (sen)" % (cities[0]["name"] if not cities.is_empty() else "Payitaht")
+
+func pirate_rank(t := -1.0) -> int:
+	var rows := pirate_ranking(t)
+	for i in range(rows.size()):
+		if rows[i]["player"]:
+			return i + 1
+	return rows.size()
+
+func raid_cooldown_left(captain_id: String) -> int:
+	return maxi(0, ceili(float(pirate.get("cooldowns", {}).get(captain_id, 0.0)) - now()))
+
+func check_pirate_raid(captain_id: String) -> Pirate:
+	if GameData.captain(captain_id).is_empty():
+		return Pirate.UNKNOWN
+	if building_level("korsan_kalesi") < 1:
+		return Pirate.NO_FORTRESS
+	if pirate_level() < int(_pirate_rule("raid").get("min_level", 3)):
+		return Pirate.LEVEL_LOW
+	if not pirate.get("raid", {}).is_empty():
+		return Pirate.BUSY
+	if raid_cooldown_left(captain_id) > 0:
+		return Pirate.COOLDOWN
+	if pirate_crew() < 1:
+		return Pirate.NO_CREW
+	return Pirate.OK
+
+## The whole crew at home sails against a rival captain to take his points.
+func send_pirate_raid(captain_id: String) -> Pirate:
+	advance()
+	var result := check_pirate_raid(captain_id)
+	if result != Pirate.OK:
+		return result
+	_settle_convert(now())
+	var t := now()
+	pirate["raid"] = {"captain": captain_id, "crew": int(pirate["crew"]), "start": t,
+		"arrive": t + float(_pirate_rule("raid").get("seconds", 900))}
+	pirate["crew"] = 0
+	_pirate_touch()
+	return Pirate.OK
+
+func pirate_raid_seconds_left() -> int:
+	var r: Dictionary = pirate.get("raid", {})
+	return 0 if r.is_empty() else maxi(0, ceili(float(r["arrive"]) - now()))
+
+func _pirate_rng(tag: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%s:%d" % [tag, created_at, _next_id])
+	return rng
+
+## Times of the next piracy events, for advance().
+func _pirate_next_event(t: float) -> float:
+	var next := INF
+	if not pirate.get("cruise", {}).is_empty():
+		next = minf(next, float(pirate["cruise"]["finish"]))
+	var conv: Dictionary = pirate.get("convert", {})
+	if not conv.is_empty():
+		next = minf(next, float(conv["start"]) + int(conv["count"]) * float(conv["per"]))
+	if not pirate.get("raid", {}).is_empty():
+		next = minf(next, float(pirate["raid"]["arrive"]))
+	if pirate_level() > 0:
+		if float(pirate.get("next_attack", 0.0)) > 0.0:
+			next = minf(next, float(pirate["next_attack"]))
+		next = minf(next, season_end())
+	return maxf(next, t)
+
+func _process_piracy(t: float) -> void:
+	var changed := false
+	if pirate_level() > 0 and float(pirate.get("season_start", 0.0)) <= 0.0:
+		pirate["season_start"] = t
+	while pirate_level() > 0 and t >= season_end():
+		_end_season(season_end())
+		changed = true
+	var cr: Dictionary = pirate.get("cruise", {})
+	if not cr.is_empty() and float(cr["finish"]) <= t:
+		_finish_cruise(cr)
+		changed = true
+	var conv: Dictionary = pirate.get("convert", {})
+	if not conv.is_empty() and float(conv["start"]) + int(conv["count"]) * float(conv["per"]) <= t:
+		_settle_convert(t)
+		changed = true
+	var raid: Dictionary = pirate.get("raid", {})
+	if not raid.is_empty() and float(raid["arrive"]) <= t:
+		_resolve_pirate_raid(raid)
+		changed = true
+	if pirate_level() > 0:
+		var at := float(pirate.get("next_attack", 0.0))
+		if at <= 0.0:
+			_schedule_pirate_attack(t)
+			changed = true
+		elif at <= t:
+			_resolve_pirate_attack(at)
+			_schedule_pirate_attack(at)
+			changed = true
+	if changed:
+		_pirate_touch()
+
+func _finish_cruise(cr: Dictionary) -> void:
+	var c := GameData.cruise(cr["id"])
+	pirate["cruise"] = {}
+	pirate["points"] = float(pirate.get("points", 0.0)) + float(c.get("points", 0))
+	var i := city_index(cr["city"])
+	if i < 0:
+		i = 0
+	var keep := current
+	current = i
+	var cap := storage_cap()
+	for res in c.get("loot", {}):
+		var value: float = float(resources.get(res, 0.0)) + float(c["loot"][res])
+		resources[res] = value if res == "akce" else minf(value, maxf(cap, float(resources.get(res, 0.0))))
+	current = keep
+	cruise_finished.emit(c)
+	resources_changed.emit()
+
+func _resolve_pirate_raid(raid: Dictionary) -> void:
+	var t := float(raid["arrive"])
+	var rule := _pirate_rule("raid")
+	var foe := captain_state(raid["captain"], t)
+	var rng := _pirate_rng("raid:" + String(raid["captain"]))
+	var luck := float(rule.get("luck", 0.2))
+	var mine := int(raid["crew"]) * (1.0 + luck * (rng.randf() * 2.0 - 1.0))
+	var theirs := float(foe["crew"]) * (1.0 + luck * (rng.randf() * 2.0 - 1.0))
+	var won := mine > theirs
+	var stolen := 0
+	var lost := 0
+	if won:
+		var pct := clampf(float(rule.get("steal_base", 0.08)) + float(rule.get("steal_per_ratio", 0.04)) * (mine / maxf(theirs, 1.0) - 1.0),
+			float(rule.get("steal_min", 0.05)), float(rule.get("steal_max", 0.2)))
+		stolen = floori(float(foe["points"]) * pct)
+		lost = ceili(int(raid["crew"]) * float(rule.get("win_loss", 0.1)))
+		_hurt_captain(raid["captain"], "stolen", stolen)
+		_hurt_captain(raid["captain"], "lost", float(foe["crew"]) * float(rule.get("target_loss", 0.2)))
+	else:
+		lost = ceili(int(raid["crew"]) * float(rule.get("lose_loss", 0.35)))
+		_hurt_captain(raid["captain"], "lost", float(foe["crew"]) * 0.05)
+	pirate["points"] = float(pirate.get("points", 0.0)) + stolen
+	pirate["crew"] = int(pirate.get("crew", 0)) + int(raid["crew"]) - lost
+	pirate["raid"] = {}
+	var cd: Dictionary = pirate.get("cooldowns", {})
+	cd[raid["captain"]] = t + float(rule.get("cooldown_hours", 2)) * 3600.0
+	pirate["cooldowns"] = cd
+	_add_report(_new_report("pirate_raid", t, {
+		"target": foe["name"], "from": "Korsan Kalesi", "won": won, "crew_sent": int(raid["crew"]),
+		"crew_lost": lost, "enemy_crew": roundi(float(foe["crew"])), "stolen": stolen,
+	}))
+
+func _schedule_pirate_attack(t: float) -> void:
+	var rule := _pirate_rule("attacks")
+	var rng := _pirate_rng("attack")
+	pirate["next_attack"] = t + rng.randf_range(float(rule.get("every_hours_min", 8)), float(rule.get("every_hours_max", 14))) * 3600.0
+	pirate["attacker"] = GameData.piracy.get("captains", [])[rng.randi() % maxi(1, GameData.piracy.get("captains", []).size())]["id"]
+
+## A rival captain comes for the player's points; the crew at home defends them.
+func _resolve_pirate_attack(t: float) -> void:
+	var rule := _pirate_rule("attacks")
+	if float(pirate.get("points", 0.0)) < float(rule.get("min_points", 30)):
+		return
+	_settle_convert(t)
+	var foe := captain_state(String(pirate.get("attacker", "")), t)
+	if foe.is_empty():
+		return
+	var rng := _pirate_rng("defend")
+	var luck := float(_pirate_rule("raid").get("luck", 0.2))
+	var crew := int(pirate.get("crew", 0))
+	# The attacker sends a part of his crew, so a strong home crew can hold.
+	var theirs := float(foe["crew"]) * rng.randf_range(0.3, 0.7)
+	var mine := crew * (1.0 + luck * (rng.randf() * 2.0 - 1.0))
+	var won := mine >= theirs
+	var stolen := 0
+	var lost := 0
+	if won:
+		lost = ceili(crew * float(rule.get("win_loss", 0.08)))
+		_hurt_captain(foe["id"], "lost", theirs * 0.5)
+	else:
+		stolen = floori(float(pirate["points"]) * float(rule.get("steal", 0.1)))
+		lost = ceili(crew * float(rule.get("lose_loss", 0.2)))
+		_hurt_captain(foe["id"], "stolen", -stolen)
+	pirate["points"] = float(pirate["points"]) - stolen
+	pirate["crew"] = crew - lost
+	_add_report(_new_report("pirate_defense", t, {
+		"target": foe["name"], "from": "Korsan Kalesi", "won": won, "crew_home": crew,
+		"crew_lost": lost, "enemy_crew": roundi(theirs), "stolen": stolen,
+	}))
+
+## Pays the season reward to the capital and starts a new season.
+func _end_season(t: float) -> void:
+	var rank := pirate_rank(t)
+	var points := pirate_points()
+	var reward := {}
+	if points > 0:
+		for r in GameData.piracy.get("rewards", []):
+			if rank <= int(r["rank"]):
+				reward = r["reward"]
+				break
+	for res in reward:
+		cities[0]["resources"][res] = float(cities[0]["resources"].get(res, 0.0)) + float(reward[res])
+	var season := int(pirate.get("season", 1))
+	var text := "Korsanlık sezonu %d bitti. %d korsan puanıyla %d. sıradasın." % [season, points, rank]
+	text += (" Ödülün %s hazinesine kondu." % cities[0]["name"]) if not reward.is_empty() else " Bu sezon ödül çıkmadı."
+	_add_report(_new_report("letter", t, {"from": "Kaptan-ı Derya", "title": "Korsanlık sezonu %d sonucu" % season,
+		"text": text, "won": not reward.is_empty(), "reward": reward}))
+	pirate["points"] = 0.0
+	pirate["captains"] = {}
+	pirate["cooldowns"] = {}
+	pirate["season"] = season + 1
+	pirate["season_start"] = t
+
+func _pirate_touch() -> void:
+	_dirty = true
+	pirate_changed.emit()
+
 # --- Reports and letters -------------------------------------------------------
 
 func _new_report(kind: String, t: float, fields: Dictionary) -> Dictionary:
@@ -1499,12 +3176,146 @@ func _new_report(kind: String, t: float, fields: Dictionary) -> Dictionary:
 	return r
 
 func _add_report(report: Dictionary) -> void:
+	var advisor := "reisulkuttap" if report.get("kind", "") in ["letter", "spy"] else "serasker"
+	add_news(advisor, _report_news(report), float(report.get("time", now())))
 	reports.push_front(report)
 	while reports.size() > MAX_REPORTS:
 		reports.pop_back()
 	_dirty = true
 	report_added.emit(report)
 	reports_changed.emit()
+
+func _report_news(r: Dictionary) -> String:
+	match r.get("kind", "raid"):
+		"letter":
+			return "Mektup geldi: %s" % r.get("title", "")
+		"spy":
+			return ("Hafiye haberi: %s" if r["won"] else "Hafiyemiz yakalandı: %s") % r.get("target", "")
+		"defense":
+			return ("%s saldırıyı püskürttü." if r["won"] else "%s yağmalandı!") % r.get("target", "")
+		"pirate_raid":
+			return ("Korsan baskını kazanıldı: %s" if r["won"] else "Korsan baskını kaybedildi: %s") % r.get("target", "")
+		"pirate_defense":
+			return ("Korsan Kalesi savunuldu." if r["won"] else "Korsan Kalesi yağmalandı!")
+	if r.get("mode", "") == "blockade":
+		return ("Abluka kuruldu: %s" if r["won"] else "Abluka kırıldı: %s") % r.get("target", "")
+	return ("Zafer: %s" if r["won"] else "Yenilgi: %s") % r.get("target", "")
+
+func _city_name(city_id: String) -> String:
+	var i := city_index(city_id)
+	return cities[i]["name"] if i >= 0 else ""
+
+# --- Profile -----------------------------------------------------------------
+
+func _default_profile() -> Dictionary:
+	return {"name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
+
+## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
+func _clean_name(text: String) -> String:
+	var t := " ".join(text.strip_edges().split(" ", false))
+	if t.length() < NAME_MIN or t.length() > NAME_MAX:
+		return ""
+	for ch in t:
+		if not (ch.is_valid_identifier() or ch in " -'.0123456789" or ch.unicode_at(0) > 127):
+			return ""
+	return t
+
+func set_player_name(text: String) -> bool:
+	var t := _clean_name(text)
+	if t == "":
+		return false
+	profile["name"] = t
+	_dirty = true
+	city_changed.emit()
+	return true
+
+func rename_city(index: int, text: String) -> bool:
+	var t := _clean_name(text)
+	if t == "" or index < 0 or index >= cities.size():
+		return false
+	if cities.any(func(c): return c["name"] == t and c != cities[index]):
+		return false
+	cities[index]["name"] = t
+	_dirty = true
+	city_changed.emit()
+	city_renamed.emit(index)
+	return true
+
+func set_flag(index: int) -> void:
+	profile["flag"] = clampi(index, 0, FLAG_COLORS.size() - 1)
+	_dirty = true
+	city_changed.emit()
+
+func set_emblem(id: String) -> void:
+	if id in EMBLEMS:
+		profile["emblem"] = id
+		_dirty = true
+		city_changed.emit()
+
+## Points (score total) a player needs to reach a level; level 1 starts at 0.
+static func level_points(level: int) -> int:
+	return 0 if level <= 1 else roundi(80.0 * pow(level - 1, 1.6))
+
+## The player's level from the score: {"level", "have", "need", "progress" 0..1}.
+func player_level() -> Dictionary:
+	var total := int(score()["total"])
+	var level := 1
+	while total >= level_points(level + 1) and level < 99:
+		level += 1
+	var lo := level_points(level)
+	var hi := level_points(level + 1)
+	return {"level": level, "have": total, "need": hi, "progress": clampf(float(total - lo) / maxf(1.0, float(hi - lo)), 0.0, 1.0)}
+
+func flag_color() -> Color:
+	return Color(FLAG_COLORS[int(profile.get("flag", 0))])
+
+func set_notify(key: String, on: bool) -> void:
+	if profile.get("notify", {}).has(key):
+		profile["notify"][key] = on
+		_dirty = true
+
+## Points like a ranking would count them: building levels, research and army size.
+func score() -> Dictionary:
+	var buildings := 0
+	for c in cities:
+		for plot_id in c["plots"]:
+			buildings += int(c["plots"][plot_id]["level"])
+	var research_points := 0
+	for research_id in researched:
+		research_points += int(GameData.research_def(research_id).get("cost", 0))
+	var army := 0
+	for c in cities:
+		for unit_id in c.get("units", {}):
+			army += int(c["units"][unit_id]) * int(GameData.unit(unit_id).get("people", 1))
+	var out := {"buildings": buildings * 10, "research": research_points / 10, "army": army * 2, "cities": cities.size() * 100}
+	out["total"] = out["buildings"] + out["research"] + out["army"] + out["cities"]
+	return out
+
+# --- Advisors --------------------------------------------------------------
+
+## A line in an advisor's news, newest first. city: the city it is about, or -1.
+func add_news(advisor: String, text: String, t := -1.0, city_i := -1) -> void:
+	news.push_front({"advisor": advisor, "text": text, "time": now() if t < 0.0 else t, "read": false, "city": city_i})
+	while news.size() > MAX_NEWS:
+		news.pop_back()
+	_dirty = true
+	news_changed.emit()
+
+func news_of(advisor: String) -> Array:
+	return news.filter(func(n): return n["advisor"] == advisor)
+
+func unread_news(advisor: String) -> int:
+	return news.filter(func(n): return n["advisor"] == advisor and not n.get("read", false)).size()
+
+func mark_news_read(advisor: String) -> void:
+	var changed := false
+	for n in news:
+		if n["advisor"] == advisor and not n.get("read", false):
+			n["read"] = true
+			changed = true
+	if changed:
+		_dirty = true
+		news_changed.emit()
 
 func _letter(sender: String, title: String, text: String) -> void:
 	_add_report(_new_report("letter", now(), {"from": sender, "title": title, "text": text, "won": true}))
@@ -1514,7 +3325,8 @@ func _letter(sender: String, title: String, text: String) -> void:
 ## Goods per kind that raiders cannot carry off from city `index`.
 func safe_amount(index := -1) -> int:
 	var i := current if index < 0 else index
-	return int(GameData.econ("safe_storage", 100)) + int(GameData.effect("ambar", "safe", building_level("ambar", i)))
+	var safe := int(GameData.econ("safe_storage", 100)) + int(GameData.effect("ambar", "safe", building_level("ambar", i)))
+	return roundi(safe * (1.0 + bonus("safe_pct") / 100.0))
 
 func incoming_attacks() -> Array:
 	return missions.filter(func(m): return m["kind"] == "attack_in")
@@ -1525,6 +3337,9 @@ func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: 
 	var owner: String = n.get("owner", "")
 	var i := city_index(city_id)
 	if owner == "" or i < 0 or incoming_attacks().any(func(m): return m["owner"] == owner):
+		return 0.0
+	if not stationed_at(island_id, spot).is_empty():
+		# A blockaded or occupied town cannot send an army out.
 		return 0.0
 	var rule: Dictionary = GameData.army.get("ai", {}).get("revenge", {})
 	var army := {}
@@ -1545,6 +3360,7 @@ func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: 
 	_next_id += 1
 	_dirty = true
 	missions_changed.emit()
+	add_news("serasker", "%s öç almak için %s şehrine asker topluyor." % [owner, target["name"]], t, i)
 	attack_incoming.emit(missions[-1])
 	return arrive
 
@@ -1560,7 +3376,7 @@ func _resolve_defense(m: Dictionary) -> void:
 		if GameData.unit(unit_id).get("kind", "") == "land":
 			defenders[unit_id] = int(home[unit_id])
 	var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
-	var fight := Battle.fight(m["units"], defenders, wall)
+	var fight := Battle.fight(m["units"], defenders, wall, {}, battle_bonus())
 	for unit_id in defenders:
 		var left := int(fight["defender"]["end"].get(unit_id, 0))
 		if left > 0:
@@ -1619,6 +3435,7 @@ func trade(res: String, units: int) -> bool:
 			return false
 		resources[res] += units
 		resources["akce"] += floorf(-units * sell_price(res))
+	_count("trades")
 	_dirty = true
 	resources_changed.emit()
 	return true
@@ -1655,6 +3472,7 @@ func delete_save() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
 func _emit_all() -> void:
+	pirate_changed.emit()
 	queue_changed.emit()
 	resources_changed.emit()
 	for plot_id in plots:

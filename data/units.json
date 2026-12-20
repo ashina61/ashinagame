@@ -17,14 +17,48 @@
 		"fleet"
 	],
 	"battle": {
-		"max_rounds": 8,
+		"max_rounds": 12,
 		"armor_scale": 10,
 		"wall_hp_per_level": 350,
 		"wall_cover_pct_per_level": 6,
 		"wall_cover_max_pct": 60,
 		"heal_per_cerrah": 3,
 		"heal_max_share": 0.5,
-		"troops_per_ship": 25
+		"troops_per_ship": 25,
+		"upgrade_attack_pct": 10,
+		"upgrade_armor": 1,
+		"round_seconds": 600,
+		"field_base_width": 3,
+		"field_max_width": 7,
+		"field_levels_per_slot": 4,
+		"field_lines": {
+			"front": {
+				"size": 30,
+				"share": 1.0
+			},
+			"flank": {
+				"size": 20,
+				"share": 0.4
+			},
+			"ranged": {
+				"size": 30,
+				"share": 1.0
+			},
+			"artillery": {
+				"size": 10,
+				"share": 0.5
+			},
+			"fleet": {
+				"size": 10,
+				"share": 1.0
+			}
+		},
+		"morale_loss_factor": 1.6,
+		"morale_per_round": 2,
+		"defender_morale_factor": 0.5,
+		"morale_wall_fall": 20,
+		"morale_per_cook_pct": 2,
+		"cook_max_pct": 50
 	},
 	"units": {
 		"azap": {
@@ -54,7 +88,8 @@
 			"min_level": 2,
 			"cost": {
 				"kereste": 50,
-				"akce": 30
+				"akce": 30,
+				"guherchile": 10
 			},
 			"people": 1,
 			"upkeep": 2,
@@ -63,7 +98,9 @@
 			"attack": 14,
 			"armor": 0,
 			"hp": 40,
-			"text": "Okçu; ön saf ayakta kaldıkça korunur."
+			"text": "Okçu; ön saf ayakta kaldıkça korunur.",
+			"ammo": 3,
+			"melee": 4
 		},
 		"lagimci": {
 			"name": "Lağımcı",
@@ -95,7 +132,8 @@
 			"cost": {
 				"kereste": 60,
 				"mermer": 30,
-				"akce": 60
+				"akce": 60,
+				"guherchile": 20
 			},
 			"people": 1,
 			"upkeep": 3,
@@ -125,7 +163,9 @@
 			"attack": 26,
 			"armor": 1,
 			"hp": 50,
-			"text": "Humbara atan bombacı; uzaktan ağır hasar verir."
+			"text": "Humbara atan bombacı; uzaktan ağır hasar verir.",
+			"ammo": 3,
+			"melee": 6
 		},
 		"sipahi": {
 			"name": "Sipahi",
@@ -135,7 +175,8 @@
 			"min_level": 6,
 			"cost": {
 				"kereste": 80,
-				"akce": 100
+				"akce": 100,
+				"guherchile": 25
 			},
 			"people": 1,
 			"upkeep": 4,
@@ -155,7 +196,8 @@
 			"research": "cerrahname",
 			"cost": {
 				"kereste": 40,
-				"akce": 120
+				"akce": 120,
+				"cini": 30
 			},
 			"people": 1,
 			"upkeep": 3,
@@ -188,7 +230,9 @@
 			"armor": 1,
 			"hp": 70,
 			"wall_damage": 30,
-			"text": "Balyemez topu; hem surları hem safları döver."
+			"text": "Balyemez topu; hem surları hem safları döver.",
+			"ammo": 4,
+			"melee": 3
 		},
 		"ates_kayigi": {
 			"name": "Ateş kayığı",
@@ -218,7 +262,8 @@
 			"min_level": 1,
 			"cost": {
 				"kereste": 150,
-				"akce": 80
+				"akce": 80,
+				"guherchile": 15
 			},
 			"people": 4,
 			"upkeep": 4,
@@ -238,7 +283,8 @@
 			"cost": {
 				"kereste": 300,
 				"mermer": 100,
-				"akce": 200
+				"akce": 200,
+				"guherchile": 40
 			},
 			"people": 6,
 			"upkeep": 8,
@@ -288,6 +334,182 @@
 			"armor": 0,
 			"hp": 30,
 			"text": "Komşu şehre sızar; askerini, surunu ve ambarını öğrenir."
+		},
+		"asci": {
+			"name": "Aşçı",
+			"kind": "land",
+			"role": "support",
+			"building": "kisla",
+			"min_level": 4,
+			"research": "ocak_kazani",
+			"cost": {
+				"kereste": 30,
+				"akce": 60
+			},
+			"people": 1,
+			"upkeep": 2,
+			"seconds": 100,
+			"size": 1,
+			"attack": 0,
+			"armor": 0,
+			"hp": 40,
+			"morale": 2,
+			"text": "Kazanı kaynayan ordunun morali kolay bozulmaz; her aşçı moral kaybını azaltır."
+		},
+		"mancinik": {
+			"name": "Mancınık",
+			"kind": "land",
+			"role": "artillery",
+			"building": "kisla",
+			"min_level": 3,
+			"research": "mancinik_usulu",
+			"cost": {
+				"kereste": 150,
+				"akce": 60
+			},
+			"people": 3,
+			"upkeep": 3,
+			"seconds": 240,
+			"size": 4,
+			"attack": 22,
+			"armor": 0,
+			"hp": 60,
+			"wall_damage": 16,
+			"ammo": 3,
+			"melee": 1,
+			"text": "Barutsuz kuşatma aleti; taşlarıyla surları döver."
+		},
+		"deli": {
+			"name": "Deli",
+			"kind": "land",
+			"role": "flank",
+			"building": "kisla",
+			"min_level": 5,
+			"research": "deliler",
+			"cost": {
+				"kereste": 50,
+				"akce": 70
+			},
+			"people": 1,
+			"upkeep": 2,
+			"seconds": 110,
+			"size": 2,
+			"attack": 14,
+			"armor": 1,
+			"hp": 65,
+			"text": "Hafif ve ucuz süvari; kanattan saldırır."
+		},
+		"tufekci": {
+			"name": "Tüfekçi",
+			"kind": "land",
+			"role": "ranged",
+			"building": "kisla",
+			"min_level": 9,
+			"research": "tufek",
+			"cost": {
+				"kereste": 50,
+				"akce": 110,
+				"guherchile": 35
+			},
+			"people": 1,
+			"upkeep": 4,
+			"seconds": 170,
+			"size": 1,
+			"attack": 34,
+			"armor": 1,
+			"hp": 55,
+			"ammo": 4,
+			"melee": 6,
+			"text": "Tüfekli piyade; uzaktan çok güçlü vurur ama barutu tükenir."
+		},
+		"sahi": {
+			"name": "Şahi Topu",
+			"kind": "land",
+			"role": "artillery",
+			"building": "kisla",
+			"min_level": 12,
+			"research": "sahi_topu",
+			"cost": {
+				"kereste": 200,
+				"mermer": 160,
+				"guherchile": 90,
+				"akce": 260
+			},
+			"people": 5,
+			"upkeep": 12,
+			"seconds": 600,
+			"size": 8,
+			"attack": 90,
+			"armor": 2,
+			"hp": 120,
+			"wall_damage": 70,
+			"ammo": 3,
+			"melee": 2,
+			"text": "Dev kuşatma topu; en kalın surları bile yıkar."
+		},
+		"cektiri": {
+			"name": "Çektiri",
+			"kind": "sea",
+			"role": "fleet",
+			"building": "tersane",
+			"min_level": 2,
+			"research": "cektiri_insasi",
+			"cost": {
+				"kereste": 100,
+				"akce": 50
+			},
+			"people": 3,
+			"upkeep": 2,
+			"seconds": 150,
+			"size": 0,
+			"attack": 18,
+			"armor": 1,
+			"hp": 120,
+			"text": "Kürekli küçük savaş gemisi; ucuz ve çabuk yapılır."
+		},
+		"levazim": {
+			"name": "Levazım Gemisi",
+			"kind": "sea",
+			"role": "support",
+			"building": "tersane",
+			"min_level": 4,
+			"research": "levazim",
+			"cost": {
+				"kereste": 160,
+				"akce": 120,
+				"cini": 20
+			},
+			"people": 4,
+			"upkeep": 4,
+			"seconds": 300,
+			"size": 0,
+			"attack": 0,
+			"armor": 2,
+			"hp": 150,
+			"heal": true,
+			"text": "Savaşmaz; deniz savaşından sonra batmak üzere olan gemileri onarır."
+		},
+		"mavna": {
+			"name": "Mavna",
+			"kind": "sea",
+			"role": "fleet",
+			"building": "tersane",
+			"min_level": 7,
+			"research": "mavna_insasi",
+			"cost": {
+				"kereste": 400,
+				"mermer": 150,
+				"guherchile": 70,
+				"akce": 300
+			},
+			"people": 8,
+			"upkeep": 10,
+			"seconds": 720,
+			"size": 0,
+			"attack": 62,
+			"armor": 10,
+			"hp": 560,
+			"text": "Ağır toplu, kalın gövdeli savaş gemisi."
 		}
 	},
 	"ai": {
@@ -332,6 +554,42 @@
 			"delay_hours": 3,
 			"army_share": 0.6,
 			"loot_per_soldier": 15
+		},
+		"camp": {
+			"name": "Eşkıya Yatağı",
+			"start_level": 1,
+			"max_level": 30,
+			"levels_per_tile": 0.5,
+			"garrison_per_level": {
+				"azap": 10,
+				"kemankes": 4
+			},
+			"garrison_from_level": {
+				"yeniceri": [
+					5,
+					2
+				],
+				"sipahi": [
+					8,
+					1
+				],
+				"humbaraci": [
+					11,
+					1
+				]
+			},
+			"wall_per_level": 0.34,
+			"stock_per_level": {
+				"akce": 260,
+				"kereste": 220,
+				"mermer": 90,
+				"special": 70
+			},
+			"recover_hours": 6
+		},
+		"station": {
+			"tribute_per_level_hour": 25,
+			"blockade_recover_factor": 0.5
 		}
 	},
 	"spy": {
@@ -340,6 +598,66 @@
 		"per_hafiyehane_level": 0.04,
 		"min_success": 0.25,
 		"max_success": 0.95,
-		"fresh_hours": 6
+		"fresh_hours": 6,
+		"tasks": {
+			"ambar": {
+				"name": "Ambarı say",
+				"text": "Ambardaki malları ve korunan miktarı öğrenir.",
+				"seconds": 300,
+				"risk": 0.05,
+				"cost": {
+					"akce": 40
+				}
+			},
+			"garnizon": {
+				"name": "Garnizonu say",
+				"text": "Şehirdeki askerleri ve surun seviyesini öğrenir.",
+				"seconds": 600,
+				"risk": 0.1,
+				"cost": {
+					"akce": 60
+				}
+			},
+			"donanma": {
+				"name": "Donanmayı say",
+				"text": "Limandaki savaş gemilerini öğrenir.",
+				"seconds": 600,
+				"risk": 0.1,
+				"cost": {
+					"akce": 60
+				}
+			},
+			"niyet": {
+				"name": "Valinin niyeti",
+				"text": "Valinin sana bakışını ve hazırladığı seferleri öğrenir.",
+				"seconds": 900,
+				"risk": 0.15,
+				"cost": {
+					"akce": 90
+				}
+			}
+		}
+	},
+	"tophane": {
+		"max_level": 3,
+		"tophane_level_per_step": 6,
+		"cost": {
+			"akce": [
+				300,
+				1100,
+				2600
+			],
+			"guherchile": [
+				120,
+				450,
+				1000
+			],
+			"seconds": [
+				1800,
+				7200,
+				16200
+			]
+		},
+		"attack_cost_per_point": 15
 	}
 }

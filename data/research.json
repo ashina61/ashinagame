@@ -38,9 +38,11 @@
 				"olcu_tarti"
 			],
 			"unlocks": [
-				"kahvehane"
+				"kahvehane",
+				"kahve_degirmeni",
+				"kilerhane"
 			],
-			"text": "Kahvehane kurulabilir."
+			"text": "Kahvehane kurulabilir; Kahve Değirmeni de açılır; Kilerhane kahve harcamasını azaltır."
 		},
 		{
 			"id": "vakif_usulu",
@@ -156,7 +158,11 @@
 			"requires": [
 				"talimhane"
 			],
-			"text": "Humbaracı ve Topçu yetiştirilebilir; Kalyon yapılabilir."
+			"text": "Humbaracı ve Topçu yetiştirilebilir; Kalyon yapılabilir; Baruthane ve Fişekhane kurulabilir.",
+			"unlocks": [
+				"baruthane",
+				"fisekhane"
+			]
 		},
 		{
 			"id": "lagim_usulu",
@@ -180,6 +186,976 @@
 			"unlocks": [
 				"hafiyehane"
 			]
+		},
+		{
+			"id": "korsan_ocagi",
+			"branch": "denizcilik",
+			"name": "Korsan Ocağı",
+			"cost": 320,
+			"requires": [
+				"kalafatcilik"
+			],
+			"text": "Korsan Kalesi kurulabilir: korsan seferleri, mürettebat ve reis baskınları.",
+			"unlocks": [
+				"korsan_kalesi"
+			]
+		},
+		{
+			"id": "lonca_nizami",
+			"branch": "iktisat",
+			"name": "Lonca Nizamı",
+			"cost": 300,
+			"requires": [
+				"olcu_tarti"
+			],
+			"text": "Baltacı Ocağı, Taşçıbaşı ve Çinihane kurulabilir: üretim artar.",
+			"unlocks": [
+				"baltaci_ocagi",
+				"tascibasi",
+				"cinihane"
+			]
+		},
+		{
+			"id": "hassa_mimarlari",
+			"branch": "ilim",
+			"name": "Hassa Mimarları",
+			"cost": 550,
+			"requires": [
+				"mimarbasi"
+			],
+			"text": "Neccarhane, Mimar Odası ve Nakkaşhane kurulabilir: inşaat masrafı azalır.",
+			"unlocks": [
+				"neccarhane",
+				"mimar_odasi",
+				"nakkashane"
+			]
+		},
+		{
+			"id": "evkaf_nezareti",
+			"branch": "iktisat",
+			"name": "Evkaf Nezareti",
+			"cost": 700,
+			"requires": [
+				"vakif_usulu"
+			],
+			"text": "Cami kurulabilir: memnuniyet ve nüfus artışı yükselir.",
+			"unlocks": [
+				"cami"
+			]
+		},
+		{
+			"id": "tophane_i_amire",
+			"branch": "harp",
+			"name": "Tophane-i Âmire",
+			"cost": 650,
+			"requires": [
+				"barut"
+			],
+			"text": "Tophane kurulabilir: askerlerin ve gemilerin saldırısı ve zırhı geliştirilir.",
+			"unlocks": [
+				"tophane"
+			]
+		},
+		{
+			"id": "ambar_nizami",
+			"branch": "iktisat",
+			"name": "Ambar Nizamı",
+			"cost": 600,
+			"requires": [
+				"olcu_tarti"
+			],
+			"effects": {
+				"storage_pct": 10
+			},
+			"text": "Depo sınırı %10 artar."
+		},
+		{
+			"id": "sarraflik",
+			"branch": "iktisat",
+			"name": "Sarraflık",
+			"cost": 1200,
+			"requires": [
+				"olcu_tarti"
+			],
+			"effects": {
+				"tax_pct": 5
+			},
+			"text": "Vergi geliri %5 artar."
+		},
+		{
+			"id": "kahve_kulturu",
+			"branch": "iktisat",
+			"name": "Kahve Kültürü",
+			"cost": 1100,
+			"requires": [
+				"kahve_ticareti"
+			],
+			"effects": {
+				"coffee_save_pct": 10
+			},
+			"text": "Kahve ikramı %10 daha az kahve harcar."
+		},
+		{
+			"id": "kervan_yollari",
+			"branch": "iktisat",
+			"name": "Kervan Yolları",
+			"cost": 2000,
+			"requires": [
+				"vakif_usulu"
+			],
+			"effects": {
+				"site_pct": 5
+			},
+			"text": "Bütün ocakların üretimi %5 artar."
+		},
+		{
+			"id": "kantar_usulu",
+			"branch": "iktisat",
+			"name": "Kantar Usulü",
+			"cost": 1500,
+			"requires": [
+				"timar_defteri"
+			],
+			"effects": {
+				"build_cost_pct": -4
+			},
+			"text": "Bina maliyetleri %4 düşer."
+		},
+		{
+			"id": "tahrir_defteri",
+			"branch": "iktisat",
+			"name": "Tahrir Defteri",
+			"cost": 1800,
+			"requires": [
+				"timar_defteri"
+			],
+			"effects": {
+				"corruption_pct": -25
+			},
+			"text": "Yolsuzluk dörtte bir azalır."
+		},
+		{
+			"id": "iltizam",
+			"branch": "iktisat",
+			"name": "İltizam",
+			"cost": 2400,
+			"requires": [
+				"sarraflik"
+			],
+			"effects": {
+				"tax_pct": 10
+			},
+			"text": "Vergi geliri %10 artar."
+		},
+		{
+			"id": "usta_cirak",
+			"branch": "iktisat",
+			"name": "Usta-Çırak Usulü",
+			"cost": 2600,
+			"requires": [
+				"lonca_nizami"
+			],
+			"effects": {
+				"lux_pct": 10
+			},
+			"text": "Kahve, çini ve güherçile üretimi %10 artar."
+		},
+		{
+			"id": "nufus_sayimi",
+			"branch": "iktisat",
+			"name": "Nüfus Sayımı",
+			"cost": 3000,
+			"requires": [
+				"tahrir_defteri"
+			],
+			"effects": {
+				"growth_pct": 20
+			},
+			"text": "Nüfus %20 daha hızlı artar."
+		},
+		{
+			"id": "hazine_i_amire",
+			"branch": "iktisat",
+			"name": "Hazine-i Amire",
+			"cost": 3500,
+			"requires": [
+				"iltizam"
+			],
+			"effects": {
+				"safe_pct": 50
+			},
+			"text": "Ambarın yağmadan koruduğu mal %50 artar."
+		},
+		{
+			"id": "menzil_teskilati",
+			"branch": "iktisat",
+			"name": "Menzil Teşkilatı",
+			"cost": 3200,
+			"requires": [
+				"kervan_yollari"
+			],
+			"effects": {
+				"action_points": 1
+			},
+			"text": "Her şehir aynı anda bir sefer daha gönderebilir."
+		},
+		{
+			"id": "miri_arazi",
+			"branch": "iktisat",
+			"name": "Miri Arazi",
+			"cost": 4200,
+			"requires": [
+				"kantar_usulu"
+			],
+			"effects": {
+				"build_cost_pct": -6
+			},
+			"text": "Bina maliyetleri %6 daha düşer."
+		},
+		{
+			"id": "esnaf_loncalari",
+			"branch": "iktisat",
+			"name": "Esnaf Loncaları",
+			"cost": 5000,
+			"requires": [
+				"usta_cirak",
+				"hazine_i_amire"
+			],
+			"effects": {
+				"lux_pct": 10
+			},
+			"text": "Lüks kaynak üretimi %10 daha artar."
+		},
+		{
+			"id": "bayindirlik",
+			"branch": "iktisat",
+			"name": "Bayındırlık",
+			"cost": 6500,
+			"requires": [
+				"miri_arazi"
+			],
+			"effects": {
+				"build_cost_pct": -8
+			},
+			"text": "Bina maliyetleri %8 daha düşer."
+		},
+		{
+			"id": "darphane",
+			"branch": "iktisat",
+			"name": "Darphane",
+			"cost": 8000,
+			"requires": [
+				"esnaf_loncalari"
+			],
+			"effects": {
+				"tax_pct": 15
+			},
+			"text": "Vergi geliri %15 artar."
+		},
+		{
+			"id": "ahilik",
+			"branch": "iktisat",
+			"name": "Ahilik",
+			"cost": 9000,
+			"requires": [
+				"bayindirlik"
+			],
+			"effects": {
+				"happiness": 25
+			},
+			"text": "Bütün şehirlerde memnuniyet +25."
+		},
+		{
+			"id": "ilm_i_iktisat",
+			"branch": "iktisat",
+			"name": "İlm-i İktisat",
+			"cost": 12000,
+			"requires": [
+				"darphane",
+				"ahilik"
+			],
+			"effects": {
+				"site_pct": 10,
+				"lux_pct": 10
+			},
+			"text": "Bütün ocaklar %10, lüks kaynaklar %10 daha fazla üretir."
+		},
+		{
+			"id": "makara",
+			"branch": "ilim",
+			"name": "Makara ve Palanga",
+			"cost": 700,
+			"requires": [
+				"mimarbasi"
+			],
+			"effects": {
+				"build_time_pct": -5
+			},
+			"text": "İnşaatlar %5 daha kısa sürer."
+		},
+		{
+			"id": "sahaflar",
+			"branch": "ilim",
+			"name": "Sahaflar Çarşısı",
+			"cost": 900,
+			"requires": [
+				"kutuphane"
+			],
+			"effects": {
+				"science_pct": 10
+			},
+			"text": "İlim üretimi %10 artar."
+		},
+		{
+			"id": "hendese",
+			"branch": "ilim",
+			"name": "Hendese",
+			"cost": 1200,
+			"requires": [
+				"mimarbasi"
+			],
+			"effects": {
+				"build_cost_pct": -2
+			},
+			"text": "Bina maliyetleri %2 düşer."
+		},
+		{
+			"id": "darussifa",
+			"branch": "ilim",
+			"name": "Darüşşifa",
+			"cost": 1600,
+			"requires": [
+				"cerrahname"
+			],
+			"effects": {
+				"growth_pct": 10
+			},
+			"text": "Nüfus %10 daha hızlı artar."
+		},
+		{
+			"id": "hat_sanati",
+			"branch": "ilim",
+			"name": "Hat Sanatı",
+			"cost": 1800,
+			"requires": [
+				"kutuphane"
+			],
+			"effects": {
+				"happiness": 10
+			},
+			"text": "Bütün şehirlerde memnuniyet +10."
+		},
+		{
+			"id": "su_terazisi",
+			"branch": "ilim",
+			"name": "Su Terazisi",
+			"cost": 2200,
+			"requires": [
+				"hendese"
+			],
+			"effects": {
+				"build_cost_pct": -4
+			},
+			"text": "Bina maliyetleri %4 daha düşer."
+		},
+		{
+			"id": "kimya",
+			"branch": "ilim",
+			"name": "Kimya",
+			"cost": 2600,
+			"requires": [
+				"rasathane"
+			],
+			"effects": {
+				"lux_pct": 5
+			},
+			"text": "Lüks kaynak üretimi %5 artar."
+		},
+		{
+			"id": "muvakkithane",
+			"branch": "ilim",
+			"name": "Muvakkithane",
+			"cost": 2800,
+			"requires": [
+				"rasathane"
+			],
+			"effects": {
+				"science_pct": 10
+			},
+			"text": "İlim üretimi %10 artar."
+		},
+		{
+			"id": "matbaa",
+			"branch": "ilim",
+			"name": "Matbaa",
+			"cost": 3000,
+			"requires": [
+				"rasathane"
+			],
+			"effects": {
+				"science_pct": 15
+			},
+			"text": "İlim üretimi %15 artar."
+		},
+		{
+			"id": "cografya",
+			"branch": "ilim",
+			"name": "Coğrafya",
+			"cost": 3500,
+			"requires": [
+				"rasathane"
+			],
+			"effects": {
+				"travel_pct": -10
+			},
+			"text": "Deniz yolculukları %10 kısalır."
+		},
+		{
+			"id": "sifahane",
+			"branch": "ilim",
+			"name": "Şifahane",
+			"cost": 4000,
+			"requires": [
+				"darussifa"
+			],
+			"effects": {
+				"growth_pct": 10,
+				"happiness": 10
+			},
+			"text": "Nüfus %10 daha hızlı artar, memnuniyet +10."
+		},
+		{
+			"id": "riyaziye",
+			"branch": "ilim",
+			"name": "Riyaziye",
+			"cost": 4500,
+			"requires": [
+				"matbaa"
+			],
+			"effects": {
+				"science_pct": 20
+			},
+			"text": "İlim üretimi %20 artar."
+		},
+		{
+			"id": "mekanik",
+			"branch": "ilim",
+			"name": "Mekanik",
+			"cost": 5000,
+			"requires": [
+				"su_terazisi",
+				"makara"
+			],
+			"effects": {
+				"build_time_pct": -10
+			},
+			"text": "İnşaatlar %10 daha kısa sürer."
+		},
+		{
+			"id": "kutuphane_i_amire",
+			"branch": "ilim",
+			"name": "Kütüphane-i Amire",
+			"cost": 7000,
+			"requires": [
+				"riyaziye"
+			],
+			"effects": {
+				"science_pct": 25
+			},
+			"text": "İlim üretimi %25 artar."
+		},
+		{
+			"id": "muhendishane",
+			"branch": "ilim",
+			"name": "Mühendishane",
+			"cost": 9000,
+			"requires": [
+				"mekanik"
+			],
+			"effects": {
+				"build_cost_pct": -6,
+				"build_time_pct": -10
+			},
+			"text": "Bina maliyetleri %6 düşer, inşaatlar %10 kısalır."
+		},
+		{
+			"id": "hikmet",
+			"branch": "ilim",
+			"name": "Hikmet-i Tabiiye",
+			"cost": 14000,
+			"requires": [
+				"kutuphane_i_amire",
+				"muhendishane"
+			],
+			"effects": {
+				"science_pct": 30,
+				"site_pct": 5
+			},
+			"text": "İlim %30, bütün ocaklar %5 artar."
+		},
+		{
+			"id": "yelken_bezi",
+			"branch": "denizcilik",
+			"name": "Yelken Bezi",
+			"cost": 400,
+			"requires": [
+				"kalafatcilik"
+			],
+			"effects": {
+				"travel_pct": -10
+			},
+			"text": "Deniz yolculukları %10 kısalır."
+		},
+		{
+			"id": "cektiri_insasi",
+			"branch": "denizcilik",
+			"name": "Çektiri İnşası",
+			"cost": 600,
+			"requires": [
+				"kalafatcilik"
+			],
+			"unlocks": [
+				"cektiri"
+			],
+			"text": "Tersane'de ucuz ve hızlı Çektiri yapılabilir."
+		},
+		{
+			"id": "gemi_kerestesi",
+			"branch": "denizcilik",
+			"name": "Gemi Kerestesi",
+			"cost": 800,
+			"requires": [
+				"kalafatcilik"
+			],
+			"effects": {
+				"ship_capacity_pct": 20
+			},
+			"text": "Şaykalar %20 daha fazla yük taşır."
+		},
+		{
+			"id": "ruzgargulu",
+			"branch": "denizcilik",
+			"name": "Rüzgârgülü",
+			"cost": 900,
+			"requires": [
+				"pusula"
+			],
+			"effects": {
+				"travel_pct": -5
+			},
+			"text": "Deniz yolculukları %5 kısalır."
+		},
+		{
+			"id": "kitab_i_bahriye",
+			"branch": "denizcilik",
+			"name": "Kitab-ı Bahriye",
+			"cost": 1400,
+			"requires": [
+				"pusula"
+			],
+			"effects": {
+				"travel_pct": -10
+			},
+			"text": "Deniz yolculukları %10 daha kısalır."
+		},
+		{
+			"id": "levazim",
+			"branch": "denizcilik",
+			"name": "Levazım Gemileri",
+			"cost": 1600,
+			"requires": [
+				"cektiri_insasi"
+			],
+			"unlocks": [
+				"levazim"
+			],
+			"text": "Savaştan sonra yaralı gemileri onaran Levazım Gemisi yapılabilir."
+		},
+		{
+			"id": "tersane_i_amire",
+			"branch": "denizcilik",
+			"name": "Tersane-i Amire",
+			"cost": 1800,
+			"requires": [
+				"gemi_kerestesi"
+			],
+			"effects": {
+				"train_time_pct": -10
+			},
+			"text": "Asker ve gemi yetiştirme %10 kısalır."
+		},
+		{
+			"id": "akdeniz_seferleri",
+			"branch": "denizcilik",
+			"name": "Akdeniz Seferleri",
+			"cost": 2000,
+			"requires": [
+				"korsan_ocagi"
+			],
+			"effects": {
+				"loot_pct": 20
+			},
+			"text": "Yağmada %20 daha fazla ganimet taşınır."
+		},
+		{
+			"id": "liman_reisligi",
+			"branch": "denizcilik",
+			"name": "Liman Reisliği",
+			"cost": 2400,
+			"requires": [
+				"kitab_i_bahriye"
+			],
+			"effects": {
+				"ship_capacity_pct": 20
+			},
+			"text": "Şaykalar %20 daha fazla yük taşır."
+		},
+		{
+			"id": "harac_usulu",
+			"branch": "denizcilik",
+			"name": "Haraç Usulü",
+			"cost": 2800,
+			"requires": [
+				"akdeniz_seferleri"
+			],
+			"effects": {
+				"tribute_pct": 25
+			},
+			"text": "İşgal edilen şehirlerden %25 daha fazla haraç."
+		},
+		{
+			"id": "mavna_insasi",
+			"branch": "denizcilik",
+			"name": "Mavna İnşası",
+			"cost": 3000,
+			"requires": [
+				"tersane_i_amire"
+			],
+			"unlocks": [
+				"mavna"
+			],
+			"text": "Ağır toplu Mavna yapılabilir."
+		},
+		{
+			"id": "fener_kuleleri",
+			"branch": "denizcilik",
+			"name": "Fener Kuleleri",
+			"cost": 3300,
+			"requires": [
+				"liman_reisligi"
+			],
+			"effects": {
+				"ship_capacity_pct": 15
+			},
+			"text": "Şaykalar %15 daha fazla yük taşır."
+		},
+		{
+			"id": "deniz_topculugu",
+			"branch": "denizcilik",
+			"name": "Deniz Topçuluğu",
+			"cost": 3500,
+			"requires": [
+				"mavna_insasi",
+				"barut"
+			],
+			"effects": {
+				"naval_attack_pct": 10
+			},
+			"text": "Savaş gemilerinin saldırısı %10 artar."
+		},
+		{
+			"id": "ulak_gemileri",
+			"branch": "denizcilik",
+			"name": "Ulak Gemileri",
+			"cost": 4000,
+			"requires": [
+				"fener_kuleleri"
+			],
+			"effects": {
+				"action_points": 1
+			},
+			"text": "Her şehir aynı anda bir sefer daha gönderebilir."
+		},
+		{
+			"id": "kaptan_i_derya",
+			"branch": "denizcilik",
+			"name": "Kaptan-ı Deryalık",
+			"cost": 6000,
+			"requires": [
+				"deniz_topculugu"
+			],
+			"effects": {
+				"naval_attack_pct": 10,
+				"naval_armor": 1
+			},
+			"text": "Gemi saldırısı %10, zırhı +1."
+		},
+		{
+			"id": "bahriye_mektebi",
+			"branch": "denizcilik",
+			"name": "Bahriye Mektebi",
+			"cost": 8000,
+			"requires": [
+				"kaptan_i_derya"
+			],
+			"effects": {
+				"upkeep_pct": -10
+			},
+			"text": "Asker ve gemi bakımı %10 azalır."
+		},
+		{
+			"id": "buyuk_kalyon",
+			"branch": "denizcilik",
+			"name": "Büyük Kalyon Usulü",
+			"cost": 11000,
+			"requires": [
+				"bahriye_mektebi"
+			],
+			"effects": {
+				"naval_attack_pct": 10,
+				"naval_armor": 1
+			},
+			"text": "Gemi saldırısı %10, zırhı +1 daha."
+		},
+		{
+			"id": "ocak_kazani",
+			"branch": "harp",
+			"name": "Ocak Kazanı",
+			"cost": 450,
+			"requires": [
+				"talimhane"
+			],
+			"unlocks": [
+				"asci"
+			],
+			"text": "Ordunun moralini tutan Aşçı yetiştirilebilir."
+		},
+		{
+			"id": "mancinik_usulu",
+			"branch": "harp",
+			"name": "Mancınık",
+			"cost": 600,
+			"requires": [
+				"talimhane"
+			],
+			"unlocks": [
+				"mancinik"
+			],
+			"text": "Surları döven Mancınık yapılabilir."
+		},
+		{
+			"id": "deliler",
+			"branch": "harp",
+			"name": "Deliler",
+			"cost": 900,
+			"requires": [
+				"talimhane"
+			],
+			"unlocks": [
+				"deli"
+			],
+			"text": "Hafif süvari Deli yetiştirilebilir."
+		},
+		{
+			"id": "mehterhane",
+			"branch": "harp",
+			"name": "Mehterhane",
+			"cost": 1000,
+			"requires": [
+				"talimhane"
+			],
+			"effects": {
+				"morale": 10
+			},
+			"text": "Ordular savaşa +10 moralle başlar."
+		},
+		{
+			"id": "zirh_dokumu",
+			"branch": "harp",
+			"name": "Zırh Dökümü",
+			"cost": 1200,
+			"requires": [
+				"talimhane"
+			],
+			"effects": {
+				"armor": 1
+			},
+			"text": "Bütün kara birliklerinin zırhı +1."
+		},
+		{
+			"id": "sifreli_mektup",
+			"branch": "harp",
+			"name": "Şifreli Mektup",
+			"cost": 1400,
+			"requires": [
+				"hafiye_teskilati"
+			],
+			"effects": {
+				"spy_pct": 10
+			},
+			"text": "Hafiyelerin başarı şansı %10 artar."
+		},
+		{
+			"id": "kilic_ustaligi",
+			"branch": "harp",
+			"name": "Kılıç Ustalığı",
+			"cost": 1500,
+			"requires": [
+				"zirh_dokumu"
+			],
+			"effects": {
+				"attack_pct": 5
+			},
+			"text": "Kara birliklerinin saldırısı %5 artar."
+		},
+		{
+			"id": "erzak_usulu",
+			"branch": "harp",
+			"name": "Erzak Usulü",
+			"cost": 1800,
+			"requires": [
+				"ocak_kazani"
+			],
+			"effects": {
+				"upkeep_pct": -10
+			},
+			"text": "Asker ve gemi bakımı %10 azalır."
+		},
+		{
+			"id": "seferberlik",
+			"branch": "harp",
+			"name": "Seferberlik",
+			"cost": 2000,
+			"requires": [
+				"talimhane"
+			],
+			"effects": {
+				"train_time_pct": -10
+			},
+			"text": "Asker ve gemi yetiştirme %10 kısalır."
+		},
+		{
+			"id": "tufek",
+			"branch": "harp",
+			"name": "Tüfek",
+			"cost": 2200,
+			"requires": [
+				"barut"
+			],
+			"unlocks": [
+				"tufekci"
+			],
+			"text": "Uzaktan güçlü vuran Tüfekçi yetiştirilebilir."
+		},
+		{
+			"id": "ganimet_usulu",
+			"branch": "harp",
+			"name": "Ganimet Usulü",
+			"cost": 2500,
+			"requires": [
+				"talimhane"
+			],
+			"effects": {
+				"loot_pct": 20
+			},
+			"text": "Yağmada %20 daha fazla ganimet taşınır."
+		},
+		{
+			"id": "kale_muhendisligi",
+			"branch": "harp",
+			"name": "Kale Mühendisliği",
+			"cost": 2800,
+			"requires": [
+				"lagim_usulu"
+			],
+			"effects": {
+				"wall_damage_pct": 25
+			},
+			"text": "Lağımcı ve toplar surlara %25 daha fazla zarar verir."
+		},
+		{
+			"id": "hafiye_aglari",
+			"branch": "harp",
+			"name": "Hafiye Ağları",
+			"cost": 3200,
+			"requires": [
+				"sifreli_mektup"
+			],
+			"effects": {
+				"spy_pct": 10
+			},
+			"text": "Hafiyelerin başarı şansı %10 daha artar."
+		},
+		{
+			"id": "harp_sanati",
+			"branch": "harp",
+			"name": "Harp Sanatı",
+			"cost": 3600,
+			"requires": [
+				"kilic_ustaligi",
+				"mehterhane"
+			],
+			"effects": {
+				"attack_pct": 5,
+				"morale": 10
+			},
+			"text": "Saldırı %5 artar, ordular +10 moralle başlar."
+		},
+		{
+			"id": "sahi_topu",
+			"branch": "harp",
+			"name": "Şahi Topu",
+			"cost": 4500,
+			"requires": [
+				"tophane_i_amire"
+			],
+			"unlocks": [
+				"sahi"
+			],
+			"text": "Surları yıkan dev Şahi Topu dökülebilir."
+		},
+		{
+			"id": "tabur_nizami",
+			"branch": "harp",
+			"name": "Tabur Nizamı",
+			"cost": 6000,
+			"requires": [
+				"harp_sanati"
+			],
+			"effects": {
+				"attack_pct": 10,
+				"armor": 1
+			},
+			"text": "Saldırı %10 artar, zırh +1."
+		},
+		{
+			"id": "harbiye",
+			"branch": "harp",
+			"name": "Harbiye",
+			"cost": 8000,
+			"requires": [
+				"tabur_nizami",
+				"seferberlik"
+			],
+			"effects": {
+				"train_time_pct": -15
+			},
+			"text": "Asker ve gemi yetiştirme %15 daha kısalır."
+		},
+		{
+			"id": "nizam_i_cedid",
+			"branch": "harp",
+			"name": "Nizam-ı Cedid",
+			"cost": 12000,
+			"requires": [
+				"tabur_nizami",
+				"sahi_topu"
+			],
+			"effects": {
+				"attack_pct": 10,
+				"unit_cost_pct": -10
+			},
+			"text": "Saldırı %10 artar, asker ve gemiler %10 ucuzlar."
 		}
 	]
 }

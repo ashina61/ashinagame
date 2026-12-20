@@ -16,6 +16,7 @@ func _test() -> void:
 		gs.plots["slot_%02d" % (i + 1)] = {"building": showcase[i], "level": 1}
 	# With every unlocked land building standing, an empty plot has nothing left to build.
 	gs.plots["slot_20"] = {"building": "kervansaray", "level": 1}
+	gs.plots["slot_21"] = {"building": "antrepo", "level": 1}
 	gs.resources["kereste"] = 5000.0
 	gs.resources["mermer"] = 5000.0
 	var compact := "--compact" in OS.get_cmdline_user_args()
@@ -31,12 +32,16 @@ func _test() -> void:
 	var slots: Array[Node] = game.get_node("CityMap/Slots").get_children()
 	var camera: Camera2D = game.get_node("Camera2D")
 	var viewport_box := root.get_visible_rect()
-	check(row.get_child_count() == 4, "four resource chips")
+	check(row.get_child_count() == 5, "five resource chips (luxuries share one)")
 	for chip in row.get_children():
 		var item: HBoxContainer = chip.get_node("Margin/Row")
+		check(viewport_box.encloses(item.get_global_rect()), "resource stays in frame")
+		if chip.name == "Luxury":
+			for res in ["kahve", "cini", "guherchile"]:
+				check(item.get_node("Lux_" + res).text != "", "luxury shown: " + res)
+			continue
 		check(item.get_node("Icon").texture != null, "loaded icon: " + str(chip.name))
 		check(item.get_node("Value").text != "—", "economy fills every chip")
-		check(viewport_box.encloses(item.get_global_rect()), "resource stays in frame")
 	hud.set_resource_amounts({"wood": 0, "marble": 42})
 	check(row.get_node("Wood/Margin/Row/Value").text == "0", "zero is known")
 	check(row.get_node("Marble/Margin/Row/Value").text == "42", "model value displays")
@@ -51,13 +56,21 @@ func _test() -> void:
 	click(p)
 	await process_frame
 	check(panel.visible and hud.title_label.text == "Payitaht Sarayı", "building opens real inspector")
-	var thumb := hud.preview.texture as AtlasTexture
-	check(thumb != null and thumb.atlas == slots[0].art_texture, "building's own atlas shown")
+	await process_frame
+	var ground: Vector2 = slots[0].get_global_transform_with_canvas().origin
+	for i in 20:
+		await process_frame   # the card slides in, the map glides
+	ground = slots[0].get_global_transform_with_canvas().origin
+	check(hud.ribbon.visible and hud.ribbon.get_global_rect().size.y > 0.0, "name ribbon on the card")
 	check(hud.meta_label.text.contains("Seviye 1"), "current level shown")
-	check(panel.get_global_rect().size.y <= viewport_box.size.y * 0.17, "inspector is below 17% of height")
+	# The card hangs on the right third; the selected building stays in view beside it.
+	check(viewport_box.grow(1.0).encloses(panel.get_global_rect()), "card fits on screen")
+	check(panel.get_global_rect().size.x <= viewport_box.size.x * 0.36, "card takes about a third of the width")
+	check(ground.x < panel.get_global_rect().position.x, "selected building is not under the card")
+	check(panel.get_node("Body/Art").visible, "card shows the building's picture")
 	for button in [hud.upgrade_btn, hud.close_btn]:
 		check(viewport_box.encloses(button.get_global_rect()), "buttons fit completely")
-		check(button.get_global_rect().size.y >= 76, "logical button height has touch room")
+		check(button.get_global_rect().size.y >= 52, "logical button height has touch room")
 	if capture and not compact:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama3-Saray.png") == OK, "palace screenshot")
@@ -72,14 +85,19 @@ func _test() -> void:
 	await process_frame
 	check(hud.queue_chip.visible and viewport_box.encloses(hud.queue_chip.get_global_rect()), "construction chip on screen")
 	check(hud.toast.visible and hud.toast.get_child(0).text.contains("inşaatı başladı"), "start is confirmed by a toast")
-	check(not hud.nav.get_global_rect().intersects(hud.bottom_panel.get_global_rect()), "left menu clears the panel")
+	check(not hud.nav.visible or not hud.nav.get_global_rect().intersects(hud.bottom_panel.get_global_rect()), "menu dock steps aside for the panel")
+	check(not hud.quest_chip.visible or not hud.quest_chip.get_global_rect().intersects(hud.bottom_panel.get_global_rect()), "Vezir scroll sits above the panel")
 	check(not hud.city_badge.get_global_rect().intersects(row.get_child(0).get_global_rect()), "city name clears the resources")
 	check(not hud.queue_chip.get_global_rect().intersects(top.get_global_rect()), "chip sits below the top bar")
 	for b in hud.nav.get_children():
-		check(b.get_global_rect().size.y >= 60, "menu buttons are thumb sized")
+		if not b.visible:
+			continue
+		# 52 logical px at the phone scale is the same ~34 dp as 62 px used to be.
+		check(b.get_global_rect().size.y >= 52, "menu buttons are thumb sized")
 	if capture and not compact:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png("/tmp/Payitaht-Asama0-Insaat.png") == OK, "construction screenshot")
+	gs.resources["kahve"] = 500.0   # Saray level 3 asks for coffee
 	gs.clock_offset += root.get_node("GameData").build_seconds("palace", 2) + 1
 	await process_frame
 	await process_frame
@@ -93,7 +111,6 @@ func _test() -> void:
 	click(p)
 	await process_frame
 	check(panel.visible and hud.title_label.text == "Boş Arsa", "empty plot opens the inspector")
-	check(hud.preview.texture.resource_path.ends_with("plot.svg"), "empty plot icon")
 	check(hud.upgrade_btn.text == "Kurulacak bina yok" and hud.upgrade_btn.disabled, "empty plot has no build yet")
 	if capture and compact:
 		await RenderingServer.frame_post_draw

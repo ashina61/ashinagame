@@ -1,0 +1,143 @@
+# Payitaht: projeye sade bir bakış
+
+Payitaht, Osmanlı temalı, adalarda geçen, çok oyunculu bir şehir kurma ve
+strateji oyunu. Türü ve oynanışı Ikariam gibi oyunlarla aynı: şehrini kurarsın,
+adadaki ocaklarda işçi çalıştırırsın, araştırma yaparsın, gemiyle başka adalara
+yerleşirsin, ordu kurup komşularını yağmalarsın, ittifak kurarsın.
+
+**Önemli bir kural:** Oynanış aynı olabilir, ama Ikariam'ın adını, çizimlerini,
+yazılarını, ses ve müziklerini, birebir sayılarını kullanmıyoruz. Bunlar
+Gameforge'a ait; kopyalarsak Play Store ve App Store oyunu kaldırır, dava
+riski doğar. Bu yüzden bütün isimler bize ait (Divan, Medrese, akçe, kereste,
+şayka, Yeniçeri...), bütün görseller senin ürettiklerin olacak.
+
+## Verdiğim kararlar
+
+| Konu | Karar | Neden |
+| --- | --- | --- |
+| Ekran | **Yatay** | Şehir, ada ve dünya haritası geniş; üst şeritte kaynaklar, solda menü rahat sığar |
+| Oyun motoru | **Godot 4.3** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
+| Sunucu | **Nakama** (TypeScript) + PostgreSQL | Hazır hesap sistemi, sohbet, ittifak (grup), sıralama, bildirim. Hile olmasın diye kurallar sunucuda çalışır |
+| Görünüm | 2:1 izometrik, sıcak renkler | `docs/gorsel-standart.md` |
+| İlk platform | Android, sonra iOS | |
+
+## Oyunu telefonuna kurmak
+
+Her kod değişikliğinde GitHub oyunu kendisi derler ve APK üretir:
+
+1. GitHub'da depoyu aç, üstte **Actions** sekmesine gir.
+2. En üstteki yeşil tikli "Android APK" çalıştırmasına tıkla.
+3. Sayfanın altında **Artifacts** bölümündeki `Payitaht-apk` dosyasını indir
+   (zip olarak iner, içinden `Payitaht.apk` çıkar).
+4. APK'yı telefona at, aç, "bilinmeyen kaynaklara izin ver" de, kur.
+
+Şu an oyun telefonda **tek başına** (internetsiz) çalışır; komşu şehirleri
+yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
+
+## Klasörler
+
+| Klasör | İçerik |
+| --- | --- |
+| `scenes/`, `scripts/` | Telefondaki oyun (Godot) |
+| `data/` | Bütün denge tabloları: binalar, birlikler, araştırma, dünya. Hem oyun hem sunucu buradan okur |
+| `assets/` | Görseller ve yazı tipleri |
+| `server/` | Çok oyunculu sunucu |
+| `tests/` | Oyun testleri; `server/test/` sunucu testleri |
+| `.github/workflows/` | Otomatik test + APK üretimi |
+
+## Yol haritası
+
+İşaretliler bitti. Her aşama bitince APK güncellenir.
+
+### 1. Tek oyunculu çekirdek (bitti)
+- [x] Şehir: 24 arsa, 13 bina, inşaat kuyruğu, kapalıyken geçen süre
+- [x] Ekonomi: akçe (vergi), kereste, mermer, kahve, çini, güherçile; depo; nüfus ve memnuniyet
+- [x] Ada: ortak ocaklar (Koru, Taş Ocağı...), bağışla ocak seviyesi, ada abidesi
+- [x] Araştırma: 4 dal (İktisat, İlim, Denizcilik, Harp)
+- [x] Dünya haritası, şayka (ticaret gemisi), kaynak taşıma, yeni şehir (sancak) kurma
+- [x] Bedesten (pazar), Kervansaray (kültür anlaşmaları), Hafiyehane (casus)
+- [x] Ordu: 8 kara birliği, 4 savaş gemisi; savaş motoru, yağma, savaş raporu, öç seferi
+- [x] Vezir'in tavsiyeleri (öğretici görevler)
+- [x] Otomatik APK
+
+### 2. Sunucu (başladı)
+- [x] Sunucu kuralları: ekonomi, inşaat, işçi, bağış, araştırma (eski kurallarla birebir aynı sonuç verdiği test edildi)
+- [x] Yeni oyuncuya dünyada yer açma
+- [ ] Sunucuyu internete kurmak (ayda ~10-20 $'lık bir sunucu yeter)
+- [ ] Telefon oyununun sunucuya bağlanması: misafir girişi, Google ile giriş
+- [ ] Seferler, ordu, savaş ve casusluğun sunucuya taşınması
+- [ ] Gerçek oyuncuları yağmalama, savunma, uyarı bildirimi
+
+### 3. Toplum
+- [ ] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Sefaret binası)
+- [ ] Oyuncular arası mektup, genel sohbet
+- [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, altın
+- [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al)
+- [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı
+
+### 4. Eksik kalan tür özellikleri
+- [x] Üretim artıran binalar: Baltacı Ocağı, Taşçıbaşı, Kahve Değirmeni, Çinihane, Baruthane (her seviye %2)
+- [x] Maliyet düşüren binalar: Neccarhane (kereste), Mimar Odası (mermer), her seviye %1
+- [x] Antrepo (büyük depo, Ambar 6 ister)
+- [x] Sancakbeyi Konağı ve yolsuzluk: sancak sayısına yetmeyen Saray/Konak üretimi ve vergiyi düşürür
+- [x] Cami: memnuniyet, nüfus artışı ve imamlar
+- [x] Tophane: her birliğe 3 aşama saldırı (+%10) ve zırh (+1) geliştirmesi, bütün şehirlere işler
+- [x] Lüks kaynak ekonomisi: Kahvehane kahve ikramı (basamaklı, saatlik harcama, biterse durur), Kilerhane, Medrese'de çiniyle tecrübe, güherçile asker ve gemi maliyetlerinde, Saray, Sancakbeyi Konağı, Cami, Medrese ve Tophane maliyetlerinde lüks kaynaklar, Nakkaşhane (çini) ve Fişekhane (güherçile) indirim binaları, üst çubukta lüks kaynaklar
+- [x] Hafiye görevleri: hafiye şehre sızıp orada kalır; ambar, garnizon, donanma ve valinin niyeti görevleri, yakalanma riski, geri çağırma
+- [x] Konuşlandırma: kendi şehirlerin arasında asker (şaykayla) ve savaş gemisi gönderme
+- [x] Derin savaş: şehir büyüklüğüne göre savaş alanı genişliği (3–7 saf), saflara sığmayanlar yedekte bekler; okçu, humbaracı ve topçuda cephane (bitince yakın dövüş); moral (kayıp ve sur düşüşüyle düşer, sıfırda kaçış ya da teslim)
+- [x] Kuşatma turlarla sürer: karaya çıkınca ilk tur, sonra her 10 dakikada bir tur (en çok 12); Seferler ekranında tur, moral ve "Geri çekil"
+- [x] Eşkıya Yatağı: her adada bir tane, uzak adalarda daha güçlü; her yenilgide bir seviye büyür, öç almaz, malının hepsi yağmalanabilir
+- [x] İşgal: kazanınca askerler şehirde kalır, vali öç alamaz, şehir toparlanamaz, saatlik haraç toplanır; "Geri çağır" ile haraçla döner
+- [x] Liman ablukası: savaş gemileri limanı kapatır; şehir yarı hızla toparlanır, yeni donanma kuramaz, öç ordusu çıkaramaz, yağmada deniz savaşı olmaz
+- [ ] Gerçek oyuncu şehirlerine işgal ve abluka (sunucu gelince)
+- [x] Araştırma ağacı 87 adım (İktisat 23, İlim 21, Denizcilik 20, Harp 23): bina ve asker ucuzlatma, lüks kaynak, şayka yükü, ganimet, haraç, hafiye şansı, saldırı/zırh, moral, sur yıkma; Medrese'de dal sekmeleri
+- [x] Yeni birlikler: Aşçı (moral), Mancınık, Deli, Tüfekçi, Şahi Topu; Çektiri, Levazım Gemisi (gemi onarır), Mavna
+- [x] Hamle: her şehir aynı anda 2 sefer gönderir, Divan'ın her 4 seviyesi ve iki araştırma birer hamle ekler
+- [x] Dört danışman (Kethüda, Serasker, Müderris, Reisülküttap): haber akışı, anlık uyarılar, sağ üstte parlayan ve sayı gösteren portreler, "Git" düğmeleri
+- [x] Üst bar: her kaynağa dokununca döküm penceresi (üretim, araştırma payı, yolsuzluk, harcama, dolma/bitme süresi, bütün şehirler), depo doluluk çubuğu, Seferler düğmesinde hamle
+- [x] Profil ve ayarlar: oyuncu adı, şehir adı, sancak rengi (haritalarda), ses, bildirim seçimleri, puan, gizlilik notu, sürüm, oyunu sıfırlama
+- [x] Genel bakış: bütün şehirlerin kaynakları, binaları (seviye ve inşaat) ve ordusu tek pencerede
+- [x] Yardım ve ansiklopedi: oyun rehberi, her binanın seviye tablosu, her birliğin kartı; seçili binada "?" düğmesi
+- [ ] Arayüz çerçeveleri ve danışman portreleri için asıl görseller (docs/VARLIKLAR.md 6b ve 6c)
+- [x] Şehir büyüdükçe zemin değişir (Divan 1/5/10/16): az ev ve toprak yol → taş sokak ve rıhtım → kuleli sur → bayraklı sur, servili çeşme meydanı; boş yerlerde bostanlar
+- [x] Binalar seviyeyle görünür büyür: 6. seviyede taş avlu ve sancaklar, 13. seviyede yaldızlı kenar, lale tarhları, çatal sancaklar ve fenerler; her binanın önünde seviye madalyonu
+- [x] Telefon rahatlığı: kısa ekranlarda arayüz 1,2 kat büyür (yazı ~15 dp), pencereler şehrin iki yanını açık bırakır, Kapat hep ekranda; dar ekranda "+40" üretim yazıları gizlenir
+- [x] Köşe düzeni (yatay oyun): ortası şehre kalır; sol üstte oyuncu levhası ve ayarlar, sağ üstte yalnız şehirde olan kaynaklar (lüks kaynak eline geçince belirir), haberi olan danışmanlar, sol altta Vezir ve yol gösteren eli, sağ altta Seferler / Raporlar / Ada (adada Dünya da çıkar); şehir açılışta bütün olarak görünür
+- [x] Binaya dokununca: altın hale, binanın üstünde ad kurdelesi, altında yuvarlak Yükselt / Araştır (binaya göre) / Bilgi / Kapat ve simgeli bedel; kenardaki bina ortaya kayar
+- [x] Bina penceresi yatay: solda büyük resim ve "Sv. 6 ➜ 7", sağda kazanç, simgeli bedel ve tek büyük düğme; boş arsaya dokununca alttan resimli, yana kayan inşa kartları açılır
+- [x] İznik görünümü: lacivert pencereler, turkuaz-mercan çini bordür, köşelerde lale, başlık arkasında sivri kemer; boş arsalarda kazık ve altın "+" işareti
+- [x] Arayüz cilası: gölgeli pencere, yaldızlı iç çerçeve ve köşe elmasları, başlık altı süslü çizgi, kabartmalı (basınca çöken) düğmeler
+- [ ] Sefaret (ittifak; sunucu ister)
+- [x] Ada abideleri: 8 çeşit abide, kereste bağışıyla 5 seviye, Cami'den çağrılan süreli bereket, imamlarla kısalan dinlenme
+- [x] Korsanlık: Korsan Kalesi (Korsan Ocağı araştırmasıyla), 7 korsan seferi, korsan puanı, tayfa yetiştirme, rakip reislere baskın, reislerin kaleye saldırısı, haftalık sezon ve sıralama ödülü
+- [x] Ada haritası SVG: kıyı, iskeleli şehir yerleri, yollar, koru, her kaynağa özel ocak alanı, 8 abide çizimi, büyüklüğüne göre kasabalar
+- [x] Dünya (deniz) haritası SVG: deniz haritası ızgarası, pusula, kayalıklar, her adanın küçük çizimi, rüzgârlı yelkenli gemiler
+- [ ] Korsanlığın gerçek oyuncularla oynanması (sunucu gelince)
+- [x] Şehir düzeni: Divan ortada, eşit arsalar, sur kapısı, 3 liman yeri, korsan burnu (şimdilik SVG çizimler)
+- [x] Şehirde canlı görünüm: sokaklarda yürüyen halk (nüfusla artar), iskelede boştaki şaykalar, açıkta geçen tüccar gemileri
+- [x] SVG binalar PNG binaların tarzına getirildi: kalın kaide, taş sıraları, kemerli pencereler, kiremit çizgileri, kurşun kubbe ve alem
+- [x] Ses sistemi: 15 efekt, liman ortam sesi, müzik klasörü, Ayarlar'dan aç/kapat (şimdilik geçici sesler; liste docs/SESLER.md)
+- [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
+
+### 5. Yayın
+- [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 10 arma ve bayrak rengi seçimi
+- [x] Divan penceresi resimli kutucuklar ve +/- düğmeli işçi satırları; inşa şeridi ekranın üçte birinden az
+- [x] Şehir zemini: kırma çatılı evler, mescitler, çeşmeler, servi bahçeleri
+- [x] Bina kartı sağdan açılır, şehir görünür kalır; büyük pencereler solda konuşan karakterli tam ekran sayfa (Divan sekmeli, Medrese araştırma kartlı)
+- [x] Hareket: pencere yaylanarak açılır, düğmeler basınca ezilir, kazanılan kaynak sayaca uçar, inşaatta iskele ve toz, bitince bina zıplar
+- [ ] Sayfa karakterlerinin asıl çizimleri (docs/GORSEL_YERLERI.md; Gemini komutları docs/GEMINI_KOMUTLARI.md)
+- [x] Açılış: yükleme ekranı (liman silueti, ipuçları), yeni oyunda vezirin karşılaması ve isim seçimi
+- [x] Hediye keseleri: 20 dakikada bir bir binanın üstünde kese çıkar (en çok 3, oyun kapalıyken de birikir), dokununca toplanır
+- [x] Kutlamalar: bina bitince şerit, seviye atlayınca ışınlı ve konfetili tam ekran
+- [x] Görevler sayfası: günün 3 görevi ve sandığı, 11 başarı ve ödülleri; alt menüde rozetli Görevler düğmesi
+- [ ] VIP ve Hazine (premium para), mağaza satın alımları, reklamsız
+- [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
+- [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
+- [ ] Etkinlikler
+- [ ] Gizlilik politikası, yaş sınıflandırması, Play Console kaydı
+- [ ] Kapalı test → açık test → yayın; ardından iOS
+
+## Senden istediklerim
+
+Görsel listesi: [`docs/VARLIKLAR.md`](VARLIKLAR.md).

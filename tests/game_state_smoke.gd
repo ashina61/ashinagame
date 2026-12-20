@@ -118,7 +118,7 @@ func _test() -> void:
 	check(gs.buildable_on("slot_03").has("kahvehane"), "research unlocks Kahvehane")
 	var happy: float = gs.happiness()
 	gs.plots["slot_03"] = {"building": "kahvehane", "level": 2}
-	check(gs.happiness() == happy + 37.0, "Kahvehane level 2 adds 37 happiness")
+	check(gs.happiness() == happy + 18.0, "Kahvehane level 2 adds 18 happiness before any coffee")
 	gs.do_research("kutuphane")
 	gs.do_research("mimarbasi")
 	check(gs.build_time("ambar", 3) == roundi(data.build_seconds("ambar", 3) * 0.9), "Mimarbaşı shortens builds")
@@ -173,7 +173,9 @@ func _test() -> void:
 	check(gs.city_sites() == ["kereste", "kahve"] and gs.workers.has("kahve"), "colony works coffee")
 	check(gs.building_of("slot_01") == "divan" and gs.amount("nufus") >= 40, "colony starts with a Divan and 40 people")
 	gs.set_workers("kahve", 10)
-	check(gs.rate_per_hour("kahve") == 10.0 and gs.rate_per_hour("mermer") == 0.0, "coffee produced, no marble")
+	# Without a Sancakbeyi Konağı a quarter of the colony's output goes to bribes.
+	check(gs.corruption() == 0.25, "new colony suffers corruption")
+	check(is_equal_approx(gs.rate_per_hour("kahve"), 7.5) and gs.rate_per_hour("mermer") == 0.0, "coffee produced, no marble")
 	check(gs.happiness() < 150.0 + 30.0, "palace cheer stays in the capital")
 	gs.switch_city(0)
 	# Market.

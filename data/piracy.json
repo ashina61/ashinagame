@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "season_days": 7,
+  "cruises": [
+    {"id": "kolacan", "name": "Kıyı Kolaçanı", "level": 1, "seconds": 150, "cost": {"akce": 20}, "points": 3, "loot": {"akce": 25}},
+    {"id": "sandal", "name": "Balıkçı Sandalı Avı", "level": 1, "seconds": 450, "cost": {"akce": 60}, "points": 8, "loot": {"akce": 70, "kereste": 30}},
+    {"id": "pusu", "name": "Tüccar Pususu", "level": 3, "seconds": 1200, "cost": {"akce": 150}, "points": 22, "loot": {"akce": 180, "mermer": 40}},
+    {"id": "kadirga", "name": "Kadırga Takibi", "level": 6, "seconds": 3600, "cost": {"akce": 380}, "points": 60, "loot": {"akce": 420, "kereste": 150}},
+    {"id": "kervan", "name": "Mısır Kervanı Baskını", "level": 10, "seconds": 10800, "cost": {"akce": 900}, "points": 160, "loot": {"akce": 1000, "mermer": 200}},
+    {"id": "adalar", "name": "Adalar Akını", "level": 14, "seconds": 21600, "cost": {"akce": 1700}, "points": 330, "loot": {"akce": 1900, "kereste": 500}},
+    {"id": "buyuk", "name": "Büyük Ganimet Seferi", "level": 20, "seconds": 43200, "cost": {"akce": 3200}, "points": 700, "loot": {"akce": 3600, "mermer": 600}}
+  ],
+  "crew": {"point_cost": 6, "seconds": 60, "faster_per_level_pct": 2, "fastest_pct": 30},
+  "raid": {
+    "min_level": 3, "seconds": 900, "cooldown_hours": 2,
+    "steal_base": 0.08, "steal_per_ratio": 0.04, "steal_min": 0.05, "steal_max": 0.2,
+    "win_loss": 0.1, "lose_loss": 0.35, "target_loss": 0.2, "luck": 0.2
+  },
+  "attacks": {"min_points": 30, "every_hours_min": 8, "every_hours_max": 14, "steal": 0.1, "win_loss": 0.08, "lose_loss": 0.2},
+  "captains": [
+    {"id": "cakir_ali", "name": "Çakır Ali Reis", "points": 10, "per_hour": 2.0, "crew": 12, "crew_per_hour": 0.6},
+    {"id": "sari_kemal", "name": "Sarı Kemal Reis", "points": 25, "per_hour": 3.5, "crew": 20, "crew_per_hour": 0.9},
+    {"id": "gozcu_musa", "name": "Gözcü Musa Reis", "points": 40, "per_hour": 5.0, "crew": 30, "crew_per_hour": 1.2},
+    {"id": "yalinayak", "name": "Yalınayak Rıza Reis", "points": 60, "per_hour": 7.5, "crew": 45, "crew_per_hour": 1.6},
+    {"id": "kara_yusuf", "name": "Kara Yusuf Reis", "points": 90, "per_hour": 11.0, "crew": 70, "crew_per_hour": 2.2},
+    {"id": "deli_cafer", "name": "Deli Cafer Reis", "points": 130, "per_hour": 16.0, "crew": 110, "crew_per_hour": 3.0},
+    {"id": "topal_nuri", "name": "Topal Nuri Reis", "points": 180, "per_hour": 23.0, "crew": 160, "crew_per_hour": 4.0},
+    {"id": "firtina", "name": "Fırtına Selim Reis", "points": 250, "per_hour": 32.0, "crew": 230, "crew_per_hour": 5.5}
+  ],
+  "rewards": [
+    {"rank": 1, "reward": {"akce": 6000, "mermer": 900}},
+    {"rank": 2, "reward": {"akce": 4000, "mermer": 600}},
+    {"rank": 3, "reward": {"akce": 2500, "mermer": 400}},
+    {"rank": 5, "reward": {"akce": 1200, "kereste": 600}},
+    {"rank": 9, "reward": {"akce": 400}}
+  ]
+}

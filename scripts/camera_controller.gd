@@ -9,6 +9,8 @@ signal map_tapped(viewport_point: Vector2)
 
 const DRAG_THRESHOLD := 10.0
 var blocking_controls: Array[Control] = []
+## Screen pixels on the right covered by a card: the map may slide that much further.
+var pad_right := 0.0
 var _touches: Dictionary = {}
 var _touch_origin := Vector2.ZERO
 var _touch_moved := false
@@ -94,13 +96,28 @@ func _screen_drag(event: InputEventScreenDrag) -> void:
 		if old_distance > 0:
 			_apply_zoom(zoom.x * b0.distance_to(b1) / old_distance)
 
+## Smallest zoom at which the view still stays inside the map art.
+func fitting_min_zoom() -> float:
+	var view := get_viewport_rect().size
+	if map_bounds.size.x <= 0.0 or map_bounds.size.y <= 0.0:
+		return min_zoom
+	return maxf(min_zoom, maxf(view.x / map_bounds.size.x, view.y / map_bounds.size.y))
+
 func _apply_zoom(target_zoom: float) -> void:
-	var z := clampf(target_zoom, min_zoom, max_zoom)
+	var z := clampf(target_zoom, fitting_min_zoom(), maxf(max_zoom, fitting_min_zoom()))
 	zoom = Vector2(z, z)
 	_clamp_position()
 
+## Keeps the whole view over the map art, not only its centre.
 func _clamp_position() -> void:
-	position = position.clamp(map_bounds.position, map_bounds.end)
+	var half := get_viewport_rect().size / zoom * 0.5
+	var lo := map_bounds.position + half
+	var hi := map_bounds.end - half
+	var extra := pad_right / zoom.x
+	hi.x += extra
+	position = Vector2(
+		map_bounds.get_center().x + extra * 0.5 if lo.x > hi.x else clampf(position.x, lo.x, hi.x),
+		map_bounds.get_center().y if lo.y > hi.y else clampf(position.y, lo.y, hi.y))
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:

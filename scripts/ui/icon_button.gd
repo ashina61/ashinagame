@@ -1,0 +1,173 @@
+extends Button
+## A round medallion button for the main menu: gilded ring, enamel centre with
+## the icon, an outlined caption under it, a count badge, a springy press and
+## a pulsing ring when it wants attention. Everything is drawn here; the
+## Button's own text stays (for code and tests) but is invisible.
+## Icon: assets/ui/icons/<name>.png if delivered, else the SVG (UiTheme.icon).
+
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const CAPTION_H := 22.0
+
+var badge := "":
+	set(v):
+		if badge != v:
+			badge = v
+			queue_redraw()
+var badge_gold := false
+var attention := false:
+	set(v):
+		attention = v
+		set_process(v)
+		queue_redraw()
+## Red enamel: the button for the view you are in, or the main action.
+var active := false:
+	set(v):
+		active = v
+		queue_redraw()
+## Ring colour: "" (blue, or red when active), "teal" or "dark" (lacivert).
+var tone := "":
+	set(v):
+		tone = v
+		queue_redraw()
+## Short word under the disc; empty means the Button text. The full text
+## (e.g. "Yükselt · 18 dk") stays in text for code and the tooltip.
+var caption := "":
+	set(v):
+		caption = v
+		queue_redraw()
+## Off for a lone round button (settings) that needs no word under it.
+var show_caption := true:
+	set(v):
+		show_caption = v
+		queue_redraw()
+## A long gilded button (icon, then the full text) instead of a medallion:
+## the one big action of a card, e.g. "Yükselt · 12 dk".
+var wide := false:
+	set(v):
+		wide = v
+		queue_redraw()
+var icon_name := ""
+var _icon: Texture2D
+var _time := 0.0
+var _tween: Tween
+var _ring: Texture2D
+var _ring_active: Texture2D
+var _ring_dark: Texture2D
+var _ring_teal: Texture2D
+
+static func make(node_name: String, icon_id: String, caption: String, tile := Vector2(84, 100)) -> Button:
+	var b: Button = new()
+	b.name = node_name
+	b.text = caption
+	b.set_icon_name(icon_id)
+	b.custom_minimum_size = tile
+	return b
+
+func _init() -> void:
+	focus_mode = Control.FOCUS_NONE
+	flat = true
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "font_focus_color", "font_hover_pressed_color"]:
+		add_theme_color_override(state, Color(0, 0, 0, 0))
+	add_theme_constant_override("outline_size", 0)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	set_process(false)
+
+func _ready() -> void:
+	_ring = _frame_tex("medallion")
+	_ring_active = _frame_tex("medallion_active")
+	_ring_dark = _frame_tex("medallion_dark")
+	_ring_teal = _frame_tex("medallion_teal")
+	resized.connect(func(): pivot_offset = Vector2(size.x * 0.5, size.y * 0.5 if wide else _disc() * 0.5))
+	pivot_offset = Vector2(size.x * 0.5, size.y * 0.5 if wide else _disc() * 0.5)
+	button_down.connect(func(): _spring(0.86, 0.07))
+	button_up.connect(func(): _spring(1.0, 0.3))
+	mouse_entered.connect(func(): if not disabled: _spring(1.06, 0.12))
+	mouse_exited.connect(func(): _spring(1.0, 0.15))
+
+static func _frame_tex(n: String) -> Texture2D:
+	var path := UiTheme.art_path("res://assets/ui/frames/%s.svg" % n)
+	return load(path) if ResourceLoader.exists(path) else null
+
+func set_icon_name(id: String) -> void:
+	icon_name = id
+	_icon = UiTheme.icon(id)
+	queue_redraw()
+
+func _spring(to: float, time: float) -> void:
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "scale", Vector2.ONE * to, time)
+
+func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
+
+func _draw_wide() -> void:
+	var r := Rect2(Vector2.ZERO, size)
+	var frame := "button_disabled" if disabled else ("button_primary_pressed" if button_pressed or is_pressed() else "button_primary")
+	draw_style_box(UiTheme.frame(frame), r)
+	var font := UiTheme.title_font()
+	var fs := int(clampf(size.y * 0.4, 16.0, 26.0))
+	var words := text
+	var s := size.y * 0.56
+	var tw := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	while tw + s + 30.0 > size.x and fs > 13:
+		fs -= 1
+		tw = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var x0 := (size.x - (s + 8.0 + tw)) * 0.5
+	var mid := size.y * 0.5 - 2.0
+	if _icon:
+		draw_texture_rect(_icon, Rect2(Vector2(x0, mid - s * 0.5), Vector2(s, s)), false, Color(1, 1, 1, 0.5) if disabled else Color.WHITE)
+	var col := Color("cdb999") if disabled else Color("fff3df")
+	var base := Vector2(x0 + s + 8.0, mid + fs * 0.36)
+	draw_string_outline(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color("140c07"))
+	draw_string(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+func _disc() -> float:
+	return minf(size.x, size.y - (CAPTION_H if show_caption else 0.0))
+
+func _draw() -> void:
+	if wide:
+		_draw_wide()
+		return
+	var d := _disc()
+	var disc := Rect2(Vector2((size.x - d) * 0.5, 0), Vector2(d, d))
+	var c := disc.get_center() + Vector2(0, -d * 0.03)
+	if attention:
+		var a := 0.5 + 0.5 * sin(_time * 4.5)
+		draw_circle(c, d * 0.52 + 3.0 * a, Color(1.0, 0.45, 0.25, 0.25 + 0.35 * a), true, -1.0, true)
+	var ring := _ring
+	if active:
+		ring = _ring_active
+	elif tone == "teal":
+		ring = _ring_teal
+	elif tone == "dark":
+		ring = _ring_dark
+	if disabled:
+		ring = _ring_dark
+	if ring:
+		draw_texture_rect(ring, disc, false)
+	if _icon:
+		var s := d * 0.5
+		var tint := Color(1, 1, 1, 0.45) if disabled else Color.WHITE
+		draw_texture_rect(_icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, tint)
+	var font := UiTheme.bold_font()
+	if not show_caption:
+		return
+	# caption under the disc, outlined
+	var fs := 18
+	var y := d + CAPTION_H - 4.0
+	var col := Color("cdb999") if disabled else Color("fff3df")
+	var words := caption if caption != "" else text
+	draw_string_outline(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, 6, Color("140c07"))
+	draw_string(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, col)
+	if badge != "":
+		var bfs := 17
+		var w := maxf(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x + 14.0, 26.0)
+		var box := Rect2(Vector2(disc.end.x - w * 0.75, -2.0), Vector2(w, 26.0))
+		var fill := Color("e2b456") if badge_gold else Color("c0392b")
+		draw_style_box(UiTheme.box(fill, Color("2b1d12"), 2, 13), box)
+		draw_string(font, box.position + Vector2(0, 19), badge, HORIZONTAL_ALIGNMENT_CENTER, w, bfs,
+			Color("2b1d12") if badge_gold else Color("fff3df"))

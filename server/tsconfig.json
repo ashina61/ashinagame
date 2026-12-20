@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "es5",
+    "lib": ["es5", "es2015.core"],
+    "module": "none",
+    "outFile": "build/index.js",
+    "strict": true,
+    "noImplicitAny": false,
+    "removeComments": false,
+    "typeRoots": ["node_modules"],
+    "types": ["nakama-runtime"]
+  },
+  "files": ["src/data.gen.ts", "src/rules.ts", "src/world.ts", "src/main.ts"]
+}

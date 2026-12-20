@@ -151,7 +151,7 @@
 				4
 			],
 			"resource": "mermer",
-			"monument": "Kandil Kulesi",
+			"monument": "kandil_kulesi",
 			"neighbors": [
 				{
 					"spot": "spot_02",
@@ -217,7 +217,7 @@
 				6
 			],
 			"resource": "kahve",
-			"monument": "Rasathane",
+			"monument": "yildiz_rasathanesi",
 			"neighbors": [
 				{
 					"spot": "spot_01",
@@ -289,7 +289,7 @@
 				5
 			],
 			"resource": "cini",
-			"monument": "Saat Kulesi",
+			"monument": "saat_kulesi",
 			"neighbors": [
 				{
 					"spot": "spot_03",
@@ -355,7 +355,7 @@
 				2
 			],
 			"resource": "guherchile",
-			"monument": "Sebil",
+			"monument": "sebil",
 			"neighbors": [
 				{
 					"spot": "spot_03",
@@ -391,7 +391,7 @@
 				0
 			],
 			"resource": "mermer",
-			"monument": "Kandil Kulesi",
+			"monument": "hazine_burcu",
 			"neighbors": [
 				{
 					"spot": "spot_02",
@@ -457,7 +457,7 @@
 				5
 			],
 			"resource": "kahve",
-			"monument": "Rasathane",
+			"monument": "bereket_ambari",
 			"neighbors": [
 				{
 					"spot": "spot_02",
@@ -493,7 +493,7 @@
 				0
 			],
 			"resource": "cini",
-			"monument": "Saat Kulesi",
+			"monument": "lale_bahcesi",
 			"neighbors": [
 				{
 					"spot": "spot_01",
@@ -535,7 +535,7 @@
 				1
 			],
 			"resource": "guherchile",
-			"monument": "Sebil",
+			"monument": "sancak_kulesi",
 			"neighbors": [
 				{
 					"spot": "spot_01",
@@ -595,7 +595,7 @@
 				8
 			],
 			"resource": "mermer",
-			"monument": "Kandil Kulesi",
+			"monument": "kandil_kulesi",
 			"neighbors": [
 				{
 					"spot": "spot_01",
@@ -637,7 +637,7 @@
 				7
 			],
 			"resource": "kahve",
-			"monument": "Rasathane",
+			"monument": "yildiz_rasathanesi",
 			"neighbors": [
 				{
 					"spot": "spot_01",
@@ -697,7 +697,7 @@
 				6
 			],
 			"resource": "cini",
-			"monument": "Saat Kulesi",
+			"monument": "saat_kulesi",
 			"neighbors": [
 				{
 					"spot": "spot_01",
@@ -763,7 +763,7 @@
 				3
 			],
 			"resource": "guherchile",
-			"monument": "Sebil",
+			"monument": "sebil",
 			"neighbors": [
 				{
 					"spot": "spot_01",
@@ -799,7 +799,7 @@
 				2
 			],
 			"resource": "mermer",
-			"monument": "Kandil Kulesi",
+			"monument": "hazine_burcu",
 			"neighbors": [
 				{
 					"spot": "spot_01",
@@ -865,7 +865,7 @@
 				7
 			],
 			"resource": "kahve",
-			"monument": "Rasathane",
+			"monument": "bereket_ambari",
 			"neighbors": [
 				{
 					"spot": "spot_02",
@@ -893,5 +893,9 @@
 				}
 			]
 		}
+	],
+	"camp_pos": [
+		-40,
+		150
 	]
 }

@@ -57,7 +57,11 @@ func _test() -> void:
 	hud.dialog.close()
 	hud.close_panel()
 
-	# World map -> another island -> found a colony.
+	# World map (from the island) -> another island -> found a colony.
+	check(not hud.world_btn.visible, "the city menu keeps three medallions")
+	click(hud.view_btn.get_global_rect().get_center())
+	await frames()
+	check(hud.world_btn.visible, "the island offers the world map")
 	click(hud.world_btn.get_global_rect().get_center())
 	await frames()
 	check(world.visible and not island.visible and not city.visible, "world view")
@@ -99,7 +103,7 @@ func _test() -> void:
 	click(found.get_global_rect().get_center())
 	await frames()
 	check(gs.missions.size() == 1 and island.element(empty)["kind"] == "settling", "settlers under way")
-	check(hud.missions_btn.text == "Seferler (1)", "missions counter")
+	check(hud.missions_btn.badge == "1/2", "missions counter shows hamle")
 	gs.clock_offset += float(gs.missions[0]["arrive"]) - gs.now() + 1.0
 	await frames()
 	check(gs.cities.size() == 2 and island.element(empty)["kind"] == "player", "colony stands on the island")

@@ -13,9 +13,22 @@ func _ready() -> void:
 	if "--greybox" in OS.get_cmdline_user_args():
 		island_art.hide()
 	$IslandGround.visible = not island_art.visible
+	if island_art.visible:
+		var life := Node2D.new()
+		life.name = "CityLife"
+		life.set_script(load("res://scripts/city_life.gd"))
+		add_child(life)
+		move_child(life, slots_container.get_index())
 	_spawn_slots()
+	_refresh_ground()
 	GameState.plot_changed.connect(_refresh_plot)
+	GameState.plot_changed.connect(func(_p): _refresh_ground())
+	GameState.city_changed.connect(_refresh_ground)
 	GameState.queue_changed.connect(_refresh_progress)
+	GameState.gifts_changed.connect(_refresh_gifts)
+	GameState.city_changed.connect(_refresh_gifts)
+	GameState.plot_changed.connect(func(_p): _refresh_gifts())
+	_refresh_gifts()
 
 func _process(_delta: float) -> void:
 	_refresh_progress()
@@ -26,6 +39,7 @@ func _spawn_slots() -> void:
 		var slot: Area2D = BUILDING_SLOT_SCENE.instantiate()
 		slot.slot_id = data["id"]
 		slot.position = data["pos"]
+		slot.size_scale = float(data.get("size", 1.0))
 		slot.show_empty_footprint = island_art.visible
 		if island_art.visible:
 			slot.position = data.get("art_pos", slot.position)
@@ -33,6 +47,12 @@ func _spawn_slots() -> void:
 		_refresh_plot(slot.slot_id)
 		slots_container.add_child(slot)
 	_refresh_progress()
+
+## The town grows with its Divan: more houses, paved streets, walls and towers.
+func _refresh_ground() -> void:
+	var tex := GameData.ground_texture(GameState.building_level("divan"))
+	if tex and island_art.texture != tex:
+		island_art.texture = tex
 
 func slot_by_id(plot_id: String) -> Node2D:
 	return _slots.get(plot_id)
@@ -51,6 +71,25 @@ func _refresh_progress() -> void:
 	for plot_id in _slots:
 		var job := GameState.job_for(plot_id)
 		_slots[plot_id].set_build_progress(GameState.job_progress(job) if not job.is_empty() else -1.0)
+
+func _refresh_gifts() -> void:
+	for plot_id in _slots:
+		_slots[plot_id].set_gift(String(GameState.gift_on(plot_id).get("res", "")))
+
+## The plot whose gift bubble is under a tap, or "".
+func gift_at(viewport_point: Vector2) -> String:
+	for plot_id in _slots:
+		if _slots[plot_id].gift.hit(viewport_point):
+			return plot_id
+	return ""
+
+## Collects a gift: the bubble pops and the goods fly to the top bar.
+func collect_gift(plot_id: String) -> Dictionary:
+	var slot: Node2D = _slots.get(plot_id)
+	var g := GameState.collect_gift(plot_id)
+	if slot and not g.is_empty():
+		slot.gift.pop()
+	return g
 
 func _on_slot_selected(slot: Node2D) -> void:
 	if _current_selected and _current_selected != slot:

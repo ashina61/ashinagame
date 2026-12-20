@@ -25,6 +25,21 @@
 					"base": 70,
 					"growth": 1.3,
 					"from_level": 6
+				},
+				"kahve": {
+					"base": 60,
+					"growth": 1.3,
+					"from_level": 3
+				},
+				"cini": {
+					"base": 50,
+					"growth": 1.3,
+					"from_level": 5
+				},
+				"guherchile": {
+					"base": 50,
+					"growth": 1.3,
+					"from_level": 7
 				}
 			},
 			"effects": {
@@ -33,7 +48,8 @@
 					15
 				]
 			},
-			"summary": "Başkent sarayı. Halkın gönlünü kazanır, ileride sancak açmanı sağlar."
+			"summary": "Başkent sarayı. Halkın gönlünü kazanır, ileride sancak açmanı sağlar.",
+			"city": "capital"
 		},
 		"divan": {
 			"name": "Divan-ı Hümayun",
@@ -152,6 +168,11 @@
 					"base": 55,
 					"growth": 1.3,
 					"from_level": 6
+				},
+				"cini": {
+					"base": 40,
+					"growth": 1.3,
+					"from_level": 4
 				}
 			},
 			"summary": "İlim yuvası. Âlimler burada ilim üretir, araştırmalar buradan yapılır.",
@@ -231,7 +252,9 @@
 			"max_level": 20,
 			"base_seconds": 40,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/kahvehane_lvl1.svg"
+			],
 			"cost": {
 				"kereste": {
 					"base": 110,
@@ -245,12 +268,12 @@
 			},
 			"effects": {
 				"happiness": [
-					25,
-					12
+					12,
+					6
 				]
 			},
 			"requires": "kahve_ticareti",
-			"summary": "Halkın sohbet ve dinlenme yeri. Memnuniyeti artırır; ileride kahve ikram edilince daha da artacak."
+			"summary": "Halkın buluşma yeri. Seviye kadar kahve ikramı yapılabilir; her ikram basamağı memnuniyeti artırır ama saatte kahve harcar."
 		},
 		"hamam": {
 			"name": "Hamam",
@@ -259,7 +282,9 @@
 			"max_level": 20,
 			"base_seconds": 50,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/hamam_lvl1.svg"
+			],
 			"cost": {
 				"kereste": {
 					"base": 140,
@@ -269,6 +294,11 @@
 					"base": 60,
 					"growth": 1.3,
 					"from_level": 2
+				},
+				"kahve": {
+					"base": 50,
+					"growth": 1.3,
+					"from_level": 4
 				}
 			},
 			"effects": {
@@ -287,7 +317,9 @@
 			"max_level": 20,
 			"base_seconds": 45,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/iskele_lvl1.svg"
+			],
 			"cost": {
 				"kereste": {
 					"base": 90,
@@ -314,7 +346,9 @@
 			"max_level": 20,
 			"base_seconds": 50,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/kervansaray_lvl1.svg"
+			],
 			"cost": {
 				"kereste": {
 					"base": 120,
@@ -341,7 +375,9 @@
 			"max_level": 20,
 			"base_seconds": 50,
 			"time_growth": 1.3,
-			"art": [],
+			"art": [
+				"res://assets/buildings/hafiyehane_lvl1.svg"
+			],
 			"requires": "hafiye_teskilati",
 			"cost": {
 				"kereste": {
@@ -361,6 +397,495 @@
 				]
 			},
 			"summary": "Hafiyelerin gizli ocağı. Komşu şehirlere hafiye gönderip gözetlersin."
+		},
+		"korsan_kalesi": {
+			"name": "Korsan Kalesi",
+			"category": "Deniz",
+			"plot": "pirate",
+			"max_level": 30,
+			"base_seconds": 120,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/korsan_kalesi_lvl1.svg"
+			],
+			"cost": {
+				"kereste": {
+					"base": 260,
+					"growth": 1.32
+				},
+				"mermer": {
+					"base": 120,
+					"growth": 1.32,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"crew_cap": [
+					40,
+					20
+				]
+			},
+			"summary": "Burundaki korsan kalesi. Korsan seferlerine çıkar, korsan puanı toplar, mürettebat besler ve rakip reislere baskın yapar.",
+			"requires": "korsan_ocagi"
+		},
+		"baltaci_ocagi": {
+			"name": "Baltacı Ocağı",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/baltaci_ocagi_lvl1.svg"
+			],
+			"requires": "lonca_nizami",
+			"boosts": "kereste",
+			"cost": {
+				"kereste": {
+					"base": 140,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 60,
+					"growth": 1.3,
+					"from_level": 3
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Baltacıların ocağı. Her seviye korudan gelen kereste üretimini %2 artırır."
+		},
+		"tascibasi": {
+			"name": "Taşçıbaşı",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/tascibasi_lvl1.svg"
+			],
+			"requires": "lonca_nizami",
+			"boosts": "mermer",
+			"cost": {
+				"kereste": {
+					"base": 160,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 70,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Taş ustalarının atölyesi. Her seviye mermer üretimini %2 artırır. Adada taş ocağı olmalı."
+		},
+		"kahve_degirmeni": {
+			"name": "Kahve Değirmeni",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/kahve_degirmeni_lvl1.svg"
+			],
+			"requires": "kahve_ticareti",
+			"boosts": "kahve",
+			"cost": {
+				"kereste": {
+					"base": 160,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 70,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Çekirdeği öğüten değirmen. Her seviye kahve üretimini %2 artırır. Adada kahve bahçesi olmalı."
+		},
+		"cinihane": {
+			"name": "Çinihane",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/cinihane_lvl1.svg"
+			],
+			"requires": "lonca_nizami",
+			"boosts": "cini",
+			"cost": {
+				"kereste": {
+					"base": 160,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 70,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Çini fırını ve nakkaşlar. Her seviye çini üretimini %2 artırır. Adada çini atölyesi olmalı."
+		},
+		"baruthane": {
+			"name": "Baruthane",
+			"category": "Üretim",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 60,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/baruthane_lvl1.svg"
+			],
+			"requires": "barut",
+			"boosts": "guherchile",
+			"cost": {
+				"kereste": {
+					"base": 180,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 80,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"prod_pct": [
+					2,
+					2
+				]
+			},
+			"summary": "Güherçileyi işleyen kârhane. Her seviye güherçile üretimini %2 artırır. Adada güherçile ocağı olmalı."
+		},
+		"neccarhane": {
+			"name": "Neccarhane",
+			"category": "Tasarruf",
+			"plot": "land",
+			"max_level": 25,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/neccarhane_lvl1.svg"
+			],
+			"requires": "hassa_mimarlari",
+			"discounts": "kereste",
+			"cost": {
+				"kereste": {
+					"base": 180,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 90,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"discount_pct": [
+					1,
+					1
+				]
+			},
+			"summary": "Dülger ve marangozlar. Her seviye bütün inşaatlarda kereste masrafını %1 azaltır."
+		},
+		"mimar_odasi": {
+			"name": "Mimar Odası",
+			"category": "Tasarruf",
+			"plot": "land",
+			"max_level": 25,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/mimar_odasi_lvl1.svg"
+			],
+			"requires": "hassa_mimarlari",
+			"discounts": "mermer",
+			"cost": {
+				"kereste": {
+					"base": 200,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 100,
+					"growth": 1.3,
+					"from_level": 1
+				}
+			},
+			"effects": {
+				"discount_pct": [
+					1,
+					1
+				]
+			},
+			"summary": "Hassa mimarlarının çizim odası. Her seviye bütün inşaatlarda mermer masrafını %1 azaltır."
+		},
+		"sancakbeyi_konagi": {
+			"name": "Sancakbeyi Konağı",
+			"category": "Yönetim",
+			"plot": "land",
+			"city": "colony",
+			"max_level": 20,
+			"base_seconds": 80,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/sancakbeyi_konagi_lvl1.svg"
+			],
+			"cost": {
+				"kereste": {
+					"base": 200,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 120,
+					"growth": 1.3,
+					"from_level": 2
+				},
+				"kahve": {
+					"base": 50,
+					"growth": 1.3,
+					"from_level": 3
+				},
+				"cini": {
+					"base": 40,
+					"growth": 1.3,
+					"from_level": 5
+				},
+				"guherchile": {
+					"base": 40,
+					"growth": 1.3,
+					"from_level": 7
+				}
+			},
+			"effects": {
+				"governance": [
+					1,
+					1
+				]
+			},
+			"summary": "Sancağı yöneten beyin konağı. Yalnız sancaklarda kurulur; seviyesi sancak sayısına yetmezse şehirde rüşvet ve yolsuzluk üretimi düşürür."
+		},
+		"cami": {
+			"name": "Cami",
+			"category": "Halk",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 80,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/cami_lvl1.svg"
+			],
+			"requires": "evkaf_nezareti",
+			"cost": {
+				"kereste": {
+					"base": 220,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 140,
+					"growth": 1.3,
+					"from_level": 1
+				},
+				"cini": {
+					"base": 80,
+					"growth": 1.3,
+					"from_level": 1
+				}
+			},
+			"effects": {
+				"happiness": [
+					20,
+					10
+				],
+				"growth_pct": [
+					5,
+					2
+				],
+				"imams": [
+					4,
+					4
+				]
+			},
+			"summary": "Şehrin ulu camisi. Memnuniyeti ve nüfus artışını yükseltir; imamları ada abidesinin bereketini daha sık çağırır."
+		},
+		"antrepo": {
+			"name": "Antrepo",
+			"category": "Depo",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/antrepo_lvl1.svg"
+			],
+			"needs": {
+				"ambar": 6
+			},
+			"cost": {
+				"kereste": {
+					"base": 300,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 120,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"effects": {
+				"storage": [
+					4000,
+					3000
+				]
+			},
+			"summary": "Büyük mal ambarı. Ambar 6. seviyeye gelince açılır, depo sınırını çok artırır ama malları yağmadan korumaz."
+		},
+		"tophane": {
+			"name": "Tophane",
+			"category": "Ordu",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 80,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/tophane_lvl1.svg"
+			],
+			"requires": "tophane_i_amire",
+			"cost": {
+				"kereste": {
+					"base": 220,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 110,
+					"growth": 1.3,
+					"from_level": 2
+				},
+				"guherchile": {
+					"base": 60,
+					"growth": 1.3,
+					"from_level": 3
+				}
+			},
+			"effects": {},
+			"summary": "Top ve silah dökümhanesi. Askerlerin ve gemilerin saldırısını ve zırhını geliştirir; her seviye işi hızlandırır."
+		},
+		"nakkashane": {
+			"name": "Nakkaşhane",
+			"category": "Tasarruf",
+			"plot": "land",
+			"max_level": 25,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/nakkashane_lvl1.svg"
+			],
+			"requires": "hassa_mimarlari",
+			"discounts": "cini",
+			"effects": {
+				"discount_pct": [
+					1,
+					1
+				]
+			},
+			"cost": {
+				"kereste": {
+					"base": 200,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 100,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"summary": "Nakkaş ve çini ustalarının atölyesi. Her seviye inşaatlarda ve Medrese tecrübelerinde çini masrafını %1 azaltır."
+		},
+		"fisekhane": {
+			"name": "Fişekhane",
+			"category": "Tasarruf",
+			"plot": "land",
+			"max_level": 25,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/fisekhane_lvl1.svg"
+			],
+			"requires": "barut",
+			"discounts": "guherchile",
+			"effects": {
+				"discount_pct": [
+					1,
+					1
+				]
+			},
+			"cost": {
+				"kereste": {
+					"base": 220,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 110,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"summary": "Barut ve fişek denemelerinin yapıldığı yer. Her seviye inşaatlarda, asker ve gemi yetiştirmede ve Tophane'de güherçile masrafını %1 azaltır."
+		},
+		"kilerhane": {
+			"name": "Kilerhane",
+			"category": "Tasarruf",
+			"plot": "land",
+			"max_level": 25,
+			"base_seconds": 70,
+			"time_growth": 1.3,
+			"art": [
+				"res://assets/buildings/kilerhane_lvl1.svg"
+			],
+			"requires": "kahve_ticareti",
+			"effects": {
+				"coffee_save_pct": [
+					1,
+					1
+				]
+			},
+			"cost": {
+				"kereste": {
+					"base": 160,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 80,
+					"growth": 1.3,
+					"from_level": 2
+				}
+			},
+			"summary": "Kahvenin kavrulup saklandığı kiler. Her seviye Kahvehane'nin harcadığı kahveyi %1 azaltır."
 		}
 	}
 }

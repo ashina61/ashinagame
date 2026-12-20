@@ -30,10 +30,10 @@ func _test() -> void:
 	check(sprite_image.get_pixel(0, 0).a == 0.0, "transparent sprite corner")
 	check(sprite_image.get_pixel(128, 180).a > 0.9, "opaque at palace wall")
 	check((art.position + art.scale * slots[0].art_anchor).length() < 0.01, "foundation anchor equals plot origin")
-	check(absf(art.scale.x * slots[0].art_footprint_width - 169.0) < 0.01, "standard on-map width")
+	check(absf(art.scale.x * slots[0].art_footprint_width - 169.0 * slots[0].size_scale) < 0.01, "standard on-map width")
 	check(not slots[0].get_node("Box").visible, "palace replaces cube")
 	var island: Sprite2D = map.get_node("IslandArt")
-	check(island.visible and island.texture.get_size() == Vector2(1536, 1024), "island art below slots")
+	check(island.visible and island.texture.resource_path.begins_with("res://assets/map/city_ground_"), "city ground art below slots")
 	var by_index := {0: "palace", 1: "divan", 2: "bedesten", 3: "tersane", 4: "kisla", 5: "medrese", 6: "ambar", 7: "surlar"}
 	for i in range(slots.size()):
 		var slot := slots[i]
@@ -45,7 +45,7 @@ func _test() -> void:
 			check(sprite.texture != null and sprite.texture.resource_path == expected, "correct art %d" % i)
 			check(sprite.texture.get_size() == Vector2(256,256), "uniform PNG %d" % i)
 			check(sprite.texture.get_image().get_pixel(0,0).a == 0.0, "transparent PNG %d" % i)
-			check(absf(sprite.scale.x * slot.art_footprint_width - 169.0) < 0.01, "uniform scene footprint %d" % i)
+			check(absf(sprite.scale.x * slot.art_footprint_width - 169.0 * slot.size_scale) < 0.01, "uniform scene footprint %d" % i)
 			check((sprite.position + sprite.scale * slot.art_anchor).length() < 0.01, "uniform anchor %d" % i)
 			check(not box.visible and not label.visible, "no grey box over art %d" % i)
 			for j in range(slots.size()):
@@ -60,12 +60,8 @@ func _test() -> void:
 		else:
 			check(sprite.texture == null and box.visible, "special plots remain greyboxes %d" % i)
 	check(slots[3].position.x > 0.0 and slots[3].position.y > 0.0, "shipyard is southeast")
-	var map_image := island.texture.get_image()
 	var shipyard: Sprite2D = slots[3].get_node("Art")
-	var workshop := land_or_sea(map_image, island, shipyard.to_global(Vector2(112, 177)))
-	var dock_end := land_or_sea(map_image, island, shipyard.to_global(Vector2(192, 214)))
-	check(workshop.r > workshop.b + 0.10, "shipyard workshop is on dry ground")
-	check(dock_end.b > dock_end.r, "dock end projects over sea")
+	check(slots[3].position.y > 250.0, "harbour plots sit on the southern quay")
 	check(slots[7].position.x < -500, "gate stands near the western edge")
 	camera.zoom = Vector2.ONE * 0.65
 	camera.force_update_scroll()

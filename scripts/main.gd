@@ -1,9 +1,11 @@
 extends Node2D
 
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+
 const BOUNDS := {
-	"city": Rect2(-850, -500, 1700, 1000),
+	"city": Rect2(-983, -553, 1966, 1106),
 	"island": Rect2(-850, -500, 1700, 1000),
-	"world": Rect2(-1250, -850, 2500, 1700),
+	"world": Rect2(-1450, -1000, 2900, 2000),
 }
 
 @onready var city_map: Node2D = $CityMap
@@ -12,20 +14,43 @@ const BOUNDS := {
 @onready var ui_hud: Control = $UI/UiHud
 @onready var camera: Camera2D = $Camera2D
 
-var _camera_memory := {"city": Vector2.ZERO, "island": Vector2.ZERO, "world": Vector2.ZERO}
+var _camera_memory := {"city": Vector2(0, 0), "island": Vector2.ZERO, "world": Vector2.ZERO}
+## The city opens zoomed out: the whole town fits the screen (the camera
+## raises this to the smallest zoom that still fills the view).
+var _zoom_memory := {"city": 0.0, "island": 1.0, "world": 1.0}
+var _pan: Tween
+var _pan_at := Vector2.ZERO
 
 func _ready() -> void:
+	UiTheme.apply_phone_scale(get_window())
+	get_window().size_changed.connect(func(): UiTheme.apply_phone_scale(get_window()))
 	_center_island_camera()
+	camera.map_bounds = BOUNDS["city"]
+	camera.position = _camera_memory["city"]
+	camera._apply_zoom(_zoom_memory["city"])
 	city_map.active_slot_changed.connect(ui_hud.show_slot_info)
 	island_map.element_selected.connect(ui_hud.show_island_info)
 	world_map.island_selected.connect(ui_hud.show_island_info)
 	camera.map_tapped.connect(_on_map_tapped)
-	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.get_node("BottomPanel"), ui_hud.dialog, ui_hud.nav, ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_badge, ui_hud.online_btn])
+	ui_hud.city_map = city_map
+	city_map.active_slot_changed.connect(_bring_into_view)
+	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav,
+		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_badge, ui_hud.profile_btn, ui_hud.advisor_bar,
+		ui_hud.build_sheet.sheet, ui_hud.online_btn])
 	ui_hud.selection_closed.connect(_clear_selection)
+	ui_hud.selection_closed.connect(_release_card_room)
 	ui_hud.view_requested.connect(show_view)
 	ui_hud.island_requested.connect(show_island)
 	ui_hud.focus_plot_requested.connect(focus_plot)
 	GameState.city_changed.connect(_on_city_changed)
+	# The splash and the Vezir's welcome; tests (run with -s) skip them.
+	if get_tree().get_script() == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 50
+		add_child(layer)
+		var opening: Control = load("res://scripts/ui/opening.gd").new()
+		layer.add_child(opening)
+		opening.finished.connect(layer.queue_free)
 
 ## Start between home and the island centre so the sites are in view too.
 func _center_island_camera() -> void:
@@ -46,12 +71,14 @@ func show_view(view: String, keep_island := false) -> void:
 	if view == current_view():
 		return
 	_camera_memory[current_view()] = camera.position
+	_zoom_memory[current_view()] = camera.zoom.x
 	ui_hud.close_panel()
 	city_map.visible = view == "city"
 	island_map.visible = view == "island"
 	world_map.visible = view == "world"
 	camera.map_bounds = BOUNDS[view]
 	camera.position = _camera_memory[view]
+	camera._apply_zoom(_zoom_memory[view])
 	camera.force_update_scroll()
 	ui_hud.set_view(view)
 
@@ -74,6 +101,10 @@ func _on_map_tapped(p: Vector2) -> void:
 		"island":
 			island_map.select_at(p)
 		_:
+			var gift_plot: String = city_map.gift_at(p)
+			if gift_plot != "":
+				ui_hud.show_gift(city_map.collect_gift(gift_plot), p)
+				return
 			city_map.select_at(p)
 
 func _clear_selection() -> void:
@@ -86,6 +117,44 @@ func _on_city_changed() -> void:
 	_center_island_camera()
 	if current_view() == "island":
 		show_island(GameState.city.get("island", ""))
+
+## A selected plot near an edge glides toward the middle, so its name and
+## buttons (or the build cards below) have room around it.
+func _bring_into_view(slot: Node2D) -> void:
+	var view := get_viewport_rect().size
+	var at: Vector2 = slot.get_global_transform_with_canvas().origin
+	var empty: bool = slot.building_id == ""
+	# The build cards cover the lowest third: an empty plot stays above them.
+	# A building's card covers the right third: the building moves to the left part.
+	camera.pad_right = 0.0 if empty else ui_hud.card_width() + 16.0
+	var goal := Vector2(view.x * 0.5, view.y * 0.38) if empty else Vector2(view.x * 0.34, view.y * 0.5)
+	var room := Rect2(view * Vector2(0.22, 0.18), view * Vector2(0.56, 0.4)) if empty else Rect2(view * Vector2(0.08, 0.28), view * Vector2(0.5, 0.5))
+	if room.has_point(at):
+		return
+	var target := camera.position + (at - goal) / camera.zoom
+	if _pan:
+		_pan.kill()
+	_pan = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_pan_at = camera.position
+	_pan.tween_method(_pan_step, camera.position, target, 0.3)
+
+## The card is gone: the map glides back inside its normal edges.
+func _release_card_room() -> void:
+	if camera.pad_right <= 0.0:
+		return
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float):
+		camera.pad_right = v
+		camera._clamp_position(), camera.pad_right, 0.0, 0.3)
+
+## One step of the glide; a drag (or any other move) by the player stops it.
+func _pan_step(p: Vector2) -> void:
+	if camera.position.distance_to(_pan_at) > 0.5:
+		_pan.kill()
+		return
+	camera.position = p
+	camera._clamp_position()
+	_pan_at = camera.position
 
 ## Shows a city plot and opens its panel, e.g. from the construction chip.
 func focus_plot(plot_id: String) -> void:
