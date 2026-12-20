@@ -43,6 +43,14 @@ func _ready() -> void:
 	ui_hud.island_requested.connect(show_island)
 	ui_hud.focus_plot_requested.connect(focus_plot)
 	GameState.city_changed.connect(_on_city_changed)
+	# The splash and the Vezir's welcome; tests (run with -s) skip them.
+	if get_tree().get_script() == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 50
+		add_child(layer)
+		var opening: Control = load("res://scripts/ui/opening.gd").new()
+		layer.add_child(opening)
+		opening.finished.connect(layer.queue_free)
 
 ## Start between home and the island centre so the sites are in view too.
 func _center_island_camera() -> void:
@@ -93,6 +101,10 @@ func _on_map_tapped(p: Vector2) -> void:
 		"island":
 			island_map.select_at(p)
 		_:
+			var gift_plot: String = city_map.gift_at(p)
+			if gift_plot != "":
+				ui_hud.show_gift(city_map.collect_gift(gift_plot), p)
+				return
 			city_map.select_at(p)
 
 func _clear_selection() -> void:

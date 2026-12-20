@@ -29,6 +29,8 @@ signal training_started(unit_id: String)
 signal quest_claimed
 signal daily_claimed(reward: Dictionary)
 signal news_changed
+signal gifts_changed
+signal tasks_changed
 
 const SAVE_VERSION := 10
 const Battle := preload("res://scripts/core/battle.gd")
@@ -100,9 +102,13 @@ var forge_job: Dictionary = {}
 var spies: Array = []
 ## Daily reward streak: {"last": "YYYY-MM-DD", "streak": n}.
 var daily: Dictionary = {}
+## Today's three tasks: {"day", "list": [ids], "base": {id: counter at dawn}, "claimed"}.
+var tasks: Dictionary = {}
+## Achievements whose reward was taken.
+var achievements: Array = []
 ## Advisor news, newest first: {"advisor", "text", "time", "read", "city"}.
 var news: Array = []
-## The player: {"name", "flag" (colour index), "notify": {"build", "attack", "daily"}}.
+## The player: {"name", "flag" (colour index), "intro" (story seen), "notify": {"build", "attack", "daily"}}.
 var profile: Dictionary = {}
 const FLAG_COLORS := ["a0523a", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
 ## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
@@ -179,6 +185,8 @@ func new_game() -> void:
 	forge_job = {}
 	spies.clear()
 	daily = {}
+	tasks = {}
+	achievements = []
 	current = 0
 	ships = 0
 	_next_id = 1
@@ -206,7 +214,7 @@ func _make_city(city_name: String, island_id: String, spot: String) -> Dictionar
 	var c := {
 		"id": "city_%d" % _next_id, "name": city_name, "island": island_id, "spot": spot,
 		"plots": {}, "queue": [], "resources": {}, "population": 0.0, "workers": {},
-		"units": {}, "training": [], "coffee": 0,
+		"units": {}, "training": [], "coffee": 0, "gifts": [], "gift_at": 0.0,
 	}
 	_next_id += 1
 	for p in GameData.plots:
@@ -480,6 +488,7 @@ func do_research(research_id: String) -> Research:
 		return result
 	ilim -= float(GameData.research_def(research_id)["cost"])
 	researched.append(research_id)
+	_count("researched")
 	_dirty = true
 	research_changed.emit()
 	resources_changed.emit()
@@ -535,6 +544,7 @@ func donate(res: String, amount_wanted: int) -> int:
 		return 0
 	resources["kereste"] -= given
 	_add_site_progress(res, given)
+	_count("donated", given)
 	_dirty = true
 	resources_changed.emit()
 	return given
@@ -635,6 +645,8 @@ func _handle_events(t: float) -> void:
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
+	if _grow_gifts(t):
+		gifts_changed.emit()
 
 func _simulate(seconds: float) -> void:
 	var keep := current
@@ -796,6 +808,7 @@ func start_upgrade(plot_id: String, building_id := "") -> Result:
 	queue_changed.emit()
 	plot_changed.emit(plot_id)
 	resources_changed.emit()
+	_count("builds")
 	upgrade_started.emit(plot_id)
 	return Result.OK
 
@@ -826,6 +839,7 @@ func to_dict() -> Dictionary:
 		"quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -895,6 +909,7 @@ func _load_empire(data: Dictionary) -> void:
 		profile["name"] = _clean_name(String(p.get("name", ""))) if _clean_name(String(p.get("name", ""))) != "" else profile["name"]
 		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
 		profile["emblem"] = String(p.get("emblem", "hilal")) if String(p.get("emblem", "")) in EMBLEMS else "hilal"
+		profile["intro"] = bool(p.get("intro", true))
 		if typeof(p.get("notify")) == TYPE_DICTIONARY:
 			for key in profile["notify"]:
 				profile["notify"][key] = bool(p["notify"].get(key, true))
@@ -919,6 +934,20 @@ func _load_empire(data: Dictionary) -> void:
 		forge_job = data["forge_job"].duplicate(true)
 	if typeof(data.get("daily")) == TYPE_DICTIONARY:
 		daily = {"last": String(data["daily"].get("last", "")), "streak": int(data["daily"].get("streak", 0))}
+	if typeof(data.get("tasks")) == TYPE_DICTIONARY and typeof(data["tasks"].get("list")) == TYPE_ARRAY \
+			and typeof(data["tasks"].get("base")) == TYPE_DICTIONARY:
+		var t: Dictionary = data["tasks"]
+		var ids: Array = []
+		for id in t["list"]:
+			if not _task_def(String(id)).is_empty():
+				ids.append(String(id))
+		var base := {}
+		for id in ids:
+			base[id] = int(t["base"].get(id, 0))
+		tasks = {"day": String(t.get("day", "")), "list": ids, "base": base, "claimed": bool(t.get("claimed", false))}
+	for id in data.get("achievements", []):
+		if not _achievement_def(String(id)).is_empty() and not String(id) in achievements:
+			achievements.append(String(id))
 	if typeof(data.get("spies")) == TYPE_ARRAY:
 		for s in data["spies"]:
 			if typeof(s) == TYPE_DICTIONARY and s.has("from") and s.has("island") and s.has("spot") and s.has("id"):
@@ -953,6 +982,10 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 		c["resources"][res] = float(raw.get("resources", {}).get(res, c["resources"][res]))
 	c["population"] = float(raw.get("population", c["population"]))
 	c["coffee"] = maxi(0, int(raw.get("coffee", 0)))
+	c["gift_at"] = float(raw.get("gift_at", 0.0))
+	for g in raw.get("gifts", []):
+		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL:
+			c["gifts"].append({"plot": String(g["plot"]), "res": String(g["res"]), "amount": maxi(1, int(g.get("amount", 1)))})
 	for res in c["workers"]:
 		c["workers"][res] = int(raw.get("workers", {}).get(res, 0))
 	for unit_id in raw.get("units", {}):
@@ -1315,6 +1348,7 @@ func train(unit_id: String, n: int) -> Army:
 	_dirty = true
 	resources_changed.emit()
 	army_changed.emit()
+	_count("trained", n)
 	training_started.emit(unit_id)
 	return Army.OK
 
@@ -1883,6 +1917,265 @@ func claim_daily() -> Dictionary:
 	resources_changed.emit()
 	daily_claimed.emit(reward)
 	return reward
+
+# --- Hediye keseleri: binaların üstünde biriken, dokununca toplanan ödüller ----
+
+## A new bag every GIFT_EVERY seconds (also while away), at most GIFT_MAX waiting.
+const GIFT_EVERY := 1200.0
+const GIFT_MAX := 3
+## The first bag of a new (or older) save comes quickly, so the player learns it.
+const GIFT_FIRST := 45.0
+const GIFT_RES_ALL := ["akce", "kereste", "mermer", "kahve", "cini", "guherchile", "ilim"]
+## What a building's bag holds; others give gold or timber.
+const GIFT_RES := {
+	"palace": "akce", "divan": "akce", "bedesten": "akce", "sancakbeyi_konagi": "akce", "kervansaray": "akce",
+	"iskele": "akce", "medrese": "ilim", "ambar": "kereste", "antrepo": "kereste", "neccarhane": "kereste",
+	"mimar_odasi": "kereste", "kilerhane": "kereste", "tascibasi": "mermer", "kahvehane": "kahve",
+	"kahve_degirmeni": "kahve", "cinihane": "cini", "nakkashane": "cini", "baruthane": "guherchile",
+	"fisekhane": "guherchile",
+}
+## A bag holds about this many hours of the city's making (with a floor for new towns).
+const GIFT_HOURS := 0.4
+const GIFT_FLOOR := {"akce": 120.0, "kereste": 80.0, "ilim": 24.0}
+
+## Bags waiting in a city: [{"plot", "res", "amount"}].
+func gifts(index := -1) -> Array:
+	if cities.is_empty():
+		return []
+	var c: Dictionary = cities[current if index < 0 else index]
+	if not c.has("gifts"):
+		c["gifts"] = []
+	return c["gifts"]
+
+func gift_on(plot_id: String) -> Dictionary:
+	for g in gifts():
+		if g["plot"] == plot_id:
+			return g
+	return {}
+
+func _grow_gifts(t: float) -> bool:
+	var grew := false
+	for i in range(cities.size()):
+		var c: Dictionary = cities[i]
+		var list := gifts(i)
+		var at := float(c.get("gift_at", 0.0))
+		if at <= 0.0:
+			c["gift_at"] = t + GIFT_FIRST
+			continue
+		# Long absences fill the bags, they do not loop through every missed one.
+		at = maxf(at, t - GIFT_EVERY * GIFT_MAX)
+		while at <= t:
+			if list.size() < GIFT_MAX:
+				var g := _make_gift(i, at)
+				if not g.is_empty():
+					list.append(g)
+					grew = true
+			at += GIFT_EVERY
+		c["gift_at"] = at
+	if grew:
+		_dirty = true
+	return grew
+
+func _make_gift(index: int, t: float) -> Dictionary:
+	var c: Dictionary = cities[index]
+	var taken := {}
+	for g in c["gifts"]:
+		taken[g["plot"]] = true
+	for job in c["queue"]:
+		taken[job["plot"]] = true
+	var places: Array = []
+	for plot_id in c["plots"]:
+		var p: Dictionary = c["plots"][plot_id]
+		if String(p["building"]) != "" and int(p["level"]) > 0 and not taken.has(plot_id):
+			places.append(plot_id)
+	if places.is_empty():
+		return {}
+	places.sort()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%d" % [c["id"], int(t)])
+	var plot_id: String = places[rng.randi() % places.size()]
+	var building := String(c["plots"][plot_id]["building"])
+	var res := String(GIFT_RES.get(building, "akce" if rng.randf() < 0.5 else "kereste"))
+	var keep := current
+	current = index
+	var rate := maxf(rate_per_hour(res), float(GIFT_FLOOR.get(res, 40.0)))
+	current = keep
+	var level := int(c["plots"][plot_id]["level"])
+	return {"plot": plot_id, "res": res, "amount": maxi(5, roundi(rate * GIFT_HOURS * (1.0 + 0.05 * level)))}
+
+## Opens the bag over a plot; returns it ({} when there is none).
+func collect_gift(plot_id: String) -> Dictionary:
+	var g := gift_on(plot_id)
+	if g.is_empty():
+		return {}
+	gifts().erase(g)
+	if g["res"] == "ilim":
+		ilim += float(g["amount"])
+		research_changed.emit()
+	else:
+		resources[g["res"]] = float(resources.get(g["res"], 0.0)) + float(g["amount"])
+	_count("gifts")
+	_dirty = true
+	resources_changed.emit()
+	gifts_changed.emit()
+	return g
+
+# --- Günlük görevler ve başarılar ---------------------------------------------
+
+## Counters for tasks and achievements (kept in stats, saved with the game).
+func _count(key: String, n := 1) -> void:
+	stats[key] = int(stats.get(key, 0)) + n
+	tasks_changed.emit()
+
+## A day's tasks: the gift task always, two more the town can already do.
+const DAY_TASKS := [
+	{"id": "gifts", "text": "%d hediye kesesi topla", "need": 3, "icon": "akce"},
+	{"id": "builds", "text": "%d inşaat ya da yükseltme başlat", "need": 2, "icon": "insa"},
+	{"id": "donated", "text": "Adadaki ocaklara %d kereste bağışla", "need": 150, "icon": "kereste"},
+	{"id": "trained", "text": "%d asker ya da gemi yetiştir", "need": 5, "icon": "seferler", "needs": ["kisla", "tersane"]},
+	{"id": "trades", "text": "Bedesten'de %d alışveriş yap", "need": 2, "icon": "akce", "needs": ["bedesten"]},
+	{"id": "researched", "text": "Medrese'de %d araştırma bitir", "need": 1, "icon": "ilim", "needs": ["medrese"]},
+]
+const TASK_REWARD := {"akce": 400, "kereste": 250, "mermer": 60}
+
+const ACHIEVEMENTS := [
+	{"id": "divan_3", "text": "Divan'ı 3. seviyeye çıkar", "kind": "divan", "need": 3, "reward": {"akce": 500, "kereste": 300}},
+	{"id": "divan_6", "text": "Divan'ı 6. seviyeye çıkar", "kind": "divan", "need": 6, "reward": {"akce": 1500, "mermer": 300}},
+	{"id": "divan_10", "text": "Divan'ı 10. seviyeye çıkar", "kind": "divan", "need": 10, "reward": {"akce": 4000, "mermer": 1000}},
+	{"id": "builds_10", "text": "10 inşaat ya da yükseltme başlat", "kind": "builds", "need": 10, "reward": {"kereste": 800}},
+	{"id": "builds_50", "text": "50 inşaat ya da yükseltme başlat", "kind": "builds", "need": 50, "reward": {"kereste": 3000, "mermer": 600}},
+	{"id": "gifts_25", "text": "25 hediye kesesi topla", "kind": "gifts", "need": 25, "reward": {"akce": 1000}},
+	{"id": "research_5", "text": "5 araştırma bitir", "kind": "research", "need": 5, "reward": {"kereste": 800, "mermer": 200}},
+	{"id": "colony", "text": "İkinci şehrini kur", "kind": "cities", "need": 2, "reward": {"akce": 2000, "kereste": 1000}},
+	{"id": "victory", "text": "İlk zaferini kazan", "kind": "raids_won", "need": 1, "reward": {"akce": 1000}},
+	{"id": "level_5", "text": "5. seviyeye ulaş", "kind": "level", "need": 5, "reward": {"akce": 1000, "kereste": 500}},
+	{"id": "level_10", "text": "10. seviyeye ulaş", "kind": "level", "need": 10, "reward": {"akce": 3000, "mermer": 800}},
+]
+
+func _task_def(id: String) -> Dictionary:
+	for t in DAY_TASKS:
+		if t["id"] == id:
+			return t
+	return {}
+
+func _achievement_def(id: String) -> Dictionary:
+	for a in ACHIEVEMENTS:
+		if a["id"] == id:
+			return a
+	return {}
+
+## Draws today's tasks once a day.
+func _ensure_tasks() -> void:
+	var key := day_key(now())
+	if String(tasks.get("day", "")) == key:
+		return
+	var pool: Array = []
+	for t in DAY_TASKS:
+		if t["id"] == "gifts":
+			continue
+		var ok: bool = not t.has("needs")
+		for b in t.get("needs", []):
+			ok = ok or building_level(b, 0) > 0
+		if ok:
+			pool.append(t["id"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var list: Array = ["gifts"]
+	while list.size() < 3 and not pool.is_empty():
+		list.append(pool.pop_at(rng.randi() % pool.size()))
+	var base := {}
+	for id in list:
+		base[id] = int(stats.get(id, 0))
+	tasks = {"day": key, "list": list, "base": base, "claimed": false}
+	_dirty = true
+
+## Today's tasks: [{"id", "text", "have", "need", "icon", "done"}].
+func day_tasks() -> Array:
+	_ensure_tasks()
+	var out: Array = []
+	for id in tasks["list"]:
+		var t := _task_def(id)
+		var have := mini(int(t["need"]), int(stats.get(id, 0)) - int(tasks["base"].get(id, 0)))
+		out.append({"id": id, "text": String(t["text"]) % int(t["need"]), "have": maxi(0, have), "need": int(t["need"]),
+			"icon": t["icon"], "done": have >= int(t["need"])})
+	return out
+
+func tasks_done() -> bool:
+	for t in day_tasks():
+		if not t["done"]:
+			return false
+	return true
+
+func task_reward() -> Dictionary:
+	var scale := 1.0 + maxi(0, building_level("divan", 0) - 1) * 0.2
+	var out := {}
+	for res in TASK_REWARD:
+		out[res] = roundi(float(TASK_REWARD[res]) * scale)
+	return out
+
+func can_claim_tasks() -> bool:
+	return tasks_done() and not bool(tasks.get("claimed", false))
+
+## Opens the day's chest when all three tasks are done; {} otherwise.
+func claim_tasks() -> Dictionary:
+	if not can_claim_tasks():
+		return {}
+	var reward := task_reward()
+	_pay(reward)
+	tasks["claimed"] = true
+	tasks_changed.emit()
+	return reward
+
+func _pay(reward: Dictionary) -> void:
+	for res in reward:
+		resources[res] = float(resources.get(res, 0.0)) + float(reward[res])
+	_dirty = true
+	resources_changed.emit()
+
+func achievement_value(kind: String) -> int:
+	match kind:
+		"divan":
+			var best := 0
+			for i in range(cities.size()):
+				best = maxi(best, building_level("divan", i))
+			return best
+		"research":
+			return researched.size()
+		"cities":
+			return cities.size()
+		"level":
+			return int(player_level()["level"])
+	return int(stats.get(kind, 0))
+
+## Every achievement: [{"id", "text", "have", "need", "reward", "done", "claimed"}], unclaimed done ones first.
+func achievement_list() -> Array:
+	var out: Array = []
+	for a in ACHIEVEMENTS:
+		var have := achievement_value(a["kind"])
+		var claimed: bool = a["id"] in achievements
+		out.append({"id": a["id"], "text": a["text"], "have": mini(have, int(a["need"])), "need": int(a["need"]),
+			"reward": a["reward"], "done": have >= int(a["need"]), "claimed": claimed})
+	var order := func(x: Dictionary) -> int:
+		return 0 if x["done"] and not x["claimed"] else (2 if x["claimed"] else 1)
+	out.sort_custom(func(x, y): return order.call(x) < order.call(y))
+	return out
+
+func claim_achievement(id: String) -> Dictionary:
+	var a := _achievement_def(id)
+	if a.is_empty() or id in achievements or achievement_value(a["kind"]) < int(a["need"]):
+		return {}
+	achievements.append(id)
+	_pay(a["reward"])
+	tasks_changed.emit()
+	return a["reward"]
+
+## Rewards waiting: the day's chest and finished achievements.
+func rewards_waiting() -> int:
+	var n := 1 if can_claim_tasks() else 0
+	for a in ACHIEVEMENTS:
+		if not a["id"] in achievements and achievement_value(a["kind"]) >= int(a["need"]):
+			n += 1
+	return n
 
 # --- Lüks kaynaklar: Kahvehane ikramı, Medrese tecrübesi ------------------------
 
@@ -2874,7 +3167,7 @@ func _city_name(city_id: String) -> String:
 # --- Profile -----------------------------------------------------------------
 
 func _default_profile() -> Dictionary:
-	return {"name": "Bey", "flag": 0, "emblem": "hilal", "notify": {"build": true, "attack": true, "daily": true}}
+	return {"name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
 
 ## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
 func _clean_name(text: String) -> String:
@@ -3100,6 +3393,7 @@ func trade(res: String, units: int) -> bool:
 			return false
 		resources[res] += units
 		resources["akce"] += floorf(-units * sell_price(res))
+	_count("trades")
 	_dirty = true
 	resources_changed.emit()
 	return true

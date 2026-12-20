@@ -30,6 +30,7 @@ var is_selected: bool = false
 ## Flags, lanterns and the level medallion on top of the art (see building_dress.gd).
 var dress: Node2D
 var scaffold: Node2D
+var gift: Node2D
 var _bounce: Tween
 var tier := 0
 
@@ -45,6 +46,10 @@ func _ready() -> void:
 	scaffold.set_script(preload("res://scripts/scaffold.gd"))
 	add_child(scaffold)
 	move_child(scaffold, dress.get_index() + 1)
+	gift = Node2D.new()
+	gift.name = "Gift"
+	gift.set_script(preload("res://scripts/gift_bubble.gd"))
+	add_child(gift)
 	_apply_art()
 	_update_visual()
 
@@ -64,6 +69,17 @@ func apply_state(new_building_id: String, level: int, display_name: String, new_
 		_update_visual()
 	if grew:
 		_celebrate()
+
+## A gift bag over the roof ("" hides it).
+func set_gift(res: String) -> void:
+	if gift == null:
+		return
+	var top := -footprint().y * 0.5
+	if art.texture != null:
+		# The art's top edge sits a little above the roof (transparent margin).
+		top = art.position.y + art.texture.get_size().y * art.scale.y * 0.18
+	gift.position = Vector2(0, top - 34.0)
+	gift.show_gift(res)
 
 func set_build_progress(progress: float) -> void:
 	if not is_equal_approx(progress, build_progress):

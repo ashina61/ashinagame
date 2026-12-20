@@ -51,6 +51,10 @@ var city_badge: Button
 var world_btn: IconButton
 var missions_btn: IconButton
 var reports_btn: IconButton
+var tasks_btn: IconButton
+var celebration: Control
+## The player level last shown, so a new one can be cheered.
+var _seen_level := 0
 ## The profile plaque (top-left): opens the profile and the settings.
 var profile_btn: Button
 var avatar: Avatar
@@ -111,7 +115,11 @@ func _ready() -> void:
 			_refresh_panel()
 			_open_panel())
 	move_child(toast, -1)
+	celebration = load("res://scripts/ui/celebration.gd").new()
+	celebration.name = "Celebration"
+	add_child(celebration)
 	_offer_daily.call_deferred()
+	GameState.tasks_changed.connect(_refresh_nav)
 	GameState.plot_changed.connect(_on_plot_changed)
 	GameState.resources_changed.connect(_refresh_resources)
 	GameState.job_finished.connect(_on_job_finished)
@@ -265,10 +273,12 @@ func _build_chrome() -> void:
 	# joins them once you are on the island or the sea.
 	nav = GridContainer.new()
 	nav.name = "Nav"
-	nav.columns = 3
+	nav.columns = 5
 	nav.add_theme_constant_override("h_separation", 4)
 	nav.add_theme_constant_override("v_separation", 2)
 	add_child(nav)
+	tasks_btn = _nav_button("TasksButton", "Görevler", "odul")
+	tasks_btn.pressed.connect(func(): dialog.open_tasks())
 	missions_btn = _nav_button("MissionsButton", "Seferler", "seferler")
 	missions_btn.pressed.connect(func(): dialog.open_missions())
 	reports_btn = _nav_button("ReportsButton", "Raporlar", "raporlar")
@@ -709,6 +719,9 @@ func _refresh_nav() -> void:
 	var unread := GameState.unread_reports()
 	reports_btn.badge = str(unread) if unread > 0 else ""
 	reports_btn.attention = unread > 0
+	var waiting := GameState.rewards_waiting()
+	tasks_btn.badge = str(waiting) if waiting > 0 else ""
+	tasks_btn.attention = waiting > 0
 	var badge: String = "%s  ▾" % GameState.city.get("name", "") if GameState.cities.size() > 1 else GameState.city.get("name", "")
 	_refresh_profile()
 	if badge != city_badge.text:
@@ -721,6 +734,10 @@ func _refresh_profile() -> void:
 	avatar.emblem = String(GameState.profile.get("emblem", "hilal"))
 	avatar.color = GameState.flag_color()
 	avatar.level = int(lv["level"])
+	# A new level gets the big cheer (tests, run with -s, skip it).
+	if _seen_level > 0 and int(lv["level"]) > _seen_level and get_tree().get_script() == null:
+		celebration.level_up(int(lv["level"]))
+	_seen_level = int(lv["level"])
 	_player_name.text = String(GameState.profile.get("name", ""))
 	_level_bar.value = float(lv["progress"])
 	_level_text.text = "Seviye %d · %s / %s" % [lv["level"], GameState.format_amount(int(lv["have"])), GameState.format_amount(int(lv["need"]))]
@@ -785,7 +802,12 @@ func _on_report_added(r: Dictionary) -> void:
 
 func _on_job_finished(job: Dictionary) -> void:
 	var name := GameData.building_name(job["building"])
-	show_toast("%s tamamlandı" % name if int(job["target_level"]) == 1 else "%s seviye %d oldu" % [name, job["target_level"]])
+	var level := int(job["target_level"])
+	if int(job.get("city_index", GameState.current)) == GameState.current:
+		celebration.banner("%s tamamlandı!" % name if level == 1 else "%s · Seviye %d" % [name, level],
+			GameData.building_texture(job["building"], level), "Kethüda: inşaat bitti paşam." if level == 1 else "Kethüda: yükseltme bitti paşam.")
+	else:
+		show_toast("%s: %s seviye %d oldu" % [job.get("city", ""), name, level])
 	_refresh_nav()
 
 func _process(delta: float) -> void:
@@ -1030,11 +1052,33 @@ func _watch_gains() -> void:
 					fly_goods(res, chip)
 		_last_amounts[res] = now
 
-func fly_goods(res: String, chip: Control) -> void:
+## A gift opened at a screen point: "+N" rises and the goods fly to their chip.
+func show_gift(g: Dictionary, at: Vector2) -> void:
+	if g.is_empty():
+		return
+	var res := String(g["res"])
+	Audio.play("coins")
+	var tag := UiTheme.label("+%d" % int(g["amount"]), 34, Color("ffe08a"), UiTheme.title_font())
+	UiTheme.outline(tag, 8, Color("2a1206"))
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tag)
+	tag.reset_size()
+	tag.position = at - Vector2(tag.size.x * 0.5, 70)
+	var tw := tag.create_tween()
+	tw.tween_property(tag, "position:y", tag.position.y - 60.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(tag, "modulate:a", 0.0, 0.4).set_delay(0.6)
+	tw.tween_callback(tag.queue_free)
+	_last_amounts[res] = GameState.amount(res)
+	var chip: Control = resource_row.get_node_or_null(FLY_CHIPS[res]) if FLY_CHIPS.has(res) else null
+	if chip and chip.visible and chip.is_visible_in_tree():
+		fly_goods(res, chip, at)
+
+func fly_goods(res: String, chip: Control, from := Vector2.INF) -> void:
 	var view := get_viewport_rect().size
-	var from := view * 0.5
-	if is_instance_valid(_active_slot):
-		from = _active_slot.get_global_transform_with_canvas().origin + Vector2(0, -40)
+	if from == Vector2.INF:
+		from = view * 0.5
+		if is_instance_valid(_active_slot):
+			from = _active_slot.get_global_transform_with_canvas().origin + Vector2(0, -40)
 	var to := chip.get_global_rect().get_center()
 	var tex := UiTheme.resource_icon(res)
 	for k in 6:

@@ -215,3 +215,15 @@ Büyük pencereler (Divan, Medrese, Kışla, Tersane, Bedesten…) tam ekran say
 | `kaptan_boy.png` | Kaptan-ı derya | Tersane, korsanlık |
 | `tuccar_boy.png` | Tüccar | Bedesten, iskele, yük gönderme |
 | `reisulkuttap_boy.png` | Reisülküttap (isteğe bağlı) | Diplomasi, anlaşmalar |
+
+Vezir resmi açılıştaki karşılama konuşmasında da kullanılır (`vezir_boy.png`).
+
+## Açılış ekranı — `assets/ui/`
+
+Oyun açılırken gelen ilk resim: gün batımında liman, tepede kubbeler ve minareler, denizde kadırgalar. Altta yükleme çubuğu ve "PAYİTAHT" yazısı oyun tarafından eklenir, resimde yazı olmasın. Komut: `docs/GEMINI_KOMUTLARI.md` 26. madde.
+
+| Dosya | Boyut | Ne |
+|---|---|---|
+| `acilis.png` | 1920×1080, şeffaf değil | Açılış ve hikâye arka planı. Alt üçte biri sakin olsun (çubuk ve yazı oraya gelir) |
+
+Gelene kadar `tools/art/opening_art.py` ile çizilmiş siluet (`acilis.svg`) görünür.

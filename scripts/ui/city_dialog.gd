@@ -1995,6 +1995,140 @@ func _refresh_kahvehane() -> void:
 func open_settings() -> void:
 	_open("settings")
 
+# --- Görevler: günün üç işi ve başarılar ------------------------------------
+
+var _tasks_tab := "gunluk"
+
+func open_tasks(tab := "") -> void:
+	if tab != "":
+		_tasks_tab = tab
+	elif GameState.can_claim_tasks() or GameState.rewards_waiting() == 0 or not GameState.tasks_done():
+		_tasks_tab = "gunluk"
+	else:
+		_tasks_tab = "basari"
+	_open("tasks")
+
+func _fill_tasks() -> void:
+	title_label.text = "Görevler"
+	var waiting := 0
+	for a in GameState.achievement_list():
+		if a["done"] and not a["claimed"]:
+			waiting += 1
+	body.add_child(_tab_row([["gunluk", "Günlük görevler"], ["basari", "Başarılar" + (" (%d)" % waiting if waiting > 0 else "")]],
+		_tasks_tab, func(id: String):
+			_tasks_tab = id
+			_rebuild()))
+	if _tasks_tab == "basari":
+		for a in GameState.achievement_list():
+			body.add_child(_goal_row("Ach_" + a["id"], UiTheme.icon("odul"), a["text"], a["have"], a["need"], a["reward"],
+				"claimed" if a["claimed"] else ("ready" if a["done"] else "open"), func():
+					var got := GameState.claim_achievement(a["id"])
+					if not got.is_empty():
+						Audio.play("reward")
+						notice.emit("Başarı ödülü: " + cost_text(got), false)
+						_rebuild()))
+		return
+	for t in GameState.day_tasks():
+		var tex: Texture2D = UiTheme.resource_icon(t["icon"]) if t["icon"] in ["akce", "kereste", "mermer"] else UiTheme.icon(t["icon"])
+		body.add_child(_goal_row("Task_" + t["id"], tex, t["text"], t["have"], t["need"], {}, "done" if t["done"] else "open", Callable()))
+	# The day's chest: opens when all three are done.
+	var chest := PanelContainer.new()
+	chest.name = "Chest"
+	chest.add_theme_stylebox_override("panel", UiTheme.frame("card"))
+	body.add_child(chest)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	chest.add_child(h)
+	var pic := TextureRect.new()
+	pic.texture = UiTheme.icon("odul")
+	pic.custom_minimum_size = Vector2(84, 84)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(v)
+	var claimed := bool(GameState.tasks.get("claimed", false))
+	var head := UiTheme.label("Günün sandığı" if not claimed else "Sandık açıldı · yarın yeni görevler", 24, Color("3b2412"), UiTheme.title_font())
+	v.add_child(head)
+	v.add_child(UiTheme.cost_row(GameState.task_reward(), 22, -1, false, true))
+	var open := _button("Sandığı aç" if not claimed else "Yarın", true)
+	open.name = "ClaimTasks"
+	open.disabled = not GameState.can_claim_tasks()
+	open.custom_minimum_size = Vector2(200, 64)
+	open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	open.pressed.connect(func():
+		var got := GameState.claim_tasks()
+		if not got.is_empty():
+			Audio.play("reward")
+			notice.emit("Sandıktan çıkan: " + cost_text(got), false)
+			_rebuild())
+	h.add_child(open)
+	if not claimed and not GameState.can_claim_tasks():
+		var pulse := pic.create_tween().set_loops()
+		pic.pivot_offset = Vector2(42, 42)
+		pulse.tween_property(pic, "rotation", 0.08, 0.5)
+		pulse.tween_property(pic, "rotation", -0.08, 0.5)
+
+## One goal: picture, what to do, a bar with have/need, its reward and its state
+## (open, done, ready to claim with a button, or claimed).
+func _goal_row(node_name: String, tex: Texture2D, text: String, have: int, need: int, reward: Dictionary, state: String, claim: Callable) -> PanelContainer:
+	var row := PanelContainer.new()
+	row.name = node_name
+	row.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	if state == "claimed":
+		row.modulate = Color(1, 1, 1, 0.6)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	row.add_child(h)
+	var pic := TextureRect.new()
+	pic.texture = tex
+	pic.custom_minimum_size = Vector2(52, 52)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(UiTheme.label(text, 22, C_TEXT, UiTheme.bold_font()))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	v.add_child(line)
+	var bar := ProgressBar.new()
+	bar.name = "Progress"
+	bar.show_percentage = false
+	bar.max_value = need
+	bar.value = have
+	bar.custom_minimum_size = Vector2(180, 16)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("background", UiTheme.box(Color("0b1629"), Color("b6885a"), 1, 8))
+	bar.add_theme_stylebox_override("fill", UiTheme.box(Color("5cb85c") if have >= need else Color("e2b456"), Color(0, 0, 0, 0), 0, 8))
+	line.add_child(bar)
+	line.add_child(UiTheme.label("%s / %s" % [GameState.format_amount(have), GameState.format_amount(need)], 18, C_MUTED, UiTheme.bold_font()))
+	if not reward.is_empty():
+		v.add_child(UiTheme.cost_row(reward, 18, -1, true, true))
+	match state:
+		"ready":
+			var b := _button("Ödülü al", true)
+			b.name = "Claim"
+			b.custom_minimum_size = Vector2(160, 58)
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b.pressed.connect(claim)
+			h.add_child(b)
+		"done", "claimed":
+			var ok := TextureRect.new()
+			ok.texture = UiTheme.icon("onay")
+			ok.custom_minimum_size = Vector2(48, 48)
+			ok.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ok.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ok.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(ok)
+	return row
+
 func open_daily() -> void:
 	_open("daily")
 
@@ -2936,6 +3070,8 @@ func _rebuild() -> void:
 		_fill_kahvehane()
 	elif _mode == "daily":
 		_fill_daily()
+	elif _mode == "tasks":
+		_fill_tasks()
 	_refresh_live()
 	_decorate()
 	_fit_scroll()
@@ -3298,6 +3434,7 @@ const HERO_LINES := {
 	"help": "Ne merak edersen sor, anlatayım.",
 	"settings": "Arman ve sancağın, şanındır paşam.",
 	"advisor": "Buyurun paşam, arz edeyim.",
+	"tasks": "Günün işlerini bitir, sandık senin paşam!",
 }
 
 func _hero_text() -> String:

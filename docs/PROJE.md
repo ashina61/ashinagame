@@ -126,7 +126,11 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Şehir zemini: kırma çatılı evler, mescitler, çeşmeler, servi bahçeleri
 - [x] Bina kartı sağdan açılır, şehir görünür kalır; büyük pencereler solda konuşan karakterli tam ekran sayfa (Divan sekmeli, Medrese araştırma kartlı)
 - [x] Hareket: pencere yaylanarak açılır, düğmeler basınca ezilir, kazanılan kaynak sayaca uçar, inşaatta iskele ve toz, bitince bina zıplar
-- [ ] Sayfa karakterlerinin asıl çizimleri (docs/GORSEL_YERLERI.md)
+- [ ] Sayfa karakterlerinin asıl çizimleri (docs/GORSEL_YERLERI.md; Gemini komutları docs/GEMINI_KOMUTLARI.md)
+- [x] Açılış: yükleme ekranı (liman silueti, ipuçları), yeni oyunda vezirin karşılaması ve isim seçimi
+- [x] Hediye keseleri: 20 dakikada bir bir binanın üstünde kese çıkar (en çok 3, oyun kapalıyken de birikir), dokununca toplanır
+- [x] Kutlamalar: bina bitince şerit, seviye atlayınca ışınlı ve konfetili tam ekran
+- [x] Görevler sayfası: günün 3 görevi ve sandığı, 11 başarı ve ödülleri; alt menüde rozetli Görevler düğmesi
 - [ ] VIP ve Hazine (premium para), mağaza satın alımları, reklamsız
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında

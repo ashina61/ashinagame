@@ -25,6 +25,10 @@ func _ready() -> void:
 	GameState.plot_changed.connect(func(_p): _refresh_ground())
 	GameState.city_changed.connect(_refresh_ground)
 	GameState.queue_changed.connect(_refresh_progress)
+	GameState.gifts_changed.connect(_refresh_gifts)
+	GameState.city_changed.connect(_refresh_gifts)
+	GameState.plot_changed.connect(func(_p): _refresh_gifts())
+	_refresh_gifts()
 
 func _process(_delta: float) -> void:
 	_refresh_progress()
@@ -67,6 +71,25 @@ func _refresh_progress() -> void:
 	for plot_id in _slots:
 		var job := GameState.job_for(plot_id)
 		_slots[plot_id].set_build_progress(GameState.job_progress(job) if not job.is_empty() else -1.0)
+
+func _refresh_gifts() -> void:
+	for plot_id in _slots:
+		_slots[plot_id].set_gift(String(GameState.gift_on(plot_id).get("res", "")))
+
+## The plot whose gift bubble is under a tap, or "".
+func gift_at(viewport_point: Vector2) -> String:
+	for plot_id in _slots:
+		if _slots[plot_id].gift.hit(viewport_point):
+			return plot_id
+	return ""
+
+## Collects a gift: the bubble pops and the goods fly to the top bar.
+func collect_gift(plot_id: String) -> Dictionary:
+	var slot: Node2D = _slots.get(plot_id)
+	var g := GameState.collect_gift(plot_id)
+	if slot and not g.is_empty():
+		slot.gift.pop()
+	return g
 
 func _on_slot_selected(slot: Node2D) -> void:
 	if _current_selected and _current_selected != slot:

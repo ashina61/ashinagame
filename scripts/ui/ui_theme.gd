@@ -272,8 +272,8 @@ static func resource_icon(res: String) -> Texture2D:
 	return load(path) if ResourceLoader.exists(path) else null
 
 ## A price as pictures and numbers ("[kereste] 1.2k  [mermer] 340  [kum saati] 18 dk").
-## A resource the city cannot pay turns coral. seconds < 0 leaves the time out.
-static func cost_row(cost: Dictionary, font_size := 20, seconds := -1, light := true) -> HBoxContainer:
+## A resource the city cannot pay turns coral (not for a reward). seconds < 0 leaves the time out.
+static func cost_row(cost: Dictionary, font_size := 20, seconds := -1, light := true, reward := false) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "Cost"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -283,9 +283,9 @@ static func cost_row(cost: Dictionary, font_size := 20, seconds := -1, light := 
 		var need := int(cost[res])
 		if need <= 0:
 			continue
-		var short := GameState.amount(res) < need
+		var short := not reward and GameState.amount(res) < need
 		row.add_child(_pic_amount(resource_icon(res), GameState.format_amount(need),
-			Color("ff8a6a") if short and light else (C_CORAL if short else ink), font_size, light, "Need_" + res))
+			Color("ff8a6a") if short and light else (C_CORAL if short else ink), font_size, light, ("Gain_" if reward else "Need_") + res))
 	if seconds >= 0:
 		row.add_child(_pic_amount(icon("sure"), GameState.format_duration(seconds), ink, font_size, light, "Time"))
 	return row

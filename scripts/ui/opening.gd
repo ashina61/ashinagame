@@ -1,0 +1,219 @@
+extends Control
+## The first thing on screen: the harbour at sunset, the title and a loading
+## bar; on a new game the Vezir then greets the player, tells the story in three
+## lines and asks for a name. Art: assets/ui/acilis.png (else the SVG) and
+## assets/ui/characters/vezir_boy.png (else the round portrait).
+
+signal finished
+
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const TIPS := [
+	"Kaynaklar sen yokken de birikir.",
+	"Divan büyüdükçe şehrin nüfusu artar.",
+	"Medrese'de âlimler ilim üretir; ilimle yeni binalar açılır.",
+	"Kahve ikramı halkı memnun eder.",
+	"Binaların üstündeki keselere dokun: hediyeyi topla!",
+]
+const STORY := [
+	"Hoş geldin Beyim! Sultanımız seni bu kıyıya sancakbeyi atadı.",
+	"Şimdilik birkaç ev, bir Divan ve umut dolu bir halk var. Burayı denizlere hükmeden bir Payitaht yapacağız.",
+	"Ben vezirin olacağım; her adımda yanındayım. Önce adını öğreneyim: halk seni nasıl ansın?",
+]
+
+var _bg: TextureRect
+var _shade: ColorRect
+var _title: Label
+var _bar: ProgressBar
+var _tip: Label
+var _story: Control
+var _speech: Label
+var _next: Button
+var _name_row: HBoxContainer
+var _name_edit: LineEdit
+var _hero: TextureRect
+var _step := -1
+var _typing: Tween
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_bg = TextureRect.new()
+	_bg.texture = _load_first(["res://assets/ui/acilis.png", "res://assets/ui/acilis.webp", "res://assets/ui/acilis.svg"])
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg)
+	_shade = ColorRect.new()
+	_shade.color = Color(0.04, 0.06, 0.12, 0.0)
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_shade)
+	_title = UiTheme.title("PAYİTAHT", 120)
+	_title.add_theme_color_override("font_color", Color("f3d58a"))
+	UiTheme.outline(_title, 18, Color("2a1206"))
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_title)
+	_bar = ProgressBar.new()
+	_bar.show_percentage = false
+	_bar.max_value = 1.0
+	_bar.add_theme_stylebox_override("background", UiTheme.box(Color("0b1629e6"), Color("e2b456"), 3, 14))
+	_bar.add_theme_stylebox_override("fill", UiTheme.box(Color("2a9d9f"), Color("5cc6c4"), 0, 12))
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bar)
+	_tip = UiTheme.label("İpucu: " + TIPS[randi() % TIPS.size()], 24, Color("f6ecd6"), UiTheme.bold_font())
+	UiTheme.outline(_tip, 6)
+	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_tip)
+	_build_story()
+	_layout()
+	get_viewport().size_changed.connect(_layout)
+	_title.modulate.a = 0.0
+	_title.scale = Vector2.ONE * 0.8
+	var tw := create_tween()
+	tw.tween_property(_title, "modulate:a", 1.0, 0.5)
+	tw.parallel().tween_property(_title, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_bar, "value", 1.0, 2.0).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(_after_loading)
+
+static func _load_first(paths: Array) -> Texture2D:
+	for p in paths:
+		if ResourceLoader.exists(p):
+			return load(p)
+	return null
+
+func _layout() -> void:
+	var view := get_viewport_rect().size
+	_title.size = Vector2(view.x, 150)
+	_title.position = Vector2(0, view.y * 0.16)
+	_title.pivot_offset = _title.size * 0.5
+	_bar.size = Vector2(minf(view.x * 0.5, 640.0), 28)
+	_bar.position = Vector2((view.x - _bar.size.x) * 0.5, view.y * 0.8)
+	_tip.size = Vector2(view.x, 40)
+	_tip.position = Vector2(0, _bar.position.y + 40)
+	if _story:
+		var hw := clampf(view.x * 0.3, 300.0, 440.0)
+		_story.size = view
+		_hero.size = Vector2(hw, minf(view.y * 0.92, hw * 1.33))
+		_hero.position = Vector2(view.x * 0.04, view.y - _hero.size.y)
+		var box: Control = _story.get_node("Box")
+		box.position.x = _hero.position.x + hw + 10.0
+		box.size = Vector2(view.x - box.position.x - view.x * 0.05, 0)
+		_speech.custom_minimum_size.x = box.size.x - 64.0
+		_place_box.call_deferred()
+
+## Keep the speech centred on the screen as its lines grow.
+func _place_box() -> void:
+	var box: Control = _story.get_node("Box")
+	box.size.y = 0
+	box.position.y = maxf(8.0, (get_viewport_rect().size.y - box.get_combined_minimum_size().y) * 0.5)
+
+func _build_story() -> void:
+	_story = Control.new()
+	_story.name = "Story"
+	_story.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story.hide()
+	add_child(_story)
+	_hero = TextureRect.new()
+	_hero.texture = _load_first(["res://assets/ui/characters/vezir_boy.png", "res://assets/ui/characters/vezir_boy.webp", "res://assets/ui/vezir.svg"])
+	_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story.add_child(_hero)
+	var box := PanelContainer.new()
+	box.name = "Box"
+	var paper := UiTheme.frame("scroll")
+	paper.content_margin_left = 30
+	paper.content_margin_right = 30
+	paper.content_margin_top = 22
+	paper.content_margin_bottom = 22
+	box.add_theme_stylebox_override("panel", paper)
+	_story.add_child(box)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	box.add_child(v)
+	var who := UiTheme.title("Vezir", 30)
+	who.add_theme_color_override("font_color", Color("a8321f"))
+	v.add_child(who)
+	_speech = UiTheme.label("", 30, Color("3b2412"), UiTheme.bold_font())
+	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_speech)
+	_name_row = HBoxContainer.new()
+	_name_row.add_theme_constant_override("separation", 12)
+	_name_row.hide()
+	v.add_child(_name_row)
+	_name_edit = LineEdit.new()
+	_name_edit.name = "NameEdit"
+	_name_edit.text = String(GameState.profile.get("name", "Bey"))
+	_name_edit.max_length = 20
+	_name_edit.custom_minimum_size = Vector2(320, 64)
+	_name_edit.add_theme_font_size_override("font_size", 28)
+	_name_edit.add_theme_color_override("font_color", Color("3b2412"))
+	_name_edit.add_theme_stylebox_override("normal", UiTheme.box(Color("fffaf0"), Color("b88a3a"), 3, 12))
+	_name_edit.add_theme_stylebox_override("focus", UiTheme.box(Color("fffaf0"), Color("2a9d9f"), 3, 12))
+	_name_edit.placeholder_text = "Adın"
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_row.add_child(_name_edit)
+	_next = UiTheme.button("Devam", true)
+	_next.name = "Next"
+	_next.custom_minimum_size = Vector2(240, 64)
+	_next.add_theme_font_size_override("font_size", 28)
+	_next.add_theme_font_override("font", UiTheme.title_font())
+	_next.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_next.pressed.connect(_advance)
+	v.add_child(_next)
+
+func _after_loading() -> void:
+	var tw := create_tween().set_parallel()
+	tw.tween_property(_bar, "modulate:a", 0.0, 0.3)
+	tw.tween_property(_tip, "modulate:a", 0.0, 0.3)
+	if bool(GameState.profile.get("intro", true)):
+		tw.chain().tween_callback(_finish)
+		return
+	# A new game: the Vezir tells why we are here.
+	tw.tween_property(_title, "modulate:a", 0.0, 0.3)
+	tw.tween_property(_shade, "color:a", 0.45, 0.4)
+	tw.chain().tween_callback(func():
+		_story.show()
+		_hero.position.x -= 400.0
+		var slide := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		slide.tween_property(_hero, "position:x", _hero.position.x + 400.0, 0.5)
+		_advance())
+
+## Next line; a tap while the words still appear shows the whole line.
+func _advance() -> void:
+	if _typing and _typing.is_running():
+		_typing.kill()
+		_speech.visible_ratio = 1.0
+		return
+	if _step == STORY.size() - 1:
+		if not GameState.set_player_name(_name_edit.text):
+			_name_edit.modulate = Color(1, 0.6, 0.5)
+			return
+		GameState.profile["intro"] = true
+		GameState.save_game()
+		_finish()
+		return
+	_step += 1
+	_speech.text = STORY[_step]
+	_speech.visible_ratio = 0.0
+	_typing = create_tween()
+	_typing.tween_property(_speech, "visible_ratio", 1.0, STORY[_step].length() * 0.025)
+	var last := _step == STORY.size() - 1
+	_name_row.visible = last
+	_place_box.call_deferred()
+	_next.text = "Başlayalım!" if last else "Devam"
+	Audio.play("tap")
+
+func _gui_input(event: InputEvent) -> void:
+	if _story.visible and event is InputEventMouseButton and event.pressed and _step < STORY.size() - 1:
+		_advance()
+
+func _finish() -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(func():
+		finished.emit()
+		queue_free())
