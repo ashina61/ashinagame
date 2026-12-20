@@ -1,0 +1,15 @@
+{
+	"_note": "Topluluk özellikleri. Hepsi kilitli: açmak için burada true yap VE sunucuda public.features tablosunda enabled = true yap (docs/TOPLUM.md).",
+	"features": {
+		"mail": {"enabled": false, "name": "Mektuplar", "about": "Oyunculara mektup yaz, engelle, şikâyet et."},
+		"chat": {"enabled": false, "name": "Sohbet", "about": "Bütün dünyanın genel sohbeti ve adadaki komşularla ada sohbeti."},
+		"rankings": {"enabled": false, "name": "Sıralamalar", "about": "Toplam puan, binalar, ilim, ordu ve şehir sıralamaları."},
+		"market": {"enabled": false, "name": "Oyuncu pazarı", "about": "Bedesten'de başka oyunculara mal sat, tekliflerini al."},
+		"island": {"enabled": false, "name": "Ortak ada ocakları", "about": "Adadaki bütün oyuncular koruya ve ocağa birlikte bağış yapar."},
+		"pacts": {"enabled": false, "name": "İttifak anlaşmaları", "about": "İttifaklar arası dostluk, saldırmazlık ve ticaret anlaşmaları."},
+		"push": {"enabled": false, "name": "Bildirimler", "about": "İnşaat bitti, saldırı geliyor, mektup geldi bildirimleri."},
+		"billing": {"enabled": false, "name": "Tuğra mağazası", "about": "Google Play'den Tuğra kesesi satın alma."},
+		"accounts": {"enabled": false, "name": "Hesap bağlama", "about": "Oyununu e-postana bağla, başka telefonda devam et."},
+		"pvp": {"enabled": false, "name": "Oyunculara sefer", "about": "Gerçek oyuncuları yağmala, kuşat, limanlarını abluka et."}
+	}
+}

@@ -66,14 +66,15 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Sunucuyu internete kurmak (ayda ~10-20 $'lık bir sunucu yeter)
 - [ ] Telefon oyununun sunucuya bağlanması: misafir girişi, Google ile giriş
 - [ ] Seferler, ordu, savaş ve casusluğun sunucuya taşınması
-- [ ] Gerçek oyuncuları yağmalama, savunma, uyarı bildirimi
+- [ ] Gerçek oyuncuları yağmalama, savunma, uyarı bildirimi (sunucu kuralları hazır, kilitli)
 
 ### 3. Toplum
 - [x] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Kervansaray; çevrimdışı örnek ittifaklar, Supabase kuralları hazır — docs/cevrimici.md)
-- [ ] Oyuncular arası mektup, genel sohbet
-- [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, altın
-- [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al)
-- [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı
+- [ ] Oyuncular arası mektup, genel sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
+- [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, şehir (altyapı hazır, kilitli)
+- [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al) (altyapı hazır, kilitli)
+- [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı (altyapı hazır, kilitli)
+- [ ] İttifaklar arası anlaşmalar (altyapı hazır, kilitli)
 
 ### 4. Eksik kalan tür özellikleri
 - [x] Üretim artıran binalar: Baltacı Ocağı, Taşçıbaşı, Kahve Değirmeni, Çinihane, Baruthane (her seviye %2)

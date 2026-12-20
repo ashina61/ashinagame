@@ -2556,9 +2556,39 @@ func _fill_settings() -> void:
 			close()
 			get_tree().reload_current_scene())
 	body.add_child(reset)
+	_coming_soon()
 	_profile_section(start, "options")
 	if _profile_tab == "ledger":
 		_fill_ledger()
+
+## What is built but still locked (data/features.json and the server's switch).
+func _coming_soon() -> void:
+	var soon: Array = Social.coming_soon()
+	if soon.is_empty():
+		return
+	_section("Yakında")
+	var list := VBoxContainer.new()
+	list.name = "ComingSoon"
+	list.add_theme_constant_override("separation", 4)
+	body.add_child(list)
+	for f in soon:
+		var row := HBoxContainer.new()
+		row.name = "Soon_" + String(f["id"])
+		row.add_theme_constant_override("separation", 10)
+		var lock := TextureRect.new()
+		lock.texture = UiTheme.icon("kilit")
+		lock.custom_minimum_size = Vector2(28, 28)
+		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(lock)
+		var name_label := _label(String(f["name"]), 19, UiTheme.C_ACCENT)
+		name_label.custom_minimum_size = Vector2(230, 0)
+		row.add_child(name_label)
+		var about := _label(String(f["about"]), 17, C_MUTED)
+		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(about)
+		list.add_child(row)
 
 func _profile_section(first: int, tab: String) -> void:
 	for i in range(first, body.get_child_count()):

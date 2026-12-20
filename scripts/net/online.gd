@@ -223,6 +223,7 @@ func _http(method: String, path: String, body: Variant, headers: PackedStringArr
 	match method:
 		"POST": m = HTTPClient.METHOD_POST
 		"PATCH": m = HTTPClient.METHOD_PATCH
+		"PUT": m = HTTPClient.METHOD_PUT
 		"DELETE": m = HTTPClient.METHOD_DELETE
 	var err := http.request(url + path, headers, m, "" if body == null else JSON.stringify(body))
 	if err != OK:
