@@ -185,6 +185,9 @@ func _ready() -> void:
 	GameState.treaties_changed.connect(func():
 		if _mode in ["treaties", "diplomacy"]:
 			_rebuild())
+	Alliance.changed.connect(func():
+		if _mode == "alliance":
+			_rebuild())
 	GameState.pirate_changed.connect(_refresh_pirate)
 	GameState.spies_changed.connect(func():
 		if _mode == "diplomacy":
@@ -2159,6 +2162,18 @@ func open_settings(tab := "profile") -> void:
 	scroll.scroll_vertical = 0
 	_open("settings")
 
+# --- İttifak: scripts/ui/alliance_page.gd ----------------------------------
+
+var _alliance: RefCounted = preload("res://scripts/ui/alliance_page.gd").new(self)
+
+func open_alliance(tab := "") -> void:
+	if tab != "":
+		_alliance.tab = tab
+	scroll.scroll_vertical = 0
+	_open("alliance")
+	if Alliance.remote():
+		await Alliance.refresh()
+
 # --- Görevler: günün üç işi ve başarılar ------------------------------------
 
 var _tasks_tab := "gunluk"
@@ -3369,6 +3384,9 @@ func _rebuild() -> void:
 		_fill_daily()
 	elif _mode == "tasks":
 		_fill_tasks()
+	elif _mode == "alliance":
+		title_label.text = _alliance.title()
+		_alliance.fill(body)
 	_refresh_live()
 	_decorate()
 	if _phone():
@@ -3693,7 +3711,7 @@ const PAGE_MARKS := {
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
 	"colony": "sancak", "advisor": "divan", "diplomacy": "anlasma", "treaties": "anlasma", "kahvehane": "memnuniyet",
-	"pirate": "gemi", "tophane": "topcu", "abide": "destek", "raid": "saldir", "deploy": "seferler",
+	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
 ## A real full-length picture of the speaker has been delivered.
@@ -3803,7 +3821,7 @@ func _hero_id() -> String:
 			return "kaptan"
 		"market", "iskele", "transport":
 			return "tuccar"
-		"diplomacy", "treaties":
+		"diplomacy", "treaties", "alliance":
 			return "reisulkuttap"
 		"advisor":
 			return _advisor if HEROES.has(_advisor) else "vezir"
@@ -3842,6 +3860,7 @@ const HERO_LINES := {
 	"settings": "Arman ve sancağın, şanındır paşam.",
 	"advisor": "Buyurun paşam, arz edeyim.",
 	"tasks": "Günün işlerini bitir, sandık senin paşam!",
+	"alliance": "Birlikten kuvvet doğar paşam.",
 }
 
 func _hero_text() -> String:

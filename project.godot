@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/version="0.12.0"
+config/version="0.13.0"
 
 config/name="Payitaht"
 boot_splash/image="res://assets/boot.png"
@@ -18,6 +18,7 @@ GameData="*res://scripts/core/game_data.gd"
 GameState="*res://scripts/core/game_state.gd"
 Audio="*res://scripts/core/audio.gd"
 Online="*res://scripts/net/online.gd"
+Alliance="*res://scripts/net/alliance.gd"
 
 [display]
 

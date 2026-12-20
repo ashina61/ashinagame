@@ -51,6 +51,7 @@ var world_btn: IconButton
 var missions_btn: IconButton
 var reports_btn: IconButton
 var tasks_btn: IconButton
+var alliance_btn: IconButton
 var celebration: Control
 ## The player level last shown, so a new one can be cheered.
 var _seen_level := 0
@@ -299,12 +300,14 @@ func _build_chrome() -> void:
 	# joins them once you are on the island or the sea.
 	nav = GridContainer.new()
 	nav.name = "Nav"
-	nav.columns = 5
+	nav.columns = 6
 	nav.add_theme_constant_override("h_separation", 4)
 	nav.add_theme_constant_override("v_separation", 2)
 	add_child(nav)
 	tasks_btn = _nav_button("TasksButton", "Görevler", "odul")
 	tasks_btn.pressed.connect(func(): dialog.open_tasks())
+	alliance_btn = _nav_button("AllianceButton", "İttifak", "sancak")
+	alliance_btn.pressed.connect(func(): dialog.open_alliance())
 	missions_btn = _nav_button("MissionsButton", "Seferler", "seferler")
 	missions_btn.pressed.connect(func(): dialog.open_missions())
 	reports_btn = _nav_button("ReportsButton", "Raporlar", "raporlar")
@@ -1163,7 +1166,7 @@ func set_view(view: String) -> void:
 	view_btn.set_icon_name("ada" if view == "city" else "sehir")
 	world_btn.visible = view != "city"
 	world_btn.disabled = view == "world"
-	nav.columns = 5 if world_btn.visible else 4
+	nav.columns = 6 if world_btn.visible else 5
 	_apply_safe_area.call_deferred()
 
 func close_panel() -> void:

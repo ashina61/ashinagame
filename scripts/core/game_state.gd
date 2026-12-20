@@ -114,6 +114,8 @@ var achievements: Array = []
 var news: Array = []
 ## The player: {"name", "flag" (colour index), "intro" (story seen), "notify": {"build", "attack", "daily"}}.
 var profile: Dictionary = {}
+## Offline alliance world (scripts/net/alliance.gd keeps it; saved with the game).
+var alliance: Dictionary = {}
 const FLAG_COLORS := ["a0523a", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
 ## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
 const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal"]
@@ -184,6 +186,7 @@ func new_game() -> void:
 	camps.clear()
 	news.clear()
 	profile = _default_profile()
+	alliance = {}
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
 	abides.clear()
 	upgrades.clear()
@@ -870,7 +873,7 @@ func to_dict() -> Dictionary:
 		"game_id": game_id, "quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -935,6 +938,8 @@ func _load_empire(data: Dictionary) -> void:
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
 		grudges = data["grudges"].duplicate()
+	if typeof(data.get("alliance")) == TYPE_DICTIONARY:
+		alliance = data["alliance"].duplicate(true)
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:
 		var p: Dictionary = data["profile"]

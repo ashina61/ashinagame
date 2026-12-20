@@ -95,3 +95,22 @@ jobs:
           node-version: "22"
       - run: npm ci
       - run: npm test
+
+  # Sunucu kuralları: hesaplar, kayıtlar, ortak harita ve ittifak yetkileri
+  # gerçek PostgreSQL üzerinde, Supabase'in auth şemasının küçük bir taklidiyle denenir.
+  sql:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL başlat
+        run: |
+          sudo systemctl start postgresql.service
+      - name: SQL testleri
+        run: |
+          for t in tests/sql/online_test.sql tests/sql/alliance_test.sql; do
+            sudo -u postgres dropdb --if-exists payitaht
+            sudo -u postgres createdb payitaht
+            for f in tests/sql/supabase_stub.sql supabase/migrations/*.sql supabase/seed_world.sql "$t"; do
+              sudo -u postgres psql -v ON_ERROR_STOP=1 -q -d payitaht < "$f"
+            done
+          done
