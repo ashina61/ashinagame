@@ -43,16 +43,15 @@ func _test() -> void:
 	nav_btn.pressed.emit()
 	await process_frame
 	var dialog: Control = hud.dialog
-	dialog.body.get_node("Tabs/Tab_options").pressed.emit()
+	dialog.mobile.tap(Vector2(1080,42))
 	await process_frame
-	var sfx: Button = dialog.body.find_child("Sfx", true, false)
-	check(sfx != null and sfx.text == "Açık", "sound toggle shown")
-	sfx.pressed.emit()
+	check(dialog.mobile.page == "settings" and audio.sfx_on, "sound toggle shown")
+	dialog.mobile.tap(Vector2(1041,492))
 	await process_frame
 	check(not audio.sfx_on, "sound switched off")
 	var cfg := ConfigFile.new()
 	check(cfg.load(audio.SETTINGS) == OK and cfg.get_value("audio", "sfx") == false, "setting saved")
-	dialog.body.find_child("Music", true, false).pressed.emit()
+	dialog.mobile.tap(Vector2(1041,393))
 	await process_frame
 	check(not audio.music_on and not audio._ambient.playing, "music and ambience off")
 	audio.set_sfx(true)

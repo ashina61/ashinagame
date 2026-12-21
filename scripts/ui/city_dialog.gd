@@ -207,6 +207,7 @@ func _process(_delta: float) -> void:
 
 ## Opening: the card springs up from a little smaller, the speaker slides in.
 func _animate_open() -> void:
+	if mobile:return
 	card.pivot_offset = card.size * 0.5
 	card.scale = Vector2.ONE * 0.88
 	card.modulate.a = 0.0
@@ -218,6 +219,7 @@ func _animate_open() -> void:
 		tw.tween_property(_hero, "position:x", 0.0, 0.34).set_trans(Tween.TRANS_CUBIC)
 
 func close() -> void:
+	_reset_surface()
 	_clear_replay()
 	if visible:
 		Audio.play("close")
@@ -403,6 +405,7 @@ var _scholars := false
 var _recruit := ""
 
 func open_medrese() -> void:
+	_reset_surface()
 	_study = ""
 	_study_page = 0
 	_scholars = false
@@ -770,6 +773,7 @@ func open_colony(island_id: String, spot: String) -> void:
 	_open("colony")
 
 func _open(mode: String) -> void:
+	_reset_surface()
 	if not visible:
 		Audio.play("open")
 	_mode = mode
@@ -2473,8 +2477,8 @@ var _vip: RefCounted = preload("res://scripts/ui/vip_page.gd").new(self)
 
 func open_vip(tab := "") -> void:
 	Audio.play("court", -5)
-	if tab != "":
-		_vip.tab = tab
+	_vip.tab = tab if tab!="" else "berat"
+	_vip._armed = ""
 	scroll.scroll_vertical = 0
 	_open("vip")
 
@@ -3701,6 +3705,35 @@ func _fill_pirate_report(r: Dictionary) -> void:
 
 # --- Shared ----------------------------------------------------------------
 
+var mobile: Control
+var details := false
+
+func _reset_surface() -> void:
+	details = false
+	if is_instance_valid(mobile):
+		remove_child(mobile)
+		mobile.queue_free()
+		mobile = null
+	_center.show()
+
+func show_details(focus := "") -> void:
+	_reset_surface()
+	details = true
+	_rebuild()
+	if focus != "":
+		var item := body.find_child(focus,true,false) as Control
+		if item:
+			scroll.ensure_control_visible.call_deferred(item)
+
+func _surface_page() -> String:
+	if details:return ""
+	match _mode:
+		"settings":return {"options":"settings","profile":"profile","crest":"crest"}.get(_profile_tab,"")
+		"vip":return "berat" if _vip.tab=="berat" else ""
+		"army":return {"kisla":"army","tersane":"sea"}.get(_army_building,"")
+		"medrese":return "medrese"
+	return ""
+
 func _rebuild() -> void:
 	_clear_replay()
 	if _mode == "":
@@ -3710,6 +3743,19 @@ func _rebuild() -> void:
 		child.queue_free()
 	_live_labels.clear()
 	_worker_rows.clear()
+	var surface := _surface_page()
+	if mobile and mobile.page != surface:
+		_reset_surface()
+	if surface != "":
+		if mobile == null:
+			_center.hide()
+			_hero.hide()
+			_crest.hide()
+			_dim.color = Color("081929")
+			mobile = preload("res://scripts/ui/iznik_tree.gd").new() if surface == "medrese" else preload("res://scripts/ui/iznik_court.gd").new()
+			mobile.open(self,surface)
+		mobile.queue_redraw()
+		return
 	_layout_page()
 	if _mode == "building":
 		_fill_building()
@@ -3797,6 +3843,7 @@ func _fit_scroll() -> void:
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - (170.0 if _phone() else 222.0))
 
 func _refresh_live() -> void:
+	if mobile:return
 	if _mode == "tasks" and _live_labels.has("festival"):
 		var event := GameState.festival()
 		if event.week != _live_labels.event_week or event.points != _live_labels.event_points:
@@ -4162,6 +4209,7 @@ func _hero_width() -> float:
 
 ## Card or page: sizes the frame for the current mode and the screen.
 func _layout_page() -> void:
+	if mobile:return
 	var view := get_viewport_rect().size
 	var page := is_page()
 	var hw := _hero_width() if page else 0.0

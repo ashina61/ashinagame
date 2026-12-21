@@ -41,6 +41,12 @@ func _test() -> void:
 		for key in opens:
 			opens[key].call()
 			await frames()
+			if hud.dialog.mobile:
+				var face: Control = hud.dialog.mobile
+				check(Rect2(Vector2.ZERO,view).grow(1).encloses(face.get_global_rect()), "new screen fits")
+				if capture and size.x == 873:await snap("Mobil-"+key)
+				hud.dialog.show_details()
+				await frames()
 			var card: Control = hud.dialog.card
 			var r := card.get_global_rect()
 			# A page fills the screen beside its speaker; it must not spill over the edges.

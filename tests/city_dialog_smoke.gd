@@ -88,6 +88,10 @@ func _test() -> void:
 	click(hud.manage_btn.get_global_rect().get_center())
 	await process_frame
 	await process_frame
+	check(dialog.mobile.page=="medrese","tree opens from the Medrese")
+	dialog.mobile.tap(Vector2(680,42))
+	await process_frame
+	await process_frame
 	check(dialog.visible and dialog.title_label.text.begins_with("Medrese"), "Medrese dialog opens")
 	var research_row: Control = dialog.body.find_child("Research_olcu_tarti", true, false)
 	var research_btn: Button = research_row.find_child("Research", true, false)

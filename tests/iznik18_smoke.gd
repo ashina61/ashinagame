@@ -42,6 +42,7 @@ func _test() -> void:
 	await frames()
 	var d: Control = game.get_node("UI/UiHud").dialog
 	d.open_medrese()
+	d.mobile.tap(Vector2(680,42)) # List view
 	await frames()
 	d.body.find_child("StudyNext",true,false).pressed.emit()
 	await frames()

@@ -116,9 +116,11 @@ func _test() -> void:
 	check(hud.dialog.visible and hud.dialog._mode == "vip", "the chip opens the VIP page")
 	for tab in ["berat", "ferman", "rutbe", "cuzdan", "defter"]:
 		hud.dialog.open_vip(tab)
+		if tab == "berat":hud.dialog.mobile.tap(Vector2(290,485))
 		await process_frame
 		check(hud.dialog.find_child("VipTabs", true, false) != null, "tab %s opens" % tab)
 	hud.dialog.open_vip("berat")
+	hud.dialog.mobile.tap(Vector2(290,485))
 	await process_frame
 	var buy: Button = hud.dialog.find_child("Buy_berat_7", true, false)
 	check(buy != null and not buy.disabled, "the Berat can be bought")
