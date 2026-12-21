@@ -54,10 +54,12 @@ func _test() -> void:
 	click(hud.close_btn.get_global_rect().get_center())
 	await process_frame
 	await _tap(camera, map.slot_by_id("slot_01"))
+	check(hud.picks.visible and not hud.bottom_panel.visible,"contextual actions")
+	check(view.encloses(hud.pick_manage.get_global_rect()),"city command inside viewport")
 	check(hud.manage_btn.visible and hud.title_label.text == "Divan-ı Hümayun", "Divan shows manage button")
 	check(hud.meta_label.text.contains("Nüfus sınırı 60"), "Divan shows housing")
 	check(hud.cost_row.find_child("Need_kereste", true, false) != null and hud.cost_row.find_child("Time", true, false) != null, "upgrade cost shown as pictures")
-	click(hud.manage_btn.get_global_rect().get_center())
+	click(hud.pick_manage.get_global_rect().get_center())
 	await process_frame
 	await process_frame
 	check(dialog.visible and dialog.title_label.text.contains("Halk ve işçiler"), "Divan dialog opens")
@@ -85,7 +87,7 @@ func _test() -> void:
 	hud.close_panel()
 	await _tap(camera, map.slot_by_id("slot_09"))
 	check(hud.manage_btn.visible and hud.meta_label.text.contains("8 âlim yeri"), "Medrese offers management")
-	click(hud.manage_btn.get_global_rect().get_center())
+	click(hud.pick_manage.get_global_rect().get_center())
 	await process_frame
 	await process_frame
 	check(dialog.mobile.page=="medrese","tree opens from the Medrese")

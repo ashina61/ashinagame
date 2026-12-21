@@ -110,7 +110,7 @@ func _test() -> void:
 	await process_frame
 	var hud: Node = game.get_node("UI/UiHud")
 	var chip: Button = hud.find_child("TugraChip", true, false)
-	check(chip != null and chip.text.begins_with("100"), "the chip shows the Tuğra")
+	check(chip != null and chip.text=="Berat" and chip.tooltip_text.contains("100"), "compact Berat with Tuğra balance in tooltip")
 	chip.pressed.emit()
 	await process_frame
 	check(hud.dialog.visible and hud.dialog._mode == "vip", "the chip opens the VIP page")

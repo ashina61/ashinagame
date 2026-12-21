@@ -34,7 +34,7 @@ func _test() -> void:
 	# Kışla -> train Azaps.
 	await _tap_plot(camera, city, "slot_05")
 	check(hud.manage_btn.visible, "Kışla can be managed")
-	click(hud.manage_btn.get_global_rect().get_center())
+	click(hud.pick_manage.get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.mobile.page=="army","roster opens from Kışla")
 	hud.dialog.mobile.tap(Vector2(654,42))
@@ -95,12 +95,13 @@ func _test() -> void:
 	gs.clock_offset += float(gs.missions[0]["arrive"]) - gs.now() + 1.0
 	await frames()
 	check(gs.missions[0]["phase"] == "siege", "the siege goes on for a while")
+	hud.dialog.open_missions()
+	await frames()
+	check(hud.dialog.folio.background=="03-Kusatma","Siege scene")
 	if capture:
-		hud.dialog.open_missions()
-		await frames()
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Kusatma.png")
-		hud.close_panel()
+	hud.close_panel()
 	while gs.missions[0]["phase"] == "siege":
 		gs.clock_offset += float(gs.missions[0]["next_round"]) - gs.now() + 1.0
 		await frames()
@@ -116,7 +117,7 @@ func _test() -> void:
 	await frames()
 	check(hud.dialog.title_label.text.begins_with("Zafer") or hud.dialog.title_label.text.begins_with("Yenilgi"), "report opened")
 	check(gs.unread_reports() == 0 and hud.reports_btn.badge == "", "report marked read")
-	check(view.encloses(hud.dialog.card.get_global_rect()), "report fits on screen")
+	check(view.grow(1).encloses(hud.dialog.folio.get_global_rect()), "report fits on screen")
 	if capture:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama5-Rapor.png")

@@ -6,6 +6,7 @@ signal closed
 signal notice(text: String, warn: bool)
 ## Asks the HUD to show the city, island or world.
 signal view_wanted(view: String)
+signal map_target(island_id: String)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
@@ -207,7 +208,7 @@ func _process(_delta: float) -> void:
 
 ## Opening: the card springs up from a little smaller, the speaker slides in.
 func _animate_open() -> void:
-	if mobile:return
+	if mobile or folio:return
 	card.pivot_offset = card.size * 0.5
 	card.scale = Vector2.ONE * 0.88
 	card.modulate.a = 0.0
@@ -2487,8 +2488,7 @@ func open_vip(tab := "") -> void:
 var _alliance: RefCounted = preload("res://scripts/ui/alliance_page.gd").new(self)
 
 func open_alliance(tab := "") -> void:
-	if tab != "":
-		_alliance.tab = tab
+	_alliance.tab = tab
 	scroll.scroll_vertical = 0
 	_open("alliance")
 	if Alliance.remote():
@@ -3705,10 +3705,37 @@ func _fill_pirate_report(r: Dictionary) -> void:
 
 # --- Shared ----------------------------------------------------------------
 
+var folio: Control
 var mobile: Control
+
+func _drop_folio() -> void:
+	if is_instance_valid(folio):
+		remove_child(folio)
+		folio.queue_free()
+		folio = null
+		_center.show()
+
+func _sync_folio() -> void:
+	var key: String = "" if details else Atlas.route(self)
+	if folio and folio.page != key:
+		_drop_folio()
+	if key.is_empty():
+		return
+	_center.hide()
+	_hero.hide()
+	_crest.hide()
+	_dim.color = Color("081929")
+	if folio == null:
+		folio = Atlas.new()
+		folio.open(self, key)
+	folio.queue_redraw()
+
+const Atlas = preload("res://scripts/ui/iznik_atlas.gd")
+
 var details := false
 
 func _reset_surface() -> void:
+	_drop_folio()
 	details = false
 	if is_instance_valid(mobile):
 		remove_child(mobile)
@@ -3728,6 +3755,7 @@ func show_details(focus := "") -> void:
 func _surface_page() -> String:
 	if details:return ""
 	match _mode:
+		"alliance":return "council" if _alliance.tab=="" else ""
 		"settings":return {"options":"settings","profile":"profile","crest":"crest"}.get(_profile_tab,"")
 		"vip":return "berat" if _vip.tab=="berat" else ""
 		"army":return {"kisla":"army","tersane":"sea"}.get(_army_building,"")
@@ -3747,15 +3775,20 @@ func _rebuild() -> void:
 	if mobile and mobile.page != surface:
 		_reset_surface()
 	if surface != "":
+		_drop_folio()
 		if mobile == null:
 			_center.hide()
 			_hero.hide()
 			_crest.hide()
-			_dim.color = Color("081929")
+			_dim.color = Color("041427ba") if surface in ["medrese","settings","council","profile"] else Color("081929")
+			if surface=="council":
+				title_label.text=_alliance.title()
 			mobile = preload("res://scripts/ui/iznik_tree.gd").new() if surface == "medrese" else preload("res://scripts/ui/iznik_court.gd").new()
 			mobile.open(self,surface)
 		mobile.queue_redraw()
 		return
+	if folio and folio.page != Atlas.route(self):
+		_drop_folio()
 	_layout_page()
 	if _mode == "building":
 		_fill_building()
@@ -3826,6 +3859,7 @@ func _rebuild() -> void:
 	if _phone():
 		_enlarge(body)
 	_fit_scroll()
+	_sync_folio()
 	# Wrapped text knows its height only after one layout pass.
 	_fit_scroll.call_deferred()
 
@@ -4209,7 +4243,7 @@ func _hero_width() -> float:
 
 ## Card or page: sizes the frame for the current mode and the screen.
 func _layout_page() -> void:
-	if mobile:return
+	if mobile or folio:return
 	var view := get_viewport_rect().size
 	var page := is_page()
 	var hw := _hero_width() if page else 0.0

@@ -60,12 +60,10 @@ var celebration: Control
 var _seen_level := 0
 ## The profile plaque (top-left): opens the profile and the settings.
 var profile_btn: Button
-## The city panel around the medallion: city, player, people, mood and Hamle.
+## Three ribbons below the same player medallion.
 var city_panel: PanelContainer
 var people_btn: Button
-var hamle_btn: Button
-var mood_icon: TextureRect
-## Per resource: {"chip", "value", "rate", "fill"}.
+## Six permanent counters with production in their detail pages.
 var _chips: Dictionary = {}
 var avatar: Avatar
 ## The four advisors; only those with news are shown: {id: {"button", "badge", "glow"}}.
@@ -102,10 +100,12 @@ func _ready() -> void:
 	theme = UiTheme.build()
 	_build_chrome()
 	_build_context()
+	_build_picks()
 	dialog = CityDialog.new()
 	dialog.name = "Dialog"
 	add_child(dialog)
 	dialog.notice.connect(show_toast)
+	dialog.map_target.connect(func(id: String): island_requested.emit(id))
 	dialog.view_wanted.connect(func(v: String): view_requested.emit(v))
 	build_sheet = BuildSheet.new()
 	build_sheet.name = "BuildSheet"
@@ -152,16 +152,64 @@ func _ready() -> void:
 	_apply_safe_area()
 	_refresh_online()
 
+const TILE_EDGE := preload("res://assets/ui/iznik/lale.webp")
+const INK := Color("071a30f9")
+const BRASS := Color("e2b869")
+
+func _edge(target: Control, x: float, y: float, w: float, h: float) -> void:
+	target.draw_texture_rect_region(TILE_EDGE, Rect2(x,y,w,h), Rect2(0,320,1500,14), Color("ffffffd6"))
+
+func _draw_goods() -> void:
+	var bar: Control = $TopBar
+	var box := Rect2(Vector2.ZERO,bar.size)
+	if box.size.x < 40 or box.size.y < 10:
+		return
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = INK
+	frame.border_color = BRASS
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(9)
+	frame.shadow_size = 2
+	bar.draw_style_box(frame,box)
+	for y in [1.0,bar.size.y-5.0]:
+		_edge(bar,8,y,bar.size.x-16,4)
+	for i in range(1,resource_row.get_child_count()):
+		var chip: Control = resource_row.get_child(i)
+		var p := Vector2($TopBar/Margin.position.x + resource_row.position.x + chip.position.x - 8,bar.size.y/2)
+		var a := PackedVector2Array()
+		for v in [Vector2(0,-6),Vector2(5,0),Vector2(0,6),Vector2(-5,0)]:
+			a.append(p+v)
+		bar.draw_colored_polygon(a, BRASS)
+
+func _draw_ribbons() -> void:
+	if not is_instance_valid(tugra_chip):
+		return
+	for b in [city_badge,people_btn,tugra_chip]:
+		var start: Vector2 = b.get_parent().position + b.position
+		var x := 55.0
+		var end := city_panel.size.x - (0 if b==city_badge else (18 if b==people_btn else 39))
+		var y: float = start.y
+		var h: float = b.size.y
+		if end < 140 or h<4:
+			continue
+		var points := PackedVector2Array([Vector2(x,y),Vector2(end-12,y),Vector2(end,y+h/2),Vector2(end-12,y+h),Vector2(x,y+h),Vector2(x,y)])
+		city_panel.draw_colored_polygon(points,INK)
+		city_panel.draw_polyline(points,BRASS,1.6,true)
+		_edge(city_panel,x,y+1,end-x-13,2.5)
+		_edge(city_panel,x,y+h-3.5,end-x-13,2.5)
+
 ## The corners: goods top-right, plaque and settings top-left, menu medallions
 ## bottom-right, the construction pill, the Vezir and the toast.
 func _build_chrome() -> void:
 	var top_bar: PanelContainer = $TopBar
-	top_bar.add_theme_stylebox_override("panel", UiTheme.frame("plaque"))
+	top_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	top_bar.draw.connect(_draw_goods)
+	resource_row.sort_children.connect(top_bar.queue_redraw)
 	top_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var margin: MarginContainer = $TopBar/Margin
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 0)
+		margin.add_theme_constant_override("margin_" + side, 15 if side in ["left","right"] else 5)
 	resource_row.add_theme_constant_override("separation", 16)
 	resource_row.alignment = BoxContainer.ALIGNMENT_END
 	resource_row.minimum_size_changed.connect(_apply_safe_area.call_deferred)
@@ -172,7 +220,8 @@ func _build_chrome() -> void:
 	# city name the list of cities, the people the Divan.
 	city_panel = PanelContainer.new()
 	city_panel.name = "CityPanel"
-	city_panel.add_theme_stylebox_override("panel", UiTheme.frame("plaque"))
+	city_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	city_panel.draw.connect(_draw_ribbons)
 	add_child(city_panel)
 	var ph := HBoxContainer.new()
 	ph.name = "Inside"
@@ -182,7 +231,7 @@ func _build_chrome() -> void:
 	profile_btn.name = "ProfileButton"
 	profile_btn.focus_mode = Control.FOCUS_NONE
 	profile_btn.tooltip_text = "Profil ve ayarlar"
-	profile_btn.custom_minimum_size = Vector2(96, 96)
+	profile_btn.custom_minimum_size = Vector2(110, 110)
 	profile_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_flat(profile_btn)
 	profile_btn.pressed.connect(func(): dialog.open_settings())
@@ -194,6 +243,7 @@ func _build_chrome() -> void:
 	profile_btn.add_child(avatar)
 	var pv := VBoxContainer.new()
 	pv.name = "Info"
+	pv.sort_children.connect(city_panel.queue_redraw)
 	pv.alignment = BoxContainer.ALIGNMENT_CENTER
 	pv.add_theme_constant_override("separation", 2)
 	ph.add_child(pv)
@@ -207,39 +257,23 @@ func _build_chrome() -> void:
 	UiTheme.outline(city_badge, 6)
 	_flat(city_badge)
 	city_badge.clip_text = true
+	city_badge.add_theme_constant_override("h_separation", 0)
 	city_badge.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	city_badge.custom_minimum_size = Vector2(203, 38)
+	city_badge.custom_minimum_size = Vector2(172, 38)
+	pv.custom_minimum_size.x = 195
+	city_badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		city_badge.add_theme_color_override(state, Color("f3d58a"))
 	city_badge.pressed.connect(func(): dialog.open_cities())
 	pv.add_child(city_badge)
-	# People / room with their mood, and Hamle (missions under way / allowed).
-	var stats := HBoxContainer.new()
-	stats.name = "Stats"
-	stats.add_theme_constant_override("separation", 4)
-	pv.add_child(stats)
 	people_btn = _stat_button("PeopleButton", UiTheme.resource_icon("nufus"), "Nüfus · Divan")
 	people_btn.pressed.connect(func(): dialog.open_divan())
 	people_btn.custom_minimum_size.y = 34
 	people_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	stats.add_child(people_btn)
-	mood_icon = TextureRect.new()
-	mood_icon.name = "Mood"
-	mood_icon.custom_minimum_size = Vector2(26, 26)
-	mood_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mood_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mood_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mood_icon.mouse_filter = Control.MOUSE_FILTER_PASS
-	stats.add_child(mood_icon)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(8, 0)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stats.add_child(gap)
-	hamle_btn = _stat_button("HamleButton", UiTheme.icon("seferler"), "Hamle: aynı anda yürüyen seferler")
-	hamle_btn.pressed.connect(func(): dialog.open_missions())
-	stats.add_child(hamle_btn)
-	# Tuğra and the Berat, one tap from the VIP page.
+	people_btn.custom_minimum_size.x = 153
+	people_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pv.add_child(people_btn)
 	tugra_chip = Button.new()
 	tugra_chip.name = "TugraChip"
 	tugra_chip.focus_mode = Control.FOCUS_NONE
@@ -250,7 +284,8 @@ func _build_chrome() -> void:
 	tugra_chip.add_theme_constant_override("h_separation", 4)
 	UiTheme.outline(tugra_chip, 5)
 	_flat(tugra_chip)
-	tugra_chip.custom_minimum_size = Vector2(190, 34)
+	tugra_chip.custom_minimum_size = Vector2(136, 34)
+	tugra_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	tugra_chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tugra_chip.add_theme_color_override("font_color", Color("ffdf90"))
 	tugra_chip.pressed.connect(func(): dialog.open_vip())
@@ -736,7 +771,7 @@ func _refresh_nav() -> void:
 func _refresh_profile() -> void:
 	var lv := GameState.player_level()
 	if tugra_chip:
-		var chip := "%s   ·   %s" % [GameState.format_amount(GameState.tugra()), "Berat etkin" if GameState.berat_active() else "Berat"]
+		var chip := "Berat etkin" if GameState.berat_active() else "Berat"
 		tugra_chip.tooltip_text = "Hünkâr Beratı · %d Tuğra" % GameState.tugra()
 		if chip != tugra_chip.text:
 			tugra_chip.text = chip
@@ -819,6 +854,8 @@ func _on_job_finished(job: Dictionary) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_tick_advisors(delta)
+	if picks.visible:
+		_position_picks()
 	if bottom_panel.visible:
 		_refresh_actions()
 		_place_context()
@@ -865,7 +902,7 @@ func _dress_action(b: IconButton) -> void:
 ## The Vezir's current advice in the bottom-left corner; glows when the reward is ready.
 func _refresh_quest() -> void:
 	var q := GameState.current_quest()
-	quest_chip.visible = not q.is_empty() and not dialog.visible and not build_sheet.visible
+	quest_chip.visible = not picks.visible and not q.is_empty() and not dialog.visible and not build_sheet.visible
 	if q.is_empty():
 		return
 	var p := GameState.quest_progress(q)
@@ -986,13 +1023,7 @@ func _resource_chip(chip_name: String, res: String) -> void:
 	UiTheme.outline(value, 6)
 	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(value)
-	# The change per hour under the amount (as on Ikariam's bar).
-	var rate := UiTheme.label("", 17, Color("8fe0b0"), UiTheme.bold_font())
-	rate.name = "Rate"
-	UiTheme.outline(rate, 5)
-	rate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(rate)
-	var parts := {"chip": chip, "value": value, "rate": rate}
+	var parts := {"chip": chip, "value": value}
 	_chips[res] = parts
 
 ## A button with no frame: the panel around it is the frame.
@@ -1046,27 +1077,15 @@ static func _rate_text(r: float) -> String:
 
 func _refresh_resources() -> void:
 	var cap := GameState.storage_cap()
-	var relayout := false
 	for res in _chips:
 		var parts: Dictionary = _chips[res]
 		var amount := float(GameState.amount(res))
 		var r := GameState.rate_per_hour(res)
 		parts["value"].text = _short(amount)
 		parts["chip"].tooltip_text = "%s · %s" % [GameData.resource_name(res), _rate_text(r)]
-		parts["rate"].text = _rate_text(r)
-		parts["rate"].visible = parts["rate"].text != ""
-		parts["rate"].add_theme_color_override("font_color", C_WARN if r < 0.0 else Color("8fe0b0"))
 		# Goods at the Ambar limit (or running out) turn amber.
 		var full: bool = res != "akce" and amount >= cap
 		parts["value"].add_theme_color_override("font_color", C_WARN if full or (r < 0.0 and res != "akce") else C_VALUE)
-		# Marble and the luxuries show once the city has some (or makes some).
-		if res in ["mermer", "kahve", "cini", "guherchile"]:
-			var owned := amount >= 1.0 or absf(r) > 0.0
-			if parts["chip"].visible != owned:
-				parts["chip"].visible = owned
-				relayout = true
-	if relayout:
-		_apply_safe_area.call_deferred()
 	_refresh_city_panel()
 	_watch_gains()
 
@@ -1077,16 +1096,7 @@ func _refresh_city_panel() -> void:
 	var people := "%s / %s" % [GameState.format_amount(GameState.population), GameState.format_amount(GameState.housing_cap())]
 	if people_btn.text != people:
 		people_btn.text = people
-	var h := GameState.happiness()
-	mood_icon.texture = UiTheme.icon("yuz_mutlu" if h >= 25.0 else ("yuz_hos" if h >= 0.0 else "yuz_uzgun"))
-	var growth := GameState.growth_per_hour()
-	mood_icon.tooltip_text = "Memnuniyet %+d · Nüfus %s/sa" % [roundi(h), ("%+.0f" % growth) if absf(growth) >= 0.5 else "±0"]
-	var hamle := "%d/%d" % [GameState.actions_used(), GameState.action_points()]
-	if hamle_btn.text != hamle:
-		hamle_btn.text = hamle
-	var busy := GameState.actions_free() <= 0
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		hamle_btn.add_theme_color_override(state, C_WARN if busy else C_VALUE)
+	people_btn.tooltip_text = "Nüfus · Memnuniyet %+d" % roundi(GameState.happiness())
 
 const FLY_CHIPS := {"kereste": "Wood", "mermer": "Marble", "akce": "Gold", "kahve": "Kahve", "cini": "Cini", "guherchile": "Guherchile"}
 var _last_amounts: Dictionary = {}
@@ -1293,6 +1303,61 @@ func _building_count() -> int:
 			count += 1
 	return count
 
+var picks: Control
+var pick_name: Label
+var pick_manage: IconButton
+
+func _build_picks() -> void:
+	picks = Control.new()
+	picks.name = "BuildingActions"
+	picks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picks)
+	picks.hide()
+	var info = IconButton.make("Learn","bilgi","Bilgi",Vector2(106,116))
+	var up = IconButton.make("Review","yukselt","Yükselt",Vector2(118,128))
+	pick_manage = IconButton.make("Operate","divan","Nüfus",Vector2(106,116))
+	var dismiss = IconButton.make("Dismiss","kapat","",Vector2(58,58))
+	dismiss.show_caption=false
+	for b in [info,up,pick_manage,dismiss]:
+		picks.add_child(b)
+		b.size=b.custom_minimum_size
+	info.tone="dark"
+	up.tone="teal"
+	pick_manage.tone="dark"
+	info.pressed.connect(func():info_btn.pressed.emit())
+	up.pressed.connect(func():
+		if is_instance_valid(_active_slot):
+			_refresh_panel()
+			_open_panel())
+	pick_manage.pressed.connect(_on_manage_pressed)
+	dismiss.pressed.connect(_on_close_pressed)
+	pick_name=UiTheme.label("",24,Color("fff0ce"),UiTheme.title_font())
+	pick_name.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	pick_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	pick_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	pick_name.add_theme_constant_override("outline_size",6)
+	pick_name.add_theme_color_override("font_outline_color",Color("06172a"))
+	picks.add_child(pick_name)
+
+func _position_picks() -> void:
+	if not is_instance_valid(_active_slot):
+		_on_close_pressed()
+		return
+	var a=_anchor()
+	var safe=_safe if _safe.has_area() else get_viewport_rect()
+	var k=clampf(safe.size.y/635.0,0.73,1.25)
+	var x=clampf(a[0].x,safe.position.x+203*k,safe.end.x-203*k)
+	var y=clampf(a[2]+8,safe.position.y+141*k,safe.end.y-145*k)
+	picks.scale=Vector2.ONE*k
+	picks.position=Vector2(x,y)
+	picks.get_node("Learn").position=Vector2(-167 if pick_manage.visible else -115,0)
+	picks.get_node("Review").position=Vector2(-59 if pick_manage.visible else 2,9)
+	pick_manage.position=Vector2(61,0)
+	var title_y=minf(-64,(maxf(a[1]-51*k,safe.position.y+94*k)-y)/k)
+	pick_name.position=Vector2(-162,title_y)
+	pick_name.size=Vector2(324,50)
+	picks.get_node("Dismiss").position=Vector2(141,title_y-3)
+
 func show_slot_info(slot: Node2D) -> void:
 	_island_info = {}
 	_active_slot = slot
@@ -1307,10 +1372,22 @@ func show_slot_info(slot: Node2D) -> void:
 	_switching = false
 	upgrade_btn.visible = true
 	_refresh_panel()
+	if slot.building_id in MANAGE and GameState.job_for(slot.slot_id).is_empty() and slot.building_level>0:
+		bottom_panel.hide()
+		nav.hide()
+		advisor_bar.hide()
+		pick_name.text="%s · Sv. %d" % [slot.building_name,slot.building_level]
+		var action: Array=MANAGE[slot.building_id]
+		pick_manage.set_icon_name(action[0])
+		pick_manage.caption="Nüfus" if slot.building_id=="divan" else action[1]
+		picks.show()
+		_position_picks()
+		return
 	_open_panel()
 
 ## The card fades in at its final touch position; the menu medallions and advisors step aside.
 func _open_panel() -> void:
+	picks.hide()
 	var was_open := bottom_panel.visible
 	bottom_panel.show()
 	nav.hide()
@@ -1356,6 +1433,7 @@ func _place_context() -> void:
 	bottom_panel.position = Vector2(right - w, y)
 
 func _close_context() -> void:
+	picks.hide()
 	bottom_panel.hide()
 	nav.show()
 	advisor_bar.show()

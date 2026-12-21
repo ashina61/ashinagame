@@ -51,8 +51,8 @@ func _test() -> void:
 	check(hud.dialog.visible and hud.dialog.mobile.page=="profile", "profile page opens")
 	var body: Control = hud.dialog.body
 	hud.dialog.mobile.tap(Vector2(1080,42))
-	hud.dialog.mobile.tap(Vector2(180,366))
-	hud.dialog.mobile.tap(Vector2(818,510))
+	hud.dialog.mobile.tap(Vector2(780,137))
+	hud.dialog.mobile.tap(Vector2(640,510))
 	await frames()
 	check(body.find_child("Music", true, false).is_visible_in_tree(), "options tab")
 	for node_name in ["PlayerName", "CityName", "Flags", "Sfx", "Music", "Notify_build", "Notify_attack", "Privacy", "Reset"]:
@@ -83,8 +83,8 @@ func _test() -> void:
 	check(int(gs.profile["flag"]) == 1, "flag from the page")
 	check(hud.dialog.visible and hud.dialog._profile_tab == "crest", "arma and colour keep editor open")
 	hud.dialog.open_settings("options")
-	hud.dialog.mobile.tap(Vector2(180,366))
-	hud.dialog.mobile.tap(Vector2(818,510))
+	hud.dialog.mobile.tap(Vector2(780,137))
+	hud.dialog.mobile.tap(Vector2(640,510))
 	await frames()
 	var reset: Button = hud.dialog.body.find_child("Reset", true, false)
 	reset.pressed.emit()

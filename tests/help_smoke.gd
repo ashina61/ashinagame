@@ -20,7 +20,7 @@ func _test() -> void:
 	var hud: Control = game.get_node("UI/UiHud")
 	hud.dialog.open_settings("options")
 	await frames()
-	hud.dialog.mobile.tap(Vector2(210,475))
+	hud.dialog.mobile.tap(Vector2(1105,137))
 	await frames()
 	check(hud.dialog.title_label.text == "Yardım ve ansiklopedi", "help opens from the profile page")
 	check(hud.dialog.body.get_child_count() > 15, "the guide has sections")

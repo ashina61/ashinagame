@@ -116,6 +116,9 @@ func _test() -> void:
 	var dialog: Control = hud.dialog
 	dialog.open_alliance()
 	await process_frame
+	check(dialog.mobile.page=="council","member hub")
+	dialog.mobile.tap(Vector2(231,268))
+	await process_frame
 	var tabs: Node = dialog.body.find_child("AllianceTabs", true, false)
 	check(tabs != null and tabs.get_child_count() == 6, "six tabs for a member")
 	check(dialog.body.find_child("GoTasks", true, false) != null, "overview points to the tasks")

@@ -108,6 +108,10 @@ func drag(diff, ending):
 
 func pick(id):
 	selected = id
+	if id!="" and nodes.has(id):
+		var at = nodes[id][0]+offset
+		offset+=at.clamp(Vector2(140,166),Vector2(1140,312))-at
+		pan_start=offset
 	panel = 0.0
 	if id != "":
 		(
@@ -133,7 +137,7 @@ func tap(p):
 			select_branch(GameData.branches[int((p.y - 85) / 79)].id)
 		return
 	if selected != "":
-		if p.x >= 857 and p.x < 1245 and p.y >= 450 and p.y < 540 and panel > 0.95:
+		if p.x >= 813 and p.x < 1196 and p.y >= 456 and p.y < 543 and panel > 0.95:
 			var status = GameState.check_research(selected)
 			if status == GameState.Research.OK:
 				if GameState.do_research(selected) == GameState.Research.OK:
@@ -176,8 +180,8 @@ func missing():
 
 func _draw():
 	var screen = Rect2(0, 0, 1280, 576)
-	draw_rect(screen, navy)
-	draw_texture_rect_region(art("iznik/zemin"), screen, Rect2(55, 115, 1160, 625), Color("ffffffce"))
+	draw_rect(screen, Color("03152a38"))
+	draw_texture_rect_region(art("iznik/zemin"), screen, Rect2(55, 115, 1160, 625), Color("ffffff24"))
 	for j in 3:
 		icon("divan/usturlap", Vector2(170 + j * 1150, 327) + offset * 0.16, 550, Color("ffcf8a0e"))
 	for id in nodes:
@@ -202,7 +206,12 @@ func _draw():
 		var done = GameState.has_research(id)
 		var locked = GameState.check_research(id) == GameState.Research.NEEDS_PREVIOUS
 		var col = jade if done else (Color("8197a5") if locked else gold)
-		var radius = 44 if locked or n[0].x == 810 else 55
+		if selected==id:
+			col=jade
+		var radius = 46 if locked or n[0].x == 810 else 57
+		if selected==id:
+			for i in 16:
+				draw_circle(p,radius+4+i*2,Color(0.14,1,0.87,0.045))
 		if not locked:
 			for i in 8:
 				draw_circle(p, radius + 3 + i * 3, Color(col, 0.028))
@@ -274,21 +283,16 @@ func _draw():
 			label(item.name, Vector2(477, y + 39), 26)
 	if selected != "":
 		var r = nodes[selected][2]
-		var x = 1280 - 458 * panel
-		draw_rect(Rect2(0, 82, x, 494), Color(0, 0.03, 0.08, .48 * panel))
-		draw_texture_rect_region(art("iznik/zemin"), Rect2(x, 82, 458, 494), Rect2(55, 115, 1160, 625))
-		draw_line(Vector2(x, 82), Vector2(x, 576), gold, 3)
-		var mid = x + 229
-		icon("frames/medallion_dark", Vector2(mid, 151), 116)
-		draw_texture_rect(nodes[selected][1], Rect2(mid - 42, 109, 84, 84), false)
-		fitted(r.name, Vector2(mid, 235), 415, 34, white, true)
-		var font = UI.bold_font()
-		var fs = 24
-		while fs > 17 and font.get_multiline_string_size(r.text, HORIZONTAL_ALIGNMENT_CENTER, 406, fs).y > 116:
-			fs -= 1
-		draw_multiline_string(
-			font, Vector2(x + 26, 286), r.text, HORIZONTAL_ALIGNMENT_CENTER, 406, fs, -1, white
-		)
+		var y=576-151*panel
+		draw_texture_rect(art("iznik/unvan"),Rect2(5,y,1270,151),false)
+		icon("frames/medallion_dark", Vector2(119,y+74),133)
+		draw_texture_rect(nodes[selected][1], Rect2(71,y+26,96,96),false)
+		fitted(r.name, Vector2(490,y+33),580,31,white,true)
+		var font=UI.bold_font()
+		var fs=23
+		while fs>16 and font.get_multiline_string_size(r.text,HORIZONTAL_ALIGNMENT_CENTER,570,fs).y>55:
+			fs-=1
+		draw_multiline_string(font,Vector2(205,y+72),r.text,HORIZONTAL_ALIGNMENT_CENTER,570,fs,-1,white)
 		var status = GameState.check_research(selected)
 		var info = "Araştırma sonrası %d İlim kalır." % (GameState.ilim - r.cost)
 		var action = "Araştır   ·   %d İlim" % r.cost
@@ -305,6 +309,6 @@ func _draw():
 			GameState.Research.NEEDS_PREVIOUS:
 				info = "Önce " + GameData.research_def(missing()).name
 				action = "Ön koşula git"
-		fitted(info, Vector2(mid, 417), 408, 23, jade)
-		draw_texture_rect(art("iznik/eylem"), Rect2(x + 39, 453, 380, 82), false)
-		label(action, Vector2(mid, 493), 27, white)
+		fitted(info, Vector2(490,y+122),580,21,jade)
+		draw_texture_rect(art("iznik/eylem"), Rect2(813,y+31,383,87),false)
+		fitted(action,Vector2(1004,y+74),320,26,white)

@@ -66,9 +66,9 @@ func _test():
 	await click(1055, 40)
 	await click(1070, 42)
 	await snap("settings")
-	await click(193, 265)
+	await click(485, 137)
 	var was = gs.profile.notify.daily
-	await click(1020, 424)
+	await click(996, 440)
 	check(gs.profile.notify.daily != was, "preference")
 	await click(1225, 40)
 	check(not d.visible, "closed")

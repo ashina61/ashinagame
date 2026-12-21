@@ -34,23 +34,24 @@ func _test() -> void:
 	# İskele -> buy a ship.
 	await _tap_plot(camera, city, "slot_23")
 	check(hud.manage_btn.visible, "İskele can be managed")
-	click(hud.manage_btn.get_global_rect().get_center())
+	click(hud.pick_manage.get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.visible and hud.dialog.title_label.text.begins_with("İskele"), "İskele dialog")
-	click(hud.dialog.body.find_child("BuyShip", true, false).get_global_rect().get_center())
+	click(hud.dialog.folio.get_global_transform()*Vector2(1030,514))
 	await frames()
 	check(gs.ships == 1, "ship bought from the dialog")
 	hud.dialog.close()
 
 	# Bedesten -> buy coffee.
 	await _tap_plot(camera, city, "slot_03")
-	click(hud.manage_btn.get_global_rect().get_center())
+	click(hud.pick_manage.get_global_rect().get_center())
 	await frames()
-	var buy: Button = hud.dialog.body.get_node("Trade_kahve").find_child("Buy", true, false)
-	click(buy.get_global_rect().get_center())
+	click(hud.dialog.folio.get_global_transform()*Vector2(638,270))
+	await frames()
+	click(hud.dialog.folio.get_global_transform()*Vector2(203,515))
 	await frames()
 	check(gs.amount("kahve") == 100, "coffee bought at the Bedesten")
-	check(view.encloses(hud.dialog.card.get_global_rect()), "market fits on screen")
+	check(view.grow(1).encloses(hud.dialog.folio.get_global_rect()), "market fits on screen")
 	if capture:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama4-Bedesten.png")

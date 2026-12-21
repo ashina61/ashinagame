@@ -85,7 +85,7 @@ func _test() -> void:
 		button(p, MOUSE_BUTTON_LEFT, false)
 		await frames()
 		# A building gets its buttons; a free plot its build cards.
-		var shown: bool = panel.visible or hud.build_sheet.visible
+		var shown: bool = panel.visible or hud.build_sheet.visible or hud.picks.visible
 		if slot.is_selected and shown and hud._active_slot == slot:
 			selected_count += 1
 		check(slot.is_selected and shown and hud._active_slot == slot, "select "+slot.slot_id)

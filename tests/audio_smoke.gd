@@ -33,6 +33,7 @@ func _test() -> void:
 	check(audio._next != before, "construction makes a sound")
 
 	# Settings screen and persistence.
+	audio.set_music(true)  # Start from a known state even after a previous session.
 	root.size = Vector2i(873, 393)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
@@ -46,12 +47,12 @@ func _test() -> void:
 	dialog.mobile.tap(Vector2(1080,42))
 	await process_frame
 	check(dialog.mobile.page == "settings" and audio.sfx_on, "sound toggle shown")
-	dialog.mobile.tap(Vector2(1041,492))
+	dialog.mobile.tap(Vector2(996,440))
 	await process_frame
 	check(not audio.sfx_on, "sound switched off")
 	var cfg := ConfigFile.new()
 	check(cfg.load(audio.SETTINGS) == OK and cfg.get_value("audio", "sfx") == false, "setting saved")
-	dialog.mobile.tap(Vector2(1041,393))
+	dialog.mobile.tap(Vector2(996,285))
 	await process_frame
 	check(not audio.music_on and not audio._ambient.playing, "music and ambience off")
 	audio.set_sfx(true)

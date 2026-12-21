@@ -45,8 +45,8 @@ func btn(text, x, y, w = 300, h = 68, hot = true):
 	fitted(text, Vector2(x, y - 1), w - 46, 26, white)
 
 
-func insignia(x, y):
-	var c = GameState.flag_color()
+func insignia(x, y, guild=false):
+	var c = Color("006052") if guild else GameState.flag_color()
 	var pts = PackedVector2Array()
 	for a in [
 		Vector2(-125, 0),
@@ -79,7 +79,7 @@ func insignia(x, y):
 		var p = Vector2(x + 162 * j, y)
 		jewel(p, 13, gold)
 		draw_line(p, Vector2(x, y), gold, 8)
-	icon("emblems/" + GameState.profile.emblem, Vector2(x, y + 152), 183)
+	icon("emblems/" + ("kartal" if guild else GameState.profile.emblem), Vector2(x, y + 152), 183)
 
 
 func sky(id):
@@ -113,44 +113,61 @@ func head(title, k):
 	)
 
 
+func seal(k, x, y, d, caption):
+	var at = Vector2(x, y)
+	draw_circle(at + Vector2(0, 6), d * .49, Color("03101baf"))
+	icon("frames/medallion_dark", at, d)
+	icon(k, at, d * .72)
+	fitted(caption, at + Vector2(0, d * .5 + 18), 220, 28, white, true)
+
+
 func profile():
 	sky("iznik_08/safak")
 	head("Profil", "icons/sancak")
-	icon("icons/ayarlar", Vector2(1010, 42), 49)
-	label("Ayarlar", Vector2(1100, 42), 26)
-	insignia(300, 109)
-	btn("Sancağı Düzenle", 300, 514, 316, 67, false)
+	icon("icons/ayarlar", Vector2(1006,42),54)
+	label("Ayarlar", Vector2(1096,42),27)
+	insignia(238,127)
+	icon("frames/medallion_teal", Vector2(358,421),84)
+	icon("icons/kalem", Vector2(358,421),53)
 	var lv = GameState.player_level()
-	fitted(GameState.profile.name, Vector2(872, 141), 410, 44, white, true)
-	icon("icons/kalem", Vector2(1110, 140), 44)
-	fitted("%s    ·    Seviye %d" % [GameState.city.name, lv.level], Vector2(875, 194), 546, 27, gold)
-	bar(589, 229, 572)
-	for i in 3:
-		var x = 660 + i * 216
-		icon(["icons/kupa", "iznik_07/muhur", "icons/sehir"][i], Vector2(x, 288), 79)
-		label(
-			[str(lv.have) + " puan", str(GameState.tugra()) + " Tuğra", str(GameState.cities.size()) + " şehir"][i],
-			Vector2(x, 356),
-			27
-		)
-	bar(589, 392, 572)
-	label(
-		"En yüksek seviye" if lv.level >= 99 else "Sonraki seviyeye %d puan kaldı." % (lv.need - lv.have),
-		Vector2(875, 433),
-		25,
-		jade
-	)
-	btn(
-		(
-			"Ödülü Al  ·  %d Tuğra" % GameState.pending_tugra()
-			if GameState.pending_tugra() > 0
-			else "Puan ve şehir bilgileri"
-		),
-		875,
-		509,
-		403,
-		76
-	)
+	fitted(GameState.profile.name,Vector2(834,139),458,49,white,true)
+	icon("icons/kalem",Vector2(1100,141),49)
+	label("Seviye %d   ·   %d puan" % [lv.level,lv.have],Vector2(836,199),31)
+	bar(533,232,604)
+	if GameState.pending_tugra()>0:
+		btn("Ödülü al  ·  %d Tuğra" % GameState.pending_tugra(),836,274,370,66)
+	else:
+		label("En yüksek seviye" if lv.level>=99 else "Sonraki seviyeye %d puan" % (lv.need-lv.have),Vector2(836,270),26,gold)
+	seal("icons/sehir",588,404,167,GameState.city.name)
+	seal("emblems/kartal",836,404,167,Alliance.mine().get("name","İttifak"))
+	seal("iznik_07/muhur",1084,404,167,"Berat")
+
+
+func council():
+	sky("iznik_08/safak")
+	head("İttifak","icons/sancak")
+	icon("icons/mektup",Vector2(1095,42),66)
+	var m=Alliance.mine()
+	insignia(233,102,true)
+	fitted(m.get("name","İttifaklar"),Vector2(232,482),380,37,white,true)
+	if m.is_empty():
+		label("Bir ittifak seç",Vector2(836,191),40,white,true)
+		seal("icons/sancak",676,321,161,"İttifakları bul")
+		seal("icons/kalem",992,321,161,"İttifak kur")
+		label("Birlikte haftalık görevleri tamamla.",Vector2(836,492),26,gold)
+		return
+	label("%s  ·  %d üye" % [m.tag,m.members.size()],Vector2(233,534),25,gold)
+	for i in 6:
+		var x=566+(i%3)*265
+		var y=182+int(i/3)*225
+		seal(["population","icons/anlasma","icons/mektup","icons/kupa","iznik_07/sandik","iznik_07/hazine"][i],
+			x,y,152,["Üyeler","Diplomasi","Sohbet","Görevler","Sandık","Hazine"][i])
+	var tasks=Alliance.tasks().get("list",[])
+	if tasks.size()>0:
+		var n=tasks.filter(func(t):return t.state=="claimed").size()
+		label("%d/%d" % [n,tasks.size()],Vector2(906,458),25,jade)
+		if tasks.any(func(t):return t.state=="ready"):
+			draw_circle(Vector2(625,354),12,Color("df4727"))
 
 
 func crest():
@@ -179,43 +196,31 @@ func crest():
 
 
 func settings():
-	sky("")
-	head("Ayarlar", "icons/ayarlar")
-	label("Profilime dön", Vector2(1064, 41), 26, gold)
+	head("Ayarlar","icons/geri")
 	for i in 4:
-		var p = Vector2(92, 160 + i * 105)
-		if i == section:
-			draw_texture_rect(art("iznik/eylem"), Rect2(31, p.y - 42, 341, 84), false)
-		icon(["iznik_07/ud", "icons/bildirim", "icons/kalem", "icons/bilgi"][i], p, 56)
-		label(["Ses", "Bildirimler", "Oyun kaydı", "Yardım"][i], p + Vector2(135, 0), 28)
-	draw_line(Vector2(398, 118), Vector2(398, 531), Color("9a7951"), 2)
-	if section == 1:
-		label("Bildirim tercihleri", Vector2(814, 150), 32, gold, true)
-		for i in 3:
-			var key = ["build", "attack", "daily"][i]
-			var on = GameState.profile.notify[key]
-			var y = 236 + i * 94
-			icon(["icons/insa", "icons/harp", "icons/odul"][i], Vector2(500, y), 53)
-			label(["İnşaat ve talim", "Şehre saldırı", "Günlük ödül"][i], Vector2(725, y), 27)
-			btn("Açık" if on else "Kapalı", 1041, y, 188, 68, on)
-		label("Tercihler saklanır. Telefon bildirimi henüz kapalı.", Vector2(823, 516), 23, jade)
+		var x=175+i*310
+		var key=["ses","bildirim","kalem","bilgi"][i]
+		draw_texture_rect(art("iznik/eylem" if section==i else "iznik/unvan"),Rect2(x-148,99,296,76),false)
+		icon("icons/"+key,Vector2(x-89,137),42)
+		label(["Ses","Bildirimler","Kayıt","Yardım"][i],Vector2(x+23,137),26)
+	if section==2:
+		icon("iznik_09/defter",Vector2(640,246),107)
+		label("Yerel kayıt bu cihazda saklanır.",Vector2(640,333),28)
+		btn("Şimdi kaydet",640,417,371)
+		btn("Hesap, sıfırlama ve yakında",640,509,438,68,false)
 		return
-	if section == 2:
-		icon("iznik_09/defter", Vector2(814, 184), 143)
-		label("Oyun kaydı", Vector2(814, 285), 32, gold, true)
-		label("Yerel kayıt bu cihazda saklanır.", Vector2(814, 336), 25)
-		btn("Şimdi Kaydet", 814, 417, 371)
-		btn("Hesap, sıfırlama ve yakında", 814, 509, 438, 68, false)
-		return
-	icon("iznik_07/ud", Vector2(815, 184), 147)
-	label("Ses ve müzik", Vector2(815, 284), 32, white, true)
-	bar(488, 330, 657)
-	for i in 2:
-		var y = 393 + i * 99
-		var on = [Audio.music_on, Audio.sfx_on][i]
-		icon(["iznik_07/ud", "icons/ses"][i], Vector2(539, y), 60)
-		label(["Müzik ve liman sesi", "Ses efektleri"][i], Vector2(741, y), 27)
-		btn("Açık" if on else "Kapalı", 1041, y, 188, 62, on)
+	var sound=section==0
+	for i in (2 if sound else 3):
+		var y=285+i*155 if sound else 234+i*103
+		var k=["iznik_07/ud","icons/ses"][i] if sound else ["icons/insa","icons/harp","icons/odul"][i]
+		var title=["Müzik ve liman sesi","Ses efektleri"][i] if sound else ["İnşaat ve talim","Şehre saldırı","Günlük ödül"][i]
+		var on=[Audio.music_on,Audio.sfx_on][i] if sound else GameState.profile.notify[["build","attack","daily"][i]]
+		icon(k,Vector2(240,y),132 if sound else 80)
+		label(title,Vector2(576,y),35 if sound else 29,white,true)
+		btn("Açık" if on else "Kapalı",996,y,218,72,on)
+		bar(180,y+(76 if sound else 48),935)
+	if not sound:
+		label("Tercihler saklanır. Telefon bildirimi henüz kapalı.",Vector2(640,535),23,jade)
 
 
 func army(sea):
@@ -296,7 +301,11 @@ func army(sea):
 
 
 func _draw():
+	if page in ["settings","profile","council"]:
+		draw_texture_rect_region(art("iznik/zemin"),Rect2(0,0,1280,576),Rect2(50,115,1180,624),Color("ffffff55"))
 	match page:
+		"council":
+			council()
 		"profile":
 			profile()
 		"crest":
@@ -371,7 +380,7 @@ func tap(p):
 				dialog.open_settings("options")
 			elif p.x < 510 and p.y > 90:
 				dialog.open_settings("crest")
-			elif p.x > 532 and p.y >= 467 and GameState.pending_tugra() > 0:
+			elif abs(p.x-836)<190 and abs(p.y-274)<35 and GameState.pending_tugra() > 0:
 				busy = true
 				var err = await Vip.claim_level()
 				if not is_inside_tree():
@@ -380,12 +389,36 @@ func tap(p):
 				if err == "":
 					Audio.play("reward")
 				dialog.notice.emit(err if err != "" else "Seviye ödülü alındı.", err != "")
-			elif Rect2(775, 235, 202, 150).has_point(p):
-				dialog.open_vip("berat")
-			elif Rect2(982, 235, 205, 150).has_point(p):
-				dialog.open_cities()
-			elif p.x > 527 and p.y >= 85:
-				dialog.show_details("PlayerName" if p.y < 222 else "")
+			elif p.y>=315 and p.y<546:
+				if p.x<712:
+					dialog.open_cities()
+				elif p.x<960:
+					dialog.open_alliance()
+				else:
+					dialog.open_vip("berat")
+			elif p.y>=85:
+				dialog.show_details("PlayerName" if p.y<177 else "")
+		"council":
+			if p.y<84:
+				if p.x>1010:dialog.open_reports()
+				return
+			if Alliance.mine().is_empty():
+				if p.y>226 and p.y<444 and p.x>535:
+					dialog.open_alliance("liste" if p.x<834 else "kur")
+				return
+			if p.x<430:
+				dialog.open_alliance("genel")
+				return
+			var choice=clampi(int((p.x-433)/265),0,2)+(3 if p.y>300 else 0)
+			if choice in [3,4]:
+				dialog.open_alliance("gorev")
+				if dialog.folio and choice==4:
+					dialog.folio.change("chest")
+			elif choice==1:
+				dialog.open_treaties()
+			else:
+				dialog._alliance.tab=["uyeler","","sohbet","gorev","gorev","gorev"][choice]
+				dialog.show_details(["","","","Board","Task_bonus","Task_hazine"][choice])
 		"crest":
 			if (p.y < 84 and p.x > 920) or (p.x < 500 and p.y > 459):
 				dialog.open_settings()
@@ -399,29 +432,24 @@ func tap(p):
 					GameState.set_flag(i)
 					return
 		"settings":
-			if p.y < 84 and p.x > 920:
+			if p.y<84 and p.x<320:
 				dialog.open_settings()
-			elif p.x < 397 and p.y >= 110 and p.y <= 524:
-				section = int((p.y - 108) / 105)
-				if section == 3:
-					dialog.open_help("guide")
-			elif p.x > 430:
-				if section == 0:
-					if absf(p.y - 393) < 43:
-						Audio.set_music(not Audio.music_on)
-					if absf(p.y - 492) < 43:
-						Audio.set_sfx(not Audio.sfx_on)
-				elif section == 1:
-					for i in 3:
-						if absf(p.y - (236 + i * 94)) < 43:
-							var key = ["build", "attack", "daily"][i]
-							GameState.set_notify(key, not GameState.profile.notify[key])
-				elif section == 2:
-					if absf(p.y - 417) < 42:
-						var ok = GameState.save_game()
-						dialog.notice.emit("Kaydedildi." if ok else "Kayıt başarısız.", not ok)
-					elif absf(p.y - 509) < 40:
-						dialog.show_details("Privacy")
+			elif p.y>=92 and p.y<=181:
+				section=clampi(int((p.x-20)/310),0,3)
+				if section==3:dialog.open_help("guide")
+			elif section==0 and p.x>140 and p.x<1120:
+				if abs(p.y-285)<68:Audio.set_music(not Audio.music_on)
+				elif abs(p.y-440)<68:Audio.set_sfx(not Audio.sfx_on)
+			elif section==1 and p.x>140 and p.x<1120:
+				for i in 3:
+					if abs(p.y-(234+103*i))<46:
+						var key=["build","attack","daily"][i]
+						GameState.set_notify(key,not GameState.profile.notify[key])
+			elif section==2 and abs(p.x-640)<225:
+				if abs(p.y-417)<42:
+					var ok=GameState.save_game()
+					dialog.notice.emit("Kaydedildi." if ok else "Kayıt başarısız.",not ok)
+				elif abs(p.y-509)<40:dialog.show_details("Privacy")
 		"army", "sea":
 			if p.y >= 445:
 				if p.x < 62:

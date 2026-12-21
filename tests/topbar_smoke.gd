@@ -47,11 +47,14 @@ func _test() -> void:
 	gs.resources["guherchile"] = 0.0
 	hud._refresh_resources()
 	await frames()
-	check(not row.get_node("Kahve").visible and not row.get_node("Cini").visible, "no luxury chip before the city has any")
+	check(row.get_child_count()==6 and row.find_child("Rate",true,false)==null,"six resources on one line")
+	for chip in row.get_children():
+		check(chip.is_visible_in_tree(),"empty resources stay visible")
+	check(row.get_node("Kahve/Margin/Row/Col/Value").text=="0","empty coffee")
 	gs.resources["kahve"] = 40.0
 	hud._refresh_resources()
 	await frames()
-	check(row.get_node("Kahve").visible and not row.get_node("Cini").visible, "only owned luxuries show")
+	check(row.get_node("Kahve").visible and row.get_node("Cini").visible and row.get_node("Kahve/Margin/Row/Col/Value").text=="40", "stock changes in place")
 	click(row.get_node("Kahve").get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.title_label.text.begins_with("Kahve"), "coffee chip opens its details")
