@@ -1,6 +1,6 @@
 extends SceneTree
-## The town grows like the player expects: the ground art changes with the
-## Divan level, buildings get flags, aprons and lanterns at levels 6 and 13.
+## The town grows like the player expects: the square changes with the
+## Divan level, buildings get flags and lanterns at levels 6 and 13.
 
 var errors := 0
 
@@ -23,25 +23,25 @@ func _test() -> void:
 	await frames()
 	var city: Node2D = game.get_node("CityMap")
 	var ground: Sprite2D = city.get_node("IslandArt")
-	check(ground.texture.resource_path.ends_with("city_ground_1.svg"), "a young town starts small")
+	check(ground.texture.resource_path.ends_with("city_ground_ottoman.webp") and city.get_node("CityLife").stage == 0, "a young town starts small")
 	if capture:
 		await snap("Buyume-1")
 
 	# Grow: Divan 16, buildings at levels 1, 6 and 13 around the square.
 	var divan_plot: String = gs.plot_with("divan")
 	gs.plots[divan_plot]["level"] = 16
-	var picks := [["slot_02", "kisla", 1], ["slot_03", "medrese", 6], ["slot_05", "ambar", 13], ["slot_06", "tersane", 13], ["slot_07", "bedesten", 6]]
+	var picks := [["slot_02", "kisla", 1], ["slot_03", "medrese", 6], ["slot_05", "ambar", 13], ["slot_04", "tersane", 13], ["slot_07", "bedesten", 6]]
 	for p in picks:
 		gs.plots[p[0]] = {"building": p[1], "level": p[2]}
 		gs.plot_changed.emit(p[0])
 	gs.plot_changed.emit(divan_plot)
 	await frames()
-	check(ground.texture.resource_path.ends_with("city_ground_4.svg"), "a great town has the grand ground")
+	check(ground.texture.resource_path.ends_with("city_ground_ottoman.webp") and city.get_node("CityLife").stage == 3, "a great town has the grand ground")
 	var low: Node2D = city.slot_by_id("slot_02")
 	var mid: Node2D = city.slot_by_id("slot_03")
 	var high: Node2D = city.slot_by_id("slot_05")
 	check(low.tier == 0 and mid.tier == 1 and high.tier == 2, "tiers follow the level")
-	check(high.art.scale.x > low.art.scale.x, "a grown building is a little bigger")
+	check(high.art.scale == low.art.scale, "a grown building keeps its footprint")
 	check(mid.dress.visible and mid.dress.tier == 1 and mid.dress.level == 6, "flags and medallion on a level 6 building")
 	if capture:
 		var cam: Camera2D = game.get_node("Camera2D") if game.has_node("Camera2D") else null

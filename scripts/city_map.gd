@@ -48,9 +48,12 @@ func _spawn_slots() -> void:
 		slots_container.add_child(slot)
 	_refresh_progress()
 
-## The town grows with its Divan: more houses, paved streets, walls and towers.
+## The town grows with its Divan: flowers and lanterns around the central square.
 func _refresh_ground() -> void:
-	var tex := GameData.ground_texture(GameState.building_level("divan"))
+	var level := GameState.building_level("divan")
+	if has_node("CityLife"):
+		$CityLife.stage = GameData.ground_stage(level)
+	var tex := GameData.ground_texture(level)
 	if tex and island_art.texture != tex:
 		island_art.texture = tex
 

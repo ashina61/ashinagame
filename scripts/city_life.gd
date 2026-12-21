@@ -9,6 +9,7 @@ const MIN_WALKERS := 6
 const MAX_WALKERS := 36
 const PEOPLE_PER_WALKER := 12.0
 
+var stage := 0
 var _streets: Array = []     # Array of PackedVector2Array
 var _lengths: Array = []     # total length per street
 var _piers: Array = []
@@ -79,6 +80,17 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	for i in stage * 4:
+		var angle := (i % 4 + 0.5) * PI / 2.0 + (0.0 if i < 4 else (0.32 if i < 8 else -0.32))
+		var p := Vector2(-30, -124) + Vector2(cos(angle)*233, sin(angle)*130)
+		draw_circle(p, 7, Color("557333"))
+		for dx in [-4, 0, 4]:
+			draw_circle(p + Vector2(dx, -3), 2, Color("f8c070") if dx == 0 else Color("bc4243"))
+		if stage >= 2 and i < 4:
+			draw_line(p, p - Vector2(0, 19), Color("643e28"), 2)
+			draw_circle(p - Vector2(0, 19), 4, Color("ad692c"))
+			draw_circle(p - Vector2(0, 19), 2.5, Color("ffe19a"))
+
 	for p in _piers.size():
 		if p < mini(GameState.ships_free(), _piers.size()):
 			_draw_boat(_piers[p] + Vector2(16, 10), sin(_time * 1.6 + p) * 2.0, 1.0, Color("e2d6bb"), false)
