@@ -30,7 +30,7 @@ func _test() -> void:
 	check(sprite_image.get_pixel(0, 0).a == 0.0, "transparent sprite corner")
 	check(sprite_image.get_pixel(128, 180).a > 0.9, "opaque at palace wall")
 	check((art.position + art.scale * slots[0].art_anchor).length() < 0.01, "foundation anchor equals plot origin")
-	check(absf(art.scale.x * slots[0].art_footprint_width - 169.0 * slots[0].size_scale) < 0.01, "standard on-map width")
+	check(absf(art.scale.x * slots[0].art_footprint_width - 202.0 * slots[0].size_scale) < 0.01, "standard on-map width")
 	check(not slots[0].get_node("Box").visible, "palace replaces cube")
 	var island: Sprite2D = map.get_node("IslandArt")
 	check(island.visible and island.texture.resource_path.begins_with("res://assets/map/city_ground_"), "city ground art below slots")
@@ -45,7 +45,7 @@ func _test() -> void:
 			check(sprite.texture != null and sprite.texture.resource_path == expected, "correct art %d" % i)
 			check(sprite.texture.get_size() == Vector2(256,256), "uniform PNG %d" % i)
 			check(sprite.texture.get_image().get_pixel(0,0).a == 0.0, "transparent PNG %d" % i)
-			check(absf(sprite.scale.x * slot.art_footprint_width - 169.0 * slot.size_scale) < 0.01, "uniform scene footprint %d" % i)
+			check(absf(sprite.scale.x * slot.art_footprint_width - 202.0 * slot.size_scale) < 0.01, "uniform scene footprint %d" % i)
 			check((sprite.position + sprite.scale * slot.art_anchor).length() < 0.01, "uniform anchor %d" % i)
 			check(not box.visible and not label.visible, "no grey box over art %d" % i)
 			for j in range(slots.size()):

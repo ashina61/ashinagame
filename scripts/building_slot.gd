@@ -1,6 +1,6 @@
 extends Area2D
 
-const FOOTPRINT := Vector2(169, 84.5)
+const FOOTPRINT := Vector2(202, 101)
 ## Larger plots (the Divan in the town square) scale the footprint and the art.
 var size_scale := 1.0
 
@@ -88,34 +88,38 @@ func set_build_progress(progress: float) -> void:
 			scaffold.set_active(progress >= 0.0, footprint())
 		queue_redraw()
 
-## A finished level: the building jumps up and settles.
+## Flash on completion without moving the footprint or its touch target.
 func _celebrate() -> void:
 	if art.texture == null:
 		return
-	var base := art.scale
-	var base_pos := art.position
 	if _bounce:
 		_bounce.kill()
-	_bounce = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_bounce.tween_property(art, "scale", base * 1.12, 0.12)
-	_bounce.parallel().tween_property(art, "position", base_pos * 1.12, 0.12)
-	_bounce.tween_property(art, "scale", base, 0.35).set_trans(Tween.TRANS_ELASTIC)
-	_bounce.parallel().tween_property(art, "position", base_pos, 0.35).set_trans(Tween.TRANS_ELASTIC)
+	_bounce = create_tween()
+	_bounce.tween_property(art, "self_modulate", Color(1.35, 1.22, 1.08), 0.12)
+	_bounce.tween_property(art, "self_modulate", Color.WHITE, 0.35)
+
+# The permanent Divan and courtyard are painted into the town square.
+# Its slot still owns selection, progress, levels and gifts.
+func _in_square() -> bool:
+	return slot_id == "slot_01" and building_id == "divan" and show_empty_footprint
 
 func _apply_art() -> void:
+	art.visible = not _in_square()
 	art.texture = art_texture
 	if art.texture == null:
 		return
 	var size := art.texture.get_size()
 	art_anchor = Vector2(size.x * 0.5, size.y * 186.0 / 256.0)
 	art_footprint_width = size.x * 180.0 / 256.0
-	# A building grows a little with its tier (level 6 and 13).
-	var ratio := footprint().x / art_footprint_width * (1.0 + 0.035 * tier)
+	# Keep the same footprint at every tier.
+	var ratio := footprint().x / art_footprint_width
 	art.scale = Vector2.ONE * ratio
 	art.position = -art_anchor * ratio
 
 func hit_base(viewport_point: Vector2) -> bool:
 	var local := get_global_transform_with_canvas().affine_inverse() * viewport_point
+	if _is_open_plot() and local.distance_to(Vector2(0, -30)) <= 16:
+		return true
 	if art.texture != null or _is_open_plot():
 		var point := local.abs() / (footprint() * 0.5)
 		return point.x + point.y <= 1.0
@@ -125,6 +129,9 @@ func hit_base(viewport_point: Vector2) -> bool:
 func hit_art(viewport_point: Vector2) -> bool:
 	if art.texture == null:
 		return false
+	if _in_square():
+		var point := get_global_transform_with_canvas().affine_inverse() * viewport_point
+		return Rect2(-197, -53, 394, 76).has_point(point) or Rect2(-99, -109, 198, 112).has_point(point) or Rect2(64, -170, 26, 116).has_point(point)
 	var local := art.get_global_transform_with_canvas().affine_inverse() * viewport_point
 	return art.is_pixel_opaque(local)
 
@@ -138,10 +145,8 @@ func _diamond(size: Vector2) -> PackedVector2Array:
 	])
 
 func _draw() -> void:
-	if art_texture != null and tier >= 1:
-		_draw_apron()
 	if _is_open_plot():
-		# The ground art already shows the paved plot; only a build badge sits on it.
+		# Leave the ground untouched until selection.
 		if is_selected:
 			var rim := _diamond(footprint())
 			draw_colored_polygon(rim, Color("#f3d28a30"))
@@ -163,36 +168,11 @@ func _draw() -> void:
 		var t := Time.get_ticks_msec() * 0.004
 		var glow := 0.55 + 0.25 * sin(t)
 		for k in 3:
-			var rim := _diamond(footprint() * (1.18 + 0.05 * k))
+			var rim := _diamond(footprint() * (1.0 - 0.045 * k))
 			rim.append(rim[0])
 			draw_polyline(rim, Color(1.0, 0.86, 0.45, glow / (k + 1.0)), 7.0 - 2.0 * k, true)
 	if build_progress >= 0.0:
 		_draw_progress()
-
-## A paved stone apron around a grown building; at tier 2 a gilded rim and tulip beds.
-func _draw_apron() -> void:
-	var outer := _diamond(footprint() * 1.16)
-	var lip := PackedVector2Array()
-	for p in outer:
-		lip.append(p + Vector2(0, 6))
-	draw_colored_polygon(lip, Color("8f8268"))
-	draw_colored_polygon(outer, Color("d9cdb1"))
-	var ring := outer.duplicate()
-	ring.append(ring[0])
-	draw_polyline(ring, Color("a5977c"), 2.0, true)
-	if tier < 2:
-		return
-	var inner := _diamond(footprint() * 1.08)
-	inner.append(inner[0])
-	draw_polyline(inner, Color("d9a441"), 2.0, true)
-	var half := footprint() * 0.58
-	var colors := [Color("c62f33"), Color("f0c541"), Color("d9478a"), Color("f2ecdf")]
-	for side in [-1.0, 1.0]:
-		for k in 7:
-			var t := (k + 0.5) / 7.0
-			var p := Vector2(side * half.x * (1.0 - t), half.y * t) + Vector2(0, 2)
-			draw_circle(p + Vector2(0, 1.5), 4.0, Color("4f6b33"), true, -1.0, true)
-			draw_circle(p, 2.6, colors[k % colors.size()], true, -1.0, true)
 
 ## Bronze progress bar under the footprint while construction runs.
 func _draw_progress() -> void:

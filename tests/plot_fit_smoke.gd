@@ -1,0 +1,54 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("_test")
+
+func _test() -> void:
+	var gd = root.get_node("GameData")
+	var gs = root.get_node("GameState")
+	gs.save_path = "user://plot_fit_test.json"
+	gs.new_game()
+	var city = load("res://scenes/city_map.tscn").instantiate()
+	root.add_child(city)
+	var checked := {}
+	var count := 0
+	var failures := 0
+	for p in gd.plots:
+		var slot = city.slot_by_id(p.id)
+		for other in city.get_node("Slots").get_children():
+			if other == slot:
+				continue
+			var delta: Vector2 = (slot.position - other.position).abs()
+			if delta.x + 2 * delta.y < (slot.footprint().x + other.footprint().x) / 2:
+				print("FAIL: overlap ", p.id, other.slot_id)
+				failures += 1
+		for id in gd.buildings:
+			if gd.buildings[id].plot != p.kind or (id == "divan") != (p.id == "slot_01"):
+				continue
+			count += 1
+			for level in [1, 6, 13]:
+				var tex = gd.building_texture(id, level)
+				slot.apply_state(id, level, id, "", tex)
+				if not tex or not tex.resource_path.ends_with(".png") or not slot.art.position.is_equal_approx(-Vector2(128,186)*slot.art.scale) or not is_equal_approx(slot.art.scale.x*180, slot.footprint().x):
+					print("FAIL: anchor ", id, p.id)
+					failures += 1
+					continue
+				if not checked.has(tex):
+					checked[tex] = true
+					var img = tex.get_image()
+					if img.is_compressed():
+						img.decompress()
+					var outside := 0
+					for y in img.get_height():
+						for x in img.get_width():
+							if absi(x-128)+2*maxi(0,y-186)>90 and img.get_pixel(x,y).a>0.1:
+								outside += 1
+					if outside or img.get_used_rect().size.x < 120:
+						print("FAIL: pixels ", id, outside)
+						failures += 1
+				for other in city.get_node("Slots").get_children():
+					if other != slot and slot.hit_art(other.get_global_transform_with_canvas().origin):
+						print("FAIL: obscured ", id, p.id, other.slot_id)
+						failures += 1
+	print("placements ",count," textures ",checked.size()," failures ",failures)
+	quit(1 if failures or checked.size()!=gd.buildings.size() or count!=423 else 0)

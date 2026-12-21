@@ -3,8 +3,7 @@ extends Node2D
 ## building (painted or placeholder) shows it the same way:
 ##   tier 1 (level 6+):  two red pennants on the side corners
 ##   tier 2 (level 13+): swallow-tailed banners with gold finials and lanterns
-## plus a small level medallion on the front edge. The stone apron and the
-## flower beds under the building are drawn by the slot itself (behind the art).
+## plus a small level medallion on the front edge.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const RED := Color("b8262b")
