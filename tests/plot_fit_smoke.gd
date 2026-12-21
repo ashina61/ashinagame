@@ -19,7 +19,7 @@ func _test() -> void:
 			if other == slot:
 				continue
 			var delta: Vector2 = (slot.position - other.position).abs()
-			if delta.x + 2 * delta.y < (slot.footprint().x + other.footprint().x) / 2:
+			if Vector2(delta.x, 2 * delta.y).length() < (slot.footprint().x + other.footprint().x) / 2:
 				print("FAIL: overlap ", p.id, other.slot_id)
 				failures += 1
 		for id in gd.buildings:
@@ -41,7 +41,7 @@ func _test() -> void:
 					var outside := 0
 					for y in img.get_height():
 						for x in img.get_width():
-							if absi(x-128)+2*maxi(0,y-186)>90 and img.get_pixel(x,y).a>0.1:
+							if Vector2(x-128,2*maxi(0,y-186)).length_squared()>8100 and img.get_pixel(x,y).a>0.1:
 								outside += 1
 					if outside or img.get_used_rect().size.x < 120:
 						print("FAIL: pixels ", id, outside)

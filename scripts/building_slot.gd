@@ -1,6 +1,6 @@
 extends Area2D
 
-const FOOTPRINT := Vector2(202, 101)
+const FOOTPRINT := Vector2(172, 86) * 1.176
 ## Larger plots (the Divan in the town square) scale the footprint and the art.
 var size_scale := 1.0
 
@@ -122,7 +122,7 @@ func hit_base(viewport_point: Vector2) -> bool:
 		return true
 	if art.texture != null or _is_open_plot():
 		var point := local.abs() / (footprint() * 0.5)
-		return point.x + point.y <= 1.0
+		return point.length_squared() <= 1.0
 	var base := $CollisionShape2D.shape as RectangleShape2D
 	return Rect2(-base.size * 0.5, base.size).has_point(local)
 
@@ -138,17 +138,20 @@ func hit_art(viewport_point: Vector2) -> bool:
 func _is_open_plot() -> bool:
 	return show_empty_footprint and building_level == 0 and art_texture == null
 
-func _diamond(size: Vector2) -> PackedVector2Array:
-	var edge := size * 0.5
-	return PackedVector2Array([
-		Vector2(-edge.x, 0), Vector2(0, -edge.y), Vector2(edge.x, 0), Vector2(0, edge.y)
-	])
+func _oval(size: Vector2) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in 48:
+		points.append(Vector2.from_angle(TAU * i / 48.0) * size * 0.5)
+	return points
 
 func _draw() -> void:
+	if art_texture and show_empty_footprint and not _in_square() and slot_id != "slot_08":
+		for k in 5:
+			draw_colored_polygon(_oval(footprint() * (0.98 - k*0.105)), Color(0.25,0.13,0.05,0.11))
 	if _is_open_plot():
 		# Leave the ground untouched until selection.
 		if is_selected:
-			var rim := _diamond(footprint())
+			var rim := _oval(footprint())
 			draw_colored_polygon(rim, Color("#f3d28a30"))
 			rim.append(rim[0])
 			draw_polyline(rim, Color("#f3d28a"), 3.0, true)
@@ -168,7 +171,7 @@ func _draw() -> void:
 		var t := Time.get_ticks_msec() * 0.004
 		var glow := 0.55 + 0.25 * sin(t)
 		for k in 3:
-			var rim := _diamond(footprint() * (1.0 - 0.045 * k))
+			var rim := _oval(footprint() * (1.0 - 0.045 * k))
 			rim.append(rim[0])
 			draw_polyline(rim, Color(1.0, 0.86, 0.45, glow / (k + 1.0)), 7.0 - 2.0 * k, true)
 	if build_progress >= 0.0:
