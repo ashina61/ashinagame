@@ -46,6 +46,12 @@ var wide := false:
 	set(v):
 		wide = v
 		queue_redraw()
+## A wide button in green enamel: the one thing to press on an upright sheet.
+var green := false:
+	set(v):
+		if green != v:
+			green = v
+			queue_redraw()
 var icon_name := ""
 var _icon: Texture2D
 var _time := 0.0
@@ -112,6 +118,10 @@ func _process(delta: float) -> void:
 func _draw_wide() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var frame := "button_disabled" if disabled else ("button_primary_pressed" if button_pressed or is_pressed() else "button_primary")
+	if green and not disabled:
+		frame = "green"
+		if not _wide_frames.has(frame):
+			_wide_frames[frame] = UiTheme.painted(preload("res://assets/ui/panels/eylem.webp"), [22, 12, 22, 12], [12, 8, 12, 8])
 	if not _wide_frames.has(frame):
 		_wide_frames[frame] = UiTheme.frame(frame)
 	draw_style_box(_wide_frames[frame], r)

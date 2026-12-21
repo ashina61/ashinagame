@@ -5,6 +5,8 @@ extends Control
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 var _banners: Array = []
+## Where the first ribbon lands, under the counters.
+var top_y := 74.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,7 +44,7 @@ func banner(text: String, tex: Texture2D = null, sub := "") -> void:
 		UiTheme.outline(s, 4)
 		v.add_child(s)
 	panel.reset_size()
-	var y := 74.0 + 84.0 * _banners.size()
+	var y := top_y + 84.0 * _banners.size()
 	_banners.append(panel)
 	panel.position = Vector2((view.x - panel.size.x) * 0.5, -panel.size.y - 10.0)
 	var tw := panel.create_tween()
@@ -92,9 +94,11 @@ func level_up(level: int) -> void:
 	UiTheme.outline(head, 10, Color("2a1206"))
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.add_theme_stylebox_override("normal", UiTheme.frame("ribbon"))
+	if UiTheme.tall(view):
+		head.add_theme_font_size_override("font_size", 40)
+	layer.add_child(head)
 	head.reset_size()
 	head.position = Vector2((view.x - head.size.x) * 0.5, center.y + 100.0)
-	layer.add_child(head)
 	var sub := UiTheme.label("Şanın yayılıyor paşam! Devam etmek için dokun.", 22, Color("f6ecd6"), UiTheme.bold_font())
 	UiTheme.outline(sub, 5)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

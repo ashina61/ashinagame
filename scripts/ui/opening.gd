@@ -93,7 +93,9 @@ func _layout() -> void:
 	_bar.position = Vector2((view.x - _bar.size.x) * 0.5, view.y * 0.8)
 	_tip.size = Vector2(view.x, 40)
 	_tip.position = Vector2(0, _bar.position.y + 40)
-	if _story:
+	if _story and UiTheme.tall(view):
+		_layout_tall(view)
+	elif _story:
 		var hw := clampf(view.x * 0.3, 300.0, 440.0)
 		_story.size = view
 		_hero.size = Vector2(hw, minf(view.y * 0.92, hw * 1.33))
@@ -104,10 +106,31 @@ func _layout() -> void:
 		_speech.custom_minimum_size.x = box.size.x - 64.0
 		_place_box.call_deferred()
 
+## Upright: the Vezir stands large at the bottom, his words above the button.
+func _layout_tall(view: Vector2) -> void:
+	_title.position.y = view.y * 0.14
+	_bar.size.x = view.x * 0.76
+	_bar.position.x = view.x * 0.12
+	_tip.position.x = view.x * 0.06
+	_tip.size.x = view.x * 0.88
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_story.size = view
+	var hh := view.y * 0.62
+	_hero.size = Vector2(hh * 0.5, hh)
+	_hero.position = Vector2((view.x - _hero.size.x) * 0.5, view.y * 0.1)
+	var box: Control = _story.get_node("Box")
+	box.position.x = 18.0
+	box.size = Vector2(view.x - 36.0, 0)
+	_speech.custom_minimum_size.x = box.size.x - 64.0
+	_place_box.call_deferred()
+
 ## Keep the speech centred on the screen as its lines grow.
 func _place_box() -> void:
 	var box: Control = _story.get_node("Box")
 	box.size.y = 0
+	if UiTheme.tall(get_viewport_rect().size):
+		box.position.y = get_viewport_rect().size.y - box.get_combined_minimum_size().y - 40.0
+		return
 	box.position.y = maxf(8.0, (get_viewport_rect().size.y - box.get_combined_minimum_size().y) * 0.5)
 
 func _build_story() -> void:

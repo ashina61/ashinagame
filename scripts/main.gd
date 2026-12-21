@@ -27,6 +27,10 @@ func _ready() -> void:
 	UiTheme.apply_phone_scale(get_window())
 	get_window().size_changed.connect(func(): UiTheme.apply_phone_scale(get_window()))
 	_center_island_camera()
+	if UiTheme.tall(get_viewport_rect().size):
+		# Upright: the city opens close, about two buildings across the screen.
+		_zoom_memory = {"city": 1.35, "island": 1.4, "world": 1.0}
+		_camera_memory["city"] = Vector2(-20, -40)
 	camera.map_bounds = BOUNDS["city"]
 	camera.position = _camera_memory["city"]
 	camera._apply_zoom(_zoom_memory["city"])
@@ -36,7 +40,7 @@ func _ready() -> void:
 	camera.map_tapped.connect(_on_map_tapped)
 	ui_hud.city_map = city_map
 	city_map.active_slot_changed.connect(_bring_into_view)
-	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav,
+	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
 		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip])
 	for command in ui_hud.picks.get_children():
@@ -151,6 +155,12 @@ func _bring_into_view(slot: Node2D) -> void:
 	var view := get_viewport_rect().size
 	var at: Vector2 = slot.get_global_transform_with_canvas().origin
 	var empty: bool = slot.building_id == ""
+	if UiTheme.tall(view):
+		# The sheet covers the lower part: the plot moves to the upper middle.
+		camera.pad_bottom = view.y * 0.36
+		if not Rect2(view * Vector2(0.25, 0.26), view * Vector2(0.5, 0.2)).has_point(at):
+			_glide(camera.position + (at - view * Vector2(0.5, 0.38)) / camera.zoom)
+		return
 	# The build cards cover the lowest third: an empty plot stays above them.
 	# A building's card covers the right third: the building moves to the left part.
 	camera.pad_right = 0.0 if empty else ui_hud.card_width() + 16.0
@@ -158,7 +168,9 @@ func _bring_into_view(slot: Node2D) -> void:
 	var room := Rect2(view * Vector2(0.22, 0.18), view * Vector2(0.56, 0.4)) if empty else Rect2(view * Vector2(0.08, 0.28), view * Vector2(0.5, 0.5))
 	if room.has_point(at):
 		return
-	var target := camera.position + (at - goal) / camera.zoom
+	_glide(camera.position + (at - goal) / camera.zoom)
+
+func _glide(target: Vector2) -> void:
 	if _pan:
 		_pan.kill()
 	_pan = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -167,6 +179,11 @@ func _bring_into_view(slot: Node2D) -> void:
 
 ## The card is gone: the map glides back inside its normal edges.
 func _release_card_room() -> void:
+	if camera.pad_bottom > 0.0:
+		var down := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		down.tween_method(func(v: float):
+			camera.pad_bottom = v
+			camera._clamp_position(), camera.pad_bottom, 0.0, 0.3)
 	if camera.pad_right <= 0.0:
 		return
 	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

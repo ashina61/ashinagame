@@ -56,6 +56,14 @@ var _watermark: TextureRect
 var _speaker_pic: TextureRect
 var _speaker_line: Label
 var _divan_tab := "halk"
+var _banner: Control
+## Height of an upright page; it only grows while the page is open, so tabs do not jump.
+var _sheet_h := 0.0
+const TallPage := preload("res://scripts/ui/tall_page.gd")
+
+## An upright phone: pages scroll, with a picture on top, instead of the painted wide scenes.
+func _tall() -> bool:
+	return UiTheme.tall(get_viewport_rect().size)
 ## Small, quick things stay a card over the city; the rest is a full page.
 const SMALL_MODES := ["building", "daily", "quest", "report"]
 ## Who speaks on the left of a page: art in assets/ui/characters/<id>_boy.png,
@@ -124,6 +132,9 @@ func _ready() -> void:
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 14)
 	margin.add_child(outer)
+	_banner = TallPage.Banner.new()
+	_banner.hide()
+	outer.add_child(_banner)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	outer.add_child(header)
@@ -168,7 +179,7 @@ func _ready() -> void:
 	scroll.add_child(body)
 	# Wrapped text learns its height only after layout: refit small windows then.
 	body.minimum_size_changed.connect(func():
-		if visible and not is_page():
+		if visible and (not is_page() or _tall()):
 			_fit_scroll())
 	visibility_changed.connect(func():
 		if visible:
@@ -209,6 +220,9 @@ func _process(_delta: float) -> void:
 ## Opening: the card springs up from a little smaller, the speaker slides in.
 func _animate_open() -> void:
 	if mobile or folio:return
+	if _tall() and is_page():
+		_settle_sheet()
+		return
 	card.pivot_offset = card.size * 0.5
 	card.scale = Vector2.ONE * 0.88
 	card.modulate.a = 0.0
@@ -226,6 +240,7 @@ func close() -> void:
 		Audio.play("close")
 		hide()
 		_mode = ""
+		_sheet_h = 0.0
 		closed.emit()
 
 # --- A building, side by side: its picture left, what the next level brings right ---
@@ -378,7 +393,8 @@ func _info_tile(key: String, caption: String, tex: Texture2D, big := false) -> P
 	tile.add_child(h)
 	var pic := TextureRect.new()
 	pic.texture = tex
-	pic.custom_minimum_size = Vector2(64, 64) if big else Vector2(42, 42)
+	var tall := _tall()
+	pic.custom_minimum_size = Vector2(46, 46) if tall else (Vector2(64, 64) if big else Vector2(42, 42))
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -387,12 +403,15 @@ func _info_tile(key: String, caption: String, tex: Texture2D, big := false) -> P
 	v.add_theme_constant_override("separation", -2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(_label(caption, 18 if big else 16, C_MUTED))
-	var value := UiTheme.label("", 30 if big else 22, Color("fff3df"), UiTheme.title_font() if big else UiTheme.bold_font())
+	var word := _label(caption, 18 if big else 16, C_MUTED)
+	if tall:
+		word.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(word)
+	var value := UiTheme.label("", 24 if tall else (30 if big else 22), Color("fff3df"), UiTheme.title_font() if big else UiTheme.bold_font())
 	value.name = "Stat_" + key
 	UiTheme.outline(value, 4)
 	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	value.custom_minimum_size = Vector2(130, 0)
+	value.custom_minimum_size = Vector2(110 if tall else 130, 0)
 	v.add_child(value)
 	_live_labels[key] = value
 	return tile
@@ -3716,7 +3735,7 @@ func _drop_folio() -> void:
 		_center.show()
 
 func _sync_folio() -> void:
-	var key: String = "" if details else Atlas.route(self)
+	var key: String = "" if details or _tall() else Atlas.route(self)
 	if folio and folio.page != key:
 		_drop_folio()
 	if key.is_empty():
@@ -3753,7 +3772,7 @@ func show_details(focus := "") -> void:
 			scroll.ensure_control_visible.call_deferred(item)
 
 func _surface_page() -> String:
-	if details:return ""
+	if details or _tall():return ""
 	match _mode:
 		"alliance":return "council" if _alliance.tab=="" else ""
 		"settings":return {"options":"settings","profile":"profile","crest":"crest"}.get(_profile_tab,"")
@@ -3787,7 +3806,7 @@ func _rebuild() -> void:
 			mobile.open(self,surface)
 		mobile.queue_redraw()
 		return
-	if folio and folio.page != Atlas.route(self):
+	if folio and (_tall() or folio.page != Atlas.route(self)):
 		_drop_folio()
 	_layout_page()
 	if _mode == "building":
@@ -3856,17 +3875,27 @@ func _rebuild() -> void:
 		_alliance.fill(body)
 	_refresh_live()
 	_decorate()
-	if _phone():
+	title_label.add_theme_font_size_override("font_size", 22 if _tall() and title_label.text.length() > 22 else UiTheme.SIZE_TITLE)
+	if _tall():
+		TallPage.fit(body, _room())
+	elif _phone():
 		_enlarge(body)
 	_fit_scroll()
 	_sync_folio()
 	# Wrapped text knows its height only after one layout pass.
 	_fit_scroll.call_deferred()
 
+## Width for the content inside the frame of an upright page or window.
+func _room() -> float:
+	return card.custom_minimum_size.x - card.get_theme_stylebox("panel").get_minimum_size().x - 18.0
+
 ## Scroll only when the content is taller than the screen allows.
 func _fit_scroll() -> void:
 	if is_page():
 		scroll.custom_minimum_size.y = 0
+		if _tall():
+			_fit_sheet()
+			return
 		# Content wider than the room beside the speaker: the page takes the whole width.
 		var view := get_viewport_rect().size
 		if _hero.visible and card.get_combined_minimum_size().x > view.x - _hero_width() - 11.0:
@@ -3893,10 +3922,13 @@ func _refresh_live() -> void:
 	if not visible and _mode == "":
 		return
 	_redecorate()
-	if _hero.visible or _speaker.visible:
+	if _hero.visible or _speaker.visible or _banner.visible:
 		var line := _hero_text()
 		if _hero_line.text != line:
 			_hero_line.text = line
+		if _banner.visible and _banner.line.text != line:
+			_banner.line.text = line
+			_banner.place.call_deferred()
 		if _speaker_line.text != line:
 			_speaker_line.text = line
 	if _mode == "building" and _live_labels.has("upgrade"):
@@ -4252,6 +4284,13 @@ func _layout_page() -> void:
 	_hero.visible = page and hw > 0.0
 	_center.offset_left = hw
 	_speaker.visible = page and not _hero.visible
+	var tall := UiTheme.tall(view)
+	_banner.visible = tall and page
+	_center.offset_top = 0.0
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if tall else ScrollContainer.SCROLL_MODE_DISABLED
+	if tall:
+		_layout_tall(view, page)
+		return
 	_watermark.get_parent().visible = page
 	if page:
 		_watermark.texture = UiTheme.icon(PAGE_MARKS.get(_mode, "sancak"))
@@ -4284,6 +4323,54 @@ func _layout_page() -> void:
 	bubble.position = Vector2(10, 8)
 	bubble.size = Vector2(hw - 20.0, 0)
 	_hero_line.custom_minimum_size.x = hw - 44.0
+
+## A short page is a sheet from the bottom edge with the city above it; a long
+## one fills the screen.
+func _fit_sheet() -> void:
+	var view := get_viewport_rect().size
+	var room := view.y - _top_inset()
+	var frame := card.get_combined_minimum_size().y
+	if card.custom_minimum_size.y >= frame:
+		card.custom_minimum_size.y = 0
+		frame = card.get_combined_minimum_size().y
+	var want := frame - scroll.get_combined_minimum_size().y + body.get_combined_minimum_size().y + 24.0
+	var h := clampf(maxf(want, _sheet_h), room * 0.55, room)
+	card.custom_minimum_size.y = h
+	_center.offset_top = view.y - h
+
+## Wrapped words need a few frames to learn their height; only then does the
+## sheet remember it, and a new one becomes visible.
+func _settle_sheet() -> void:
+	card.modulate.a = 0.0
+	for i in 3:
+		await get_tree().process_frame
+	if not visible or not is_page() or not _tall():
+		card.modulate.a = 1.0
+		return
+	_fit_sheet()
+	_sheet_h = card.custom_minimum_size.y
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "modulate:a", 1.0, 0.12)
+	tw.tween_method(func(v: float): card.position.y = v, 90.0, 0.0, 0.2)
+
+func _top_inset() -> float:
+	var screen := Vector2(DisplayServer.screen_get_size())
+	if OS.has_feature("mobile") and screen.y > 0:
+		return DisplayServer.get_display_safe_area().position.y * get_viewport_rect().size.y / screen.y
+	return 0.0
+
+## Upright: the page fills the screen under the camera hole, a window keeps a rim.
+func _layout_tall(view: Vector2, page: bool) -> void:
+	_hero.hide()
+	_speaker.hide()
+	_dim.color = Color(0.03, 0.06, 0.12, 0.6)
+	card.custom_minimum_size = Vector2(view.x, maxf(_sheet_h, view.y * 0.55)) if page else Vector2(view.x - 28.0, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL if page else Control.SIZE_FILL
+	if page:
+		_watermark.texture = UiTheme.icon(PAGE_MARKS.get(_mode, "sancak"))
+		_banner.custom_minimum_size.y = clampf(view.y * 0.17, 150.0, 230.0)
+		var where := _army_building if _mode == "army" else ""
+		_banner.show_scene(TallPage.scene_of(_mode, where), _hero_texture(), _hero_text())
 
 func _hero_id() -> String:
 	match _mode:

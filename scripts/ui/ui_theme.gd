@@ -218,7 +218,22 @@ static func phone_scale(height_dp: float) -> float:
 		return 1.0
 	return clampf(PHONE_TARGET_DP / height_dp, 1.0, PHONE_MAX_SCALE)
 
+## Upright phones get their own reference view (600 wide), so letters keep the
+## size they have on a landscape phone. Every screen asks tall() for its layout.
+const WIDE_VIEW := Vector2i(1280, 720)
+const TALL_VIEW := Vector2i(600, 1067)
+
+static func tall(view: Vector2) -> bool:
+	return view.y > view.x
+
 static func apply_phone_scale(win: Window) -> void:
+	var upright := tall(Vector2(win.size))
+	var base := TALL_VIEW if upright else WIDE_VIEW
+	if win.content_scale_size != base:
+		win.content_scale_size = base
+	if upright:
+		win.content_scale_factor = 1.0
+		return
 	var f := phone_scale(screen_height_dp(win))
 	if not is_equal_approx(win.content_scale_factor, f):
 		win.content_scale_factor = f
