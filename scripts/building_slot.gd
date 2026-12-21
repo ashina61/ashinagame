@@ -138,10 +138,21 @@ func _diamond(size: Vector2) -> PackedVector2Array:
 	])
 
 func _draw() -> void:
+	if art_texture != null:
+		for i in range(4):
+			var shade := _diamond(footprint() * (1.01 + 0.04 * i))
+			for j in shade.size():
+				shade[j] += Vector2(5, 6)
+			draw_colored_polygon(shade, Color("37231124"))
 	if art_texture != null and tier >= 1:
 		_draw_apron()
 	if _is_open_plot():
-		# The ground art already shows the paved plot; only a build badge sits on it.
+		# Follow the exact clickable diamond; the terrain has no baked plot markings.
+		var pad := _diamond(footprint())
+		draw_colored_polygon(pad, Color("57361763"))
+		pad.append(pad[0])
+		draw_polyline(pad, Color("49290dac"), 4.0, true)
+		draw_polyline(pad, Color("ffe1a3db"), 1.8, true)
 		if is_selected:
 			var rim := _diamond(footprint())
 			draw_colored_polygon(rim, Color("#f3d28a30"))

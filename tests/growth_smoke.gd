@@ -23,7 +23,14 @@ func _test() -> void:
 	await frames()
 	var city: Node2D = game.get_node("CityMap")
 	var ground: Sprite2D = city.get_node("IslandArt")
-	check(ground.texture.resource_path.ends_with("city_ground_1.svg"), "a young town starts small")
+	check(ground.texture.resource_path.ends_with("city_ground_bosphorus.webp") and city.district.stage == 0, "a young town starts small")
+	check(ground.texture.get_size() == Vector2(2560,1440), "painted terrain scale")
+	for a in city.get_node("Slots").get_children():
+		for b in city.get_node("Slots").get_children():
+			if a == b:
+				continue
+			var diff: Vector2 = (a.position - b.position).abs()
+			check(diff.x + 2.0 * diff.y >= 84.5 * (a.size_scale + b.size_scale), "separate plots %s %s" % [a.slot_id,b.slot_id])
 	if capture:
 		await snap("Buyume-1")
 
@@ -36,7 +43,7 @@ func _test() -> void:
 		gs.plot_changed.emit(p[0])
 	gs.plot_changed.emit(divan_plot)
 	await frames()
-	check(ground.texture.resource_path.ends_with("city_ground_4.svg"), "a great town has the grand ground")
+	check(ground.texture.resource_path.ends_with("city_ground_bosphorus.webp") and city.district.stage == 3, "a great town has the grand ground")
 	var low: Node2D = city.slot_by_id("slot_02")
 	var mid: Node2D = city.slot_by_id("slot_03")
 	var high: Node2D = city.slot_by_id("slot_05")
