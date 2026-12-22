@@ -112,7 +112,8 @@ func _apply_art() -> void:
 	if art.texture == null:
 		return
 	var size := art.texture.get_size()
-	art_anchor = Vector2(size.x * 0.5, size.y * 186.0 / 256.0)
+	# Measured from the top by the width: harbour art is taller, its jetty hangs below.
+	art_anchor = Vector2(size.x * 0.5, size.x * 186.0 / 256.0)
 	art_footprint_width = size.x * 180.0 / 256.0
 	# Keep the same footprint at every tier.
 	var ratio := footprint().x / art_footprint_width
