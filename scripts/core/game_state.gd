@@ -1191,7 +1191,7 @@ func loading_seconds(cargo: Dictionary) -> int:
 	var total := 0
 	for res in cargo:
 		total += int(cargo[res])
-	var pace := float(GameData.econ("ships", {}).get("load_per_minute", 100)) + GameData.effect("iskele", "loading", building_level("iskele"))
+	var pace := maxf(float(GameData.econ("ships", {}).get("load_per_minute", 100)), GameData.effect("iskele", "loading", building_level("iskele")))
 	return ceili(total * 60.0 / maxf(pace, 1.0))
 
 func check_transport(to_index: int, cargo: Dictionary) -> Mission:

@@ -17,11 +17,20 @@ solid magenta background, no ground plate, no shadow, no text, no people. The ne
 
 - `harita.json`: dünya ve ada haritasındaki her resmin komutu (`gen.py harita.json`).
 - `cutw.py`: adaları, gemileri, bulutu ve deniz dokusunu keser. `cuty.py`: ada içindeki maden yerleri ve boş arsa.
-- `ground.py`: dört ada zeminini git'teki eski hallerinden boyar. **Yeniden çalıştırma**: kaynağı `HEAD` olduğu için boyalı zemini ikinci kez boyar; önce eski sürümü (0.27.1 commit'i) `HEAD` yerine yaz.
+- Ada zeminlerinin aracı (git 53eecc8 içindeki eski `ground.py`): dört ada zeminini git'teki eski hallerinden boyar. **Yeniden çalıştırma**: kaynağı `HEAD` olduğu için boyalı zemini ikinci kez boyar; önce eski sürümü (0.27.1 commit'i) `HEAD` yerine yaz.
 
-## Şehir
+## Şehir (0.31.0'dan beri)
 
-- `sehir.json`: şehir zemini, meydan ve 31 binanın komutları.
-- Zemin: `zbase.py` renkleri açar ve 6 parçaya böler, `zcomp.py` keskinleşen parçaları birleştirir (boş meydan), `zmeydan.py` Divan'lı meydanı zemine işler. Divan'ın dokunma alanı `building_slot.gd` içinde elle yazılıdır.
-- Binalar: `pads.py` zeminden taş avlu keser; her bina bu avlunun üstüne çizilir, böylece açı, ışık ve gölge zeminle aynı olur. `cutb.py` keser, avlunun kenarını çimene eritir ve arsaya oturtur.
-- Yeni bina eklerken aynı komutu kullan; ikinci örnek resim olarak başka bir binayı verme, onun şeklini kopyalıyor.
+- `plan.py` şehrin planını (yollar, arsalar, sahil) `data/city_layout.json` ile aynı ölçülerle çizer; `ground.py` boyalı parçaları
+  (çim, yol, kum, deniz, ev, ağaç, sur) bu plana göre dizip dört gelişme zeminini yazar: `assets/map/city_ground_1..4.webp`.
+  Bu yüzden arsalar hep aynı boydadır ve hiçbir bina yola taşmaz.
+- `asama.json`: her binanın mütevazı (1. seviye) ve görkemli (13. seviye) hâlinin komutları; `stage.py <bina>_<seviye>` keser ve
+  arsaya oturtur. 6. seviyede eldeki orta boy çizim kullanılır. Örnek resim olarak binanın kendisini değil boş avluyu ver;
+  yoksa mütevazı hâl aslına fazla benziyor.
+- `sehir.json`, `zbase.py`, `zcomp.py`, `zmeydan.py`, `pads.py`: 0.30.0'daki eski zeminin araçları.
+
+## Arayüz
+
+- `arayuz.json`: bar parçaları, simgeler ve açılış kapağının kaptanı. `simge_kes.py --write` simgeleri, `bar_kes.py` barın kumaşını,
+  altın pervazları, madalyonları, portre çerçevesini ve düğmeleri `assets/ui/` altına yazar.
+- Küçük basılan simgelerin `.import` dosyasında `mipmaps/generate=true` olmalı, yoksa kenarları tırtıklı görünür.

@@ -40,7 +40,7 @@ Vergi yalnız boştaki vatandaştan alınır; işçi ve âlim vergi vermez.
 - Âlimler vergi vermez, saatte 3 akçe maaş alır (`scholar_pay_hour`).
 - Tımar Defteri araştırılınca ocaklara sınırın %50 fazlası kadar işçi verilebilir;
   sınırı aşanlar %25 verimle çalışır (`overtime_yield`).
-- Mal taşınırken önce yükleme yapılır: dakikada 100 mal + İskele'nin yükleme gücü.
+- Mal taşınırken önce yükleme yapılır: İskele yoksa dakikada 100 mal, varsa İskele'nin yükleme gücü kadar.
 - Hazine 4 saat boş kalır ve gelir eksideyse, her 2 saatte bir en pahalı birliğin
   onda biri firar eder; Serasker haber verir (`desertion`).
 

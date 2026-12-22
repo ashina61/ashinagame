@@ -5,13 +5,22 @@ extends StyleBox
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const RIM := Color("d9a852")
 
-var face := Color("2f9150")
-var down := false
+## Exported so that a duplicate() keeps them.
+@export var face := Color("2f9150")
+@export var down := false
 var _parts: Array = []
 
 func setup(color: Color, pressed: bool) -> StyleBox:
 	face = color
 	down = pressed
+	content_margin_left = 14
+	content_margin_right = 14
+	content_margin_top = 11 if down else 8
+	content_margin_bottom = 9 if down else 12
+	return self
+
+func _build() -> void:
+	var color := face
 	var edge := StyleBoxFlat.new()
 	edge.bg_color = color.darkened(0.5)
 	edge.set_corner_radius_all(16)
@@ -36,13 +45,10 @@ func setup(color: Color, pressed: bool) -> StyleBox:
 	light.border_width_bottom = 8
 	light.border_blend = true
 	_parts = [edge, rim, body, light]
-	content_margin_left = 14
-	content_margin_right = 14
-	content_margin_top = 11 if down else 8
-	content_margin_bottom = 9 if down else 12
-	return self
 
 func _draw(to: RID, rect: Rect2) -> void:
+	if _parts.is_empty():
+		_build()
 	var drop := 3.0 if down else 0.0
 	var lip := 5.0 - drop
 	_parts[0].draw(to, Rect2(rect.position + Vector2(0, drop), rect.size - Vector2(0, drop)))

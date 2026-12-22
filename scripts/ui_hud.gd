@@ -1023,9 +1023,7 @@ func _paint_card() -> void:
 	var pill: StyleBoxFlat = UiTheme.box(Color("13233f"), Color("c89a4a"), 1, 10)
 	if _upright:
 		face = PaperSkin.sheet(true)
-		head = UiTheme.box(PaperSkin.NAVY, PaperSkin.GOLD, 0, 14)
-		head.content_margin_top = 5
-		head.content_margin_bottom = 8
+		head = UiTheme.painted(preload("res://assets/ui/premium/baslik.webp"), [30, 30, 30, 8], [14, 6, 14, 13])
 		pill = PaperSkin.chip()
 	else:
 		pill.content_margin_top = 2

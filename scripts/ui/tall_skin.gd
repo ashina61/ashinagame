@@ -35,16 +35,9 @@ static func sheet(page: bool) -> StyleBoxFlat:
 	b.shadow_size = 14
 	return b
 
-static func bar() -> StyleBoxFlat:
-	var b := UiTheme.box(NAVY, GOLD, 0, 0)
-	b.corner_radius_top_left = 23
-	b.corner_radius_top_right = 23
-	b.border_width_bottom = 3
-	b.content_margin_left = 74
-	b.content_margin_right = 8
-	b.content_margin_top = 5
-	b.content_margin_bottom = 7
-	return b
+## The page header: the same cloth and gold rail as the bars of the town.
+static func bar() -> StyleBox:
+	return UiTheme.painted(preload("res://assets/ui/premium/baslik.webp"), [30, 30, 30, 8], [74, 5, 8, 11])
 
 static func card(lit := false) -> StyleBoxFlat:
 	var b := UiTheme.box(Color("fff1c9") if lit else CARD, GOLD if lit else CARD_EDGE, 3 if lit else 1, 16)

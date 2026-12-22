@@ -126,6 +126,9 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] İnşaat sırası (0.26): beklemede 2, Berat'la 5 iş; kaynak yetince oyun kapalıyken de başlar. Bina taşıma ve bir seviye yıkma, şehri terk etme
 - [x] Düzenli seferler, Karaborsa (paralı asker, asker satma), terhis, Vakıf Dairesi (6 hayır işi), Haritahane, savaş provası (0.26)
 - [x] Dikey sayfaların yeni görünümü (0.27): krem sayfa ve beyaz kartlar, tek yeşil ana düğme, her bina sayfasında seviye kartı; Kışla, Bedesten, Tophane, İskele, Kahvehane, Korsan Kalesi, Ocak, Genel bakış, Günlük ödül baştan çizildi
+- [x] Premium görünüm (0.31): boyalı üst ve alt bar, parlak simgeler, kapak resimli giriş ekranı; büyük OYNA düğmesi ve (mağazada yayınlanınca çalışacak) Google Play girişi
+- [x] Kaydırma (0.31): harita parmağı takip eder, bırakınca süzülür, kenarda esner; listeler parmak düğmenin üstündeyken de kayar
+- [x] Ekonomide türün kalan kuralları (0.31): âlim maaşı, ocaklarda fazla işçi, limanda yükleme süresi, maaşsız kalan askerin firarı
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın
