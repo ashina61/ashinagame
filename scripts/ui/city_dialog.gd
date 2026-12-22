@@ -63,6 +63,14 @@ var _banner: Control
 ## Height of an upright page; it only grows while the page is open, so tabs do not jump.
 var _sheet_h := 0.0
 const TallPage := preload("res://scripts/ui/tall_page.gd")
+const Paper := preload("res://scripts/ui/tall_skin.gd")
+var _margin: MarginContainer
+var _outer: VBoxContainer
+var _bar: PanelContainer
+var _rule: Control
+var _pad: MarginContainer
+var _upright: RefCounted = preload("res://scripts/ui/tall_pages.gd").new(self)
+var _wide_card: StyleBox
 
 ## An upright phone: pages scroll, with a picture on top, instead of the painted wide scenes.
 func _tall() -> bool:
@@ -102,6 +110,7 @@ func _ready() -> void:
 	card.custom_minimum_size = Vector2(840, 0)
 	card.add_theme_stylebox_override("panel", UiTheme.painted(preload("res://assets/ui/iznik/zemin.webp"), [19, 61, 19, 5], [22, 16, 22, 16]))
 	center.add_child(card)
+	_wide_card = card.get_theme_stylebox("panel")
 	# A pointed arch rises over the title, like the crest of a tiled gate.
 	var crest := TextureRect.new()
 	crest.name = "Crest"
@@ -140,7 +149,13 @@ func _ready() -> void:
 	outer.add_child(_banner)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
-	outer.add_child(header)
+	_bar = PanelContainer.new()
+	_bar.name = "Bar"
+	_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	outer.add_child(_bar)
+	_bar.add_child(header)
+	_margin = margin
+	_outer = outer
 	_build_speaker(header)
 	title_label = UiTheme.title("")
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -170,12 +185,16 @@ func _ready() -> void:
 	rule.set("kind", "divider")
 	rule.custom_minimum_size = Vector2(0, 12)
 	outer.add_child(rule)
+	_rule = rule
+	_pad = MarginContainer.new()
+	_pad.name = "Pad"
+	outer.add_child(_pad)
 	scroll = ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.scroll_deadzone = 5
-	outer.add_child(scroll)
+	_pad.add_child(scroll)
 	body = VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
@@ -215,6 +234,12 @@ func _ready() -> void:
 	GameState.city_changed.connect(func():
 		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid", "deploy", "diplomacy", "pirate", "abide", "tophane"]:
 			close())
+
+## Colours that change while a page is open; ink on an upright page.
+func _tint(l: Label, color: Color) -> void:
+	var c := Paper.ink(color) if _tall() else color
+	if l.get_theme_color("font_color") != c:
+		l.add_theme_color_override("font_color", c)
 
 func _process(_delta: float) -> void:
 	if visible:
@@ -346,11 +371,14 @@ func _fill_works(id: String) -> void:
 	row.name = "Works"
 	row.add_theme_constant_override("separation", 10)
 	body.add_child(row)
+	# Upright, the level card itself offers the queue when it has to wait.
+	var offered: bool = _tall() and GameState.check_upgrade(_plot_id) in [GameState.Result.BUSY, GameState.Result.NOT_ENOUGH]
 	var line_up := _button("Sıraya ekle", false)
 	line_up.name = "Plan"
 	line_up.pressed.connect(func():
 		var why: String = realm.add_plan(_plot_id)
 		notice.emit(why if why != "" else "Yükseltme sıraya eklendi", why != ""))
+	line_up.visible = not offered
 	row.add_child(line_up)
 	var move := _button("Taşı", false)
 	move.name = "Move"
@@ -962,6 +990,9 @@ func _fill_transport() -> void:
 		body.add_child(row)
 		var l := UiTheme.label("", 21, C_TEXT)
 		l.custom_minimum_size = Vector2(230, 0)
+		if _tall():
+			row.add_child(_thumb(UiTheme.resource_icon(res), 48))
+			l.custom_minimum_size.x = 170
 		row.add_child(l)
 		var slider := HSlider.new()
 		slider.name = "Cargo_" + res
@@ -1567,8 +1598,10 @@ func _fill_unit_sliders() -> bool:
 			slider.value = GameState.unit_count(unit_id) if kind == "land" else 0
 			_raid_counts[unit_id] = int(slider.value)
 			slider.value_changed.connect(func(value: float): _raid_counts[unit_id] = int(value))
-			var minus := _step_button(false)
-			var plus := _step_button(true)
+			var minus := _round_step("Minus", "−") if _tall() else _step_button(false)
+			var plus := _round_step("Plus", "+") if _tall() else _step_button(true)
+			if _tall():
+				l.custom_minimum_size.x = 168
 			minus.pressed.connect(func(): slider.value -= 1)
 			plus.pressed.connect(func(): slider.value += 1)
 			row.add_child(minus)
@@ -1861,7 +1894,7 @@ func _refresh_army() -> void:
 				var btn: Button = entry["button"]
 				if available != GameState.Army.OK:
 					entry["cost"].text = army_text(available, unit_id)
-					entry["cost"].add_theme_color_override("font_color", C_WARN)
+					_tint(entry["cost"], C_WARN)
 					btn.disabled = true
 					btn.text = "Kapalı"
 					continue
@@ -2027,6 +2060,14 @@ func _help_list(ids: Array, name_of: Callable, tag_of: Callable) -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 8)
 	body.add_child(grid)
+	if _tall():
+		grid.set_meta("skinned", true)
+		grid.set_meta("fitted", true)
+		for id in ids:
+			var b: Button = _upright._tile("Item_" + id, _upright._building_pic(id, 1) if _help_tab == "buildings" else unit_picture(id), name_of.call(id), false, 164)
+			b.pressed.connect(func(): open_help(_help_tab, id))
+			grid.add_child(b)
+		return
 	for id in ids:
 		var b := _button("%s · %s" % [name_of.call(id), tag_of.call(id)], false)
 		b.name = "Item_" + id
@@ -2037,6 +2078,8 @@ func _help_list(ids: Array, name_of: Callable, tag_of: Callable) -> void:
 
 func _help_building(id: String) -> void:
 	var def := GameData.building(id)
+	if _tall():
+		_upright.portrait(body, _upright._building_pic(id, 20))
 	body.add_child(UiTheme.label("%s · %s" % [def.get("name", id), def.get("category", "")], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
 	var t := _label(def.get("summary", ""), 18, C_TEXT)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2076,6 +2119,8 @@ func _help_building(id: String) -> void:
 
 func _help_unit(id: String) -> void:
 	var u := GameData.unit(id)
+	if _tall():
+		_upright.portrait(body, unit_picture(id))
 	body.add_child(UiTheme.label("%s · %s" % [u.get("name", id), GameData.role_name(u.get("role", ""))], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
 	var t := _label(u.get("text", ""), 18, C_TEXT)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2372,7 +2417,7 @@ func _go_building(building_id: String) -> void:
 
 ## A friendly empty page: a picture, a title, one sentence and what to do next.
 func _empty_state(picture: String, heading: String, text: String, actions: Array) -> void:
-	var card := HBoxContainer.new()
+	var card: BoxContainer = VBoxContainer.new() if _tall() else HBoxContainer.new()
 	card.name = "Empty"
 	card.add_theme_constant_override("separation", 24)
 	card.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2388,8 +2433,13 @@ func _empty_state(picture: String, heading: String, text: String, actions: Array
 	col.add_theme_constant_override("separation", 10)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_child(col)
-	col.add_child(UiTheme.label(heading, 26, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var head := UiTheme.label(heading, 26, UiTheme.C_ACCENT, UiTheme.title_font())
+	col.add_child(head)
 	var l := _label(text, 20, C_TEXT)
+	if _tall():
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pic.custom_minimum_size = Vector2(200, 200)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(l)
 	var row := HBoxContainer.new()
@@ -2401,6 +2451,9 @@ func _empty_state(picture: String, heading: String, text: String, actions: Array
 		b.custom_minimum_size = Vector2(190, 52)
 		b.pressed.connect(a[1])
 		row.add_child(b)
+		if _tall():
+			b.custom_minimum_size.y = 64
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 # --- Advisors ----------------------------------------------------------------
 
@@ -2579,12 +2632,12 @@ func _refresh_kahvehane() -> void:
 	var net := made - use
 	if step > 0 and not GameState.coffee_serving():
 		text += "\nKahve bitti, ikram durdu! Pazardan kahve al ya da kahve adasından taşı."
-		_live_labels["coffee_state"].add_theme_color_override("font_color", C_WARN)
+		_tint(_live_labels["coffee_state"], C_WARN)
 	elif step > 0 and net < 0.0:
 		text += "\nAmbardaki %s kahve %s yeter." % [GameState.format_amount(stock), GameState.format_duration(int(stock / -net * 3600.0))]
-		_live_labels["coffee_state"].add_theme_color_override("font_color", C_TEXT)
+		_tint(_live_labels["coffee_state"], C_TEXT)
 	else:
-		_live_labels["coffee_state"].add_theme_color_override("font_color", C_TEXT)
+		_tint(_live_labels["coffee_state"], C_TEXT)
 	_live_labels["coffee_state"].text = text
 	var save := GameState.coffee_save_pct()
 	_live_labels["coffee_next"].text = ("Kilerhane harcamayı %%%d azaltıyor." % roundi(save)) if save > 0.0 else "Kilerhane kurarsan kahve harcaması azalır."
@@ -3794,12 +3847,12 @@ func _refresh_pirate() -> void:
 		var hit: Button = entry["button"]
 		if row["player"]:
 			l.text = "%d. %s · %s puan" % [i + 1, row["name"], GameState.format_amount(row["points"])]
-			l.add_theme_color_override("font_color", UiTheme.C_ACCENT)
+			_tint(l, UiTheme.C_ACCENT)
 			hit.visible = false
 			continue
 		var s := GameState.captain_state(row["id"])
 		l.text = "%d. %s · %s puan · ~%d tayfa" % [i + 1, row["name"], GameState.format_amount(row["points"]), roundi(float(s["crew"]) / 5.0) * 5]
-		l.add_theme_color_override("font_color", C_TEXT)
+		_tint(l, C_TEXT)
 		hit.visible = true
 		hit.set_meta("captain", row["id"])
 		var r := GameState.check_pirate_raid(row["id"])
@@ -3919,7 +3972,9 @@ func _rebuild() -> void:
 	if folio and (_tall() or folio.page != Atlas.route(self)):
 		_drop_folio()
 	_layout_page()
-	if _mode == "building":
+	if _tall() and _upright.fill(body, _mode):
+		pass
+	elif _mode == "building":
 		_fill_building()
 	elif _mode == "divan":
 		_fill_divan()
@@ -3989,6 +4044,7 @@ func _rebuild() -> void:
 	_decorate()
 	title_label.add_theme_font_size_override("font_size", 22 if _tall() and title_label.text.length() > 22 else UiTheme.SIZE_TITLE)
 	if _tall():
+		Paper.dress(body)
 		TallPage.fit(body, _room())
 	elif _phone():
 		_enlarge(body)
@@ -3999,7 +4055,7 @@ func _rebuild() -> void:
 
 ## Width for the content inside the frame of an upright page or window.
 func _room() -> float:
-	return card.custom_minimum_size.x - card.get_theme_stylebox("panel").get_minimum_size().x - 18.0
+	return card.custom_minimum_size.x - card.get_theme_stylebox("panel").get_minimum_size().x - 32.0
 
 ## Scroll only when the content is taller than the screen allows.
 func _fit_scroll() -> void:
@@ -4034,6 +4090,8 @@ func _refresh_live() -> void:
 	if not visible and _mode == "":
 		return
 	_redecorate()
+	if _tall():
+		_upright.tick()
 	if _hero.visible or _speaker.visible or _banner.visible:
 		var line := _hero_text()
 		if _hero_line.text != line:
@@ -4057,11 +4115,11 @@ func _refresh_live() -> void:
 		_live_labels["vergi"].text = "%s akçe / saat" % GameState.format_amount(roundi(GameState.rate_per_hour("akce")))
 		var c := GameState.corruption()
 		_live_labels["yolsuzluk"].text = "Yok" if c <= 0.0 else "%%%d · %s" % [roundi(c * 100.0), "Saray'ı yükselt" if GameState.is_capital() else "Sancakbeyi Konağı'nı yükselt"]
-		_live_labels["yolsuzluk"].add_theme_color_override("font_color", C_TEXT if c <= 0.0 else C_WARN)
+		_tint(_live_labels["yolsuzluk"], C_TEXT if c <= 0.0 else C_WARN)
 		_live_labels["kahve"].text = coffee_short()
 		_live_labels["kahve"].tooltip_text = coffee_text()
 		_live_labels["hamle"].text = "%d / %d boşta" % [GameState.actions_free(), GameState.action_points()]
-		_live_labels["kahve"].add_theme_color_override("font_color", C_WARN if GameState.coffee_step() > 0 and not GameState.coffee_serving() else C_TEXT)
+		_tint(_live_labels["kahve"], C_WARN if GameState.coffee_step() > 0 and not GameState.coffee_serving() else C_TEXT)
 	if _mode == "site" and _live_labels.has("need"):
 		var need := GameState.site_next_need(_site)
 		title_label.text = "%s · Seviye %d" % [GameData.site_name(_site), GameState.site_level(_site)]
@@ -4157,7 +4215,7 @@ func _decorate() -> void:
 
 func _collect_buttons(node: Node) -> void:
 	for child in node.get_children():
-		if child is Label and node == body and not child.has_theme_stylebox_override("normal"):
+		if not _tall() and child is Label and node == body and not child.has_theme_stylebox_override("normal"):
 			child.add_theme_stylebox_override("normal", UiTheme.frame("row"))
 			child.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			child.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -4193,6 +4251,8 @@ func _redecorate() -> void:
 			b.add_theme_constant_override("h_separation", 8)
 
 func _icon_for(b: Button) -> Texture2D:
+	if b.has_meta("plain"):
+		return b.icon
 	var n := String(b.name)
 	if n.begins_with("Study_"):
 		var study := GameData.research_def(n.trim_prefix("Study_"))
@@ -4400,6 +4460,7 @@ func _layout_page() -> void:
 	_banner.visible = tall and page
 	_center.offset_top = 0.0
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if tall else ScrollContainer.SCROLL_MODE_DISABLED
+	_frame(tall, page)
 	if tall:
 		_layout_tall(view, page)
 		return
@@ -4435,6 +4496,23 @@ func _layout_page() -> void:
 	bubble.position = Vector2(10, 8)
 	bubble.size = Vector2(hw - 20.0, 0)
 	_hero_line.custom_minimum_size.x = hw - 44.0
+
+## Upright: a parchment sheet under a navy title bar; wide: the tiled window.
+func _frame(tall: bool, page: bool) -> void:
+	_crest.visible = not page and not tall
+	_rule.visible = not tall
+	_watermark.get_parent().visible = page and not tall
+	card.add_theme_stylebox_override("panel", Paper.sheet(page) if tall else _wide_card)
+	_center.theme = Paper.theme() if tall else null
+	_bar.add_theme_stylebox_override("panel", Paper.bar() if tall else StyleBoxEmpty.new())
+	_outer.move_child(_bar, 0 if tall else 1)
+	_outer.add_theme_constant_override("separation", 0 if tall else 14)
+	title_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new() if tall else UiTheme.frame("ribbon"))
+	for side in ["left", "right", "top", "bottom"]:
+		_margin.add_theme_constant_override("margin_" + side, 0 if tall else 8)
+		_pad.add_theme_constant_override("margin_" + side, {"left": 16, "right": 16, "top": 14, "bottom": 12}[side] if tall else 0)
+	_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL if page else Control.SIZE_FILL
+	body.add_theme_constant_override("separation", 12 if tall else 10)
 
 ## A short page is a sheet from the bottom edge with the city above it; a long
 ## one fills the screen.
@@ -4479,8 +4557,7 @@ func _layout_tall(view: Vector2, page: bool) -> void:
 	card.custom_minimum_size = Vector2(view.x, maxf(_sheet_h, view.y * 0.55)) if page else Vector2(view.x - 28.0, 0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL if page else Control.SIZE_FILL
 	if page:
-		_watermark.texture = UiTheme.icon(PAGE_MARKS.get(_mode, "sancak"))
-		_banner.custom_minimum_size.y = clampf(view.y * 0.17, 150.0, 230.0)
+		_banner.custom_minimum_size.y = clampf(view.y * 0.135, 130.0, 190.0)
 		var where := _army_building if _mode == "army" else ""
 		_banner.show_scene(TallPage.scene_of(_mode, where), _hero_texture(), _hero_text())
 
@@ -4576,4 +4653,6 @@ func _hero_text() -> String:
 		"army":
 			if _army_building == "tersane":
 				return "Rüzgâr bizden yana kaptan!"
+			if _army_building == "hafiyehane":
+				return "Duvarların da kulağı var paşam."
 	return HERO_LINES.get(_mode, "Emret paşam.")

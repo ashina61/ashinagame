@@ -16,6 +16,33 @@ func frames(n := 5) -> void:
 	for i in n:
 		await process_frame
 
+## Words that would vanish on the parchment: light ink on a light ground.
+func faint(node: Node, ground := Color("f1e4c8")) -> Array:
+	var out := []
+	for c in node.get_children():
+		if not c is Control or not c.visible:
+			continue
+		var under := ground
+		var look: StyleBox = null
+		if c is PanelContainer:
+			look = c.get_theme_stylebox("panel")
+		elif c is Button:
+			look = c.get_theme_stylebox("disabled" if c.disabled else "normal")
+		elif c is Label:
+			look = c.get_theme_stylebox("normal")
+		if look is StyleBoxFlat and look.bg_color.a > 0.5:
+			under = look.bg_color
+		elif c is Button:
+			under = Color("1b3355")   # painted buttons and medallions are dark
+		if (c is Label or c is Button) and c.text.strip_edges() != "":
+			var word: Color = c.get_theme_color("font_disabled_color" if c is Button and c.disabled else "font_color")
+			var a := maxf(word.get_luminance(), under.get_luminance()) + 0.05
+			var b := minf(word.get_luminance(), under.get_luminance()) + 0.05
+			if a / b < 1.7:
+				out.append("%s '%s'" % [c.name, c.text.left(24)])
+		out.append_array(faint(c, under))
+	return out
+
 func _test() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.save_path = "user://test_portrait.json"
@@ -109,6 +136,21 @@ func _test() -> void:
 		gs.realm.remove_plan(plans)
 		gs.cancel_job("slot_06")
 		hud.close_panel()
+		# The page of a building shows its level and raises it.
+		gs.city["resources"]["kereste"] = 5000.0
+		gs.city["resources"]["mermer"] = 5000.0
+		d.open_market()
+		await frames()
+		var shop: String = gs.plot_with("bedesten")
+		var up: Button = d.find_child("LevelUp", true, false)
+		check(up != null and up.text == "Yükselt" and not up.disabled, "the Bedesten page offers the next level")
+		if up:
+			up.pressed.emit()
+			await frames()
+			check(not gs.job_for(shop).is_empty(), "the level is under way")
+			check(d.find_child("Finish", true, false) != null, "the page shows the running work")
+			gs.cancel_job(shop)
+		d.close()
 		# Moving a building: choose the new plot on the map.
 		gs.city["resources"]["akce"] = 1200.0
 		d.move_wanted.emit("slot_10")
@@ -138,6 +180,8 @@ func _test() -> void:
 			var room: float = d.scroll.size.x
 			check(d.body.get_combined_minimum_size().x <= room + 1.0, "%s fits the width at %s (%d > %d)" % [key, size, d.body.get_combined_minimum_size().x, room])
 			check(screen.encloses(d.card.get_global_rect()), "%s card on screen %s" % [key, d.card.get_global_rect()])
+			var lost := faint(d.body)
+			check(lost.is_empty(), "%s can be read: %s" % [key, lost.slice(0, 4)])
 			var close: Control = d.find_child("CloseButton", true, false)
 			check(screen.encloses(close.get_global_rect()) and close.size.y >= 56.0, "%s can be closed" % key)
 			d.close()

@@ -194,6 +194,7 @@ static func button(text: String, primary: bool) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	if primary:
+		b.set_meta("primary", true)
 		b.add_theme_stylebox_override("normal", frame("button_primary"))
 		b.add_theme_stylebox_override("hover", frame("button_primary"))
 		b.add_theme_stylebox_override("pressed", frame("button_primary_pressed"))
