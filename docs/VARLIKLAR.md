@@ -151,3 +151,4 @@ oyundaki hâlinin ekran görüntüsünü gösteririm.
 `assets/ui/kapak/*.webp`, `assets/map/abide_*.webp`, `assets/map/eskiya.webp`,
 `assets/buildings/{haritahane,karaborsa,vakif_dairesi}_lvl1.png`. Model: FLUX.2 klein 4B, Apache 2.0. Araçlar: `tools/gorsel/`.
 `assets/map/dunya/*`, `assets/map/yer_*.webp`, `assets/map/bos_yer.webp` da aynı modelle üretildi; `assets/map/island_*.webp` zeminleri eldeki çizimden yeniden renklendirildi.
+Şehir zemini (`city_ground_ottoman.webp`) ve `assets/buildings/*_lvl1.png` eldeki çizimler örnek verilerek aynı modelle 0.29.0'da yeniden çizildi.

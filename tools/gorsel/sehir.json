@@ -1,0 +1,362 @@
+[
+ {
+  "out": "c/zemin1.png",
+  "w": 1360,
+  "h": 768,
+  "seed": 5,
+  "prompt": "Repaint this city ground in the same layout: every sandy oval plot, every road, bridge, pier, the cliff, the beach, the sea and the small island stay exactly in the same place, same size and same viewing angle. Make it calmer and softer: smooth lush green lawns between the roads instead of crowded flower beds, only a few cypress trees and small round bushes, pale smooth stone roads, soft natural colours, gentle afternoon light, high quality hand-painted mobile strategy game background. Remove the big central palace and leave a wide pale stone plaza with a garden around it. No text.",
+  "refs": [
+   "zemin.png"
+  ]
+ },
+ {
+  "out": "c/kisla.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/kisla.png"
+  ]
+ },
+ {
+  "out": "c/ambar.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: same design, same colours, seen from the same isometric angle, crisp clean details, richly painted, warm light from the upper left, small tidy garden edge. Keep the flat solid magenta background. No text, no people.",
+  "refs": [
+   "c/ref/ambar.png"
+  ]
+ },
+ {
+  "out": "c/palace.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/palace.png"
+  ]
+ },
+ {
+  "out": "c/divan_buyuk.png",
+  "w": 768,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw only the long palace with its blue domes, tall tower, red and white striped awnings, arcades and front steps as a sharp, high-resolution mobile strategy game asset: same design, same colours, seen from the same angle, crisp clean details, richly painted, clear even daylight. Remove the garden, trees, roads and ground around it. The background is one perfectly uniform flat magenta #FF00FF colour with no gradient and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref_divan.png"
+  ]
+ },
+ {
+  "out": "c/z_0_0.png",
+  "w": 1024,
+  "h": 896,
+  "seed": 5,
+  "prompt": "Sharpen this piece of a mobile strategy game background into crisp high resolution. Keep every road, lawn, tree, rock, bridge, pier, shore and colour exactly where it is. Add fine hand-painted detail: grass texture with a few tiny flowers, neat paving stones on the roads, leaves on the trees, clean cliff rocks, every green area is dry grass lawn, the ditch along the cliff is dry earth; there is no water, no river and no pond anywhere. Soft painterly shading without outlines. Clear even daylight, no haze, no sun rays, no buildings, no people, no text.",
+  "refs": [
+   "c/ref/z_0_0.png"
+  ]
+ },
+ {
+  "out": "c/bedesten.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/bedesten.png"
+  ]
+ },
+ {
+  "out": "c/cami.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours, seen from the same angle, crisp clean details, richly painted, clear even daylight. Every dome is covered in blue-grey lead sheets, none of the domes is orange or red. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/cami.png"
+  ]
+ },
+ {
+  "out": "c/cinihane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/cinihane.png"
+  ]
+ },
+ {
+  "out": "c/divan.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours, seen from the same angle, crisp clean details, richly painted, clear even daylight. Every dome is covered in blue-grey lead sheets, none of the domes is orange or red. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/divan.png"
+  ]
+ },
+ {
+  "out": "c/fisekhane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/fisekhane.png"
+  ]
+ },
+ {
+  "out": "c/hafiyehane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/hafiyehane.png"
+  ]
+ },
+ {
+  "out": "c/z_848_0.png",
+  "w": 1024,
+  "h": 896,
+  "seed": 5,
+  "prompt": "Sharpen this piece of a mobile strategy game background into crisp high resolution. Keep every road, lawn, tree, rock, bridge, pier, shore and colour exactly where it is. Add fine hand-painted detail: grass texture with a few tiny flowers, neat paving stones on the roads, leaves on the trees, clean cliff rocks, every green area is dry grass lawn, the ditch along the cliff is dry earth; there is no water, no river and no pond anywhere. Soft painterly shading without outlines. Clear even daylight, no haze, no sun rays, no buildings, no people, no text.",
+  "refs": [
+   "c/ref/z_848_0.png"
+  ]
+ },
+ {
+  "out": "c/z_1696_0.png",
+  "w": 1024,
+  "h": 896,
+  "seed": 5,
+  "prompt": "Sharpen this piece of a mobile strategy game background into crisp high resolution. Keep every road, lawn, tree, rock, bridge, pier, shore and colour exactly where it is. Add fine hand-painted detail: grass texture with a few tiny flowers, neat paving stones on the roads, leaves on the trees, clean cliff rocks, every green area is dry grass lawn, the ditch along the cliff is dry earth; there is no water, no river and no pond anywhere. Soft painterly shading without outlines. Clear even daylight, no haze, no sun rays, no buildings, no people, no text.",
+  "refs": [
+   "c/ref/z_1696_0.png"
+  ]
+ },
+ {
+  "out": "c/z_0_640.png",
+  "w": 1024,
+  "h": 896,
+  "seed": 5,
+  "prompt": "Sharpen this piece of a mobile strategy game background into crisp high resolution. Keep every road, lawn, tree, rock, bridge, pier, shore and colour exactly where it is. Add fine hand-painted detail: grass texture with a few tiny flowers, neat paving stones on the roads, leaves on the trees, clean cliff rocks, small ripples in the sea; every green area is dry grass lawn, the ditch along the cliff is dry earth, no ponds. Soft painterly shading without outlines. Clear even daylight, no haze, no sun rays, no buildings, no people, no text.",
+  "refs": [
+   "c/ref/z_0_640.png"
+  ]
+ },
+ {
+  "out": "c/z_848_640.png",
+  "w": 1024,
+  "h": 896,
+  "seed": 5,
+  "prompt": "Sharpen this piece of a mobile strategy game background into crisp high resolution. Keep every road, lawn, tree, rock, bridge, pier, shore and colour exactly where it is. Add fine hand-painted detail: grass texture with a few tiny flowers, neat paving stones on the roads, leaves on the trees, clean cliff rocks, small ripples in the sea; every green area is dry grass lawn, the ditch along the cliff is dry earth, no ponds. Soft painterly shading without outlines. Clear even daylight, no haze, no sun rays, no buildings, no people, no text.",
+  "refs": [
+   "c/ref/z_848_640.png"
+  ]
+ },
+ {
+  "out": "c/z_1696_640.png",
+  "w": 1024,
+  "h": 896,
+  "seed": 5,
+  "prompt": "Sharpen this piece of a mobile strategy game background into crisp high resolution. Keep every road, lawn, tree, rock, bridge, pier, shore and colour exactly where it is. Add fine hand-painted detail: grass texture with a few tiny flowers, neat paving stones on the roads, leaves on the trees, clean cliff rocks, small ripples in the sea; every green area is dry grass lawn, the ditch along the cliff is dry earth, no ponds. Soft painterly shading without outlines. Clear even daylight, no haze, no sun rays, no buildings, no people, no text.",
+  "refs": [
+   "c/ref/z_1696_640.png"
+  ]
+ },
+ {
+  "out": "c/hamam.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours, seen from the same angle, crisp clean details, richly painted, clear even daylight. Every dome is covered in blue-grey lead sheets, none of the domes is orange or red. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/hamam.png"
+  ]
+ },
+ {
+  "out": "c/haritahane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/haritahane.png"
+  ]
+ },
+ {
+  "out": "c/iskele.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/iskele.png"
+  ]
+ },
+ {
+  "out": "c/kahve_degirmeni.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/kahve_degirmeni.png"
+  ]
+ },
+ {
+  "out": "c/kahvehane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/kahvehane.png"
+  ]
+ },
+ {
+  "out": "c/karaborsa.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/karaborsa.png"
+  ]
+ },
+ {
+  "out": "c/kervansaray.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/kervansaray.png"
+  ]
+ },
+ {
+  "out": "c/kilerhane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/kilerhane.png"
+  ]
+ },
+ {
+  "out": "c/korsan_kalesi.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/korsan_kalesi.png"
+  ]
+ },
+ {
+  "out": "c/medrese.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/medrese.png"
+  ]
+ },
+ {
+  "out": "c/mimar_odasi.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/mimar_odasi.png"
+  ]
+ },
+ {
+  "out": "c/nakkashane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/nakkashane.png"
+  ]
+ },
+ {
+  "out": "c/neccarhane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/neccarhane.png"
+  ]
+ },
+ {
+  "out": "c/sancakbeyi_konagi.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/sancakbeyi_konagi.png"
+  ]
+ },
+ {
+  "out": "c/surlar.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/surlar.png"
+  ]
+ },
+ {
+  "out": "c/tascibasi.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building (a wooden windmill coffee mill with a red tiled roof, there is no dome) as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/tascibasi.png"
+  ]
+ },
+ {
+  "out": "c/tersane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building (an open timber shipyard hall with a red tiled roof, there is no dome) as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/tersane.png"
+  ]
+ },
+ {
+  "out": "c/tophane.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building (a cannon foundry with red tiled roofs and a brick chimney with soft white smoke, there is no dome) as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/tophane.png"
+  ]
+ },
+ {
+  "out": "c/vakif_dairesi.png",
+  "w": 576,
+  "h": 576,
+  "seed": 5,
+  "prompt": "Redraw this same building as a sharp, high-resolution mobile strategy game asset: exactly the same design, props and colours; tiled roofs stay terracotta red, domes stay blue-grey lead, seen from the same angle, crisp clean details, richly painted, clear even daylight. The background stays one perfectly uniform flat magenta #FF00FF colour with no gradient, no glow and no cast shadow. No text, no people.",
+  "refs": [
+   "c/ref/vakif_dairesi.png"
+  ]
+ }
+]

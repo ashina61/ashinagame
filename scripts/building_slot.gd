@@ -105,6 +105,7 @@ func _in_square() -> bool:
 
 func _apply_art() -> void:
 	art.visible = not _in_square()
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.texture = art_texture
 	if art.texture == null:
 		return

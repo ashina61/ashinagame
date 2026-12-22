@@ -2,6 +2,7 @@ extends Node2D
 ## A living town: townsfolk walk the streets, şaykas bob at the piers and
 ## merchant ships sail past. Purely visual; paths come from data/city_layout.json.
 
+const SHIP := preload("res://assets/map/dunya/gemi.webp")
 const SKIN := [Color("e8c39e"), Color("d4a77f"), Color("b98a62"), Color("f0d0ae")]
 const ROBES := [Color("7a2f2a"), Color("2f4f7a"), Color("5b6b3a"), Color("8a6a3a"), Color("6d4a6e"), Color("e2d6bb"), Color("3d5a5a")]
 const HATS := [Color("b8262b"), Color("f2ecdf"), Color("f2ecdf"), Color("3b2f25")]
@@ -136,14 +137,9 @@ func _draw_boat(p: Vector2, bob: float, dir: float, sail: Color, wake: bool) -> 
 	if wake:
 		for i in range(1, 4):
 			draw_circle(p + Vector2(-f * (18.0 + i * 9.0), 3.0), 4.5 - i, Color(1, 1, 1, 0.32 - i * 0.08))
+	var size := Vector2(78.0, 78.0 * SHIP.get_height() / SHIP.get_width()) * (1.0 if wake else 0.8)
 	draw_set_transform(p + Vector2(0, bob), 0.0, Vector2(f, 1.0))
-	draw_colored_polygon(PackedVector2Array([Vector2(-20, 0), Vector2(22, -2), Vector2(16, 6), Vector2(-15, 6)]), Color(0, 0, 0, 0.18))
-	draw_colored_polygon(PackedVector2Array([Vector2(-20, -6), Vector2(24, -8), Vector2(16, 3), Vector2(-15, 3)]), Color("7a5332"))
-	draw_line(Vector2(-19, -6), Vector2(23, -8), Color("a7794c"), 2.0)
-	draw_line(Vector2(0, -7), Vector2(0, -40), Color("4a3626"), 2.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(2, -38), Vector2(17, -14), Vector2(2, -12)]), sail)
-	draw_colored_polygon(PackedVector2Array([Vector2(-2, -36), Vector2(-2, -12), Vector2(-15, -13)]), sail.darkened(0.12))
-	draw_colored_polygon(PackedVector2Array([Vector2(0, -40), Vector2(9, -38), Vector2(0, -36)]), Color("b8262b"))
+	draw_texture_rect(SHIP, Rect2(-size * Vector2(0.5, 0.86), size), false, sail.lerp(Color.WHITE, 0.6))
 	draw_set_transform(Vector2.ZERO)
 
 static func _length(line: PackedVector2Array) -> float:

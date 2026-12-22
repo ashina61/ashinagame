@@ -29,7 +29,7 @@ func _test() -> void:
 			for level in [1, 6, 13]:
 				var tex = gd.building_texture(id, level)
 				slot.apply_state(id, level, id, "", tex)
-				if not tex or not tex.resource_path.ends_with(".png") or not slot.art.position.is_equal_approx(-Vector2(128,186)*slot.art.scale) or not is_equal_approx(slot.art.scale.x*180, slot.footprint().x):
+				if not tex or not tex.resource_path.ends_with(".png") or not slot.art.position.is_equal_approx(-Vector2(128,186)*slot.art.scale*tex.get_width()/256.0) or not is_equal_approx(slot.art.scale.x*180*tex.get_width()/256.0, slot.footprint().x):
 					print("FAIL: anchor ", id, p.id)
 					failures += 1
 					continue
@@ -39,11 +39,12 @@ func _test() -> void:
 					if img.is_compressed():
 						img.decompress()
 					var outside := 0
+					var k: float = img.get_width() / 256.0   # 1x art is 256 wide, 2x is 512
 					for y in img.get_height():
 						for x in img.get_width():
-							if Vector2(x-128,2*maxi(0,y-186)).length_squared()>8100 and img.get_pixel(x,y).a>0.1:
+							if Vector2(x/k-128,2*maxf(0,y/k-186)).length_squared()>8100 and img.get_pixel(x,y).a>0.1:
 								outside += 1
-					if outside or img.get_used_rect().size.x < 120:
+					if outside or img.get_used_rect().size.x < 120 * k:
 						print("FAIL: pixels ", id, outside)
 						failures += 1
 				for other in city.get_node("Slots").get_children():

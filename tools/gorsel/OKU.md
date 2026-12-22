@@ -18,3 +18,8 @@ solid magenta background, no ground plate, no shadow, no text, no people. The ne
 - `harita.json`: dünya ve ada haritasındaki her resmin komutu (`gen.py harita.json`).
 - `cutw.py`: adaları, gemileri, bulutu ve deniz dokusunu keser. `cuty.py`: ada içindeki maden yerleri ve boş arsa.
 - `ground.py`: dört ada zeminini git'teki eski hallerinden boyar. **Yeniden çalıştırma**: kaynağı `HEAD` olduğu için boyalı zemini ikinci kez boyar; önce eski sürümü (0.27.1 commit'i) `HEAD` yerine yaz.
+
+## Şehir
+
+- `sehir.json`: şehir zemini, Divan ve 31 binanın komutları. Zemin önce küçük çizilir, `zbase.py` renklerini açar ve 6 parçaya böler, parçalar tek tek keskinleştirilir, `zcomp.py` birleştirip Divan'ı meydana koyar.
+- `cutb.py`: binaları 512x512 tuvale, arsa ovaline sığacak boyda yerleştirir.

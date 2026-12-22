@@ -24,10 +24,10 @@
 		}
 	],
 	"ground_size": [
-		1670,
-		942
+		2505,
+		1413
 	],
-	"ground_scale": 1.176,
+	"ground_scale": 0.784,
 	"plots": [
 		{
 			"id": "slot_01",

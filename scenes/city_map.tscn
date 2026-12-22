@@ -24,7 +24,8 @@ mouse_filter = 2
 color = Color(0.16, 0.13, 0.10, 1.0)
 
 [node name="IslandArt" type="Sprite2D" parent="."]
-scale = Vector2(1.176, 1.176)
+scale = Vector2(0.784, 0.784)
+texture_filter = 4
 texture = ExtResource("3")
 
 [node name="Slots" type="Node2D" parent="."]
