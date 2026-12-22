@@ -36,6 +36,5 @@ Sırayla: `plan.py` → `ground.py` → `gen.py sehir_v32.json` → `boya.py`.
 
 ## Arayüz
 
-- `arayuz.json`: bar parçaları, simgeler ve açılış kapağının kaptanı. `simge_kes.py --write` simgeleri, `bar_kes.py` barın kumaşını,
-  altın pervazları, madalyonları, portre çerçevesini ve düğmeleri `assets/ui/` altına yazar.
+- `arayuz.json`: simgeler ve açılış kapağının kaptanı. `simge_kes.py --write` simgeleri; üst ve alt barın simgeleri elle çizilmiş SVG'dir (`assets/ui/bar/`).
 - Küçük basılan simgelerin `.import` dosyasında `mipmaps/generate=true` olmalı, yoksa kenarları tırtıklı görünür.

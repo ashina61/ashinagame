@@ -15,7 +15,7 @@ riski doğar. Bu yüzden bütün isimler bize ait (Divan, Medrese, akçe, kerest
 
 | Konu | Karar | Neden |
 | --- | --- | --- |
-| Ekran | **Yatay** | Şehir, ada ve dünya haritası geniş; üst şeritte kaynaklar, solda menü rahat sığar |
+| Ekran | **Dikey** (0.29'dan beri) | Mağazadaki strateji oyunları gibi tek elle oynanır; yatay düzen testlerde yaşamaya devam ediyor |
 | Oyun motoru | **Godot 4.5** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
 | Sunucu | **Nakama** (TypeScript) + PostgreSQL | Hazır hesap sistemi, sohbet, ittifak (grup), sıralama, bildirim. Hile olmasın diye kurallar sunucuda çalışır |
 | Görünüm | 2:1 izometrik, sıcak renkler | `docs/gorsel-standart.md` |
@@ -129,6 +129,11 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Premium görünüm (0.31): boyalı üst ve alt bar, parlak simgeler, kapak resimli giriş ekranı; büyük OYNA düğmesi ve (mağazada yayınlanınca çalışacak) Google Play girişi
 - [x] Kaydırma (0.31): harita parmağı takip eder, bırakınca süzülür, kenarda esner; listeler parmak düğmenin üstündeyken de kayar
 - [x] Ekonomide türün kalan kuralları (0.31): âlim maaşı, ocaklarda fazla işçi, limanda yükleme süresi, maaşsız kalan askerin firarı
+- [x] Surlu şehir (0.32): şehrin etrafı surla çevrili (köyde ahşap çit → moloz duvar → kuleli taş sur); başta bomboş, Divan'ın her seviyesinde evler, ağaçlar, çeşmeler eklenir, kulübeler konağa döner; bina avlularının kenarı zemine karışır
+- [x] Halk (0.32): boyalı şehirliler, eşekli satıcılar, çocuklar sokaklarda yürür; yolsuzluk artınca ya da huzur kalmayınca halk pankartlarla Divan'ın önünde toplanır ve sebebini söyler. Baca dumanı, martılar, bulut gölgeleri, kule sancakları
+- [x] İsim levhaları (0.32): her binanın önünde seviyesi ve adı yazar; yükseltilebilen binanın seviyesi yeşil yanar
+- [x] Barlar (0.32): portre, şehir, akçe, Tuğra ve beş mal tek düz başlıkta; altta kemerli orta sekmeli, elle çizilmiş simgeli bar (`scripts/ui/bars.gd`, `assets/ui/bar/`)
+- [x] Dikey ada ve dünya haritası (0.32): adada 16 şehir yeri kıyı boyunca, ocaklar, abide ve eşkıya ortada; dünyada adalar şehrin çevresinde sıra sıra, her adanın altında yol süresi
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın

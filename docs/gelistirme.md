@@ -14,7 +14,9 @@ betiğin yanındaki `.uid` dosyaları 4.4+ gereğidir, depoda kalır). Android'd
 | `data/island.json` | Ada: 16 şehir yeri, komşu şehirler, koru ve taş ocağı, abide |
 | `scripts/ui/city_dialog.gd` | İnşa menüsü, Divan (nüfus, vergi, işçi) ve ada ocağı (işçi, bağış) pencereleri |
 | `data/research.json` | Araştırma dalları (İktisat, İlim, Denizcilik, Harp), maliyetler, etkiler, kilitler |
-| `scripts/island_map.gd` | Ada görünümü; ada çizimi gelene kadar yer tutucu şekillerle çizilir |
+| `scripts/island_map.gd` | Dikey ada görünümü |
+| `scripts/city_growth.gd`, `city_life.gd`, `city_air.gd` | Divan'la çoğalan evler ve ağaçlar; halk, eylem, gemiler; duman, martı, bulut |
+| `scripts/ui/bars.gd`, `map_sign.gd` | Barların ve harita levhalarının tek tasarım dili |
 | `scripts/core/game_data.gd` | `GameData` autoload'u: veri dosyalarını okur, değişmez |
 | `scripts/core/game_state.gd` | `GameState` autoload'u: şehir durumu, inşaat kuyruğu, kayıt |
 

@@ -57,10 +57,10 @@ Divan seviyesine göre 4 aşama:
 
 | Dosya | Divan | Görünüm |
 |---|---|---|
-| `city_ground_1.png` | 1–4 | az ev, toprak yollar, ahşap çit, bostanlar |
-| `city_ground_2.png` | 5–9 | taş sokaklar, taş rıhtım, alçak taş sur |
-| `city_ground_3.png` | 10–15 | sıkışık evler, kuleli surlar |
-| `city_ground_4.png` | 16+ | kulelerde sancaklar, servili çeşme meydanı |
+| `city_ground_1.webp` | 1–4 | toprak yollar, ahşap çit, boş arsalar |
+| `city_ground_2.webp` | 5–9 | taşlı toprak yollar, taş rıhtım, moloz duvar |
+| `city_ground_3.webp` | 10–15 | taş sokaklar, kuleli surlar |
+| `city_ground_4.webp` | 16+ | açık kireçtaşı yollar, büyük kuleli surlar |
 
 Şimdiki SVG zeminde evler kırma çatılı ve pencereli (bazıları iki katlı), aralarda servi ve bahçeler, aşamaya göre 0–3 mahalle mescidi ve taş yollu şehirde sokak çeşmeleri var.
 
@@ -125,7 +125,7 @@ Divan seviyesine göre 4 aşama:
 
 | Dosya | Boyut | Nerede |
 |---|---|---|
-| `island_mermer.png`, `island_kahve.png`, `island_cini.png`, `island_guherchile.png` | mevcut SVG ile aynı oran | ada haritası (özel kaynağa göre) |
+| `ada/mermer.webp`, `ada/kahve.webp`, `ada/cini.webp`, `ada/guherchile.webp` | 1280×2304 (5:9 dikey) | ada haritası (özel kaynağa göre) |
 | `town_1.png` … `town_4.png` | 256×256, şeffaf | adadaki şehirler, küçükten büyüğe |
 | `eskiya.png` | 256×256, şeffaf | Eşkıya Yatağı |
 | `abide_<ad>.png` (8 tane, adlar klasörde) | 256×256, şeffaf | ada abideleri |

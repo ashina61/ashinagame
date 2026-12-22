@@ -14,7 +14,7 @@ Görseller Payitaht için üretildi; başka oyundan dosya alınmadı.
 | Sahnede standart taban | 169 × 84,5 birim; zemin merkezi yuva merkezine oturur |
 | Işık | Sol üstten sıcak ışık; kısa, yumuşak temas gölgesi |
 | Renk | Krem taş, kum beji, espresso, mat bronz, kurşuni ve terracotta |
-| Ada zemini | `assets/map/island_<kaynak>.svg` (tools/art/island_plan.py üretir), 1700 × 1000 dünya birimi, 1,5 kat çözünürlük; şehir yerleri, yollar, koru ve özel ocak zemine basılı |
+| Ada zemini | `assets/map/ada/<kaynak>.webp` (`tools/gorsel/ada.py`), 1200 × 2160 dünya birimi; şehir yerleri ve ocaklar `data/world.json` ile aynı |
 
 Yeni sahne tabanı önceki boyutun 1,30 katıdır. Boş arsalar yazı yerine
 ince bir elmas temel ve artı işareti gösterir. Tersanenin kara atölyesi ve suya uzanan iskelesi aynı sprite içindedir.
