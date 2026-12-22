@@ -33,11 +33,13 @@ signal news_changed
 signal gifts_changed
 signal tasks_changed
 signal city_renamed(index: int)
+signal realm_changed
 ## Every counted deed (builds, trained, donated…) for weekly goals such as alliance tasks.
 signal counted(key: String, n: int)
 
 const SAVE_VERSION := 10
 const Battle := preload("res://scripts/core/battle.gd")
+const Realm := preload("res://scripts/core/realm.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
 ## The four advisors, as in the top right corner of the screen.
@@ -118,6 +120,8 @@ var news: Array = []
 var profile: Dictionary = {}
 ## Offline alliance world (scripts/net/alliance.gd keeps it; saved with the game).
 var alliance: Dictionary = {}
+## Orders, charity, standing routes, build plans, black market, rest (scripts/core/realm.gd).
+var realm: Realm = Realm.new(self)
 const FLAG_COLORS := ["a0523a", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
 ## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
 const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal"]
@@ -189,6 +193,7 @@ func new_game() -> void:
 	news.clear()
 	profile = _default_profile()
 	alliance = {}
+	realm.reset()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
 	abides.clear()
 	upgrades.clear()
@@ -476,7 +481,7 @@ func bonus(key: String) -> float:
 	var total := 0.0
 	for research_id in researched:
 		total += float(GameData.research_def(research_id).get("effects", {}).get(key, 0.0))
-	return total + _abide_bonus(key) + vip_bonus(key)
+	return total + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key)
 
 ## Tophane upgrades plus research bonuses, as the battle engine takes them.
 func battle_bonus() -> Dictionary:
@@ -649,7 +654,7 @@ func _next_event_after(t: float) -> float:
 		var until := float(abides[island_id].get("active_until", 0.0))
 		if until > t:
 			next = minf(next, until)
-	return minf(next, _pirate_next_event(t))
+	return minf(next, minf(_pirate_next_event(t), realm.next_event(t)))
 
 func _handle_events(t: float) -> void:
 	var keep := current
@@ -682,10 +687,13 @@ func _handle_events(t: float) -> void:
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
+	realm.tick(t)
 	if _grow_gifts(t):
 		gifts_changed.emit()
 
 func _simulate(seconds: float) -> void:
+	if realm.resting():
+		return
 	var keep := current
 	var hours := seconds / 3600.0
 	for i in range(cities.size()):
@@ -817,7 +825,7 @@ func check_upgrade(plot_id: String, building_id := "") -> Result:
 			return Result.LOCKED
 	if level_of(plot_id) >= GameData.max_level(target):
 		return Result.MAX_LEVEL
-	if queue.size() >= queue_slots():
+	if queue.size() >= queue_slots() or not job_for(plot_id).is_empty():
 		return Result.BUSY
 	if not can_afford(next_level_cost(plot_id, target)):
 		return Result.NOT_ENOUGH
@@ -829,6 +837,16 @@ func start_upgrade(plot_id: String, building_id := "") -> Result:
 	var result := check_upgrade(plot_id, building_id)
 	if result != Result.OK:
 		return result
+	begin_upgrade(plot_id, building_id, now())
+	queue_changed.emit()
+	plot_changed.emit(plot_id)
+	resources_changed.emit()
+	upgrade_started.emit(plot_id)
+	return Result.OK
+
+## Pays and starts a job that check_upgrade allowed. No signals: the build plan
+## also starts jobs in cities that are not on screen.
+func begin_upgrade(plot_id: String, building_id: String, start: float) -> void:
 	var target := building_of(plot_id)
 	if target == "":
 		target = building_id
@@ -836,18 +854,12 @@ func start_upgrade(plot_id: String, building_id := "") -> Result:
 	var cost := next_level_cost(plot_id, target)
 	for res in cost:
 		resources[res] -= cost[res]
-	var start := now()
 	queue.append({
 		"plot": plot_id, "building": target, "target_level": target_level,
 		"start": start, "finish": start + build_time(target, target_level), "cost": cost,
 	})
 	_dirty = true
-	queue_changed.emit()
-	plot_changed.emit(plot_id)
-	resources_changed.emit()
 	_count("builds")
-	upgrade_started.emit(plot_id)
-	return Result.OK
 
 ## Stops a running job and returns its full cost.
 func cancel_job(plot_id: String) -> bool:
@@ -876,7 +888,7 @@ func to_dict() -> Dictionary:
 		"game_id": game_id, "quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "realm": realm.to_dict(),
 	}
 
 func from_dict(data: Dictionary) -> bool:
@@ -943,6 +955,7 @@ func _load_empire(data: Dictionary) -> void:
 		grudges = data["grudges"].duplicate()
 	if typeof(data.get("alliance")) == TYPE_DICTIONARY:
 		alliance = data["alliance"].duplicate(true)
+	realm.from_dict(data.get("realm"))
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:
 		var p: Dictionary = data["profile"]
@@ -1087,6 +1100,8 @@ func actions_used(index := -1) -> int:
 	return missions.filter(func(m): return m.get("from", "") == c["id"] and m["kind"] != "attack_in").size()
 
 func actions_free(index := -1) -> int:
+	if realm.resting():
+		return 0
 	return action_points(index) - actions_used(index)
 
 func ship_capacity() -> int:
@@ -1215,8 +1230,8 @@ func found_colony(island_id: String, spot: String, city_id := "") -> Mission:
 	missions[-1]["city_id"] = city_id if city_id != "" else reserve_city_id()
 	return Mission.OK
 
-func _launch(kind: String, island_id: String, spot: String, cargo: Dictionary, ship_count: int, to_city: String) -> void:
-	var t := now()
+func _launch(kind: String, island_id: String, spot: String, cargo: Dictionary, ship_count: int, to_city: String, at := -1.0) -> void:
+	var t := now() if at < 0.0 else at
 	var one_way := travel_seconds(city["island"], island_id)
 	missions.append({
 		"id": "m_%d" % _next_id, "kind": kind, "from": city["id"], "to": to_city, "island": island_id, "spot": spot,
@@ -1225,8 +1240,10 @@ func _launch(kind: String, island_id: String, spot: String, cargo: Dictionary, s
 	})
 	_next_id += 1
 	_dirty = true
-	resources_changed.emit()
-	missions_changed.emit()
+	# A standing route sails from a city that may not be on screen; it tells the screens itself.
+	if at < 0.0:
+		resources_changed.emit()
+		missions_changed.emit()
 
 func _process_missions(t: float) -> void:
 	var changed := false
@@ -2017,6 +2034,8 @@ func gift_on(plot_id: String) -> Dictionary:
 	return {}
 
 func _grow_gifts(t: float) -> bool:
+	if realm.resting():
+		return false
 	var grew := false
 	for i in range(cities.size()):
 		var c: Dictionary = cities[i]
@@ -3078,6 +3097,8 @@ func _pirate_rng(tag: String) -> RandomNumberGenerator:
 
 ## Times of the next piracy events, for advance().
 func _pirate_next_event(t: float) -> float:
+	if realm.resting():
+		return INF
 	var next := INF
 	if not pirate.get("cruise", {}).is_empty():
 		next = minf(next, float(pirate["cruise"]["finish"]))
@@ -3093,6 +3114,8 @@ func _pirate_next_event(t: float) -> float:
 	return maxf(next, t)
 
 func _process_piracy(t: float) -> void:
+	if realm.resting():
+		return
 	var changed := false
 	if pirate_level() > 0 and float(pirate.get("season_start", 0.0)) <= 0.0:
 		pirate["season_start"] = t

@@ -148,3 +148,11 @@ ayıklama imzalı APK'yı `Payitaht-apk` adıyla yükler.
 - Şehir ekranı: `ui_hud.gd` → `_lay_upright`, `_arrange_card`; kamera başlangıcı `main.gd`.
 - Sayfalar: `scripts/ui/tall_page.gd` üstteki resmi kurar ve geniş ekran için yazılmış satırları dar ekrana sığdırır. Dikeyde tam ekran çizilen `iznik_*` sahneleri açılmaz; aynı işlevli kaydırmalı sayfa açılır.
 - Test: `tests/portrait_smoke.gd` (393×873 ve 360×640). Diğer testler yatay düzeni sınar.
+- Medrese dikeyde tek listedir (`_research_list`), savaş izleme dikey çizilir (`battle_replay.gd` → `_draw_tall`).
+
+## Devlet işleri (0.26)
+
+- Kurallar `scripts/core/realm.gd`, sayılar `data/realm.json`. İşlemler Türkçe sebep ya da boş metin döndürür; kayıt `GameState.realm` içindedir.
+- Pencereler `scripts/ui/state_page.gd`: menu, state, plan, routes, blackmarket, charity, drill. Açmak için `dialog.state.open("plan")`.
+- Bina taşıma `ui_hud.gd` → `start_move`. Test: `tests/realm_smoke.gd`, pencereler `tests/portrait_smoke.gd`.
+- Ada köyleri, abideler ve üç yeni bina geçici çizimlerdir; `tools/art/ada_birlestir.py` eldeki bina resimlerinden üretir.

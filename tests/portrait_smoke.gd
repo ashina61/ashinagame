@@ -91,6 +91,42 @@ func _test() -> void:
 			"options": func(): d.open_settings("options"), "alliances": func(): d.open_alliance(), "found": func(): d.open_alliance("kur"), "help": func(): d.open_help("guide"),
 			"help building": func(): d.open_help("buildings", "medrese"), "help unit": func(): d.open_help("units", "azap"),
 		}
+		for key in d.state.TITLES:
+			pages["state " + key] = func(): d.state.open(key)
+		for key in ["nizam", "kemal", "sira", "not", "inziva"]:
+			pages["devlet " + key] = func(): d.state.open("state", key)
+		check(hud.menu_btn.is_visible_in_tree() and hud.menu_btn in game.camera.blocking_controls, "menu button on the city")
+		for part in [hud.menu_btn, hud.daily_btn, hud.festival_btn]:
+			check(not part.is_visible_in_tree() or not part.get_global_rect().intersects(hud.quest_chip.get_global_rect()), "%s is clear of the Vezir" % part.name)
+		# A busy builder: the next upgrade waits in the plan.
+		gs.start_upgrade("slot_06")
+		var plans: int = gs.realm.plan().size()
+		city._on_slot_selected(city.slot_by_id("slot_02"))
+		await frames()
+		check(hud.upgrade_btn.text.contains("Sıraya ekle") and not hud.upgrade_btn.disabled, "a second upgrade can be lined up")
+		hud.upgrade_btn.pressed.emit()
+		check(gs.realm.plan().size() == plans + 1, "it is in the plan")
+		gs.realm.remove_plan(plans)
+		gs.cancel_job("slot_06")
+		hud.close_panel()
+		# Moving a building: choose the new plot on the map.
+		gs.city["resources"]["akce"] = 1200.0
+		d.move_wanted.emit("slot_10")
+		city._on_slot_selected(city.slot_by_id(free))
+		check(gs.building_of(free) == "hafiyehane" and gs.building_of("slot_10") == "", "a building moves to the tapped plot")
+		gs.realm.move_building(free, "slot_10")
+		hud.close_panel()
+		# The rehearsal plays in portrait inside the screen.
+		d.state._troops = {"azap": 80, "yeniceri": 20}
+		d.state.open("drill")
+		await frames()
+		d.find_child("LandReplay", true, false).pressed.emit()
+		await frames()
+		var replay: Control = game.find_child("BattleReplay", true, false)
+		for b in [replay.previous, replay.auto, replay.forward, replay.leave]:
+			check(screen.encloses(b.get_global_rect()) and b.is_visible_in_tree(), "replay button %s on screen" % b.name)
+		replay.queue_free()
+		d.close()
 		check(nb != "", "a neighbour to test with")
 		if nb != "":
 			pages["raid"] = func(): d.open_raid(isl, nb)

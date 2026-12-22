@@ -11,6 +11,7 @@ const UNITS_PATH := "res://data/units.json"
 const QUESTS_PATH := "res://data/quests.json"
 const PIRACY_PATH := "res://data/piracy.json"
 const ABIDES_PATH := "res://data/abides.json"
+const REALM_PATH := "res://data/realm.json"
 const PLOT_KIND_NAMES := {"land": "Kara arsası", "coast": "Liman arsası", "wall": "Sur kapısı", "pirate": "Korsan burnu"}
 
 var buildings: Dictionary = {}
@@ -33,6 +34,8 @@ var advisor := ""
 var piracy: Dictionary = {}
 ## Island monuments: levels, donations, blessings.
 var abides: Dictionary = {}
+## State affairs (scripts/core/realm.gd): orders, charity, routes, black market.
+var realm: Dictionary = {}
 ## Streets, piers and the sea lane for the animated town (world units).
 var city_life: Dictionary = {}
 ## The town's ground art by Divan level: few houses and dirt roads at first,
@@ -47,6 +50,7 @@ func _init() -> void:
 	economy = _read_json(ECONOMY_PATH)
 	world = _read_json(WORLD_PATH)
 	abides = _read_json(ABIDES_PATH)
+	realm = _read_json(REALM_PATH)
 	for raw in world.get("islands", []):
 		_islands[raw["id"]] = _expand_island(raw)
 	island = island_data(home_island())

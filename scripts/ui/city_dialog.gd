@@ -7,6 +7,9 @@ signal notice(text: String, warn: bool)
 ## Asks the HUD to show the city, island or world.
 signal view_wanted(view: String)
 signal map_target(island_id: String)
+## Show this plot on the map; pick a new plot for the building on this one.
+signal plot_wanted(plot_id: String)
+signal move_wanted(plot_id: String)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
@@ -332,6 +335,53 @@ func _fill_building() -> void:
 	more.name = "Encyclopedia"
 	more.pressed.connect(func(): open_help("buildings", id))
 	actions.add_child(more)
+	_fill_works(id)
+
+var _works_armed := ""
+
+## Line up the next level, move the building or take a level down.
+func _fill_works(id: String) -> void:
+	var realm: RefCounted = GameState.realm
+	var row := HBoxContainer.new()
+	row.name = "Works"
+	row.add_theme_constant_override("separation", 10)
+	body.add_child(row)
+	var line_up := _button("Sıraya ekle", false)
+	line_up.name = "Plan"
+	line_up.pressed.connect(func():
+		var why: String = realm.add_plan(_plot_id)
+		notice.emit(why if why != "" else "Yükseltme sıraya eklendi", why != ""))
+	row.add_child(line_up)
+	var move := _button("Taşı", false)
+	move.name = "Move"
+	move.pressed.connect(func():
+		var why: String = realm.check_move(_plot_id)
+		if why != "":
+			notice.emit(why, true)
+			return
+		var from := _plot_id
+		close()
+		move_wanted.emit(from))
+	row.add_child(move)
+	if id != "divan":
+		var armed := _works_armed == _plot_id
+		var down := _button("Emin misin?" if armed else "Bir seviye yık", armed)
+		down.name = "Demolish"
+		down.pressed.connect(func():
+			if _works_armed != _plot_id:
+				_works_armed = _plot_id
+				_rebuild()
+				return
+			_works_armed = ""
+			var why: String = realm.demolish(_plot_id)
+			notice.emit(why if why != "" else "Bir seviye yıkıldı, bedelin yarısı döndü", why != "")
+			if GameState.building_of(_plot_id) == "":
+				close()
+			else:
+				_rebuild())
+		row.add_child(down)
+	for b in row.get_children():
+		b.custom_minimum_size = Vector2(170, 56)
 
 # --- Divan -----------------------------------------------------------------
 
@@ -527,6 +577,9 @@ func _fill_medrese() -> void:
 		return ka < kb if ka != kb else int(a["cost"]) < int(b["cost"]))
 	if rows.is_empty():
 		return
+	if _tall():
+		_research_list(rows)
+		return
 	if _study == "":
 		_study = rows[0].id
 	for i in rows.size():
@@ -613,6 +666,37 @@ func _research_picture(r: Dictionary) -> Texture2D:
 		"sahi_topu", "barut", "tophane_i_amire":
 			return _art(10, "bombard")
 	return UiTheme.icon(r.branch)
+
+## Upright: one list to scroll with the thumb; what can be studied now on top,
+## each with its own button, then what waits, then what is done.
+func _research_list(rows: Array) -> void:
+	var heads := ["Şimdi araştırılabilir", "Sırada bekleyen", "Tamamlanan"]
+	var at := -1
+	for r in rows:
+		var rank := _research_rank(r)
+		if rank != at:
+			at = rank
+			body.add_child(UiTheme.label(heads[rank], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+		var id: String = r.id
+		var text := str(r.get("text", "")).replace(";", ".")
+		var btn: Button = null
+		var price: Control = null
+		if rank == 0:
+			btn = _button("Araştır", true)
+			btn.pressed.connect(func():
+				if GameState.do_research(id) == GameState.Research.OK:
+					notice.emit("%s tamamlandı" % r.name, false)
+					_rebuild())
+			_live_labels["r_" + id] = btn
+			price = UiTheme.cost_row({"ilim": int(r.cost)}, 20)
+		elif rank == 1:
+			var missing: Array = r.get("requires", []).filter(func(q): return not GameState.has_research(q))
+			text += "\nÖnce: " + ", ".join(missing.map(func(q): return GameData.research_def(q).get("name", q)))
+		var card: PanelContainer = state._row(body, "Research_" + id, _research_picture(r) if rank == 0 else UiTheme.icon("kilit" if rank == 1 else "onay"), r.name, text, btn, price, rank == 0)
+		if btn:
+			btn.name = "Research"
+		if rank == 2:
+			card.modulate.a = 0.7
 
 func _research_card(r: Dictionary) -> Control:
 	var box := PanelContainer.new()
@@ -955,6 +1039,11 @@ func _fill_missions() -> void:
 	to_reports.custom_minimum_size = Vector2(300, 52)
 	to_reports.pressed.connect(open_reports)
 	body.add_child(to_reports)
+	var standing := _button("Düzenli seferler", false)
+	standing.name = "Routes"
+	standing.custom_minimum_size = Vector2(300, 52)
+	standing.pressed.connect(func(): state.open("routes"))
+	body.add_child(standing)
 	if GameState.missions.is_empty():
 		_empty_state("res://assets/ui/iznik_08/rota.webp", "Denizde gemin yok",
 			"Boştaki şayka: %d · Hamle: %d / %d. Adada bir komşuya dokun: yağma, hafiye, diplomasi ya da sancak kurmak için sefer buradan izlenir." % [
@@ -1067,6 +1156,18 @@ func _fill_cities() -> void:
 		else:
 			notice.emit("Ad %d ile %d harf arasında olmalı ve başka şehrinle aynı olmamalı" % [GameState.NAME_MIN, GameState.NAME_MAX], true))
 	rename_row.add_child(save)
+	if not GameState.is_capital():
+		var at := GameState.current
+		var town: String = GameState.city["name"]
+		var leave: Button = state._sure("Abandon", "%s şehrini terk et" % town, func():
+			var why: String = GameState.realm.abandon(at)
+			notice.emit(why if why != "" else "%s terk edildi" % town, why != "")
+			if why == "":
+				close())
+		leave.custom_minimum_size = Vector2(300, 56)
+		body.add_child(leave)
+		if state._armed == "Abandon":
+			body.add_child(_label("Binaları, malları ve askerleriyle birlikte gider; geri alınamaz.", UiTheme.SIZE_SMALL, C_WARN))
 	if GameState.cities.size() < GameState.max_cities():
 		body.add_child(_label("Yeni şehir için adada boş bir yere dokun ve \"Sancak kur\" de.", UiTheme.SIZE_SMALL, C_MUTED))
 	else:
@@ -1264,6 +1365,9 @@ func _fill_army() -> void:
 			_rebuild())
 		choices.add_child(pick)
 	body.add_child(choices)
+	if GameState.unit_count(_recruit) > 0:
+		body.add_child(UiTheme.label("Terhis", 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+		state.discharge(body, false, _recruit)
 
 func _unit_row(unit_id: String) -> Control:
 	var u := GameData.unit(unit_id)
@@ -1853,6 +1957,7 @@ func open_quest() -> void:
 
 const EFFECT_NAMES := {
 	"storage": "Depo", "safe": "Korunan mal", "housing": "Nüfus sınırı", "happiness": "Memnuniyet",
+	"travel_cut": "Yol kısalması %", "mercenaries": "Paralı asker", "charity_hours": "Hayır süresi (saat)",
 	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "coffee_save_pct": "Kahve tasarrufu %",
 	"growth_pct": "Nüfus artışı +%", "wall": "Sur gücü", "treaties": "Anlaşma yeri", "spies": "Hafiye yeri",
 	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme",
@@ -2490,6 +2595,9 @@ func open_settings(tab := "profile") -> void:
 	_profile_tab = tab
 	scroll.scroll_vertical = 0
 	_open("settings")
+
+# --- Menu, state affairs, plans, routes, black market, rehearsal: scripts/ui/state_page.gd
+var state: RefCounted = preload("res://scripts/ui/state_page.gd").new(self)
 
 # --- VIP: scripts/ui/vip_page.gd -------------------------------------------
 
@@ -3356,6 +3464,8 @@ func _fill_tophane() -> void:
 		row.name = "Forge_" + unit_id
 		row.add_theme_constant_override("separation", 10)
 		body.add_child(row)
+		if _tall():
+			row.add_child(_thumb(unit_picture(unit_id), 72))
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(v)
@@ -3873,6 +3983,8 @@ func _rebuild() -> void:
 	elif _mode == "alliance":
 		title_label.text = _alliance.title()
 		_alliance.fill(body)
+	elif state.has(_mode):
+		state.fill(body, _mode)
 	_refresh_live()
 	_decorate()
 	title_label.add_theme_font_size_override("font_size", 22 if _tall() and title_label.text.length() > 22 else UiTheme.SIZE_TITLE)
@@ -4100,7 +4212,7 @@ func _icon_for(b: Button) -> Texture2D:
 		return preload("res://assets/ui/iznik_07/hazine.webp")
 	if n in ["Music", "Sfx"] or n.begins_with("Notify_"):
 		return preload("res://assets/ui/iznik_07/acik.webp") if b.text == "Açık" else preload("res://assets/ui/iznik_07/kapali.webp")
-	if n.begins_with("Flag_") or b.text.length() <= 1:
+	if n.begins_with("Flag_") or n.begins_with("Step") or b.text.length() <= 1:
 		return null
 	if TAB_ICONS.has(n):
 		return UiTheme.icon(TAB_ICONS[n])
@@ -4389,12 +4501,16 @@ func _hero_id() -> String:
 				"spy":
 					return "hafiye"
 			return "serasker"
-		"raid", "deploy", "tophane":
+		"raid", "deploy", "tophane", "drill":
 			return "serasker"
 		"pirate":
 			return "kaptan"
-		"market", "iskele", "transport":
+		"market", "iskele", "transport", "routes":
 			return "tuccar"
+		"blackmarket":
+			return "hafiye"
+		"plan":
+			return "kethuda"
 		"diplomacy", "treaties", "alliance":
 			return "reisulkuttap"
 		"advisor":
@@ -4436,6 +4552,13 @@ const HERO_LINES := {
 	"tasks": "Günün işlerini bitir, sandık senin paşam!",
 	"alliance": "Birlikten kuvvet doğar paşam.",
 	"vip": "Padişahın beratı, devletin bereketidir paşam.",
+	"menu": "Devletin bütün işleri burada paşam.",
+	"state": "Düzen kurulursa devlet ayakta kalır.",
+	"plan": "Ustalar iş bekler, sırayı siz verin.",
+	"routes": "Siz uyurken gemiler çalışsın efendim.",
+	"blackmarket": "Burada soru sorulmaz efendim...",
+	"charity": "Hayır yapan el, dert görmez paşam.",
+	"drill": "Önce harita üstünde savaşalım paşam.",
 }
 
 func _hero_text() -> String:

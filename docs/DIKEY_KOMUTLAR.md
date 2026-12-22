@@ -1,6 +1,6 @@
 # Dikey oyunun eksik çizimleri (Gemini / ChatGPT, kopyala-yapıştır)
 
-Toplam **11 görsel**. Sıra önem sırasıdır; ilk ikisi bitince bile ada haritası toparlanır.
+Toplam **12 görsel**. Köylerin, abidelerin ve yeni binaların yerinde şimdilik eldeki çizimlerden birleştirilmiş geçici resimler var; oyun boş durmaz. Sıra önem sırasıdır; ilk ikisi bitince bile ada haritası toparlanır.
 Gelen görseli sohbete at: kesme, magentayı silme ve oyuna koyma işini Claude yapar.
 Görselde yazı, düğme ya da çerçeve çıkarsa kullanma, yeniden üret: yazıları oyun kendisi basar.
 
@@ -66,3 +66,19 @@ Scene:
 | Şehirlerim | `a panoramic view of an island capital with domes, terracotta roofs and a busy harbour, seen from a hill` |
 
 Bittikçe `scripts/ui/tall_page.gd` içindeki `SCENES` ve `PAGES` listelerine eklenir.
+
+## 4. Üç yeni bina (1 görsel)
+
+Oyundaki yeri: `assets/buildings/haritahane_lvl1`, `karaborsa_lvl1`, `vakif_dairesi_lvl1` (256 × 256).
+
+```
+Isometric 2:1 sprite sheet for a mobile strategy game, 16th-century Ottoman city.
+THREE separate buildings in one row, evenly spaced, never touching, same camera and same base size:
+(1) a map house with a small observation dome, a large brass compass and rolled charts on a terrace,
+(2) a shadowy back-alley market with dark awnings, crates, barrels and a hooded lantern,
+(3) a charity foundation hall with a domed kitchen, a tall chimney and a small fountain in front.
+Clear silhouettes, cream limestone, terracotta roofs, lead-grey domes, Iznik blue accents, warm
+late-afternoon light from the upper left, soft hand-painted detail.
+NO ground tile, NO shadow, NO text, NO people, NO black outlines.
+Background: one flat solid magenta color #FF00FF, no gradient.
+```

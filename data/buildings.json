@@ -888,6 +888,111 @@
 				}
 			},
 			"summary": "Kahvenin kavrulup saklandığı kiler. Her seviye Kahvehane'nin harcadığı kahveyi %1 azaltır."
+		},
+		"haritahane": {
+			"name": "Haritahane",
+			"category": "Denizcilik",
+			"plot": "land",
+			"max_level": 25,
+			"base_seconds": 70,
+			"time_growth": 1.36,
+			"art": [
+				"res://assets/buildings/haritahane_lvl1.png"
+			],
+			"requires": "cografya",
+			"effects": {
+				"travel_cut": [
+					1,
+					1
+				]
+			},
+			"cost": {
+				"kereste": {
+					"base": 180,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 90,
+					"growth": 1.3,
+					"from_level": 2
+				},
+				"cini": {
+					"base": 40,
+					"growth": 1.3,
+					"from_level": 4
+				}
+			},
+			"summary": "Deniz haritalarının çizildiği oda. En yüksek Haritahane'nin her seviyesi bütün gemilerin yolunu %1 kısaltır."
+		},
+		"karaborsa": {
+			"name": "Karaborsa",
+			"category": "Ticaret",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 70,
+			"time_growth": 1.36,
+			"art": [
+				"res://assets/buildings/karaborsa_lvl1.png"
+			],
+			"requires": "korsan_ocagi",
+			"effects": {
+				"mercenaries": [
+					6,
+					6
+				]
+			},
+			"cost": {
+				"kereste": {
+					"base": 200,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 80,
+					"growth": 1.3,
+					"from_level": 2
+				},
+				"kahve": {
+					"base": 40,
+					"growth": 1.3,
+					"from_level": 4
+				}
+			},
+			"summary": "Gizli pazar. Her gün değişen paralı askerleri akçeyle tutar, fazla askerini satarsın."
+		},
+		"vakif_dairesi": {
+			"name": "Vakıf Dairesi",
+			"category": "Halk",
+			"plot": "land",
+			"max_level": 20,
+			"base_seconds": 70,
+			"time_growth": 1.36,
+			"art": [
+				"res://assets/buildings/vakif_dairesi_lvl1.png"
+			],
+			"requires": "evkaf_nezareti",
+			"effects": {
+				"charity_hours": [
+					13,
+					1
+				]
+			},
+			"cost": {
+				"kereste": {
+					"base": 220,
+					"growth": 1.3
+				},
+				"mermer": {
+					"base": 120,
+					"growth": 1.3,
+					"from_level": 2
+				},
+				"cini": {
+					"base": 40,
+					"growth": 1.3,
+					"from_level": 3
+				}
+			},
+			"summary": "Hayır işlerinin yönetildiği yer. İmaret, sebil gibi hayırlar bütün şehirlere süreli bereket verir."
 		}
 	}
 }

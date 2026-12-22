@@ -113,6 +113,8 @@ func _ready() -> void:
 	add_child(dialog)
 	dialog.notice.connect(show_toast)
 	dialog.map_target.connect(func(id: String): island_requested.emit(id))
+	dialog.plot_wanted.connect(func(id: String): focus_plot_requested.emit(id))
+	dialog.move_wanted.connect(start_move)
 	dialog.view_wanted.connect(func(v: String): view_requested.emit(v))
 	build_sheet = BuildSheet.new()
 	build_sheet.name = "BuildSheet"
@@ -357,6 +359,8 @@ func _build_chrome() -> void:
 	queue_chip.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and not e.pressed and GameState.queue.is_empty():
 			show_toast("Ustan boşta: bir binaya ya da boş arsaya dokun")
+		elif e is InputEventMouseButton and not e.pressed and _upright:
+			dialog.state.open("plan")
 		elif e is InputEventMouseButton and not e.pressed:
 			focus_plot_requested.emit(GameState.queue[0]["plot"]))
 	add_child(queue_chip)
@@ -389,6 +393,7 @@ func _build_chrome() -> void:
 	_queue_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qv.add_child(_queue_bar)
 
+	_build_quick()
 	_build_vezir()
 	_build_advisors()
 
@@ -522,6 +527,83 @@ func _build_advisors() -> void:
 		advisor_bar.add_child(b)
 		advisors[id] = {"button": b, "badge": badge, "glow": glow, "level": 0}
 
+## Upright: round buttons under the plaque for the things people look for first.
+var quick_bar: VBoxContainer
+var menu_btn: IconButton
+var daily_btn: IconButton
+var festival_btn: IconButton
+var rest_cover: ColorRect
+var _rest_text: Label
+
+func _build_quick() -> void:
+	quick_bar = VBoxContainer.new()
+	quick_bar.name = "Quick"
+	quick_bar.add_theme_constant_override("separation", 6)
+	quick_bar.hide()
+	add_child(quick_bar)
+	menu_btn = IconButton.make("MenuButton", "yonet", "Menü", Vector2(76, 96))
+	menu_btn.tone = "teal"
+	menu_btn.pressed.connect(func(): dialog.state.open("menu"))
+	daily_btn = IconButton.make("DailyButton", "takvim", "Ödül", Vector2(76, 96))
+	daily_btn.tone = "dark"
+	daily_btn.pressed.connect(func(): dialog.open_daily())
+	festival_btn = IconButton.make("FestivalButton", "kupa", "Şenlik", Vector2(76, 96))
+	festival_btn.tone = "dark"
+	festival_btn.pressed.connect(func(): dialog.open_tasks("festival"))
+	for b in [menu_btn, daily_btn, festival_btn]:
+		quick_bar.add_child(b)
+
+## Once a second: what waits for the player, and the cover while he rests.
+func _refresh_quick() -> void:
+	var on: bool = _upright and nav.visible and not GameState.realm.resting()
+	quick_bar.visible = on
+	if on:
+		daily_btn.visible = GameState.can_claim_daily()
+		daily_btn.attention = daily_btn.visible
+		daily_btn.badge = "!"
+		festival_btn.caption = "%d gün" % maxi(1, ceili(GameState.week_left() / 86400.0))
+		quick_bar.reset_size()
+	if GameState.realm.resting():
+		if rest_cover == null:
+			_build_rest_cover()
+		var left: int = GameState.realm.rest_left()
+		_rest_text.text = "Şehirlerin emniyette, halk seni bekliyor.\n\n" + ("En erken dönüş: %s sonra" % GameState.format_span(left) if left > 0 else "İstediğin an dönebilirsin.")
+		rest_cover.get_node("Center/Box/EndRest").disabled = left > 0
+	elif rest_cover:
+		rest_cover.queue_free()
+		rest_cover = null
+
+func _build_rest_cover() -> void:
+	rest_cover = ColorRect.new()
+	rest_cover.name = "RestCover"
+	rest_cover.color = Color(0.03, 0.07, 0.13, 0.9)
+	rest_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(rest_cover)
+	var center := CenterContainer.new()
+	center.name = "Center"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rest_cover.add_child(center)
+	var box := VBoxContainer.new()
+	box.name = "Box"
+	box.custom_minimum_size.x = 460
+	box.add_theme_constant_override("separation", 22)
+	center.add_child(box)
+	var title := UiTheme.title("İnzivadasın", 44)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	_rest_text = UiTheme.label("", 24, UiTheme.C_TEXT)
+	_rest_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rest_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_rest_text)
+	var back := UiTheme.button("Tahta dön", true)
+	back.name = "EndRest"
+	back.custom_minimum_size = Vector2(0, 72)
+	back.pressed.connect(func():
+		var why: String = GameState.realm.end_rest()
+		show_toast(why if why != "" else "Hoş geldin paşam!", why != "")
+		_refresh_quick())
+	box.add_child(back)
+
 func _refresh_advisors() -> void:
 	var changed := false
 	for id in advisors:
@@ -547,6 +629,7 @@ func _tick_advisors(delta: float) -> void:
 	if fmod(_advisor_pulse, 1.0) < delta:
 		_refresh_advisors()
 		_refresh_profile()
+		_refresh_quick()
 	for id in advisors:
 		var entry: Dictionary = advisors[id]
 		entry["glow"].modulate.a = 0.55 + 0.45 * sin(_advisor_pulse * 5.0) if entry["level"] == 2 else 1.0
@@ -796,6 +879,8 @@ func _lay_upright(view: Vector2) -> void:
 	nav_bar.size = Vector2(view.x, view.y - nav_bar.position.y)
 	nav_bar.visible = nav.visible
 	celebration_top = city_panel.get_rect().end.y + 8.0
+	quick_bar.position = Vector2(10, celebration_top + 4.0)
+	_refresh_quick()
 	if celebration:
 		celebration.top_y = celebration_top
 	_place_quest()
@@ -806,6 +891,8 @@ var _card_upright := false
 
 ## The sheet of an upright phone has the picture beside the facts; the
 ## landscape card stacks them.
+var _card_words: Label
+
 func _arrange_card() -> void:
 	if bottom_panel == null or _card_upright == _upright:
 		return
@@ -825,6 +912,10 @@ func _arrange_card() -> void:
 		_card_side.add_theme_constant_override("separation", 10)
 		_card_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_card_row.add_child(_card_side)
+		_card_words = UiTheme.label("", 20, UiTheme.C_INK)
+		_card_words.name = "Words"
+		_card_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_card_side.add_child(_card_words)
 	_card_row.visible = _upright
 	upgrade_btn.green = _upright
 	upgrade_btn.custom_minimum_size.y = 72.0 if _upright else 60.0
@@ -835,6 +926,7 @@ func _arrange_card() -> void:
 		_card_row.move_child(_art_box, 0)
 		meta_label.reparent(_card_side)
 		price.reparent(_card_side)
+		_card_side.move_child(_card_words, 1)
 	else:
 		var at := 1
 		for part in [_art_box, meta_label, price]:
@@ -874,7 +966,8 @@ func _refresh_queue() -> void:
 		_queue_time.text = "%d / %d" % [GameState.queue_slots(), GameState.queue_slots()]
 	elif queue_chip.visible:
 		var job: Dictionary = GameState.queue[0]
-		_queue_label.text = "%s · Sv. %d" % [GameData.building_name(job["building"]), job["target_level"]]
+		var waiting: int = GameState.realm.plan().size() if _upright else 0
+		_queue_label.text = "%s · Sv. %d%s" % [GameData.building_name(job["building"]), job["target_level"], "  +%d" % waiting if waiting > 0 else ""]
 		_queue_time.text = GameState.format_duration(GameState.seconds_left(job))
 		_queue_bar.value = GameState.job_progress(job)
 
@@ -1011,6 +1104,7 @@ const MANAGE := {
 	"kisla": ["piyade", "Asker"], "tersane": ["gemi", "Donanma"], "hafiyehane": ["hafiye", "Hafiye"],
 	"kervansaray": ["anlasma", "Anlaşma"], "korsan_kalesi": ["saldir", "Korsan"], "kahvehane": ["odul", "İkram"],
 	"cami": ["destek", "Abide"], "tophane": ["topcu", "Tophane"], "divan": ["divan", "Divan"],
+	"palace": ["divan", "Devlet"], "karaborsa": ["saldir", "Karaborsa"], "vakif_dairesi": ["memnuniyet", "Hayır"], "haritahane": ["gemi", "Seferler"],
 }
 
 func _dress_action(b: IconButton) -> void:
@@ -1495,7 +1589,24 @@ func _position_picks() -> void:
 	pick_name.size=Vector2(324,50)
 	picks.get_node("Dismiss").position=Vector2(141,title_y-3)
 
+## A building waiting for its new plot (city_dialog "Taşı").
+var _moving := ""
+
+func start_move(plot_id: String) -> void:
+	_moving = plot_id
+	show_toast("%s için boş bir arsaya dokun" % GameData.building_name(GameState.building_of(plot_id)))
+
+func _finish_move(slot: Node2D) -> void:
+	var from := _moving
+	_moving = ""
+	var why: String = GameState.realm.move_building(from, slot.slot_id)
+	show_toast(why if why != "" else "%s taşındı" % GameData.building_name(GameState.building_of(slot.slot_id)), why != "")
+	selection_closed.emit()
+
 func show_slot_info(slot: Node2D) -> void:
+	if _moving != "":
+		_finish_move(slot)
+		return
 	_island_info = {}
 	_active_slot = slot
 	_switching = true
@@ -1509,7 +1620,7 @@ func show_slot_info(slot: Node2D) -> void:
 	_switching = false
 	upgrade_btn.visible = true
 	_refresh_panel()
-	if not _upright and slot.building_id in MANAGE and GameState.job_for(slot.slot_id).is_empty() and slot.building_level>0:
+	if not _upright and slot.building_id in MANAGE and slot.building_id != "palace" and GameState.job_for(slot.slot_id).is_empty() and slot.building_level>0:
 		bottom_panel.hide()
 		nav.hide()
 		advisor_bar.hide()
@@ -1598,6 +1709,9 @@ func _refresh_panel() -> void:
 	var effect := _effect_text(_active_slot.building_id, level)
 	if effect != "":
 		meta_label.text += "  ·  " + effect
+	if _card_words:
+		_card_words.text = str(GameData.buildings.get(_active_slot.building_id, {}).get("summary", "")).get_slice(". ", 0).trim_suffix(".") + "."
+		_card_words.visible = _active_slot.building_id != ""
 	_set_card_art(_active_slot.art_texture if _active_slot.building_id != "" else null)
 	var manage: Array = MANAGE.get(_active_slot.building_id, ["yonet", "Yönet"])
 	manage_btn.set_icon_name(manage[0])
@@ -1666,6 +1780,10 @@ func _refresh_actions() -> void:
 		_:
 			upgrade_btn.text = "Yükseltilemez"
 	upgrade_btn.disabled = result != GameState.Result.OK
+	if _upright and result in [GameState.Result.BUSY, GameState.Result.NOT_ENOUGH]:
+		# It can still take its turn in the plan and start by itself.
+		upgrade_btn.text = "Sıraya ekle" if result == GameState.Result.BUSY else "Kaynak bekliyor · Sıraya ekle"
+		upgrade_btn.disabled = false
 	if result == GameState.Result.MAX_LEVEL:
 		_show_cost({}, -1, "")
 	else:
@@ -1698,6 +1816,12 @@ func _effect_text(building_id: String, level: int) -> String:
 			return "En çok %d. aşama geliştirme" % mini(3, 1 + (level - 1) / 6)
 		"antrepo":
 			return "Depo %s" % GameState.format_amount(int(GameState.storage_cap()))
+		"haritahane":
+			return "Bütün yollar %%%d kısa" % int(GameData.effect("haritahane", "travel_cut", level))
+		"karaborsa":
+			return "Günde 3 paralı asker teklifi"
+		"vakif_dairesi":
+			return "Hayır işi %d saat sürer" % int(GameData.effect("vakif_dairesi", "charity_hours", level))
 		"sancakbeyi_konagi":
 			return "Yolsuzluk %%%d" % roundi(GameState.corruption() * 100.0)
 	return ""
@@ -1738,6 +1862,9 @@ func _on_upgrade_pressed() -> void:
 			show_toast("İnşaat bitti")
 	elif _active_slot.building_id == "":
 		build_sheet.open(plot_id)
+	elif _upright and GameState.check_upgrade(plot_id) in [GameState.Result.BUSY, GameState.Result.NOT_ENOUGH]:
+		var why: String = GameState.realm.add_plan(plot_id)
+		show_toast(why if why != "" else "%s sıraya eklendi" % GameData.building_name(_active_slot.building_id), why != "")
 	else:
 		_report(GameState.start_upgrade(plot_id), _active_slot.building_id)
 	if is_instance_valid(_active_slot):
@@ -1781,6 +1908,14 @@ func _on_manage_pressed() -> void:
 			dialog.open_abide()
 		"tophane":
 			dialog.open_tophane()
+		"palace":
+			dialog.state.open("state", "nizam")
+		"karaborsa":
+			dialog.state.open("blackmarket")
+		"vakif_dairesi":
+			dialog.state.open("charity")
+		"haritahane":
+			dialog.state.open("routes")
 		_:
 			dialog.open_divan("isciler")
 

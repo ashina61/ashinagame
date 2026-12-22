@@ -29,7 +29,7 @@ func _ready() -> void:
 	_center_island_camera()
 	if UiTheme.tall(get_viewport_rect().size):
 		# Upright: the city opens close, about two buildings across the screen.
-		_zoom_memory = {"city": 1.35, "island": 1.4, "world": 1.0}
+		_zoom_memory = {"city": 1.35, "island": 1.0, "world": 0.8}
 		_camera_memory["city"] = Vector2(-20, -40)
 	camera.map_bounds = BOUNDS["city"]
 	camera.position = _camera_memory["city"]
@@ -42,7 +42,7 @@ func _ready() -> void:
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
-		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip])
+		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn])
 	for command in ui_hud.picks.get_children():
 		if command is BaseButton:
 			camera.blocking_controls.append(command)
@@ -86,8 +86,12 @@ func _use_cutout_area() -> void:
 ## Start between home and the island centre so the sites are in view too.
 func _center_island_camera() -> void:
 	var home: Dictionary = island_map.element(GameState.city.get("spot", ""))
-	_camera_memory["island"] = Vector2(home.get("pos", Vector2.ZERO)) * 0.5
+	_camera_memory["island"] = Vector2(home.get("pos", Vector2.ZERO)) * _home_pull()
 	_camera_memory["world"] = world_map.island_pos(GameState.city.get("island", ""))
+
+## An upright screen is narrow: it looks closer to home.
+func _home_pull() -> float:
+	return 0.8 if UiTheme.tall(get_viewport_rect().size) else 0.5
 
 func current_view() -> String:
 	if world_map.visible:
@@ -119,7 +123,7 @@ func show_island(island_id: String) -> void:
 	island_map.show_island(island_id)
 	if changed:
 		var own: Dictionary = GameState.city_at(island_id, GameState.city.get("spot", "")) if island_id == GameState.city.get("island") else {}
-		_camera_memory["island"] = Vector2(island_map.element(own.get("spot", "")).get("pos", Vector2.ZERO)) * 0.5
+		_camera_memory["island"] = Vector2(island_map.element(own.get("spot", "")).get("pos", Vector2.ZERO)) * _home_pull()
 		if current_view() == "island":
 			camera.position = _camera_memory["island"]
 	if current_view() != "island":

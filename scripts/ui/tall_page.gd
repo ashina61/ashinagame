@@ -21,6 +21,7 @@ const PAGES := {
 	"iskele": "liman", "transport": "liman", "colony": "deniz", "missions": "deniz", "market": "carsi", "empire": "safak",
 	"army": "meydan", "raid": "kusatma", "deploy": "meydan", "reports": "kusatma", "tophane": "kusatma",
 	"diplomacy": "arz", "treaties": "arz", "vip": "arz", "pirate": "tayfa", "tasks": "sandik", "alliance": "meydan",
+	"routes": "deniz", "blackmarket": "carsi", "drill": "kusatma",
 }
 ## Scenes with people in front: no second figure stands before them.
 const CROWDED := ["arz", "tayfa", "sandik"]
