@@ -39,12 +39,14 @@ var _step := -1
 var _typing: Tween
 var _entry: Control
 var _drift: Tween
+var _on_cover := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_bg = TextureRect.new()
-	_bg.texture = load(COVER) if UiTheme.tall(get_viewport_rect().size) and ResourceLoader.exists(COVER) else preload("res://assets/ui/iznik_08/safak.webp")
+	_on_cover = UiTheme.tall(get_viewport_rect().size) and ResourceLoader.exists(COVER)
+	_bg.texture = load(COVER) if _on_cover else preload("res://assets/ui/iznik_08/safak.webp")
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -227,6 +229,7 @@ func _build_story() -> void:
 	v.add_theme_constant_override("separation", 16)
 	box.add_child(v)
 	var who := UiTheme.title("Vezir", 30)
+	UiTheme.outline(who, 0)
 	who.add_theme_color_override("font_color", Paper.HEAD)
 	v.add_child(who)
 	_speech = UiTheme.label("", 30, Color("3b2412"), UiTheme.bold_font())
@@ -394,12 +397,10 @@ func _begin_game() -> void:
 	var tw := create_tween().set_parallel()
 	# A new game: the Vezir tells why we are here.
 	tw.tween_property(_title, "modulate:a", 0.0, 0.3)
-	tw.tween_property(_shade, "color:a", 0.45, 0.4)
+	tw.tween_property(_shade, "color:a", 0.08 if _on_cover else 0.45, 0.4)
 	tw.chain().tween_callback(func():
-		# The Vezir steps out of the cover, so the cover makes room.
-		_drift.kill()
-		_bg.scale = Vector2.ONE
-		_bg.texture = preload("res://assets/ui/iznik_08/safak.webp")
+		# On the cover the Vezir already stands there; else he walks in.
+		_hero.visible = not _on_cover
 		_story.show()
 		_hero.position.x -= 400.0
 		var slide := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
