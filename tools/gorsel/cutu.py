@@ -6,7 +6,7 @@ def keyp(im):
     a=np.asarray(im.convert('RGB')).astype(float); R,G,B=a[...,0],a[...,1],a[...,2]
     k=np.where(R>B*1.02,(B-G)/np.maximum(R,1),0); p=np.clip((k-.10)/.22,0,1)
     L,n=nd.label(p>.3); sz=np.bincount(L.ravel()); e=np.unique(np.r_[L[0],L[-1],L[:,0],L[:,-1]])
-    bg=np.isin(L,[i for i in range(1,n+1) if i in e or sz[i]>350]); near=nd.binary_dilation(bg,iterations=3)
+    mp=nd.mean(p,L,range(n+1)); bg=np.isin(L,[i for i in range(1,n+1) if i in e or sz[i]>350 or (sz[i]>12 and mp[i]>.72 and a[...,0][L==i].mean()>150)]); near=nd.binary_dilation(bg,iterations=3)
     al=np.where(near,1-p,1.); al[nd.binary_erosion(bg,iterations=2)]=0
     rim=nd.binary_dilation(bg,iterations=5); a[...,2]=np.where(rim&(B>G),np.minimum(B,G*1.02+4),B); a[...,0]=np.where(rim&(R>G*2.2),np.maximum(G*1.4,R*.75),R)
     return Image.fromarray(np.dstack([a,nd.gaussian_filter(al,.6)*255]).clip(0,255).astype('uint8'),'RGBA')
