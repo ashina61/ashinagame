@@ -1,0 +1,151 @@
+[
+ {
+  "out": "w/mermer_a.png",
+  "w": 704,
+  "h": 512,
+  "seed": 8,
+  "prompt": "Isometric 2:1 view from above of a single small Mediterranean island for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The island: white marble cliffs and quarry terraces, a small Ottoman harbour town with terracotta roofs and one domed mosque, cypress trees, a wooden pier"
+ },
+ {
+  "out": "w/mermer_b.png",
+  "w": 704,
+  "h": 512,
+  "seed": 8,
+  "prompt": "Isometric 2:1 view from above of a single small Mediterranean island for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The island: crescent-shaped island of white limestone cliffs around a turquoise bay, a stone village with terracotta roofs and a small lighthouse"
+ },
+ {
+  "out": "w/kahve_a.png",
+  "w": 704,
+  "h": 512,
+  "seed": 8,
+  "prompt": "Isometric 2:1 view from above of a single small Mediterranean island for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The island: lush green hills with neat terraced coffee gardens, a village with terracotta roofs and a small domed mosque, palm trees, sandy beach with a pier"
+ },
+ {
+  "out": "w/kahve_b.png",
+  "w": 704,
+  "h": 512,
+  "seed": 21,
+  "prompt": "Isometric 2:1 view from above of a single small Mediterranean island for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The island: two green wooded hills with rows of coffee bushes, an old stone watchtower on top, four old stone fishermen's houses with terracotta roofs, wooden rowing boats pulled up on the sand"
+ },
+ {
+  "out": "w/cini_a.png",
+  "w": 704,
+  "h": 512,
+  "seed": 8,
+  "prompt": "Isometric 2:1 view from above of a single small Mediterranean island for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The island: red clay soil, pottery kilns with smoking chimneys, a town with domes covered in blue Iznik tiles, cypress trees, a small harbour"
+ },
+ {
+  "out": "w/cini_b.png",
+  "w": 704,
+  "h": 512,
+  "seed": 8,
+  "prompt": "Isometric 2:1 view from above of a single small Mediterranean island for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The island: ochre red clay pits, fields of tulips, a village with blue tiled domes and terracotta roofs, a wooden pier"
+ },
+ {
+  "out": "w/guherchile_a.png",
+  "w": 704,
+  "h": 512,
+  "seed": 8,
+  "prompt": "Isometric 2:1 view from above of a single small Mediterranean island for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The island: rugged grey volcanic rock with white saltpetre flats, a stone fortress with round towers on the hill, a small harbour"
+ },
+ {
+  "out": "w/guherchile_b.png",
+  "w": 704,
+  "h": 512,
+  "seed": 8,
+  "prompt": "Isometric 2:1 view from above of a single small Mediterranean island for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The island: dark rocky island with pale mineral ponds, wooden mining sheds, a small walled village and pine trees"
+ },
+ {
+  "out": "w/gemi.png",
+  "w": 512,
+  "h": 512,
+  "seed": 8,
+  "prompt": "A single isometric game asset, centered, whole object visible with margin on all sides, on a flat solid magenta #FF00FF background. Rich detailed hand-painted semi-realistic style, warm light from the upper left, bold readable silhouette. No water, no shadow, no text, no symbols. The object: a 16th-century Ottoman wooden merchant sailing ship with two large cream lateen sails, seen from above at an angle, sailing to the right"
+ },
+ {
+  "out": "w/gemi_savas.png",
+  "w": 512,
+  "h": 512,
+  "seed": 8,
+  "prompt": "A single isometric game asset, centered, whole object visible with margin on all sides, on a flat solid magenta #FF00FF background. Rich detailed hand-painted semi-realistic style, warm light from the upper left, bold readable silhouette. No water, no shadow, no text, no symbols. The object: a 16th-century Ottoman war galley with a row of oars, two crimson red lateen sails and a bronze ram, seen from above at an angle, sailing to the right"
+ },
+ {
+  "out": "w/deniz.png",
+  "w": 768,
+  "h": 768,
+  "seed": 3,
+  "prompt": "Seamless texture of deep teal blue open sea seen straight from above, gentle small painted waves, soft light glints, even lighting, uniform everywhere, hand-painted game texture, no land, no foam lines, no objects, no text"
+ },
+ {
+  "out": "w/kayalik.png",
+  "w": 576,
+  "h": 448,
+  "seed": 8,
+  "prompt": "Isometric 2:1 view from above of a tiny group of rocks in the sea for a mobile strategy game world map, centered, whole island visible with wide empty water around it, deep teal blue calm sea, turquoise shallow water and thin white foam along the shore. Rich detailed hand-painted semi-realistic style, warm afternoon light from the upper left, saturated colors, bold readable shapes. No text, no labels, no frame. The rocks: three jagged sea rocks with foam and seagulls, no buildings"
+ },
+ {
+  "out": "w/yunus.png",
+  "w": 576,
+  "h": 448,
+  "seed": 8,
+  "prompt": "Three dolphins leaping out of deep teal blue calm sea, small white splashes, seen from above at an angle, wide empty water around them, rich hand-painted semi-realistic game art, no text"
+ },
+ {
+  "out": "w/bulut.png",
+  "w": 768,
+  "h": 448,
+  "seed": 8,
+  "prompt": "One single soft fluffy white cloud seen from above, centered, wispy edges, isolated on a pure black background, painted game asset, no text"
+ },
+ {
+  "out": "w/yer_kereste.png",
+  "w": 576,
+  "h": 512,
+  "seed": 6,
+  "prompt": "Draw ONE new isometric place in exactly the same art style as the buildings in the reference image: same angle, same rich detailed painting, colors and warm light, small trees and flowers around it. Keep the flat solid magenta background, no ground plate, no shadow, no text, no people. Centered, whole object visible, wide and low. The place: a lumber camp among tall pine trees, stacked logs, a wooden sawmill hut and a cart",
+  "refs": [
+   "style.png"
+  ]
+ },
+ {
+  "out": "w/yer_mermer.png",
+  "w": 576,
+  "h": 512,
+  "seed": 6,
+  "prompt": "A single isometric game asset, centered, whole object visible with margin on all sides, on a flat solid magenta #FF00FF background. Rich detailed hand-painted semi-realistic style, warm light from the upper left, bold readable silhouette. No water, no shadow, no text, no symbols. The object: an open-air white marble quarry cut into a low rocky hill, stepped terraces of white stone, square cut marble blocks, one wooden crane with ropes, a tiny wooden hut, a few cypress trees, grassy irregular edges, no large buildings"
+ },
+ {
+  "out": "w/yer_kahve.png",
+  "w": 576,
+  "h": 512,
+  "seed": 6,
+  "prompt": "Draw ONE new isometric place in exactly the same art style as the buildings in the reference image: same angle, same rich detailed painting, colors and warm light, small trees and flowers around it. Keep the flat solid magenta background, no ground plate, no shadow, no text, no people. Centered, whole object visible, wide and low. The place: a coffee garden with neat rows of green bushes with red berries, drying trays, sacks and a small hut",
+  "refs": [
+   "style.png"
+  ]
+ },
+ {
+  "out": "w/yer_cini.png",
+  "w": 576,
+  "h": 512,
+  "seed": 6,
+  "prompt": "A single isometric game asset, centered, whole object visible with margin on all sides, on a flat solid magenta #FF00FF background. Rich detailed hand-painted semi-realistic style, warm light from the upper left, bold readable silhouette. No water, no shadow, no text, no symbols. The object: an open-air clay pit in red ochre earth with a round brick pottery kiln with a smoking chimney, stacks of blue and white painted tiles on wooden racks, a small wooden shed, grassy irregular edges, no large buildings"
+ },
+ {
+  "out": "w/yer_guherchile.png",
+  "w": 576,
+  "h": 512,
+  "seed": 6,
+  "prompt": "A single isometric game asset, centered, whole object visible with margin on all sides, on a flat solid magenta #FF00FF background. Rich detailed hand-painted semi-realistic style, warm light from the upper left, bold readable silhouette. No water, no shadow, no text, no symbols. The object: an open-air 16th-century saltpetre works: heaps of white mineral powder, three shallow square stone basins, a wooden shed with a smoking boiling cauldron, barrels, grey rocks, grassy irregular edges, no large buildings"
+ },
+ {
+  "out": "w/bos_yer.png",
+  "w": 576,
+  "h": 448,
+  "seed": 6,
+  "prompt": "Draw ONE new isometric place in exactly the same art style as the buildings in the reference image: same angle, same rich detailed painting, colors and warm light, small trees and flowers around it. Keep the flat solid magenta background, no ground plate, no shadow, no text, no people. Centered, whole object visible, wide and low. The place: an empty cleared building plot: a low oval patch of bare trampled earth with grass tufts and small stones around the edge, four short wooden stakes joined by rope, one small wooden signpost with a tiny red pennant, a small pile of stones and timber; nothing built on it",
+  "refs": [
+   "style.png"
+  ]
+ }
+]

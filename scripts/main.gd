@@ -29,7 +29,7 @@ func _ready() -> void:
 	_center_island_camera()
 	if UiTheme.tall(get_viewport_rect().size):
 		# Upright: the city opens close, about two buildings across the screen.
-		_zoom_memory = {"city": 1.35, "island": 1.0, "world": 0.8}
+		_zoom_memory = {"city": 1.35, "island": 1.0, "world": 0.72}
 		_camera_memory["city"] = Vector2(-20, -40)
 	camera.map_bounds = BOUNDS["city"]
 	camera.position = _camera_memory["city"]

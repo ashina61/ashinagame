@@ -1,6 +1,7 @@
 extends Node2D
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Sign := preload("res://scripts/ui/map_sign.gd")
 ## The island around the player's city: 16 city spots, the shared Koru and
 ## the island's special site, and the monument. The ground is an SVG made by
 ## tools/art/island_plan.py around the same coordinates as data/world.json.
@@ -25,12 +26,14 @@ var _ground: Sprite2D
 var _towns: Array[Texture2D] = []
 var _monuments: Dictionary = {}
 var _camp: Texture2D
+var _empty: Texture2D
+var _sites := {}
 
 func _ready() -> void:
 	_font = preload("res://scripts/ui/ui_theme.gd").bold_font()
 	var ocean := ColorRect.new()
 	ocean.name = "Ocean"
-	ocean.color = Color(0.08, 0.12, 0.16, 1.0)
+	ocean.color = Color("0b4452")
 	ocean.position = Vector2(-1600, -1000)
 	ocean.size = Vector2(3200, 2000)
 	ocean.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -44,6 +47,7 @@ func _ready() -> void:
 	for size in range(1, 5):
 		_towns.append(load(UiTheme.art_path("res://assets/map/town_%d.svg" % size)))
 	_camp = load(UiTheme.art_path("res://assets/map/eskiya.svg"))
+	_empty = load("res://assets/map/bos_yer.webp") if ResourceLoader.exists("res://assets/map/bos_yer.webp") else null
 	island_id = GameData.home_island()
 	_apply_ground()
 	_build_elements()
@@ -90,6 +94,13 @@ func _monument_texture() -> Texture2D:
 		var path := "res://assets/map/abide_%s.svg" % id
 		_monuments[id] = load(UiTheme.art_path(path)) if ResourceLoader.exists(path) else null
 	return _monuments[id]
+
+## Kept in _sites: a texture that only lives inside _draw() is gone before the frame is drawn.
+func _site_texture(res: String) -> Texture2D:
+	if not _sites.has(res):
+		var path := "res://assets/map/yer_%s.webp" % res
+		_sites[res] = load(path) if ResourceLoader.exists(path) else null
+	return _sites[res]
 
 func _rebuild() -> void:
 	_build_elements()
@@ -176,8 +187,18 @@ func _draw() -> void:
 				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_REMOTE)
 			"settling":
 				_tent(p)
+			"empty":
+				var plot := _empty
+				if plot:
+					var wide := Vector2(150, 150.0 * plot.get_height() / plot.get_width())
+					draw_texture_rect(plot, Rect2(p + Vector2(-75.0, 46.0 - wide.y), wide), false)
 			"neighbor":
 				_town(p, clampi(1 + e["level"] / 2, 1, 4), GameState.flag_color() if e["held"] != "" else C_NEIGHBOR)
+			"site":
+				var place := _site_texture(e["resource"])
+				if place:
+					var size := Vector2(210, 210.0 * place.get_height() / place.get_width())
+					draw_texture_rect(place, Rect2(p + Vector2(-size.x * 0.5, 34.0 - size.y), size), false)
 			"camp":
 				draw_texture_rect(_camp, Rect2(p + TOWN_RECT.position, TOWN_RECT.size), false)
 			"monument":
@@ -204,7 +225,7 @@ func _draw() -> void:
 			"camp":
 				_caption(p, e["name"], "Eşkıyalar · Sv. %d" % e["level"], Color("8c3b2c"))
 			"site":
-				_caption(p + Vector2(0, -20), e["name"], "Seviye %d" % GameState.site_level(e["resource"], island_id), Color("8a6a3a"))
+				_caption(p, e["name"], "Seviye %d" % GameState.site_level(e["resource"], island_id), Color("8a6a3a"), UiTheme.resource_icon(e["resource"]))
 			"monument":
 				_caption(p, e["name"], "Abide · Sv. %d%s" % [GameState.abide_level(island_id), " · bereket" if GameState.abide_active_left(island_id) > 0 else ""], Color("c9a04a"))
 
@@ -220,24 +241,14 @@ func _ring(c: Vector2, r: Vector2) -> void:
 func _town(c: Vector2, size: int, flag: Color) -> void:
 	draw_texture_rect(_towns[clampi(size, 1, 4) - 1], Rect2(c + TOWN_RECT.position, TOWN_RECT.size), false)
 	var top := c + Vector2(0, -62)
-	draw_line(top + Vector2(0, 30), top, INK, 2.5, true)
-	draw_colored_polygon(PackedVector2Array([top, top + Vector2(24, 6), top + Vector2(0, 13)]), flag)
+	draw_line(top + Vector2(0, 34), top, INK, 3.5, true)
+	draw_colored_polygon(PackedVector2Array([top, top + Vector2(32, 8), top + Vector2(0, 18)]), flag)
+	draw_circle(top, 3.0, Color("f0c060"), true, -1.0, true)
 
 func _tent(c: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-26, 10), c + Vector2(0, -22), c + Vector2(26, 10)]), Color("e8dcc0"))
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -22), c + Vector2(26, 10), c + Vector2(6, 10)]), Color("c9b98f"))
 	draw_line(c + Vector2(0, -22), c + Vector2(0, -38), INK, 2.0, true)
 
-func _caption(c: Vector2, title: String, sub: String, accent: Color) -> void:
-	var y := c.y + 46
-	var w := maxf(_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 22
-	var box := Rect2(c.x - w * 0.5, y - 20, w, 44)
-	draw_rect(Rect2(box.position + Vector2(0, 3), box.size), Color(0, 0, 0, 0.25))
-	draw_rect(box, Color("2a1f17e0"))
-	draw_rect(Rect2(box.position, Vector2(4, box.size.y)), accent)
-	_text(Vector2(c.x, y), title, 20, Color("f7e6c9"))
-	_text(Vector2(c.x, y + 17), sub, 15, Color("d3bf9c"))
-
-func _text(at: Vector2, text: String, size: int, color: Color) -> void:
-	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	draw_string(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+func _caption(c: Vector2, title: String, sub: String, accent: Color, icon: Texture2D = null) -> void:
+	Sign.paint(self, _font, c + Vector2(0, 50), title, sub, icon, accent == C_PLAYER, 1.0, accent.lightened(0.25))

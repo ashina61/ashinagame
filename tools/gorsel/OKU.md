@@ -12,3 +12,9 @@ Model: FLUX.2 klein 4B (Apache 2.0, ticari kullanım serbest). Ekran kartı iste
 Binalarda `style.png` örnek verilirse çizim oyundaki binaların tarzında çıkar. Komutun başı: "Draw ONE new single
 building in exactly the same art style as the buildings in the reference image: same isometric angle … Keep the flat
 solid magenta background, no ground plate, no shadow, no text, no people. The new building: …"
+
+## Haritalar
+
+- `harita.json`: dünya ve ada haritasındaki her resmin komutu (`gen.py harita.json`).
+- `cutw.py`: adaları, gemileri, bulutu ve deniz dokusunu keser. `cuty.py`: ada içindeki maden yerleri ve boş arsa.
+- `ground.py`: dört ada zeminini git'teki eski hallerinden boyar. **Yeniden çalıştırma**: kaynağı `HEAD` olduğu için boyalı zemini ikinci kez boyar; önce eski sürümü (0.27.1 commit'i) `HEAD` yerine yaz.
