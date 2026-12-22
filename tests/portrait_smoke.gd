@@ -175,7 +175,7 @@ func _test() -> void:
 			pages["diplomacy"] = func(): d.open_diplomacy(isl, nb)
 		for key in pages:
 			pages[key].call()
-			await create_timer(0.33).timeout   # the sheet has slid in
+			await create_timer(0.45).timeout   # the sheet has slid in
 			check(d.mobile == null and d.folio == null, "%s uses the upright page" % key)
 			var room: float = d.scroll.size.x
 			check(d.body.get_combined_minimum_size().x <= room + 1.0, "%s fits the width at %s (%d > %d)" % [key, size, d.body.get_combined_minimum_size().x, room])

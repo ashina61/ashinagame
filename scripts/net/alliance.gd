@@ -494,6 +494,8 @@ func _seed(s: Dictionary) -> void:
 		var spec: Array = SAMPLES[k]
 		var members: Array = []
 		var count := rng.randi_range(4, 8)
+		# Few governors: leave at least two for each alliance still to come.
+		count = mini(count, maxi(1, people.size() - at - 2 * (SAMPLES.size() - 1 - k)))
 		for m in range(count):
 			if at >= people.size():
 				break
