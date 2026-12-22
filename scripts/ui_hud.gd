@@ -168,8 +168,21 @@ const BRASS := Color("e2b869")
 func _edge(target: Control, x: float, y: float, w: float, h: float) -> void:
 	target.draw_texture_rect_region(TILE_EDGE, Rect2(x,y,w,h), Rect2(0,320,1500,14), Color("ffffffd6"))
 
+## Upright: goods, player, town and builder share one enamel header.
+var header: Panel
+const WELL := Color("12294a")
+
+## A sunken pill on the enamel for one number.
+func _well(on: CanvasItem, box: Rect2) -> void:
+	on.draw_style_box(UiTheme.box(WELL, Color("2f5580"), 1, int(box.size.y * 0.5)), box)
+
 func _draw_goods() -> void:
 	var bar: Control = $TopBar
+	if _upright:
+		for chip in resource_row.get_children():
+			var at: Vector2 = $TopBar/Margin.position + resource_row.position + chip.position
+			_well(bar, Rect2(at + Vector2(9, 8), chip.size - Vector2(11, 16)))
+		return
 	var box := Rect2(Vector2.ZERO,bar.size)
 	if box.size.x < 40 or box.size.y < 10:
 		return
@@ -190,8 +203,25 @@ func _draw_goods() -> void:
 			a.append(p+v)
 		bar.draw_colored_polygon(a, BRASS)
 
+## The menu shelf: a thin tile strip, gold hairlines between the tabs and a
+## round seat that lifts the map button above the edge.
+func _draw_shelf() -> void:
+	_edge(nav_bar, 0, 3, nav_bar.size.x, 4)
+	var part := nav_bar.size.x / 5.0
+	for i in [1, 4]:
+		nav_bar.draw_line(Vector2(part * i, 22), Vector2(part * i, nav_bar.size.y - 16), Color(BRASS, 0.35), 1.5)
+	var seat := Vector2(nav_bar.size.x * 0.5, 24)
+	nav_bar.draw_circle(seat, 66, BRASS, true, -1.0, true)
+	nav_bar.draw_circle(seat, 63.5, Color("071a30"), true, -1.0, true)
+	nav_bar.draw_rect(Rect2(seat + Vector2(-66, 14), Vector2(132, 60)), Color("071a30"))
+
 func _draw_ribbons() -> void:
 	if not is_instance_valid(tugra_chip):
+		return
+	if _upright:
+		var origin := city_panel.get_global_rect().position
+		for b in [people_btn, tugra_chip]:
+			_well(city_panel, Rect2(b.get_global_rect().position - origin, b.size).grow_individual(4, 0, 4, 0))
 		return
 	for b in [city_badge,people_btn,tugra_chip]:
 		var start: Vector2 = b.get_parent().position + b.position
@@ -227,6 +257,20 @@ func _build_chrome() -> void:
 
 	# The city panel (top-left): the arma medallion opens the profile, the
 	# city name the list of cities, the people the Divan.
+	header = Panel.new()
+	header.name = "Header"
+	header.mouse_filter = Control.MOUSE_FILTER_STOP
+	var enamel := UiTheme.box(INK, BRASS, 0, 0)
+	enamel.border_width_bottom = 2
+	enamel.corner_radius_bottom_left = 22
+	enamel.corner_radius_bottom_right = 22
+	enamel.shadow_color = Color(0, 0, 0, 0.4)
+	enamel.shadow_size = 8
+	header.add_theme_stylebox_override("panel", enamel)
+	header.draw.connect(func(): _edge(header, 24, header.size.y - 9, header.size.x - 48, 4))
+	header.hide()
+	add_child(header)
+	move_child(header, 0)
 	city_panel = PanelContainer.new()
 	city_panel.name = "CityPanel"
 	city_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -328,7 +372,7 @@ func _build_chrome() -> void:
 	shelf.shadow_color = Color(0, 0, 0, 0.4)
 	shelf.shadow_size = 10
 	nav_bar.add_theme_stylebox_override("panel", shelf)
-	nav_bar.draw.connect(func(): _edge(nav_bar, 0, 3, nav_bar.size.x, 5))
+	nav_bar.draw.connect(_draw_shelf)
 	nav_bar.hide()
 	add_child(nav_bar)
 	nav = GridContainer.new()
@@ -541,13 +585,13 @@ func _build_quick() -> void:
 	quick_bar.add_theme_constant_override("separation", 6)
 	quick_bar.hide()
 	add_child(quick_bar)
-	menu_btn = IconButton.make("MenuButton", "yonet", "Menü", Vector2(76, 96))
+	menu_btn = IconButton.make("MenuButton", "yonet", "Menü", Vector2(64, 84))
 	menu_btn.tone = "teal"
 	menu_btn.pressed.connect(func(): dialog.state.open("menu"))
-	daily_btn = IconButton.make("DailyButton", "takvim", "Ödül", Vector2(76, 96))
+	daily_btn = IconButton.make("DailyButton", "takvim", "Ödül", Vector2(64, 84))
 	daily_btn.tone = "dark"
 	daily_btn.pressed.connect(func(): dialog.open_daily())
-	festival_btn = IconButton.make("FestivalButton", "kupa", "Şenlik", Vector2(76, 96))
+	festival_btn = IconButton.make("FestivalButton", "kupa", "Şenlik", Vector2(64, 84))
 	festival_btn.tone = "dark"
 	festival_btn.pressed.connect(func(): dialog.open_tasks("festival"))
 	for b in [menu_btn, daily_btn, festival_btn]:
@@ -810,6 +854,7 @@ func _apply_safe_area() -> void:
 		_lay_upright(view)
 		return
 	nav_bar.hide()
+	header.hide()
 	var left := maxf(safe.position.x, 0.0) + 12.0
 	var right := maxf(view.x - safe.end.x, 0.0) + 12.0
 	var bottom := maxf(view.y - safe.end.y, 0.0) + 4.0
@@ -838,47 +883,65 @@ func _lay_upright(view: Vector2) -> void:
 	var bottom := maxf(view.y - _safe.end.y, 0.0)
 	var top_bar: PanelContainer = $TopBar
 	for side in ["left", "right"]:
-		$TopBar/Margin.add_theme_constant_override("margin_" + side, 8)
-	resource_row.add_theme_constant_override("separation", 9)
+		$TopBar/Margin.add_theme_constant_override("margin_" + side, 4)
+	resource_row.add_theme_constant_override("separation", 3)
 	for res in _chips:
 		var chip: Control = _chips[res]["chip"]
 		var icon: Control = chip.get_node("Margin/Row/Icon")
-		icon.custom_minimum_size = Vector2(32, 32)
-		chip.get_node("Margin/Row").add_theme_constant_override("separation", 2)
-		chip.get_node("Margin").add_theme_constant_override("margin_right", 2)
-		chip.get_node("Margin/Row/Col").custom_minimum_size.x = 48
+		icon.custom_minimum_size = Vector2(36, 36)
+		chip.get_node("Margin").add_theme_constant_override("margin_left", 0)
+		chip.get_node("Margin").add_theme_constant_override("margin_right", 4)
+		chip.get_node("Margin/Row").add_theme_constant_override("separation", 1)
+		chip.get_node("Margin/Row/Col").custom_minimum_size.x = 46
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_chips[res]["value"].add_theme_font_size_override("font_size", 21)
+		_chips[res]["value"].add_theme_font_size_override("font_size", 20)
 	top_bar.scale = Vector2.ONE
 	top_bar.reset_size()
-	if top_bar.size.x > view.x - 12.0:
-		top_bar.scale = Vector2.ONE * (view.x - 12.0) / top_bar.size.x
+	if top_bar.size.x > view.x - 8.0:
+		top_bar.scale = Vector2.ONE * (view.x - 8.0) / top_bar.size.x
 	else:
-		top_bar.size.x = view.x - 12.0
-	top_bar.position = Vector2(6, top)
-	var under := top + top_bar.size.y * top_bar.scale.y + 6.0
+		top_bar.size.x = view.x - 8.0
+	top_bar.position = Vector2(4, top - 4.0)
+	top_bar.queue_redraw()
+	var under := top_bar.position.y + top_bar.size.y * top_bar.scale.y - 4.0
+	_seat_plaque()
 	city_panel.reset_size()
-	city_panel.position = Vector2(6, under)
+	city_panel.position = Vector2(8, under)
+	city_panel.queue_redraw()
+	header.show()
+	header.position = Vector2.ZERO
+	header.size = Vector2(view.x, city_panel.get_rect().end.y + 6.0)
+	queue_chip.add_theme_stylebox_override("panel", _builder_well())
+	queue_chip.custom_minimum_size.x = view.x - city_panel.get_rect().end.x - 22.0
 	queue_chip.reset_size()
-	queue_chip.position = Vector2(view.x - 6.0 - queue_chip.size.x, under + 2.0)
+	queue_chip.position = Vector2(view.x - 10.0 - queue_chip.size.x, city_panel.position.y + (city_panel.size.y - queue_chip.size.y) * 0.5)
 	advisor_bar.reset_size()
-	advisor_bar.position = Vector2(view.x - 8.0 - advisor_bar.size.x, under + 66.0)
+	advisor_bar.position = Vector2(view.x - 8.0 - advisor_bar.size.x, header.size.y + 12.0)
 	nav.add_theme_constant_override("h_separation", 0)
-	# The map button is the middle of the bar.
+	# The map button is the raised middle of the bar; the world waits above it.
+	if world_btn.get_parent() == nav:
+		world_btn.reparent(self)
+		move_child(world_btn, nav.get_index())
+		world_btn.tone = "dark"
 	if view_btn.get_index() != 2:
 		nav.move_child(view_btn, 2)
-		nav.move_child(world_btn, 3)
 	for b in nav.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nav.columns = 6 if world_btn.visible else 5
+		b.look = "hero" if b == view_btn else "tab"
+		b.custom_minimum_size = Vector2(view.x / 5.0, 88)
+	nav.columns = 5
 	_refresh_queue()
 	nav.reset_size()
-	nav.size.x = view.x - 8.0
-	nav.position = Vector2(4, view.y - bottom - nav.size.y - 4.0)
-	nav_bar.position = Vector2(0, nav.position.y - 12.0)
+	nav.size.x = view.x
+	nav.position = Vector2(0, view.y - bottom - nav.size.y - 6.0)
+	view_btn.custom_minimum_size.y = 88
+	nav_bar.position = Vector2(0, nav.position.y - 10.0)
 	nav_bar.size = Vector2(view.x, view.y - nav_bar.position.y)
 	nav_bar.visible = nav.visible
-	celebration_top = city_panel.get_rect().end.y + 8.0
+	nav_bar.queue_redraw()
+	world_btn.size = world_btn.custom_minimum_size
+	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 104.0)
+	celebration_top = header.size.y + 8.0
 	quick_bar.position = Vector2(10, celebration_top + 4.0)
 	_refresh_quick()
 	if celebration:
@@ -886,12 +949,68 @@ func _lay_upright(view: Vector2) -> void:
 	_place_quest()
 	_place_context()
 
+## Name over people and Berat, beside the medallion.
+func _seat_plaque() -> void:
+	var info: VBoxContainer = city_panel.get_node("Inside/Info")
+	if info.has_node("Line"):
+		return
+	var line := HBoxContainer.new()
+	line.name = "Line"
+	line.add_theme_constant_override("separation", 14)
+	info.add_child(line)
+	people_btn.reparent(line)
+	tugra_chip.reparent(line)
+	info.add_theme_constant_override("separation", 4)
+	info.custom_minimum_size.x = 0
+	profile_btn.custom_minimum_size = Vector2(88, 88)
+	city_badge.custom_minimum_size = Vector2(232, 36)
+	people_btn.custom_minimum_size = Vector2(112, 34)
+	tugra_chip.custom_minimum_size = Vector2(106, 34)
+
+func _builder_well() -> StyleBox:
+	var b := UiTheme.box(WELL, Color("2f5580"), 1, 16)
+	b.content_margin_left = 10
+	b.content_margin_right = 10
+	b.content_margin_top = 8
+	b.content_margin_bottom = 8
+	return b
+
 var celebration_top := 74.0
 var _card_upright := false
 
 ## The sheet of an upright phone has the picture beside the facts; the
 ## landscape card stacks them.
 var _card_words: Label
+
+## Upright the card wears the look of the pages: navy head, parchment, white
+## picture ground. The landscape card keeps its carved frame.
+func _paint_card() -> void:
+	const PaperSkin := preload("res://scripts/ui/tall_skin.gd")
+	var face: StyleBox = UiTheme.frame("card")
+	var head: StyleBox = UiTheme.frame("ribbon")
+	var pill: StyleBoxFlat = UiTheme.box(Color("13233f"), Color("c89a4a"), 1, 10)
+	if _upright:
+		face = PaperSkin.sheet(true)
+		head = UiTheme.box(PaperSkin.NAVY, PaperSkin.GOLD, 0, 14)
+		head.content_margin_top = 5
+		head.content_margin_bottom = 8
+		pill = PaperSkin.chip()
+	else:
+		pill.content_margin_top = 2
+		pill.content_margin_bottom = 3
+	face.content_margin_left = 14 if _upright else 12
+	face.content_margin_right = 14 if _upright else 12
+	face.content_margin_top = 12 if _upright else 8
+	face.content_margin_bottom = 10 if _upright else 6
+	pill.content_margin_left = 8
+	pill.content_margin_right = 8
+	bottom_panel.add_theme_stylebox_override("panel", face)
+	title_label.add_theme_stylebox_override("normal", head)
+	UiTheme.outline(title_label, 5 if _upright else 7, Color("0d1f38") if _upright else Color("3a1008"))
+	meta_label.add_theme_stylebox_override("normal", pill)
+	meta_label.add_theme_color_override("font_color", PaperSkin.HEAD if _upright else Color("f3d58a"))
+	UiTheme.outline(meta_label, 0 if _upright else 4)
+	_art_box.add_theme_stylebox_override("panel", PaperSkin.card() if _upright else UiTheme.box(Color("f3e6c6"), Color("c89a4a"), 2, 10))
 
 func _arrange_card() -> void:
 	if bottom_panel == null or _card_upright == _upright:
@@ -917,6 +1036,8 @@ func _arrange_card() -> void:
 		_card_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_card_side.add_child(_card_words)
 	_card_row.visible = _upright
+	_paint_card()
+	UiTheme.outline(_card_words, 0)
 	upgrade_btn.green = _upright
 	upgrade_btn.custom_minimum_size.y = 72.0 if _upright else 60.0
 	_art_box.custom_minimum_size = Vector2(210, 170) if _upright else Vector2(0, 136)
@@ -1409,7 +1530,7 @@ func set_view(view: String) -> void:
 	view_btn.set_icon_name("ada" if view == "city" else "sehir")
 	world_btn.visible = view != "city"
 	world_btn.disabled = view == "world"
-	nav.columns = 6 if world_btn.visible else 5
+	nav.columns = 6 if world_btn.visible and not _upright else 5
 	view_btn.active = false
 	_apply_safe_area.call_deferred()
 

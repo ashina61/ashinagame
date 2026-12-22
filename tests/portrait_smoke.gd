@@ -66,7 +66,13 @@ func _test() -> void:
 		var city: Node2D = game.get_node("CityMap")
 		var slot: Node2D = city.slot_by_id("slot_06")
 		var wide: float = slot.footprint().x * slot.get_global_transform_with_canvas().get_scale().x
-		check(wide > view.x * 0.35, "a building takes over a third of the width (%d)" % wide)
+		check(wide > view.x * 0.15, "a plot is big enough for a thumb (%d)" % wide)
+		var hidden := []
+		for s in city.get_node("Slots").get_children():
+			var at: Vector2 = s.get_global_transform_with_canvas().origin
+			if at.x < 0 or at.x > view.x or at.y < 100 or at.y > view.y - 100:
+				hidden.append([s.slot_id, at, game.get_node("Camera2D").zoom.x])
+		check(hidden.size() <= (0 if view.y > 1250.0 else 2), "the whole town is on the screen, short phones miss only its two ends (%s)" % [hidden])
 		for part in [hud.get_node("TopBar"), hud.city_panel, hud.queue_chip, hud.nav, hud.nav_bar, hud.advisor_bar]:
 			check(screen.encloses(part.get_global_rect()), "%s stays on screen at %s %s" % [part.name, size, part.get_global_rect()])
 		check(not hud.city_panel.get_global_rect().intersects(hud.queue_chip.get_global_rect()), "plaque and builder do not overlap")

@@ -52,6 +52,13 @@ var green := false:
 		if green != v:
 			green = v
 			queue_redraw()
+## The menu bar of an upright phone: "tab" is a big picture with a word on the
+## bar itself, "hero" the raised medallion in its middle.
+var look := "":
+	set(v):
+		look = v
+		show_caption = true
+		queue_redraw()
 var icon_name := ""
 var _icon: Texture2D
 var _time := 0.0
@@ -121,7 +128,8 @@ func _draw_wide() -> void:
 	if green and not disabled:
 		frame = "green"
 		if not _wide_frames.has(frame):
-			_wide_frames[frame] = UiTheme.painted(preload("res://assets/ui/panels/eylem.webp"), [22, 12, 22, 12], [12, 8, 12, 8])
+			var skin := preload("res://scripts/ui/tall_skin.gd")
+			_wide_frames[frame] = skin.key(skin.GREEN)
 	if not _wide_frames.has(frame):
 		_wide_frames[frame] = UiTheme.frame(frame)
 	draw_style_box(_wide_frames[frame], r)
@@ -143,6 +151,8 @@ func _draw_wide() -> void:
 	draw_string(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 func _disc() -> float:
+	if look == "tab":
+		return minf(size.x, size.y - CAPTION_H)
 	return minf(size.x, size.y - (CAPTION_H if show_caption else 0.0))
 
 func _draw() -> void:
@@ -151,6 +161,9 @@ func _draw() -> void:
 		return
 	var d := _disc()
 	var disc := Rect2(Vector2((size.x - d) * 0.5, 0), Vector2(d, d))
+	if look == "hero":
+		d = 112.0
+		disc = Rect2(Vector2((size.x - d) * 0.5, size.y - CAPTION_H - d + 4.0), Vector2(d, d))
 	var c := disc.get_center() + Vector2(0, -d * 0.03)
 	if attention:
 		var a := 0.5 + 0.5 * sin(_time * 4.5)
@@ -164,10 +177,13 @@ func _draw() -> void:
 		ring = _ring_dark
 	if disabled:
 		ring = _ring_dark
-	if ring:
+	if look == "tab":
+		if is_pressed():
+			draw_style_box(UiTheme.box(Color("2c5688"), Color("2c5688"), 0, 14), Rect2(Vector2(3, 0), size - Vector2(6, 0)))
+	elif ring:
 		draw_texture_rect(ring, disc, false)
 	if _icon:
-		var s := d * 0.5
+		var s := d * (0.86 if look == "tab" else (0.6 if look == "hero" else 0.5))
 		var tint := Color(1, 1, 1, 0.45) if disabled else Color.WHITE
 		draw_texture_rect(_icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, tint)
 	var font := UiTheme.bold_font()
@@ -175,7 +191,7 @@ func _draw() -> void:
 		return
 	# caption under the disc, outlined
 	var fs := 18
-	var y := d + CAPTION_H - 4.0
+	var y := (size.y if look != "" else d + CAPTION_H) - 4.0
 	var col := Color("cdb999") if disabled else Color("fff3df")
 	var words := caption if caption != "" else text
 	draw_string_outline(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, 6, Color("140c07"))

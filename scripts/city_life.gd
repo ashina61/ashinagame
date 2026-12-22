@@ -6,9 +6,10 @@ const SHIP := preload("res://assets/map/dunya/gemi.webp")
 const SKIN := [Color("e8c39e"), Color("d4a77f"), Color("b98a62"), Color("f0d0ae")]
 const ROBES := [Color("7a2f2a"), Color("2f4f7a"), Color("5b6b3a"), Color("8a6a3a"), Color("6d4a6e"), Color("e2d6bb"), Color("3d5a5a")]
 const HATS := [Color("b8262b"), Color("f2ecdf"), Color("f2ecdf"), Color("3b2f25")]
-const MIN_WALKERS := 6
-const MAX_WALKERS := 36
-const PEOPLE_PER_WALKER := 12.0
+const MIN_WALKERS := 12
+const MAX_WALKERS := 48
+const PEOPLE_PER_WALKER := 8.0
+const WALKER_SCALE := 1.9   # readable when the whole town is on the screen
 
 var stage := 0
 var _streets: Array = []     # Array of PackedVector2Array
@@ -81,17 +82,6 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	for i in stage * 4:
-		var angle := (i % 4 + 0.5) * PI / 2.0 + (0.0 if i < 4 else (0.32 if i < 8 else -0.32))
-		var p := Vector2(-30, -124) + Vector2(cos(angle)*233, sin(angle)*130)
-		draw_circle(p, 7, Color("557333"))
-		for dx in [-4, 0, 4]:
-			draw_circle(p + Vector2(dx, -3), 2, Color("f8c070") if dx == 0 else Color("bc4243"))
-		if stage >= 2 and i < 4:
-			draw_line(p, p - Vector2(0, 19), Color("643e28"), 2)
-			draw_circle(p - Vector2(0, 19), 4, Color("ad692c"))
-			draw_circle(p - Vector2(0, 19), 2.5, Color("ffe19a"))
-
 	for p in _piers.size():
 		if p < mini(GameState.ships_free(), _piers.size()):
 			_draw_boat(_piers[p] + Vector2(16, 10), sin(_time * 1.6 + p) * 2.0, 1.0, Color("e2d6bb"), false)
@@ -115,7 +105,7 @@ func _draw_walker(w: Dictionary) -> void:
 	var moving: bool = w["pause"] <= 0.0
 	var swing := sin(_time * 9.0 + w["phase"]) * 2.2 if moving else 0.0
 	var face := 1.0 if w["dir"] > 0.0 else -1.0
-	draw_set_transform(p, 0.0, Vector2(face, 1.0) * 1.35)
+	draw_set_transform(p, 0.0, Vector2(face, 1.0) * WALKER_SCALE)
 	draw_circle(Vector2(0, 0.5), 4.2, Color(0, 0, 0, 0.18))
 	draw_line(Vector2(-1.2, -4), Vector2(-1.2 + swing, 0), Color("3b2f25"), 1.6)
 	draw_line(Vector2(1.2, -4), Vector2(1.2 - swing, 0), Color("3b2f25"), 1.6)

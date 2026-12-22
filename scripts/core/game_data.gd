@@ -282,6 +282,13 @@ func plot(plot_id: String) -> Dictionary:
 			return p
 	return {}
 
+## Any town building stands on any free plot, on land or by the sea. Only what
+## needs the water (shipyard, quay), the wall and the pirate cape keep their place.
+func fits_plot(building_id: String, plot_id: String) -> bool:
+	var needs := String(building(building_id).get("plot", "land"))
+	var kind := String(plot(plot_id).get("kind", "land"))
+	return needs == kind or (needs == "land" and kind == "coast")
+
 func plot_kind_name(kind: String) -> String:
 	return PLOT_KIND_NAMES.get(kind, "Arsa")
 

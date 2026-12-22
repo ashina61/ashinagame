@@ -23,7 +23,7 @@ func _test() -> void:
 	await frames()
 	var city: Node2D = game.get_node("CityMap")
 	var ground: Sprite2D = city.get_node("IslandArt")
-	check(ground.texture.resource_path.ends_with("city_ground_ottoman.webp") and city.get_node("CityLife").stage == 0, "a young town starts small")
+	check(ground.texture.resource_path.ends_with("city_ground_1.webp") and city.get_node("CityLife").stage == 0, "a young town starts small")
 	if capture:
 		await snap("Buyume-1")
 
@@ -36,7 +36,7 @@ func _test() -> void:
 		gs.plot_changed.emit(p[0])
 	gs.plot_changed.emit(divan_plot)
 	await frames()
-	check(ground.texture.resource_path.ends_with("city_ground_ottoman.webp") and city.get_node("CityLife").stage == 3, "a great town has the grand ground")
+	check(ground.texture.resource_path.ends_with("city_ground_4.webp") and city.get_node("CityLife").stage == 3, "a great town has the grand ground")
 	var low: Node2D = city.slot_by_id("slot_02")
 	var mid: Node2D = city.slot_by_id("slot_03")
 	var high: Node2D = city.slot_by_id("slot_05")

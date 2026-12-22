@@ -62,7 +62,7 @@ func _test() -> void:
 	check(slots[3].position.x > 0.0 and slots[3].position.y > 0.0, "shipyard is southeast")
 	var shipyard: Sprite2D = slots[3].get_node("Art")
 	check(slots[3].position.y > 250.0, "harbour plots sit on the southern quay")
-	check(slots[7].position.x < -500, "gate stands near the western edge")
+	check(slots[7].position.y < -800, "gate stands at the northern edge")
 	camera.zoom = Vector2.ONE * 0.65
 	camera.force_update_scroll()
 	await process_frame

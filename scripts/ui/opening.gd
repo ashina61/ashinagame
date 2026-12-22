@@ -1,12 +1,14 @@
 extends Control
-## The first thing on screen: the harbour at sunset, the title and a loading
-## bar; on a new game the Vezir then greets the player, tells the story in three
+## The first thing on screen: the cover painting, the title and a loading bar
+## with its percentage, then one big button; on a new game the Vezir then greets the player, tells the story in three
 ## lines and asks for a name. Art: assets/ui/acilis.png (else the SVG) and
 ## assets/ui/characters/vezir_boy.png (else the round portrait).
 
 signal finished
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Paper := preload("res://scripts/ui/tall_skin.gd")
+const COVER := "res://assets/ui/kapak/acilis.webp"
 const TIPS := [
 	"Kaynaklar sen yokken de birikir.",
 	"Divan büyüdükçe şehrin nüfusu artar.",
@@ -25,6 +27,8 @@ var _shade: ColorRect
 var _title: TextureRect
 var _bar: ProgressBar
 var _tip: Label
+var _count: Label
+var _foot: TextureRect
 var _story: Control
 var _speech: Label
 var _next: Button
@@ -38,7 +42,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_bg = TextureRect.new()
-	_bg.texture = preload("res://assets/ui/iznik_08/safak.webp")
+	_bg.texture = load(COVER) if UiTheme.tall(get_viewport_rect().size) and ResourceLoader.exists(COVER) else preload("res://assets/ui/iznik_08/safak.webp")
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -49,6 +53,17 @@ func _ready() -> void:
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shade)
+	# The painting sinks into night blue where the bar and the button stand.
+	_foot = TextureRect.new()
+	var ramp := GradientTexture2D.new()
+	ramp.gradient = Gradient.new()
+	ramp.gradient.colors = PackedColorArray([Color("071a3000"), Color("071a30d8"), Color("071a30")])
+	ramp.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	ramp.fill_to = Vector2(0, 1)
+	_foot.texture = ramp
+	_foot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_foot)
 	_title = TextureRect.new()
 	_title.texture = preload("res://assets/ui/iznik_08/payitaht.webp")
 	_title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -58,11 +73,22 @@ func _ready() -> void:
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
-	_bar.add_theme_stylebox_override("background", UiTheme.painted(preload("res://assets/ui/iznik_08/yukleme_ray.webp"), [8,5,8,5], [0,0,0,0]))
-	_bar.add_theme_stylebox_override("fill", UiTheme.painted(preload("res://assets/ui/iznik_08/yukleme_dolgu.webp"), [8,5,8,5], [0,0,0,0]))
+	var rail := UiTheme.box(Color("0a2038"), Color("e2b869"), 2, 15)
+	var fill := UiTheme.box(Color("e9a93a"), Color("ffe3a0"), 0, 12)
+	fill.border_width_top = 3
+	fill.set_expand_margin_all(-4)
+	_bar.add_theme_stylebox_override("background", rail)
+	_bar.add_theme_stylebox_override("fill", fill)
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bar)
-	_tip = UiTheme.label("İpucu: " + TIPS[randi() % TIPS.size()], 24, Color("f6ecd6"), UiTheme.bold_font())
+	_count = UiTheme.label("", 19, Color("fff3df"), UiTheme.bold_font())
+	UiTheme.outline(_count, 6)
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bar.add_child(_count)
+	_bar.value_changed.connect(func(v: float): _count.text = "Şehir hazırlanıyor  %%%d" % roundi(v * 100.0))
+	_tip = UiTheme.label(TIPS[randi() % TIPS.size()], 22, Color("f6ecd6"), UiTheme.bold_font())
 	UiTheme.outline(_tip, 6)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -89,7 +115,9 @@ func _layout() -> void:
 	_title.size = Vector2(view.x, minf(view.y * 0.24, 158))
 	_title.position = Vector2(0, view.y * 0.12)
 	_title.pivot_offset = _title.size * 0.5
-	_bar.size = Vector2(minf(view.x * 0.5, 640.0), 28)
+	_foot.size = Vector2(view.x, view.y * 0.36)
+	_foot.position = Vector2(0, view.y * 0.64)
+	_bar.size = Vector2(minf(view.x * 0.5, 640.0), 32)
 	_bar.position = Vector2((view.x - _bar.size.x) * 0.5, view.y * 0.8)
 	_tip.size = Vector2(view.x, 40)
 	_tip.position = Vector2(0, _bar.position.y + 40)
@@ -108,9 +136,12 @@ func _layout() -> void:
 
 ## Upright: the Vezir stands large at the bottom, his words above the button.
 func _layout_tall(view: Vector2) -> void:
-	_title.position.y = view.y * 0.14
-	_bar.size.x = view.x * 0.76
-	_bar.position.x = view.x * 0.12
+	_title.size = Vector2(view.x * 0.94, view.y * 0.17)
+	_title.position = Vector2(view.x * 0.03, view.y * 0.035)
+	_title.pivot_offset = _title.size * 0.5
+	_bar.size.x = view.x * 0.8
+	_bar.position = Vector2(view.x * 0.1, view.y * 0.87)
+	_tip.position.y = _bar.position.y + 42.0
 	_tip.position.x = view.x * 0.06
 	_tip.size.x = view.x * 0.88
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -147,7 +178,11 @@ func _build_story() -> void:
 	_story.add_child(_hero)
 	var box := PanelContainer.new()
 	box.name = "Box"
-	var paper := UiTheme.frame("scroll")
+	var paper := Paper.card()
+	paper.bg_color = Paper.PAPER
+	paper.border_color = Paper.GOLD
+	paper.set_border_width_all(3)
+	paper.set_corner_radius_all(24)
 	paper.content_margin_left = 30
 	paper.content_margin_right = 30
 	paper.content_margin_top = 22
@@ -158,7 +193,7 @@ func _build_story() -> void:
 	v.add_theme_constant_override("separation", 16)
 	box.add_child(v)
 	var who := UiTheme.title("Vezir", 30)
-	who.add_theme_color_override("font_color", Color("a8321f"))
+	who.add_theme_color_override("font_color", Paper.HEAD)
 	v.add_child(who)
 	_speech = UiTheme.label("", 30, Color("3b2412"), UiTheme.bold_font())
 	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -180,6 +215,8 @@ func _build_story() -> void:
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_row.add_child(_name_edit)
 	_next = UiTheme.button("Devam", true)
+	for state in ["normal", "hover", "pressed"]:
+		_next.add_theme_stylebox_override(state, Paper.key(Paper.GREEN, "pressed" if state == "pressed" else "normal"))
 	_next.name = "Next"
 	_next.custom_minimum_size = Vector2(240, 64)
 	_next.add_theme_font_size_override("font_size", 28)
@@ -190,29 +227,57 @@ func _build_story() -> void:
 
 func _after_loading() -> void:
 	var tw := create_tween().set_parallel()
-	tw.tween_property(_bar, "modulate:a", 0.0, 0.3)
-	tw.tween_property(_tip, "modulate:a", 0.0, 0.3)
+	tw.tween_property(_bar, "modulate:a", 0.0, 0.25)
+	tw.tween_property(_tip, "modulate:a", 0.0, 0.25)
 	var menu := VBoxContainer.new()
 	menu.name = "Entry"
-	menu.add_theme_constant_override("separation", 10)
+	menu.add_theme_constant_override("separation", 12)
 	add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	menu.offset_bottom = -28
+	menu.offset_bottom = -26
 	var returning := bool(GameState.profile.get("intro", false))
-	var enter := UiTheme.button("Devam et · " + str(GameState.city["name"]) if returning else "Oyuna başla", true)
+	if returning:
+		# Who is playing, so a returning player knows the save is there.
+		var who := UiTheme.label("%s  ·  Seviye %d  ·  %s" % [GameState.profile["name"], int(GameState.player_level()["level"]), GameState.city["name"]], 22, Color("fff3df"), UiTheme.bold_font())
+		who.name = "Who"
+		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var pill := UiTheme.box(Color("0d2745e6"), Color("e2b869"), 1, 20)
+		pill.content_margin_top = 6
+		pill.content_margin_bottom = 8
+		who.add_theme_stylebox_override("normal", pill)
+		menu.add_child(who)
+	var enter := Button.new()
 	enter.name = "Enter"
-	enter.custom_minimum_size = Vector2(390, 66)
+	enter.focus_mode = Control.FOCUS_NONE
+	enter.text = "DEVAM ET" if returning else "OYNA"
+	enter.custom_minimum_size = Vector2(360, 92)
+	enter.add_theme_font_override("font", UiTheme.title_font())
+	enter.add_theme_font_size_override("font_size", 40)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		enter.add_theme_color_override(state, Color("fffaf0"))
+	UiTheme.outline(enter, 8, Color("124a26"))
+	for state in ["normal", "hover", "pressed"]:
+		var face: StyleBoxFlat = Paper.key(Paper.GREEN, "pressed" if state == "pressed" else "normal").duplicate()
+		face.set_corner_radius_all(26)
+		face.border_color = Color("e9b44c")
+		face.set_border_width_all(3)
+		face.border_width_bottom = 4 if state == "pressed" else 9
+		face.shadow_color = Color(0, 0, 0, 0.45)
+		face.shadow_size = 10
+		enter.add_theme_stylebox_override(state, face)
 	menu.add_child(enter)
-	var account := UiTheme.button("Google Play Oyunlar · Yakında", false)
-	account.disabled = true
-	account.custom_minimum_size.y = 52
-	menu.add_child(account)
-	var info := UiTheme.label("Cihazda kayıt   ·   Test sürümü " + str(ProjectSettings.get_setting("application/config/version")), 18, Color("fff3df"))
-	UiTheme.outline(info, 5)
+	enter.pivot_offset = enter.custom_minimum_size * 0.5
+	var beat := enter.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	beat.tween_property(enter, "scale", Vector2.ONE * 1.045, 0.7)
+	beat.tween_property(enter, "scale", Vector2.ONE, 0.7)
+	var info := UiTheme.label("Sürüm " + str(ProjectSettings.get_setting("application/config/version")), 17, Color("cfdceb"))
+	UiTheme.outline(info, 4)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(info)
+	menu.modulate.a = 0.0
+	menu.create_tween().tween_property(menu, "modulate:a", 1.0, 0.35)
 	enter.pressed.connect(func():
 		enter.disabled = true
 		menu.hide()

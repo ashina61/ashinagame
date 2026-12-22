@@ -25,7 +25,8 @@ func vip() -> Node:
 	return d.get_node("/root/Vip")
 
 func fill(body: VBoxContainer) -> void:
-	var row: HBoxContainer = d._tab_row([["berat", "Berat"], ["ferman", "Fermanlar"], ["rutbe", "Rütbe"], ["cuzdan", "Cüzdan"], ["defter", "Defter"]], tab,
+	# Three doors; the ranks and the ledger open from inside them.
+	var row: HBoxContainer = d._tab_row([["berat", "Berat"], ["ferman", "Fermanlar"], ["cuzdan", "Tuğra"]], {"rutbe": "cuzdan", "defter": "berat"}.get(tab, tab),
 		func(id: String):
 			tab = id
 			_armed = ""
@@ -74,77 +75,109 @@ func _berat(body: VBoxContainer) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
 	head.add_child(h)
-	h.add_child(_pic(preload("res://assets/ui/iznik_09/damga.webp"), 76))
+	h.add_child(_pic(preload("res://assets/ui/iznik_09/damga.webp"), 84))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(v)
 	v.add_child(UiTheme.label("Hünkâr Beratı", 28, C_INK, UiTheme.title_font()))
-	var state := "%s Tuğra   ·   %s" % [gs().format_amount(gs().tugra()), gs().format_span(gs().berat_left()) + " kaldı" if on else "Her şehirde ikinci usta"]
-	var st := UiTheme.label(state, 21, Color("1f6b5c") if on else C_INK, UiTheme.bold_font())
-	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(st)
-	# What it gives, two columns of pictures and words.
-	var perks := GridContainer.new()
-	perks.name = "Perks"
-	perks.columns = 2
-	perks.add_theme_constant_override("h_separation", 18)
-	perks.add_theme_constant_override("v_separation", 6)
-	# Shown at first: the tab is otherwise half empty. The toggle can fold it away.
-	perks.visible = true
+	var what := UiTheme.label("Açıkken bütün şehirlerin daha hızlı büyür. Süresi bitince kazandıkların sende kalır.", 20, C_INK)
+	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(what)
+	v.add_child(UiTheme.label("Açık · %s kaldı" % gs().format_span(gs().berat_left()) if on else "Şu an kapalı", 21, Color("1f6b5c") if on else Color("a8321f"), UiTheme.bold_font()))
+	# What changes, side by side.
 	var b: Dictionary = gs().BERAT_BONUS
-	var lines := [
-		[UiTheme.icon("insa"), "İkinci usta: her şehirde aynı anda 2 inşaat"],
-		[UiTheme.icon("sure"), "İnşaatlar %%%d daha hızlı" % absi(int(b["build_time_pct"]))],
-		[UiTheme.icon("kaynaklar"), "Ocaklarda %%%d fazla üretim" % int(b["site_pct"])],
-		[UiTheme.resource_icon("akce"), "Vergide %%%d fazla akçe" % int(b["tax_pct"])],
-		[UiTheme.icon("kilit"), "Depo koruması %%%d artar" % int(b["safe_pct"])],
-		[preload("res://assets/ui/iznik_09/defter.webp"), "Divan Defteri dahil"],
-		[UiTheme.icon("odul"), "Günün sandığından 2 kat Tuğra"],
-		[UiTheme.icon("git"), "5 dakikadan kısa inşaatlar bedava biter"],
-	]
-	for line in lines:
-		var p := HBoxContainer.new()
-		p.add_theme_constant_override("separation", 10)
-		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		p.add_child(_pic(line[0], 34))
-		var l := UiTheme.label(line[1], 20, C_TEXT)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		p.add_child(l)
-		perks.add_child(p)
-	var plans := HBoxContainer.new()
-	plans.name = "Plans"
-	plans.add_theme_constant_override("separation", 14)
-	body.add_child(plans)
+	var plans: Dictionary = gs().realm.rules["plans"]
+	var table := PanelContainer.new()
+	table.name = "Perks"
+	table.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	body.add_child(table)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 7)
+	table.add_child(lines)
+	lines.add_child(_versus(null, "", "Beratsız", "Beratla", true))
+	for l in [
+		[UiTheme.icon("insa"), "Aynı anda inşaat", str(gs().QUEUE_SLOTS), str(gs().QUEUE_SLOTS + 1)],
+		[UiTheme.icon("sure"), "1 saatlik inşaat", "60 dk", "%d dk" % roundi(60.0 * (1.0 + float(b["build_time_pct"]) / 100.0))],
+		[UiTheme.icon("git"), "Son 5 dakikayı bitirmek", "1 Tuğra", "Bedava"],
+		[UiTheme.icon("gorev"), "Sırada bekleyen iş", str(int(plans["free"])), str(int(plans["berat"]))],
+		[UiTheme.icon("kaynaklar"), "Ocak üretimi", "Normal", "+%%%d" % int(b["site_pct"])],
+		[UiTheme.resource_icon("akce"), "Vergi geliri", "Normal", "+%%%d" % int(b["tax_pct"])],
+		[UiTheme.icon("kilit"), "Yağmadan korunan mal", "Normal", "+%%%d" % int(b["safe_pct"])],
+		[UiTheme.icon("odul"), "Günün sandığı", "%d Tuğra" % gs().CHEST_TUGRA, "%d Tuğra" % (gs().CHEST_TUGRA * 2)],
+	]:
+		lines.add_child(_versus(l[0], l[1], l[2], l[3]))
+	# Two lengths, one button each.
+	var row := HBoxContainer.new()
+	row.name = "Plans"
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var week := int(gs().SHOP["berat_7"]["cost"])
+	var month := int(gs().SHOP["berat_30"]["cost"])
 	for item in ["berat_7", "berat_30"]:
 		var s: Dictionary = gs().SHOP[item]
 		var card := PanelContainer.new()
 		card.name = "Plan_" + item
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.add_theme_stylebox_override("panel", UiTheme.frame("row"))
-		plans.add_child(card)
-		var c := HBoxContainer.new()
-		c.add_theme_constant_override("separation", 12)
+		row.add_child(card)
+		var c := VBoxContainer.new()
+		c.add_theme_constant_override("separation", 4)
 		card.add_child(c)
-		var cv := VBoxContainer.new()
-		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.add_child(cv)
-		cv.add_child(UiTheme.label("%d gün" % int(s["days"]), 26, C_GOLD, UiTheme.title_font()))
-		c.add_child(_buy_button(item, ("Uzat · %d" if on else "Al · %d") % int(s["cost"])))
+		for t in [["%d gün" % int(s["days"]), 27, C_GOLD, UiTheme.title_font()],
+				["Denemek için" if item == "berat_7" else "%%%d daha ucuz" % roundi(100.0 - 100.0 * (month / 30.0) / (week / 7.0)), 18, C_TURQ if item == "berat_30" else C_MUTED, UiTheme.bold_font()]]:
+			var l := UiTheme.label(t[0], t[1], t[2], t[3])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			c.add_child(l)
+		var buy := _buy_button(item, ("Uzat · %d" if on else "Al · %d") % int(s["cost"]))
+		buy.custom_minimum_size.x = 150
+		c.add_child(buy)
+	var purse := HBoxContainer.new()
+	purse.name = "PurseLine"
+	purse.add_theme_constant_override("separation", 12)
+	body.add_child(purse)
+	purse.add_child(_pic(preload("res://assets/ui/iznik_07/muhur.webp"), 44))
+	var have := UiTheme.label("%s Tuğran var. Oynadıkça kazanırsın." % gs().format_amount(gs().tugra()), 20, C_TEXT, UiTheme.bold_font())
+	have.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	have.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	purse.add_child(have)
+	purse.add_child(_door("GoWallet", "Tuğra kazan", "cuzdan"))
+	if gs().ledger_active():
+		body.add_child(_door("GoLedger", "Divan Defteri'ni aç", "defter"))
 
-	var more: Button = d._button("Ayrıcalıkları gizle  ▴", false)
-	more.name = "PerksToggle"
-	more.pressed.connect(func():
-		perks.visible = not perks.visible
-		more.text = "Ayrıcalıkları gizle  ▴" if perks.visible else "Beratın ayrıcalıkları  ▾")
-	body.add_child(more)
-	body.add_child(perks)
+## One line of the comparison: picture, what, without, with.
+func _versus(tex: Texture2D, what: String, without: String, with_it: String, head := false) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	if tex:
+		h.add_child(_pic(tex, 32))
+	var l := UiTheme.label(what, 20, C_TEXT)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	h.add_child(l)
+	for pair in [[without, C_MUTED], [with_it, C_GOLD if head else C_TURQ]]:
+		var cell := UiTheme.label(pair[0], 19 if head else 20, pair[1], UiTheme.bold_font())
+		cell.custom_minimum_size.x = 104
+		cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.add_child(cell)
+	return h
+
+## A button to another part of this page.
+func _door(node_name: String, text: String, to: String) -> Button:
+	var b: Button = d._button(text, false)
+	b.name = node_name
+	b.custom_minimum_size = Vector2(170, 52)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func():
+		tab = to
+		d.scroll.scroll_vertical = 0
+		d._rebuild())
+	return b
 
 # --- Fermanlar ----------------------------------------------------------------------
 
 func _fermans(body: VBoxContainer) -> void:
-	body.add_child(_note("Bir fermanla yedi gün boyunca bütün şehirlerinde bir üretim %25 artar. Süre biterken yeniden alırsan üstüne eklenir."))
+	body.add_child(_note("Ferman tek bir üretimi yedi gün boyunca %25 artırır. Berattan ayrıdır; ikisi birlikte de çalışır."))
 	for id in gs().FERMANS:
 		var f: Dictionary = gs().FERMANS[id]
 		var item: String = "ferman_" + id
@@ -272,6 +305,7 @@ func _wallet(body: VBoxContainer) -> void:
 		soon.custom_minimum_size = Vector2(0, 48)
 		v.add_child(soon)
 	body.add_child(_note("Kese satışı Google Play ödemesi bağlanınca açılacak; ödeme sunucuda doğrulanmadan Tuğra yüklenmez."))
+	body.add_child(_door("GoRanks", "Rütbem: %s  ·  rütbe ödülleri" % gs().vip_rank_name(), "rutbe"))
 	body.add_child(UiTheme.label("Hesap dökümü", 22, C_GOLD, UiTheme.bold_font()))
 	var history: Array = gs().profile.get("tugra_log", [])
 	if history.is_empty():

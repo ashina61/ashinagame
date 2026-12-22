@@ -4,6 +4,14 @@ const FOOTPRINT := Vector2(172, 86) * 1.176
 ## Larger plots (the Divan in the town square) scale the footprint and the art.
 var size_scale := 1.0
 
+var mark_scale := 1.0
+
+func set_mark_scale(v: float) -> void:
+	mark_scale = v
+	if dress:
+		dress.mark = v
+	queue_redraw()
+
 func footprint() -> Vector2:
 	return FOOTPRINT * size_scale
 
@@ -98,13 +106,7 @@ func _celebrate() -> void:
 	_bounce.tween_property(art, "self_modulate", Color(1.35, 1.22, 1.08), 0.12)
 	_bounce.tween_property(art, "self_modulate", Color.WHITE, 0.35)
 
-# The permanent Divan and courtyard are painted into the town square.
-# Its slot still owns selection, progress, levels and gifts.
-func _in_square() -> bool:
-	return slot_id == "slot_01" and building_id == "divan" and show_empty_footprint
-
 func _apply_art() -> void:
-	art.visible = not _in_square()
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.texture = art_texture
 	if art.texture == null:
@@ -119,7 +121,7 @@ func _apply_art() -> void:
 
 func hit_base(viewport_point: Vector2) -> bool:
 	var local := get_global_transform_with_canvas().affine_inverse() * viewport_point
-	if _is_open_plot() and local.distance_to(Vector2(0, -30)) <= 16:
+	if _is_open_plot() and local.distance_to(Vector2(0, -30) * mark_scale) <= 16 * mark_scale:
 		return true
 	if art.texture != null or _is_open_plot():
 		var point := local.abs() / (footprint() * 0.5)
@@ -130,9 +132,6 @@ func hit_base(viewport_point: Vector2) -> bool:
 func hit_art(viewport_point: Vector2) -> bool:
 	if art.texture == null:
 		return false
-	if _in_square():
-		var point := get_global_transform_with_canvas().affine_inverse() * viewport_point
-		return Rect2(-163, -133, 314, 172).has_point(point) or Rect2(-88, -178, 115, 60).has_point(point) or Rect2(80, -262, 60, 140).has_point(point)
 	var local := art.get_global_transform_with_canvas().affine_inverse() * viewport_point
 	return art.is_pixel_opaque(local)
 
@@ -154,7 +153,7 @@ func _draw() -> void:
 			rim.append(rim[0])
 			draw_polyline(rim, Color("#f3d28a"), 3.0, true)
 		# A builder's stake with a gilded "+" disc: a free plot, small and clear.
-		var ink := Color("#3b2412")
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * mark_scale)
 		draw_line(Vector2(0, 2), Vector2(0, -22), Color("#00000040"), 6.0, true)
 		draw_line(Vector2(0, 0), Vector2(0, -22), Color("#7a5232"), 4.0, true)
 		var c := Vector2(0, -30)
@@ -164,6 +163,7 @@ func _draw() -> void:
 		draw_circle(c, 9.5, Color("#13233f"), true, -1.0, true)
 		draw_line(c + Vector2(-5.5, 0), c + Vector2(5.5, 0), Color("#f3d58a"), 3.0, true)
 		draw_line(c + Vector2(0, -5.5), c + Vector2(0, 5.5), Color("#f3d58a"), 3.0, true)
+		draw_set_transform(Vector2.ZERO)
 	elif is_selected and art_texture != null:
 		# A golden halo on the ground around the chosen building.
 		var t := Time.get_ticks_msec() * 0.004

@@ -14,6 +14,10 @@ const POLE := Color("4a3a2a")
 var tier := 0
 var level := 0
 var half := Vector2(84.5, 42.25)
+var mark := 1.0:
+	set(v):
+		mark = v
+		queue_redraw()
 var _time := 0.0
 
 func setup(new_tier: int, new_level: int, footprint: Vector2) -> void:
@@ -37,7 +41,9 @@ func _draw() -> void:
 	if tier >= 2:
 		_lantern(Vector2(-half.x * 0.42, half.y * 0.62))
 		_lantern(Vector2(half.x * 0.42, half.y * 0.62))
-	_badge(Vector2(half.x * 0.62, half.y * 0.5))
+	draw_set_transform(Vector2(half.x * 0.62, half.y * 0.5), 0.0, Vector2.ONE * mark)
+	_badge(Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO)
 
 func _pennant(foot: Vector2, phase: float) -> void:
 	var h := 58.0 + 14.0 * float(tier - 1)

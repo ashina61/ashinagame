@@ -2669,6 +2669,8 @@ var _alliance: RefCounted = preload("res://scripts/ui/alliance_page.gd").new(sel
 
 func open_alliance(tab := "") -> void:
 	_alliance.tab = tab
+	_alliance.visiting = ""
+	_alliance.touring = false
 	scroll.scroll_vertical = 0
 	_open("alliance")
 	if Alliance.remote():
@@ -4033,7 +4035,7 @@ func _rebuild() -> void:
 	elif _mode == "tasks":
 		_fill_tasks()
 	elif _mode == "vip":
-		title_label.text = "Hazine"
+		title_label.text = "Berat ve Tuğra"
 		_vip.fill(body)
 	elif _mode == "alliance":
 		title_label.text = _alliance.title()

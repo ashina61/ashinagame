@@ -116,6 +116,28 @@ func mine() -> Dictionary:
 	out["chat"] = s.get("chat", {}).get(id, []).filter(func(c): return float(c["at"]) <= t)
 	return out
 
+## Any alliance as a visitor sees it, in the shape of mine(): members by rank and
+## score, no applications. Online only the public line is known.
+func look_at(id: String) -> Dictionary:
+	if remote():
+		for r in _remote["list"]:
+			if r["id"] == id:
+				var line: Dictionary = r.duplicate(true)
+				line.merge({"rank": "", "announcement": "", "applications": [], "chat": [], "count": r["members"]})
+				line["members"] = []
+				return line
+		return {}
+	var a := _find(id)
+	if a.is_empty():
+		return {}
+	var out := _public(a)
+	out.merge({"rank": my_rank_in(a), "announcement": a.get("announcement", ""), "applications": [], "chat": []})
+	out["members"] = a["members"].map(func(m): return {"id": m["id"], "name": _member_name(m), "rank": m["rank"], "score": _member_score(m), "sample": m["id"] != "me", "me": m["id"] == "me"})
+	out["members"].sort_custom(func(x, y): return _rank_order(x["rank"]) < _rank_order(y["rank"]) or (x["rank"] == y["rank"] and x["score"] > y["score"]))
+	for i in mini(3, out["members"].size()):
+		out["chat"].append({"name": out["members"][i]["name"], "text": REPLIES[(i * 2 + 2) % REPLIES.size()], "at": _gs().now() - 900.0 * (3 - i), "kind": "chat", "me": false})
+	return out
+
 ## Alliances to look at and join: [{id, tag, name, about, open, members, score, sample}].
 func listing(search := "") -> Array:
 	var rows: Array = []
@@ -729,8 +751,9 @@ static func week_keys(id: String, week: int) -> Array:
 ## What the Görevler tab shows, or {} outside an alliance:
 ## {week, left, list: [{key, title, text, unit, icon, reward, goal, total, mine, need, state}],
 ##  bonus: {reward, state}, board: [{name, amount, me}]}. state: open, short, ready, claimed.
-func tasks() -> Dictionary:
-	var m := mine()
+## of: a visited alliance (look_at) instead of the player's own.
+func tasks(of := {}) -> Dictionary:
+	var m: Dictionary = mine() if of.is_empty() else of
 	if m.is_empty():
 		return {}
 	var gs := _gs()

@@ -3,10 +3,13 @@ extends Node2D
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 const BOUNDS := {
-	"city": Rect2(-983, -553, 1966, 1106),
+	"city": Rect2(-600, -1330, 1200, 2660),
 	"island": Rect2(-850, -500, 1700, 1000),
 	"world": Rect2(-1450, -1000, 2900, 2000),
 }
+
+## The town is drawn to fill an upright phone, so it may shrink further than the maps.
+const MIN_ZOOM := {"city": 0.35, "island": 0.65, "world": 0.65}
 
 @onready var city_map: Node2D = $CityMap
 @onready var island_map: Node2D = $IslandMap
@@ -28,9 +31,10 @@ func _ready() -> void:
 	get_window().size_changed.connect(func(): UiTheme.apply_phone_scale(get_window()))
 	_center_island_camera()
 	if UiTheme.tall(get_viewport_rect().size):
-		# Upright: the city opens close, about two buildings across the screen.
-		_zoom_memory = {"city": 1.35, "island": 1.0, "world": 0.72}
-		_camera_memory["city"] = Vector2(-20, -40)
+		# Upright: the whole town, from the gate to the harbour, is on screen.
+		_zoom_memory = {"city": 0.0, "island": 1.0, "world": 0.72}
+	_camera_memory["city"] = Vector2(0, -25)
+	camera.min_zoom = MIN_ZOOM["city"]
 	camera.map_bounds = BOUNDS["city"]
 	camera.position = _camera_memory["city"]
 	camera._apply_zoom(_zoom_memory["city"])
@@ -42,7 +46,7 @@ func _ready() -> void:
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
-		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn])
+		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.world_btn, ui_hud.header])
 	for command in ui_hud.picks.get_children():
 		if command is BaseButton:
 			camera.blocking_controls.append(command)
@@ -112,6 +116,7 @@ func show_view(view: String, keep_island := false) -> void:
 	island_map.visible = view == "island"
 	world_map.visible = view == "world"
 	camera.map_bounds = BOUNDS[view]
+	camera.min_zoom = MIN_ZOOM[view]
 	camera.position = _camera_memory[view]
 	camera._apply_zoom(_zoom_memory[view])
 	camera.force_update_scroll()

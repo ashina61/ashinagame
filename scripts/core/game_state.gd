@@ -750,7 +750,6 @@ func buildable_on(plot_id: String) -> Array[String]:
 	var result: Array[String] = []
 	if building_of(plot_id) != "" or not job_for(plot_id).is_empty():
 		return result
-	var kind: String = GameData.plot(plot_id).get("kind", "land")
 	for building_id in GameData.buildings:
 		var def := GameData.building(building_id)
 		if def.has("requires") and not has_research(def["requires"]):
@@ -759,7 +758,7 @@ func buildable_on(plot_id: String) -> Array[String]:
 			continue
 		if def.get("city", "") == "capital" and not is_capital() or def.get("city", "") == "colony" and is_capital():
 			continue
-		if def.get("plot", "land") == kind and not _built_or_queued(building_id):
+		if GameData.fits_plot(building_id, plot_id) and not _built_or_queued(building_id):
 			result.append(building_id)
 	return result
 
@@ -814,7 +813,7 @@ func check_upgrade(plot_id: String, building_id := "") -> Result:
 	if not GameData.has_building(target):
 		return Result.NO_BUILDING
 	if current == "":
-		if GameData.building(target).get("plot", "land") != GameData.plot(plot_id).get("kind", "land"):
+		if not GameData.fits_plot(target, plot_id):
 			return Result.WRONG_PLOT
 		if GameData.econ("one_per_city", true) and _built_or_queued(target):
 			return Result.ALREADY_BUILT

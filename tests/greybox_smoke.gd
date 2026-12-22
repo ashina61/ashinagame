@@ -98,7 +98,7 @@ func _test() -> void:
 	button(p, MOUSE_BUTTON_LEFT, true)
 	button(p, MOUSE_BUTTON_LEFT, false)
 	await frames()
-	check(slots[-1].building_level == level and upgrade.disabled, "empty plot has nothing to build yet")
+	check(slots[-1].building_level == level and (upgrade.disabled or not upgrade.is_visible_in_tree()), "empty plot has nothing to build yet")
 	check(gs.queue.is_empty(), "disabled button starts no job")
 	p = close.get_global_rect().get_center()
 	button(p, MOUSE_BUTTON_LEFT, true)
@@ -134,7 +134,7 @@ func _test() -> void:
 	touch(bg + Vector2(150, 0), 1, false)
 	await frames()
 	check(camera.zoom.x > old_zoom, "two fingers zoom")
-	camera.position = Vector2.ZERO
+	camera.position = slots[0].position
 	camera.force_update_scroll()
 	await frames()
 	var slot_point: Vector2 = slots[0].get_global_transform_with_canvas().origin

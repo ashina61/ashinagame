@@ -7,6 +7,7 @@ const BUILDING_SLOT_SCENE: PackedScene = preload("res://scenes/building_slot.tsc
 @onready var island_art: Sprite2D = $IslandArt
 @onready var slots_container: Node2D = $Slots
 var _current_selected: Node2D = null
+var _marks_at := 0.0
 var _slots: Dictionary = {}   # plot_id -> slot
 
 func _ready() -> void:
@@ -30,7 +31,17 @@ func _ready() -> void:
 	GameState.plot_changed.connect(func(_p): _refresh_gifts())
 	_refresh_gifts()
 
+## Level seals and free-plot signs keep a readable size when the town is far away.
+func _scale_marks() -> void:
+	var z := get_global_transform_with_canvas().get_scale().x
+	if is_equal_approx(z, _marks_at) or z <= 0.0:
+		return
+	_marks_at = z
+	for plot_id in _slots:
+		_slots[plot_id].set_mark_scale(clampf(0.95 / z, 1.0, 1.9))
+
 func _process(_delta: float) -> void:
+	_scale_marks()
 	_refresh_progress()
 
 ## Plot positions come from data/city_layout.json; contents from GameState.
