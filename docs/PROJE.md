@@ -125,6 +125,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Devlet (0.26): 8 nizam (yönetim biçimi), dal bitince süren Kemal seviyeleri, valiler sıralaması, notlar, İnziva (tatil modu)
 - [x] İnşaat sırası (0.26): beklemede 2, Berat'la 5 iş; kaynak yetince oyun kapalıyken de başlar. Bina taşıma ve bir seviye yıkma, şehri terk etme
 - [x] Düzenli seferler, Karaborsa (paralı asker, asker satma), terhis, Vakıf Dairesi (6 hayır işi), Haritahane, savaş provası (0.26)
+- [x] Dikey sayfaların yeni görünümü (0.27): krem sayfa ve beyaz kartlar, tek yeşil ana düğme, her bina sayfasında seviye kartı; Kışla, Bedesten, Tophane, İskele, Kahvehane, Korsan Kalesi, Ocak, Genel bakış, Günlük ödül baştan çizildi
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın
