@@ -1,17 +1,36 @@
 extends Node2D
-## A living town: townsfolk walk the streets, şaykas bob at the piers and
-## merchant ships sail past. Purely visual; paths come from data/city_layout.json.
+## A living town: townsfolk walk the streets between the buildings, crowds
+## gather before the Divan when the city is badly ruled, şaykas bob at the
+## piers and merchant ships sail past. Purely visual; paths come from
+## data/city_layout.json. The people are children sorted by depth with the
+## buildings; boats and shadows are drawn under them.
+
+## A quiet town has just risen; `why` is "yolsuzluk" or "huzur".
+signal gathered(why: String)
 
 const SHIP := preload("res://assets/map/dunya/gemi.webp")
-const SKIN := [Color("e8c39e"), Color("d4a77f"), Color("b98a62"), Color("f0d0ae")]
-const ROBES := [Color("7a2f2a"), Color("2f4f7a"), Color("5b6b3a"), Color("8a6a3a"), Color("6d4a6e"), Color("e2d6bb"), Color("3d5a5a")]
-const HATS := [Color("b8262b"), Color("f2ecdf"), Color("f2ecdf"), Color("3b2f25")]
+const FOLK := preload("res://assets/map/halk/halk.webp")
+const CROWD := preload("res://assets/map/halk/eylem.webp")
+const FOLK_CELL := Vector2(112, 128)
+const FOLK_COUNT := 15
+const CROWD_CELL := Vector2(128, 150)
+const CROWD_COUNT := 8
+const DONKEY := 11
+const CHILDREN := [6, 10]
 const MIN_WALKERS := 12
-const MAX_WALKERS := 48
+const MAX_WALKERS := 40
 const PEOPLE_PER_WALKER := 8.0
-const WALKER_SCALE := 1.9   # readable when the whole town is on the screen
+const WALKER_SCALE := 0.40   # an adult is some 48 units tall: readable with the whole town in view
+const MAX_CROWD := 30
+const SHOUTS := {
+	"yolsuzluk": ["Adalet isteriz!", "Rüşvete hayır!", "Kadı nerede?", "Hakkımızı yediler!"],
+	"huzur": ["Bu vergi çok!", "Ekmek isteriz!", "Kahve bile yok!", "Sesimizi duyun!"],
+}
 
 var stage := 0
+## The people standing before the Divan (0 = a quiet town) and why.
+var crowd: Array[Sprite2D] = []
+var cause := ""
 var _streets: Array = []     # Array of PackedVector2Array
 var _lengths: Array = []     # total length per street
 var _piers: Array = []
@@ -19,9 +38,12 @@ var _lane := PackedVector2Array()
 var _walkers: Array = []
 var _sailers: Array = []
 var _time := 0.0
+var _next_shout := 2.0
+var _shout: Label
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	y_sort_enabled = true
 	_rng.seed = 1453
 	var life: Dictionary = GameData.city_life
 	for raw in life.get("streets", []):
@@ -39,8 +61,32 @@ func _ready() -> void:
 		for i in 2:
 			_sailers.append({"t": _rng.randf(), "speed": _rng.randf_range(9.0, 14.0) / _length(_lane),
 				"dir": 1.0 if i == 0 else -1.0, "offset": Vector2(0, -20.0 + i * 40.0), "sail": Color("efe6d2") if i == 0 else Color("d9c9a3")})
-	GameState.city_changed.connect(_sync_walkers)
+	_shout = Label.new()
+	_shout.add_theme_font_override("font", preload("res://scripts/ui/ui_theme.gd").bold_font())
+	_shout.add_theme_font_size_override("font_size", 34)
+	_shout.add_theme_color_override("font_color", Color("3b2412"))
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color("fffaf0")
+	paper.border_color = Color("8a2f22")
+	paper.set_border_width_all(3)
+	paper.set_corner_radius_all(16)
+	paper.content_margin_left = 16
+	paper.content_margin_right = 16
+	paper.content_margin_top = 4
+	paper.content_margin_bottom = 6
+	_shout.add_theme_stylebox_override("normal", paper)
+	_shout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shout.z_index = 3
+	_shout.hide()
+	add_child(_shout)
+	GameState.city_changed.connect(refresh)
+	refresh()
+
+func refresh() -> void:
 	_sync_walkers()
+	_sync_crowd()
+
+# --- Townsfolk ---------------------------------------------------------------------------
 
 ## Busier streets in bigger towns.
 func _sync_walkers() -> void:
@@ -50,48 +96,67 @@ func _sync_walkers() -> void:
 	while _walkers.size() < want:
 		_walkers.append(_new_walker())
 	while _walkers.size() > want:
-		_walkers.pop_back()
+		_walkers.pop_back()["node"].queue_free()
+
+func _person(sheet: Texture2D, cell: Vector2, index: int, columns: int, size: float) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = sheet
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	s.region_enabled = true
+	s.region_rect = Rect2(Vector2(index % columns, index / columns) * cell, cell)
+	s.centered = false
+	s.offset = Vector2(-cell.x * 0.5, -cell.y + 4.0)
+	s.scale = Vector2.ONE * size
+	add_child(s)
+	return s
 
 func _new_walker() -> Dictionary:
 	var s := _rng.randi_range(0, _streets.size() - 1)
+	var who := _rng.randi_range(0, FOLK_COUNT - 1)
+	var pace := _rng.randf_range(10.0, 17.0) * (1.6 if who in CHILDREN else 1.0)
 	return {
+		"node": _person(FOLK, FOLK_CELL, who, 8, WALKER_SCALE), "donkey": who == DONKEY,
 		"street": s, "d": _rng.randf() * float(_lengths[s]), "dir": 1.0 if _rng.randf() < 0.5 else -1.0,
-		"speed": _rng.randf_range(9.0, 16.0), "side": _rng.randf_range(-8.0, 8.0), "phase": _rng.randf() * TAU,
-		"skin": SKIN[_rng.randi_range(0, SKIN.size() - 1)], "robe": ROBES[_rng.randi_range(0, ROBES.size() - 1)],
-		"hat": HATS[_rng.randi_range(0, HATS.size() - 1)], "load": _rng.randf() < 0.25, "pause": 0.0,
+		"speed": pace, "side": _rng.randf_range(-9.0, 9.0), "phase": _rng.randf() * TAU, "pause": 0.0,
 	}
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_time += delta
-	if Engine.get_process_frames() % 300 == 0:
-		_sync_walkers()
+	if Engine.get_process_frames() % 120 == 0:
+		refresh()
 	for w in _walkers:
-		if w["pause"] > 0.0:
-			w["pause"] -= delta
-			continue
-		var length: float = _lengths[w["street"]]
-		w["d"] += w["speed"] * w["dir"] * delta
-		if w["d"] < 0.0 or w["d"] > length:
-			w["d"] = clampf(w["d"], 0.0, length)
-			w["dir"] *= -1.0
-			w["pause"] = _rng.randf_range(0.5, 3.0)
-		elif _rng.randf() < delta * 0.02:
-			w["pause"] = _rng.randf_range(1.0, 4.0)   # a word with a neighbour
+		_walk(w, delta)
 	for s in _sailers:
 		s["t"] = fposmod(s["t"] + s["speed"] * s["dir"] * delta, 1.0)
+	_stir_crowd(delta)
 	queue_redraw()
 
-func _draw() -> void:
-	for p in _piers.size():
-		if p < mini(GameState.ships_free(), _piers.size()):
-			_draw_boat(_piers[p] + Vector2(16, 10), sin(_time * 1.6 + p) * 2.0, 1.0, Color("e2d6bb"), false)
-	for s in _sailers:
-		var pos: Vector2 = _at(_lane, s["t"] * _length(_lane)) + s["offset"]
-		_draw_boat(pos, sin(_time * 1.2 + s["t"] * 20.0) * 2.5, s["dir"], s["sail"], true)
-	var order := _walkers.duplicate()
-	order.sort_custom(func(a, b): return _walker_pos(a).y < _walker_pos(b).y)
-	for w in order:
-		_draw_walker(w)
+func _walk(w: Dictionary, delta: float) -> void:
+	var node: Sprite2D = w["node"]
+	if w["pause"] > 0.0:
+		w["pause"] -= delta
+		node.rotation = 0.0
+		node.position = _walker_pos(w)
+		return
+	var length: float = _lengths[w["street"]]
+	w["d"] += w["speed"] * w["dir"] * delta
+	if w["d"] < 0.0 or w["d"] > length:
+		w["d"] = clampf(w["d"], 0.0, length)
+		w["dir"] *= -1.0
+		w["pause"] = _rng.randf_range(0.5, 3.0)
+	elif _rng.randf() < delta * 0.02:
+		w["pause"] = _rng.randf_range(1.0, 4.0)   # a word with a neighbour
+	var before := node.position
+	var at := _walker_pos(w)
+	if absf(at.x - before.x) > 0.02 and before != Vector2.ZERO:
+		node.flip_h = at.x < before.x
+	# Two steps a second: the body rocks and lifts a little with each.
+	var step: float = _time * w["speed"] * 0.62 + w["phase"]
+	node.rotation = sin(step) * (0.03 if w["donkey"] else 0.075)
+	node.position = at
+	node.offset.y = -node.region_rect.size.y + 4.0 - absf(sin(step)) * (3.0 if w["donkey"] else 7.0)
 
 func _walker_pos(w: Dictionary) -> Vector2:
 	var line: PackedVector2Array = _streets[w["street"]]
@@ -100,26 +165,85 @@ func _walker_pos(w: Dictionary) -> Vector2:
 	var side: Vector2 = ahead.normalized().orthogonal() * float(w["side"]) if ahead.length() > 0.01 else Vector2.ZERO
 	return p + side * Vector2(1.0, 0.5)
 
-func _draw_walker(w: Dictionary) -> void:
-	var p := _walker_pos(w)
-	var moving: bool = w["pause"] <= 0.0
-	var swing := sin(_time * 9.0 + w["phase"]) * 2.2 if moving else 0.0
-	var face := 1.0 if w["dir"] > 0.0 else -1.0
-	draw_set_transform(p, 0.0, Vector2(face, 1.0) * WALKER_SCALE)
-	draw_circle(Vector2(0, 0.5), 4.2, Color(0, 0, 0, 0.18))
-	draw_line(Vector2(-1.2, -4), Vector2(-1.2 + swing, 0), Color("3b2f25"), 1.6)
-	draw_line(Vector2(1.2, -4), Vector2(1.2 - swing, 0), Color("3b2f25"), 1.6)
-	var robe: Color = w["robe"]
-	draw_colored_polygon(PackedVector2Array([Vector2(-3.2, -3.5), Vector2(3.2, -3.5), Vector2(2.4, -11), Vector2(-2.4, -11)]), robe)
-	draw_line(Vector2(-2.6, -7), Vector2(2.6, -7), robe.darkened(0.3), 1.0)
-	draw_circle(Vector2(0, -13.2), 2.5, w["skin"])
-	var hat: Color = w["hat"]
-	if hat == Color("b8262b"):
-		draw_rect(Rect2(-1.9, -17.2, 3.8, 2.8), hat)
-	else:
-		draw_circle(Vector2(0, -15.2), 2.6, hat)
-	if w["load"]:
-		draw_rect(Rect2(-5.8, -12.5, 3.2, 5.0), Color("a07a50"))
+# --- The angry crowd ------------------------------------------------------------------------
+
+## 0..1: how badly the city is ruled. Bribery counts first, then an unhappy people.
+static func unrest() -> float:
+	return maxf(GameState.corruption(), clampf(-GameState.happiness() / 200.0, 0.0, 1.0))
+
+func _sync_crowd() -> void:
+	var bad := unrest()
+	cause = "yolsuzluk" if GameState.corruption() > 0.0 else "huzur"
+	var want := 0 if bad <= 0.0 else clampi(6 + int(bad * 32.0), 8, MAX_CROWD)
+	if crowd.size() == want:
+		return
+	var before := crowd.size()
+	for s in crowd:
+		s.queue_free()
+	crowd.clear()
+	var plot := GameData.plot(GameState.plot_with("divan"))
+	if want == 0 or plot.is_empty():
+		_shout.hide()
+		return
+	var centre: Vector2 = plot["pos"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	# Rows in an arc on the square, all facing the door of the Divan.
+	for i in want:
+		var row := i / 10
+		var in_row := mini(10, want - row * 10)
+		var t := ((i % 10) + 0.5) / in_row - 0.5
+		var s := _person(CROWD, CROWD_CELL, (i * 3 + row) % CROWD_COUNT, CROWD_COUNT, WALKER_SCALE)
+		s.position = centre + Vector2(t * (210.0 + row * 50.0) + rng.randf_range(-5, 5), 84.0 + row * 24.0 - absf(t) * 40.0 + rng.randf_range(-4, 4))
+		s.flip_h = s.position.x > centre.x
+		s.set_meta("home", s.position)
+		s.set_meta("beat", rng.randf_range(0.0, TAU))
+		s.modulate.a = 0.0
+		create_tween().tween_property(s, "modulate:a", 1.0, 0.8)
+		crowd.append(s)
+	if before == 0:
+		gathered.emit(cause)
+
+func _stir_crowd(delta: float) -> void:
+	if crowd.is_empty():
+		return
+	for s in crowd:
+		var beat: float = _time * 5.2 + s.get_meta("beat") * 0.35
+		s.offset.y = -CROWD_CELL.y + 4.0 - maxf(0.0, sin(beat)) * 16.0
+		s.rotation = sin(beat * 0.5) * 0.06
+	_next_shout -= delta
+	if _next_shout <= 0.0:
+		if _shout.visible:
+			_shout.hide()
+			_next_shout = _rng.randf_range(0.8, 2.0)
+		else:
+			var who: Sprite2D = crowd[_rng.randi_range(0, mini(9, crowd.size() - 1))]
+			var words: Array = SHOUTS[cause]
+			_shout.text = words[_rng.randi_range(0, words.size() - 1)]
+			_shout.reset_size()
+			var k := clampf(0.6 / maxf(get_global_transform_with_canvas().get_scale().x, 0.1), 0.45, 1.5)
+			_shout.scale = Vector2.ONE * k
+			_shout.position = who.get_meta("home") + Vector2(-_shout.size.x * 0.5 * k, -66.0 - _shout.size.y * k)
+			_shout.show()
+			_next_shout = 2.6
+
+# --- Under everyone's feet ----------------------------------------------------------------------
+
+func _draw() -> void:
+	for p in _piers.size():
+		if p < mini(GameState.ships_free(), _piers.size()):
+			_draw_boat(_piers[p] + Vector2(16, 10), sin(_time * 1.6 + p) * 2.0, 1.0, Color("e2d6bb"), false)
+	for s in _sailers:
+		var pos: Vector2 = _at(_lane, s["t"] * _length(_lane)) + s["offset"]
+		_draw_boat(pos, sin(_time * 1.2 + s["t"] * 20.0) * 2.5, s["dir"], s["sail"], true)
+	for w in _walkers:
+		_shadow(w["node"].position, 15.0 if w["donkey"] else 9.0)
+	for s in crowd:
+		_shadow(s.position, 10.0)
+
+func _shadow(at: Vector2, r: float) -> void:
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
+	draw_circle(Vector2(2, 0), r, Color(0.05, 0.08, 0.03, 0.26))
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_boat(p: Vector2, bob: float, dir: float, sail: Color, wake: bool) -> void:
@@ -127,7 +251,7 @@ func _draw_boat(p: Vector2, bob: float, dir: float, sail: Color, wake: bool) -> 
 	if wake:
 		for i in range(1, 4):
 			draw_circle(p + Vector2(-f * (18.0 + i * 9.0), 3.0), 4.5 - i, Color(1, 1, 1, 0.32 - i * 0.08))
-	var size := Vector2(78.0, 78.0 * SHIP.get_height() / SHIP.get_width()) * (1.0 if wake else 0.8)
+	var size := Vector2(86.0, 86.0 * SHIP.get_height() / SHIP.get_width()) * (1.0 if wake else 0.8)
 	draw_set_transform(p + Vector2(0, bob), 0.0, Vector2(f, 1.0))
 	draw_texture_rect(SHIP, Rect2(-size * Vector2(0.5, 0.86), size), false, sail.lerp(Color.WHITE, 0.6))
 	draw_set_transform(Vector2.ZERO)

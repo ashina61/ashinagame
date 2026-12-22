@@ -3,13 +3,13 @@ extends Node2D
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 const BOUNDS := {
-	"city": Rect2(-600, -1330, 1200, 2660),
-	"island": Rect2(-850, -500, 1700, 1000),
-	"world": Rect2(-1450, -1000, 2900, 2000),
+	"city": Rect2(-660, -1461, 1320, 2922),
+	"island": Rect2(-600, -1340, 1200, 2680),
+	"world": Rect2(-430, -720, 860, 1700),
 }
 
 ## The town is drawn to fill an upright phone, so it may shrink further than the maps.
-const MIN_ZOOM := {"city": 0.35, "island": 0.65, "world": 0.65}
+const MIN_ZOOM := {"city": 0.35, "island": 0.4, "world": 0.55}
 
 @onready var city_map: Node2D = $CityMap
 @onready var island_map: Node2D = $IslandMap
@@ -39,10 +39,11 @@ func _ready() -> void:
 	get_window().size_changed.connect(func():
 		UiTheme.apply_phone_scale(get_window())
 		_fit_bars.call_deferred())
+	city_map.life.gathered.connect(ui_hud.warn_unrest)
 	_center_island_camera()
 	if UiTheme.tall(get_viewport_rect().size):
 		# Upright: the whole town, from the gate to the harbour, is on screen.
-		_zoom_memory = {"city": 0.0, "island": 1.0, "world": 0.72}
+		_zoom_memory = {"city": 0.0, "island": 0.0, "world": 0.0}
 	_camera_memory["city"] = Vector2(0, -25)
 	camera.min_zoom = MIN_ZOOM["city"]
 	camera.map_bounds = BOUNDS["city"]

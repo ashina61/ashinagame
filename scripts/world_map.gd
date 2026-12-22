@@ -1,29 +1,27 @@
 extends Node2D
+## The upright sea: rows of islands around the player's own, how far each one
+## is, the player's cities and the ships under way.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Sign := preload("res://scripts/ui/map_sign.gd")
-## The sea with every island on a grid, the player's cities and ships under
-## way. Keep island art separate from the sea so grid positions and hit tests agree.
 const ART := "res://assets/map/dunya/%s.webp"
 ## Two looks for each special resource; the island's number picks one.
 const LOOKS := {"mermer": ["mermer_a", "mermer_b"], "kahve": ["kahve_a", "kahve_b"],
 	"cini": ["cini_a", "cini_b"], "guherchile": ["guherchile_a", "guherchile_b"]}
-const ISLAND_WIDTH := 300.0
+const ISLAND_WIDTH := 236.0
 
 signal island_selected(info: Dictionary)
 
-const TILE := Vector2(300, 200)
+const TILE := Vector2(134, 150)
 const CENTER := Vector2(4, 4)
 const HIT_RADIUS := 110.0
 
 var selected_id := ""
-var _font: Font
 var _zoom := 1.0
 var _art := {}
 var _drifters: Array[Dictionary] = []
 
 func _ready() -> void:
-	_font = preload("res://scripts/ui/ui_theme.gd").bold_font()
 	var sea := ColorRect.new()
 	sea.name = "Sea"
 	sea.color = Color("0b3350")
@@ -37,6 +35,9 @@ func _ready() -> void:
 	water.set_shader_parameter("extent", sea.size)
 	sea.material = water
 	add_child(sea)
+	for looks in LOOKS.values():   # held here: drawing alone does not keep a picture
+		for id in looks:
+			_tex(id)
 	_scatter()
 	GameState.missions_changed.connect(queue_redraw)
 	GameState.city_changed.connect(queue_redraw)
@@ -46,50 +47,48 @@ func _tex(id: String) -> Texture2D:
 		_art[id] = load(ART % id)
 	return _art[id]
 
-## Rocks and dolphins in the empty squares, merchants and clouds that drift by.
+## Rocks, dolphins and merchants on the open water, clouds that drift by.
 func _scatter() -> void:
-	var taken := {}
-	for id in GameData.island_ids():
-		taken[Vector2i(Vector2(GameData.island_data(id).get("grid", CENTER)))] = true
-	var size := 9
 	var low := Node2D.new()
 	low.name = "Shallows"
 	low.show_behind_parent = true
 	add_child(low)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1453
-	var free: Array[Vector2i] = []
-	for x in range(size):
-		for y in range(size):
-			if not taken.has(Vector2i(x, y)):
-				free.append(Vector2i(x, y))
-	for i in range(free.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var cell := free[i]
-		free[i] = free[j]
-		free[j] = cell
-	for i in range(mini(30, free.size())):
-		var at := (Vector2(free[i]) - CENTER) * TILE + Vector2(rng.randf_range(-55, 55), rng.randf_range(-40, 40))
-		var mirrored := rng.randf() < 0.5
-		if i < 9:
-			_sprite(low, "kayalik", at, rng.randf_range(90, 165), mirrored)
-		elif i < 14:
-			_sprite(low, "yunus", at, 115.0, mirrored)
-		else:
-			var ship := _sprite(low, "gemi", at, 78.0, false)
-			_drifters.append({"node": ship, "home": at, "span": rng.randf_range(80, 130), "pace": rng.randf_range(0.05, 0.09), "phase": rng.randf_range(0, TAU)})
+	var used: Array[Vector2] = []
+	for id in GameData.island_ids():
+		used.append(island_pos(id))
+	var kinds := ["kayalik", "gemi", "yunus", "gemi", "kayalik", "gemi"]
+	for i in 26:
+		var at := Vector2.INF
+		for tries in 40:
+			var p := Vector2(rng.randf_range(-620, 620), rng.randf_range(-820, 980))
+			if used.all(func(q): return p.distance_to(q) > (150.0 if used.find(q) < 14 else 110.0)):
+				at = p
+				break
+		if at == Vector2.INF:
+			continue
+		used.append(at)
+		match kinds[i % kinds.size()]:
+			"kayalik":
+				_sprite(low, "kayalik", at, rng.randf_range(54, 92), rng.randf() < 0.5)
+			"yunus":
+				_sprite(low, "yunus", at, 76.0, rng.randf() < 0.5)
+			_:
+				var ship := _sprite(low, "gemi", at, 54.0, false)
+				_drifters.append({"node": ship, "home": at, "span": rng.randf_range(40, 70), "pace": rng.randf_range(0.05, 0.09), "phase": rng.randf_range(0, TAU)})
 	var sky := Node2D.new()
 	sky.name = "Sky"
 	sky.z_index = 1
 	add_child(sky)
-	for i in range(7):
-		var at := Vector2(-1300 + i * 430, -760 + (i * 577) % 1500)
-		var shade := _sprite(sky, "bulut", at + Vector2(26, 92), 300.0 + i % 3 * 80, i % 2 == 0)
-		shade.modulate = Color(0.0, 0.06, 0.1, 0.22)
-		var cloud := _sprite(sky, "bulut", at, 300.0 + i % 3 * 80, i % 2 == 0)
-		cloud.modulate = Color(1, 1, 1, 0.6)
+	for i in range(4):
+		var at := Vector2(-900 + i * 560, -640 + (i * 577) % 1500)
+		var shade := _sprite(sky, "bulut", at + Vector2(20, 70), 200.0 + i % 3 * 50, i % 2 == 0)
+		shade.modulate = Color(0.0, 0.06, 0.1, 0.2)
+		var cloud := _sprite(sky, "bulut", at, 200.0 + i % 3 * 50, i % 2 == 0)
+		cloud.modulate = Color(1, 1, 1, 0.45)
 		for node in [shade, cloud]:
-			_drifters.append({"node": node, "home": node.position, "wind": 7.0 + i})
+			_drifters.append({"node": node, "home": node.position, "wind": 6.0 + i})
 
 func _sprite(to: Node, id: String, at: Vector2, width: float, mirrored: bool) -> Sprite2D:
 	var s := Sprite2D.new()
@@ -107,7 +106,7 @@ func _process(_delta: float) -> void:
 	for d in _drifters:
 		var node: Sprite2D = d["node"]
 		if d.has("wind"):
-			node.position.x = fposmod(d["home"].x + t * d["wind"] + 1900.0, 3800.0) - 1900.0
+			node.position.x = fposmod(d["home"].x + t * d["wind"] + 1200.0, 2400.0) - 1200.0
 		else:
 			var a: float = t * d["pace"] + d["phase"]
 			node.position = d["home"] + Vector2(sin(a) * d["span"], sin(a * 2.0) * 10.0 + sin(t * 1.4 + d["phase"]) * 1.5)
@@ -119,13 +118,14 @@ func _process(_delta: float) -> void:
 	elif not GameState.missions.is_empty():
 		queue_redraw()
 
-func _island_art(id: String) -> Texture2D:
+## The same picture for a card about the island.
+static func picture(id: String) -> Texture2D:
 	var looks: Array = LOOKS.get(GameData.island_data(id).get("resource", "mermer"), LOOKS["mermer"])
-	return _tex(looks[GameData.island_ids().find(id) / 4 % looks.size()])
+	return load(ART % looks[GameData.island_ids().find(id) / 4 % looks.size()])
 
 ## Words keep their size on the screen when the map is far away.
 func _grow() -> float:
-	return clampf(0.95 / maxf(_zoom, 0.1), 1.0, 1.5)
+	return clampf(0.95 / maxf(_zoom, 0.1), 0.8, 1.6)
 
 func island_pos(island_id: String) -> Vector2:
 	return (Vector2(GameData.island_data(island_id).get("grid", CENTER)) - CENTER) * TILE
@@ -165,7 +165,7 @@ func _draw() -> void:
 	for id in GameData.island_ids():
 		if id == selected_id:
 			_glow(island_pos(id))
-		var tex := _island_art(id)
+		var tex := picture(id)
 		var size := Vector2(ISLAND_WIDTH, ISLAND_WIDTH * tex.get_height() / tex.get_width())
 		draw_texture_rect(tex, Rect2(island_pos(id) - size * Vector2(0.5, 0.54), size), false)
 	for m in GameState.missions:
@@ -178,7 +178,7 @@ func _glow(p: Vector2) -> void:
 		var ring := PackedVector2Array()
 		for i in range(49):
 			var a := TAU * i / 48.0
-			ring.append(p + Vector2(cos(a) * (150.0 + step * 9.0), sin(a) * (92.0 + step * 6.0)))
+			ring.append(p + Vector2(cos(a) * (118.0 + step * 7.0), sin(a) * (74.0 + step * 5.0)))
 		draw_colored_polygon(ring, Color("ffe7a026"))
 		if step == 0:
 			draw_polyline(ring, Color("ffe7a0"), 3.5, true)
@@ -190,8 +190,8 @@ func _island(id: String) -> void:
 	var here: bool = id == GameState.city.get("island", "")
 	if not own.is_empty():
 		var g := _grow()
-		var foot := p + Vector2(0, -34)
-		var top := foot - Vector2(0, 74 * g)
+		var foot := p + Vector2(0, -26)
+		var top := foot - Vector2(0, 58 * g)
 		draw_line(foot, top, Color("3b2f25"), 5.0 * g, true)
 		draw_line(foot, top, Color("d9a441"), 2.5 * g, true)
 		var cloth := PackedVector2Array([top, top + Vector2(46, 11) * g, top + Vector2(0, 27) * g])
@@ -199,9 +199,8 @@ func _island(id: String) -> void:
 		cloth.append(top)
 		draw_polyline(cloth, Color("ffe7a0"), 1.5 * g, true)
 		draw_circle(top, 4.0 * g, Color("f0c060"), true, -1.0, true)
-	var res: String = isl.get("resource", "")
-	Sign.paint(self, _font, p + Vector2(0, 88), isl.get("name", ""), "%d şehrin" % own.size() if not own.is_empty() else GameData.resource_name(res),
-		UiTheme.resource_icon(res), here, _grow())
+	var away := "Buradasın" if here else GameState.format_span(GameState.travel_seconds(GameState.city.get("island", ""), id))
+	Sign.plate(self, p + Vector2(0, 62), isl.get("name", ""), away, UiTheme.resource_icon(isl.get("resource", "")), not own.is_empty(), _grow())
 
 func _route(m: Dictionary) -> void:
 	var hostile: bool = m["kind"] == "attack_in"
@@ -227,7 +226,7 @@ func _route(m: Dictionary) -> void:
 	for i in range(1, 5):
 		draw_circle(ship - dir * (26.0 + i * 13.0) + Vector2(0, 12), 9.0 - i * 1.6, Color(1, 1, 1, 0.4 - i * 0.08), true, -1.0, true)
 	var tex := _tex("gemi_savas" if hostile or m["kind"] in ["raid", "occupy", "blockade"] else "gemi")
-	var size := Vector2.ONE * 96.0 * _grow()
+	var size := Vector2.ONE * 66.0 * _grow()
 	size.y *= float(tex.get_height()) / tex.get_width()
 	draw_set_transform(ship + Vector2(0, sin(Time.get_ticks_msec() / 500.0) * 2.0), 0.0, Vector2(-1.0 if dir.x < 0.0 else 1.0, 1.0))
 	draw_texture_rect(tex, Rect2(-size * Vector2(0.5, 0.8), size), false)

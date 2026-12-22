@@ -1,26 +1,51 @@
 extends RefCounted
-## The name signs of the island and world maps: navy with a gold edge, red for
-## the player's own places. `icon` may be null; `g` scales the whole sign.
+## The signs of the three maps, one look everywhere: a dark plate with a name,
+## a coloured seal at its left (level, or the picture of a good) and, up close,
+## a second line. Also the stake that marks a free place.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const PLATE := Color("0d1c30e6")
+const OWN := Color("8a2f22f2")
+const GOLD := Color("e2b456")
 
-static func paint(on: CanvasItem, font: Font, at: Vector2, title: String, sub: String, icon: Texture2D, own: bool, g := 1.0, edge := Color("c79a45")) -> void:
-	var big := roundi(21 * g)
-	var small := roundi(16 * g)
-	var pic := 32.0 * g if icon else 0.0
-	var gap := 7.0 * g if icon else 0.0
-	var words := maxf(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x, font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x)
-	var size := Vector2(words + pic + gap + 20 * g, 48 * g)
-	var box := Rect2(at - Vector2(size.x * 0.5, 23 * g), size)
-	var look := UiTheme.box(Color("8a2f22f0") if own else Color("13294af0"), Color("f0c060") if own else edge, 2, roundi(11 * g))
-	look.shadow_color = Color(0, 0, 0, 0.35)
-	look.shadow_size = 5
-	on.draw_style_box(look, box)
-	if icon:
-		on.draw_texture_rect(icon, Rect2(box.position + Vector2(9 * g, 8 * g), Vector2.ONE * pic), false)
-	var left := box.position.x + 10 * g + pic + gap
-	_line(on, font, Vector2(left, at.y - 3 * g), words, title, big, Color("fff3df"), icon == null)
-	_line(on, font, Vector2(left, at.y + 16 * g), words, sub, small, Color("ffd98a") if own else Color("d9c79e"), icon == null)
+## `seal` is a short text or a Texture2D; "" leaves it out. `g` scales it all.
+static func plate(on: CanvasItem, at: Vector2, title: String, sub: String, seal: Variant, own := false, g := 1.0, seal_color := GOLD) -> Rect2:
+	var font := UiTheme.bold_font()
+	var big := roundi(17 * g)
+	var small := roundi(14 * g)
+	var tall := (40.0 if sub != "" else 24.0) * g
+	var words := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	if sub != "":
+		words = maxf(words, font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x)
+	var disc := 0.0
+	if seal is Texture2D:
+		disc = 28.0 * g
+	elif String(seal) != "":
+		disc = maxf(24.0 * g, font.get_string_size(seal, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 12.0 * g)
+	var size := Vector2(words + disc + 14.0 * g, tall)
+	var box := Rect2(at - Vector2(size.x * 0.5, 0), size)
+	var round := roundi(8 * g)
+	on.draw_style_box(UiTheme.box(OWN if own else PLATE, GOLD, 1 if own else 0, round), box)
+	if seal is Texture2D:
+		on.draw_texture_rect(seal, Rect2(box.position + Vector2(3.0 * g, (tall - 25.0 * g) * 0.5), Vector2.ONE * 25.0 * g), false)
+	elif disc > 0.0:
+		on.draw_style_box(UiTheme.box(seal_color, Color.TRANSPARENT, 0, round), Rect2(box.position, Vector2(disc, tall)))
+		on.draw_string(font, Vector2(box.position.x, box.position.y + tall * 0.5 + 6.0 * g), seal, HORIZONTAL_ALIGNMENT_CENTER, disc, big, Color("1b1206") if seal_color.get_luminance() > 0.3 else Color.WHITE)
+	var left := box.position.x + disc + 6.0 * g
+	on.draw_string(font, Vector2(left, box.position.y + 18.0 * g), title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("fff3df"))
+	if sub != "":
+		on.draw_string(font, Vector2(left, box.position.y + 34.0 * g), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color("ffd98a") if own else Color("cbb98f"))
+	return box
 
-static func _line(on: CanvasItem, font: Font, at: Vector2, width: float, text: String, size: int, color: Color, centred: bool) -> void:
-	on.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER if centred else HORIZONTAL_ALIGNMENT_LEFT, width + 1.0, size, color)
+## A builder's stake with a "+" disc: something can be founded here.
+static func stake(on: CanvasItem, at: Vector2, g := 1.0) -> void:
+	on.draw_set_transform(at, 0.0, Vector2.ONE * g)
+	on.draw_line(Vector2(0, 2), Vector2(0, -22), Color("#00000040"), 6.0, true)
+	on.draw_line(Vector2(0, 0), Vector2(0, -22), Color("#7a5232"), 4.0, true)
+	var c := Vector2(0, -30)
+	on.draw_circle(c + Vector2(0, 2), 14, Color("#00000050"), true, -1.0, true)
+	on.draw_circle(c, 13, GOLD, true, -1.0, true)
+	on.draw_circle(c, 11, Color("#13233f"), true, -1.0, true)
+	on.draw_line(c + Vector2(-5.5, 0), c + Vector2(5.5, 0), Color("#f3d58a"), 3.0, true)
+	on.draw_line(c + Vector2(0, -5.5), c + Vector2(0, 5.5), Color("#f3d58a"), 3.0, true)
+	on.draw_set_transform(Vector2.ZERO)

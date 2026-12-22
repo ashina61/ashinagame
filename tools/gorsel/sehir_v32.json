@@ -1,0 +1,140 @@
+[
+ {
+  "out": "s/divan_13.png",
+  "w": 512,
+  "h": 512,
+  "seed": 5,
+  "prompt": "Redraw this building as its richest and grandest last stage: an imperial council hall with one great central dome among smaller domes, a tall square tower of justice with a pointed lead cap, a pillared front porch and a marble fountain, now a big magnificent complex with an extra storey and added side wings. All of it is classical Ottoman Turkish stone architecture like old Istanbul: round lead-grey domes with small golden ball finials, simple terracotta tile roofs whose edges are perfectly straight and level, cut-stone walls with pointed arches and bands of turquoise Iznik tiles, red silk banners, rose gardens. It fills the whole oval yard but nothing reaches outside the oval. Keep the oval yard at exactly the same place and size, paved with polished marble. Seen from the same high isometric three-quarter angle, looking down on the roofs. Soft hand-painted storybook style, muted natural colours, daylight from the upper left, soft shadow only on the yard to the lower right. The background stays perfectly uniform flat magenta. No people, no text.",
+  "refs": [
+   "c/p_divan.png"
+  ]
+ },
+ {
+  "out": "s/halk1.png",
+  "w": 768,
+  "h": 512,
+  "seed": 4,
+  "prompt": "Eight separate old Ottoman townspeople walking to the right, in a grid of four columns and two rows. Top row: a merchant with a white turban and a long red kaftan, a woman in a long blue ferace cloak and white headscarf, a craftsman with a red fez, green vest and baggy trousers, an old man with a white beard, brown robe and walking stick. Bottom row: a street porter carrying a big sack on his back, a woman in a purple dress carrying a basket of fruit, a boy in a yellow shirt and red cap running, a water seller with a brass jug on his back. Seen from a high three-quarter angle like townspeople in an isometric city building game, whole body, chunky readable proportions with slightly large heads, soft hand-painted storybook game style with clean dark outlines, natural colours, daylight from the upper left. Everything stands separately with wide gaps on a perfectly uniform flat magenta #FF00FF background, no ground, no cast shadow, no text.",
+  "refs": []
+ },
+ {
+  "out": "s/halk2.png",
+  "w": 768,
+  "h": 512,
+  "seed": 4,
+  "prompt": "Eight separate old Ottoman townspeople walking to the right, in a grid of four columns and two rows. Top row: a palace guard with a tall white felt cap, blue coat and long spear, a scholar with a big white turban, black robe and a book, a baker with a white apron carrying a round tray of bread on his head, a girl in a pink dress and white scarf. Bottom row: a grey donkey loaded with two baskets, a fisherman with a net over the shoulder, a farmer woman with a clay jar on her shoulder, a wealthy man with an orange kaftan and a green turban. Seen from a high three-quarter angle like townspeople in an isometric city building game, whole body, chunky readable proportions with slightly large heads, soft hand-painted storybook game style with clean dark outlines, natural colours, daylight from the upper left. Everything stands separately with wide gaps on a perfectly uniform flat magenta #FF00FF background, no ground, no cast shadow, no text.",
+  "refs": []
+ },
+ {
+  "out": "s/eylem.png",
+  "w": 768,
+  "h": 512,
+  "seed": 4,
+  "prompt": "Eight separate angry old Ottoman townspeople protesting, in a grid of four columns and two rows. Top row: a man with a red fez raising his fist and shouting, a woman in a blue cloak raising both hands, a man with a white turban holding up a blank wooden sign on a pole, a craftsman with a green vest raising a burning torch. Bottom row: an old man with a white beard shaking his walking stick, a farmer holding up a wooden pitchfork, a man in an orange robe holding up a blank white cloth banner on a pole, a woman in a purple dress pointing and shouting. Seen from a high three-quarter angle like townspeople in an isometric city building game, whole body, chunky readable proportions with slightly large heads, soft hand-painted storybook game style with clean dark outlines, natural colours, daylight from the upper left. Everything stands separately with wide gaps on a perfectly uniform flat magenta #FF00FF background, no ground, no cast shadow, no text.",
+  "refs": []
+ },
+ {
+  "out": "s/evler2.png",
+  "w": 768,
+  "h": 512,
+  "seed": 4,
+  "prompt": "Six different very poor small village houses in a grid of three columns and two rows: low mud brick walls, straw thatched or rough plank roofs, a tiny fenced vegetable garden, a wood pile, a clay oven. Seen from a high isometric three-quarter angle, looking down on the roofs. Soft hand-painted storybook game style, clean shapes, natural colours, daylight from the upper left. No people. Everything stands separately with wide gaps on a perfectly uniform flat magenta #FF00FF background, no ground, no cast shadow, no text.",
+  "refs": []
+ },
+ {
+  "out": "s/evler3.png",
+  "w": 768,
+  "h": 512,
+  "seed": 4,
+  "prompt": "Six different rich old Istanbul wooden mansions in a grid of three columns and two rows: two and three storeys, painted timber walls in cream, terracotta red, soft blue and ochre, many lattice windows, jutting bay window on wooden brackets, wide low terracotta tiled roof with eaves, small garden wall with roses. Seen from a high isometric three-quarter angle, looking down on the roofs. Soft hand-painted storybook game style, clean shapes, natural colours, daylight from the upper left. No people. Everything stands separately with wide gaps on a perfectly uniform flat magenta #FF00FF background, no ground, no cast shadow, no text.",
+  "refs": []
+ },
+ {
+  "out": "s/susler.png",
+  "w": 768,
+  "h": 512,
+  "seed": 4,
+  "prompt": "Eight separate objects of an old Ottoman town in a grid of four columns and two rows. Top row: a round stone water well with a wooden roof, a market stall with a striped red awning full of fruit, a wooden ox cart loaded with hay, a stack of barrels and crates. Bottom row: a white marble street fountain with a carved arch and small lead dome, a big old plane tree with a round wooden bench, a round flower bed full of red tulips, an ornate iron street lantern. Seen from a high isometric three-quarter angle, looking down on the roofs. Soft hand-painted storybook game style, clean shapes, natural colours, daylight from the upper left. No people. Everything stands separately with wide gaps on a perfectly uniform flat magenta #FF00FF background, no ground, no cast shadow, no text.",
+  "refs": []
+ },
+ {
+  "out": "s/zb1.png",
+  "w": 624,
+  "h": 1376,
+  "seed": 6,
+  "refs": [
+   "c/z1.png"
+  ],
+  "prompt": "Repaint this map as a beautiful finished hand-painted ground for an isometric city building mobile game. Keep the exact layout: every street, every bare building yard, the wall ring, the gate gaps, the shoreline and the rocky islet stay in exactly the same place, same size. It is a young poor settlement. All streets are soft worn DIRT footpaths, flat and level with the grass, sandy brown with cart ruts and blurred grassy edges, never wooden, no logs, no planks, no kerbs. Bare earthen yards of smooth sand with irregular grassy edges. Short grass, wild flowers, only tiny pebbles, no boulders. A rough wooden palisade of sharpened logs only around the town. Sandy beach, clear blue sea, pine and cypress forest behind. Crisp clean painterly detail, even soft daylight from the upper left, no sun glare. Empty town: NO houses, no buildings, no people, no ships, no text."
+ },
+ {
+  "out": "s/zb3.png",
+  "w": 624,
+  "h": 1376,
+  "seed": 5,
+  "refs": [
+   "c/z3.png"
+  ],
+  "prompt": "Repaint this map as a beautiful finished hand-painted ground for an isometric city building mobile game. Keep the exact layout: every street, every bare building yard, the wall ring, the gate gaps, the shoreline and the rocky islet stay in exactly the same place, same size. It is a prosperous old Ottoman town: warm grey cobbled streets with worn uneven edges, yards of old flagstones with grass growing between the stones at their soft edges, green lawns with flowers and small shrubs, a mighty cream stone city wall with battlements and round towers around the town, stone landings at the beach, clear turquoise sea, cypress forest behind. Crisp clean painterly detail, warm daylight from the upper left. Empty town: NO houses, no buildings, no people, no ships, no text."
+ },
+ {
+  "out": "s/ada2_mermer.png",
+  "w": 640,
+  "h": 1152,
+  "seed": 5,
+  "refs": [
+   "c/ada_taslak.png"
+  ],
+  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game. Keep the exact layout: the coastline, every dirt path and every bare round clearing stay in exactly the same place and size. High bird's-eye view. A green island with white marble rocks and boulders scattered on the meadows, olive trees and dark cypresses between the clearings. The clearings are empty trodden earth with soft grassy edges. Winding sandy shore with small rocks, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft shadows, warm daylight from the upper left. NO houses, no buildings, no people, no ships, no text."
+ },
+ {
+  "out": "s/ada2_kahve.png",
+  "w": 640,
+  "h": 1152,
+  "seed": 5,
+  "refs": [
+   "c/ada_taslak.png"
+  ],
+  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game. Keep the exact layout: the coastline, every dirt path and every bare round clearing stay in exactly the same place and size. High bird's-eye view. A lush warm island with rows of round coffee bushes, terraced hills, palm trees and dense dark green woods between the clearings. The clearings are empty trodden earth with soft grassy edges. Winding sandy shore with small rocks, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft shadows, warm daylight from the upper left. NO houses, no buildings, no people, no ships, no text."
+ },
+ {
+  "out": "s/ada2_cini.png",
+  "w": 640,
+  "h": 1152,
+  "seed": 5,
+  "refs": [
+   "c/ada_taslak.png"
+  ],
+  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game. Keep the exact layout: the coastline, every dirt path and every bare round clearing stay in exactly the same place and size. High bird's-eye view. An island with reddish clay earth and terracotta coloured hillocks, wild red tulips, fruit trees and light green meadows between the clearings. The clearings are empty trodden earth with soft grassy edges. Winding sandy shore with small rocks, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft shadows, warm daylight from the upper left. NO houses, no buildings, no people, no ships, no text."
+ },
+ {
+  "out": "s/ada2_guherchile.png",
+  "w": 640,
+  "h": 1152,
+  "seed": 5,
+  "refs": [
+   "c/ada_taslak.png"
+  ],
+  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game. Keep the exact layout: the coastline, every dirt path and every bare round clearing stay in exactly the same place and size. High bird's-eye view. A dry island with pale yellow grass, white salt crusts, grey volcanic rocks and a few pine trees between the clearings. The clearings are empty trodden earth with soft grassy edges. Winding sandy shore with small rocks, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft shadows, warm daylight from the upper left. NO houses, no buildings, no people, no ships, no text."
+ },
+ {
+  "out": "s/zb2.png",
+  "w": 624,
+  "h": 1376,
+  "seed": 7,
+  "refs": [
+   "c/z2.png"
+  ],
+  "prompt": "Repaint this map as a beautiful finished hand-painted ground for an isometric city building mobile game. Keep the exact layout: every street, every bare building yard, the wall ring, the gate gaps, the shoreline and the rocky islet stay in exactly the same place, same size. It is a growing market town. The streets are packed earth with flat worn cobblestones set into them, level with the grass, grassy edges, no planks, no logs. Yards of packed earth with a few flagstones and irregular grassy edges. Short grass, wild flowers, small bushes, no boulders. A low fieldstone wall around the town exactly as drawn, small stone landings at the beach, clear blue sea, pine and cypress forest behind. Crisp clean painterly detail, even soft daylight from the upper left, no sun glare. Empty town: NO houses, no buildings, no people, no ships, no text."
+ },
+ {
+  "out": "s/zb4.png",
+  "w": 624,
+  "h": 1376,
+  "seed": 9,
+  "refs": [
+   "c/z4.png"
+  ],
+  "prompt": "Repaint this map as a beautiful finished hand-painted ground for an isometric city building mobile game. Keep the exact layout: every street, every bare building yard, the wall ring, the gate gaps, the shoreline and the rocky islet stay in exactly the same place, same size. It is a magnificent Ottoman capital. The streets are clean pale limestone paving, level with the grass, with neat edges. Yards of pale fitted flagstones whose edges melt into trimmed lawn. Green lawns with tulip beds and small roses, no boulders. A mighty cream stone city wall with battlements and round towers around the town exactly as drawn, broad stone landings at the beach, clear blue sea, cypress and pine forest behind. Crisp clean painterly detail, even soft daylight from the upper left, no sun glare. Empty town: NO houses, no buildings, no people, no ships, no text."
+ }
+]

@@ -1,6 +1,7 @@
 extends SceneTree
 ## The town grows like the player expects: the square changes with the
-## Divan level, buildings get flags and lanterns at levels 6 and 13.
+## Divan level, houses and trees fill the empty land, and the people gather
+## before the Divan when the city is badly ruled.
 
 var errors := 0
 
@@ -24,6 +25,11 @@ func _test() -> void:
 	var city: Node2D = game.get_node("CityMap")
 	var ground: Sprite2D = city.get_node("IslandArt")
 	check(ground.texture.resource_path.ends_with("city_ground_1.webp") and city.get_node("CityLife").stage == 0, "a young town starts small")
+	var growth: Node2D = city.get_node("CityGrowth")
+	var few := growth.get_child_count()
+	check(few < 12, "bare land around a new Divan, got %d things" % few)
+	var life: Node2D = city.get_node("CityLife")
+	check(life.crowd.is_empty(), "a new town is quiet")
 	if capture:
 		await snap("Buyume-1")
 
@@ -42,7 +48,24 @@ func _test() -> void:
 	var high: Node2D = city.slot_by_id("slot_05")
 	check(low.tier == 0 and mid.tier == 1 and high.tier == 2, "tiers follow the level")
 	check(high.art.scale == low.art.scale, "a grown building keeps its footprint")
-	check(mid.dress.visible and mid.dress.tier == 1 and mid.dress.level == 6, "flags and medallion on a level 6 building")
+	check(mid.dress.visible and mid.dress.tier == 1 and mid.dress.level == 6, "a level 6 building shows its level")
+	check(mid.dress.title == "Medrese", "the plate names the building")
+	check(growth.get_child_count() > few + 100, "the land fills with houses and trees, got %d" % growth.get_child_count())
+
+	# Two sancaks and no Saray to watch over them: bribery brings the people out.
+	var warned := []
+	life.gathered.connect(func(why: String): warned.append(why))
+	for i in 2:
+		gs.cities.append(gs._make_city("Sancak %d" % i, "ada_01", "spot_%02d" % (i + 1)))
+	check(gs.corruption() > 0.0, "two sancaks without a Saray are corrupt")
+	life.refresh()
+	check(life.crowd.size() >= 8 and life.cause == "yolsuzluk" and warned == ["yolsuzluk"], "the people gather before the Divan")
+	var plaza: Vector2 = gd.plot(divan_plot)["pos"]
+	check(life.crowd.all(func(s: Node2D): return s.position.distance_to(plaza) < 300.0 and s.position.y > plaza.y), "they stand in front of its door")
+	gs.plots["slot_06"] = {"building": "palace", "level": 2}
+	check(gs.corruption() == 0.0, "a Saray ends the bribery")
+	life.refresh()
+	check(life.crowd.is_empty(), "the people go home")
 	if capture:
 		var cam: Camera2D = game.get_node("Camera2D") if game.has_node("Camera2D") else null
 		await snap("Buyume-4")

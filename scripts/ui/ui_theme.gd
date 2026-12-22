@@ -252,6 +252,8 @@ static func painted(texture: Texture2D, edges: Array, padding: Array) -> StyleBo
 	return sb
 
 static func frame(name: String, fit := false) -> StyleBox:
+	if name.begins_with("medallion"):   # round buttons of old: the square face of the bars
+		return load("res://scripts/ui/bars.gd").tile_box("teal" if name.ends_with("teal") else "", 14)
 	if name == "ribbon":
 		return painted(preload("res://assets/ui/iznik/baslik.webp"), [30, 8, 30, 8], [42, 6, 42, 10])
 	if name == "row":

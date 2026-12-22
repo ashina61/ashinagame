@@ -8,6 +8,7 @@
 	"buildings": {
 		"palace": {
 			"name": "Payitaht Sarayı",
+			"short": "Saray",
 			"category": "Yönetim",
 			"plot": "land",
 			"max_level": 20,
@@ -53,6 +54,7 @@
 		},
 		"divan": {
 			"name": "Divan-ı Hümayun",
+			"short": "Divanhane",
 			"category": "Yönetim",
 			"plot": "land",
 			"max_level": 30,
@@ -494,6 +496,7 @@
 		},
 		"kahve_degirmeni": {
 			"name": "Kahve Değirmeni",
+			"short": "Değirmen",
 			"category": "Üretim",
 			"plot": "land",
 			"max_level": 20,
@@ -649,6 +652,7 @@
 		},
 		"sancakbeyi_konagi": {
 			"name": "Sancakbeyi Konağı",
+			"short": "Bey Konağı",
 			"category": "Yönetim",
 			"plot": "land",
 			"city": "colony",

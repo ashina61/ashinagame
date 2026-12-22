@@ -93,7 +93,8 @@ func _test() -> void:
 	print("Selected with pointer: ",selected_count," / ",slots.size())
 	var level: int = slots[-1].building_level
 	var upgrade: Button = hud.upgrade_btn
-	var close: Button = hud.close_btn
+	# The last coast plot opens the build cards, which have their own closing button.
+	var close: Button = hud.build_sheet.close_btn if hud.build_sheet.visible else hud.close_btn
 	var p := upgrade.get_global_rect().get_center()
 	button(p, MOUSE_BUTTON_LEFT, true)
 	button(p, MOUSE_BUTTON_LEFT, false)
@@ -104,7 +105,7 @@ func _test() -> void:
 	button(p, MOUSE_BUTTON_LEFT, true)
 	button(p, MOUSE_BUTTON_LEFT, false)
 	await frames()
-	check(not panel.visible and not slots[-1].is_selected, "close clears selection")
+	check(not panel.visible and not hud.build_sheet.visible and not slots[-1].is_selected, "close clears selection")
 	camera.position = Vector2.ZERO
 	camera.force_update_scroll()
 	await frames()

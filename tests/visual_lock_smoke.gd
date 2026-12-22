@@ -43,7 +43,9 @@ func _test() -> void:
 		if by_index.has(i):
 			var expected := "res://assets/buildings/%s_lvl1.png" % by_index[i]
 			check(sprite.texture != null and sprite.texture.resource_path == expected, "correct art %d" % i)
-			check(sprite.texture.get_size() == Vector2(512,512), "uniform PNG %d" % i)
+			# Harbour art is taller: its jetty runs out into the sea.
+			var tall := 664 if by_index[i] in ["tersane", "iskele"] else 512
+			check(sprite.texture.get_size() == Vector2(512, tall), "uniform PNG %d" % i)
 			check(sprite.texture.get_image().get_pixel(0,0).a == 0.0, "transparent PNG %d" % i)
 			check(absf(sprite.scale.x * slot.art_footprint_width - (172.0 * 1.176) * slot.size_scale) < 0.01, "uniform scene footprint %d" % i)
 			check((sprite.position + sprite.scale * slot.art_anchor).length() < 0.01, "uniform anchor %d" % i)

@@ -1,7 +1,8 @@
 extends Control
-## Everything drawn over the map. The middle of the screen belongs to the city:
-## the player's plaque and construction pill sit top-left, the goods the city
-## owns top-right, the Vezir bottom-left and three medallions bottom-right.
+## Everything drawn over the map. The middle of the screen belongs to the city.
+## Upright: one header (portrait, town, money, goods), the builders and quick
+## buttons under it, the Vezir and five tabs at the bottom. Landscape: the same
+## parts in the corners. Their look comes from scripts/ui/bars.gd.
 ## A tapped building gets its name above it and round action buttons under it.
 
 signal selection_closed
@@ -15,7 +16,9 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
-const RESOURCE_NODES := {"wood": "Wood", "marble": "Marble", "gold": "Gold"}
+const Bars := preload("res://scripts/ui/bars.gd")
+const WorldMap := preload("res://scripts/world_map.gd")
+const SNAPSHOT := {"wood": "kereste", "marble": "mermer", "gold": "akce"}
 ## The goods on the top bar, left to right: chip name and resource.
 const CHIPS := [["Wood", "kereste"], ["Marble", "mermer"], ["Kahve", "kahve"], ["Cini", "cini"],
 	["Guherchile", "guherchile"], ["Gold", "akce"]]
@@ -170,48 +173,17 @@ func _edge(target: Control, x: float, y: float, w: float, h: float) -> void:
 
 ## Upright: goods, player, town and builder share one enamel header.
 var header: Panel
-const WELL := Color("081a33")
-## Painted pieces of the upright bars: embossed cloth, gold rails, the seat.
-const CLOTH := preload("res://assets/ui/premium/kumas.webp")
-const RAIL := preload("res://assets/ui/premium/pervaz.webp")
-const TRIM := preload("res://assets/ui/premium/pervaz_alt.webp")
-const SEAT := preload("res://assets/ui/frames/medallion_teal.webp")
-const PLUS := Color("3aa655")
 
-## Header: cloth down to a gold trim whose tulip hangs in the middle.
 func _draw_header() -> void:
-	var w := header.size.x
-	var h := header.size.y
-	header.draw_rect(Rect2(0, h - 4, w, 12), Color(0, 0, 0, 0.28))
-	header.draw_texture_rect(CLOTH, Rect2(0, 0, w, h - 6), false)
-	header.draw_rect(Rect2(0, 0, w, h - 6), Color(0.02, 0.07, 0.16, 0.25))
-	header.draw_texture_rect(TRIM, Rect2(-10, h - 21, w + 20, 28), false)
-
-## A sunken pill on the enamel for one number.
-func _well(on: CanvasItem, box: Rect2) -> void:
-	var pill := UiTheme.box(Color(WELL, 0.92), Color("c9984a"), 0, int(box.size.y * 0.5))
-	pill.set_border_width_all(2)
-	pill.shadow_color = Color(1, 1, 1, 0.07)
-	pill.shadow_size = 1
-	pill.shadow_offset = Vector2(0, 2)
-	on.draw_style_box(pill, box)
-	# Light from above falls on the lower half of a hollow.
-	on.draw_style_box(UiTheme.box(Color(0.45, 0.66, 0.95, 0.10), Color.TRANSPARENT, 0, int(box.size.y * 0.25)), Rect2(box.position + Vector2(5, box.size.y * 0.52), box.size - Vector2(10, box.size.y * 0.52 + 4)))
-
-## The green plus at the end of a capsule that opens something to get more.
-func _plus(on: CanvasItem, c: Vector2) -> void:
-	on.draw_circle(c, 13, Color("e2b869"), true, -1.0, true)
-	on.draw_circle(c, 11, PLUS, true, -1.0, true)
-	on.draw_circle(c + Vector2(0, -3), 7, Color(1, 1, 1, 0.16), true, -1.0, true)
-	on.draw_rect(Rect2(c - Vector2(6, 1.75), Vector2(12, 3.5)), Color.WHITE)
-	on.draw_rect(Rect2(c - Vector2(1.75, 6), Vector2(3.5, 12)), Color.WHITE)
+	Bars.surface(header, header.size, true)
 
 func _draw_goods() -> void:
 	var bar: Control = $TopBar
-	if _upright:
-		for chip in resource_row.get_children():
-			var at: Vector2 = $TopBar/Margin.position + resource_row.position + chip.position
-			_well(bar, Rect2(at + Vector2(14, 8), chip.size - Vector2(15, 16)))
+	if _upright:   # one quiet strip, hairlines between the goods
+		Bars.well(bar, Rect2(Vector2.ZERO, bar.size))
+		for i in range(1, resource_row.get_child_count()):
+			var x: float = $TopBar/Margin.position.x + resource_row.position.x + resource_row.get_child(i).position.x
+			bar.draw_line(Vector2(x, 9), Vector2(x, bar.size.y - 9), Color(1, 1, 1, 0.12), 1.0)
 		return
 	var box := Rect2(Vector2.ZERO,bar.size)
 	if box.size.x < 40 or box.size.y < 10:
@@ -233,33 +205,14 @@ func _draw_goods() -> void:
 			a.append(p+v)
 		bar.draw_colored_polygon(a, BRASS)
 
-## The menu shelf: a thin tile strip, gold hairlines between the tabs and a
-## round seat that lifts the map button above the edge.
+## The menu bar: a plain face with the map button standing in a pointed arch.
 func _draw_shelf() -> void:
-	var w := nav_bar.size.x
-	var h := nav_bar.size.y
-	nav_bar.draw_rect(Rect2(0, -7, w, 8), Color(0, 0, 0, 0.22))
-	nav_bar.draw_texture_rect(CLOTH, Rect2(0, 0, w, h), false)
-	nav_bar.draw_rect(Rect2(0, h * 0.55, w, h * 0.45), Color(0.01, 0.05, 0.12, 0.35))
-	var part := w / 5.0
-	for i in [1, 4]:
-		for dx in [[-1.0, Color(0, 0, 0, 0.4)], [1.0, Color("e2b86988")]]:
-			nav_bar.draw_line(Vector2(part * i + dx[0], 26), Vector2(part * i + dx[0], h - 18), dx[1], 1.5)
-	nav_bar.draw_texture_rect(RAIL, Rect2(0, -3, w, 15), false)
-	var seat := Vector2(w * 0.5, 22)
-	nav_bar.draw_circle(seat + Vector2(0, 5), 71, Color(0, 0, 0, 0.3), true, -1.0, true)
-	nav_bar.draw_texture_rect(SEAT, Rect2(seat - Vector2(70, 70), Vector2(140, 140)), false)
+	Bars.surface(nav_bar, nav_bar.size, false)
+	Bars.draw_arch(nav_bar, nav_bar.size.x * 0.5, 58.0, -32.0, nav_bar.size.y)
 
+## Landscape: ribbons behind the plaque's words.
 func _draw_ribbons() -> void:
-	if not is_instance_valid(tugra_chip):
-		return
-	if _upright:
-		var origin := city_panel.get_global_rect().position
-		for b in [people_btn, tugra_chip]:
-			var pill := Rect2(b.get_global_rect().position - origin, b.size).grow_individual(-8, 0, 4, 0)
-			_well(city_panel, pill)
-			if b == tugra_chip:
-				_plus(city_panel, Vector2(pill.end.x - 12, pill.get_center().y))
+	if _upright or not is_instance_valid(tugra_chip):
 		return
 	for b in [city_badge,people_btn,tugra_chip]:
 		var start: Vector2 = b.get_parent().position + b.position
@@ -409,18 +362,18 @@ func _build_chrome() -> void:
 	nav.add_theme_constant_override("h_separation", 4)
 	nav.add_theme_constant_override("v_separation", 2)
 	add_child(nav)
-	tasks_btn = _nav_button("TasksButton", "Görevler", "odul")
+	tasks_btn = _nav_button("TasksButton", "Görevler", "bar:gorev")
 	tasks_btn.pressed.connect(func(): dialog.open_tasks())
-	alliance_btn = _nav_button("AllianceButton", "İttifak", "sancak")
+	alliance_btn = _nav_button("AllianceButton", "İttifak", "bar:ittifak")
 	alliance_btn.pressed.connect(func(): dialog.open_alliance())
-	missions_btn = _nav_button("MissionsButton", "Seferler", "seferler")
+	missions_btn = _nav_button("MissionsButton", "Seferler", "bar:sefer")
 	missions_btn.pressed.connect(func(): dialog.open_missions())
-	reports_btn = _nav_button("ReportsButton", "Raporlar", "raporlar")
+	reports_btn = _nav_button("ReportsButton", "Raporlar", "bar:rapor")
 	reports_btn.pressed.connect(func(): dialog.open_reports())
-	world_btn = _nav_button("WorldButton", "Dünya", "dunya")
+	world_btn = _nav_button("WorldButton", "Dünya", "bar:dunya")
 	world_btn.pressed.connect(func(): view_requested.emit("world"))
 	world_btn.hide()
-	view_btn = _nav_button("ViewButton", "Ada", "ada")
+	view_btn = _nav_button("ViewButton", "Ada", "bar:ada")
 	view_btn.tone = "teal"
 	view_btn.pressed.connect(func(): view_requested.emit("island" if _view == "city" else "city"))
 
@@ -446,7 +399,7 @@ func _build_chrome() -> void:
 	qh.add_theme_constant_override("separation", 6)
 	qv.add_child(qh)
 	var hammer := TextureRect.new()
-	hammer.texture = UiTheme.icon("insa")
+	hammer.texture = Bars.icon("usta")
 	hammer.custom_minimum_size = Vector2(26, 26)
 	hammer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hammer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -514,7 +467,12 @@ func _build_vezir() -> void:
 	face.add_child(pic)
 	var bubble := PanelContainer.new()
 	bubble.name = "Bubble"
-	bubble.add_theme_stylebox_override("panel", UiTheme.frame("scroll"))
+	var look: StyleBoxFlat = Bars.tile_box("", 14).duplicate()
+	look.content_margin_left = 20
+	look.content_margin_right = 16
+	look.content_margin_top = 5
+	look.content_margin_bottom = 7
+	bubble.add_theme_stylebox_override("panel", look)
 	bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(bubble)
@@ -522,11 +480,11 @@ func _build_vezir() -> void:
 	qc.add_theme_constant_override("separation", 0)
 	qc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.add_child(qc)
-	_quest_state = UiTheme.label("", 17, Color("1f6a78"), UiTheme.bold_font())
+	_quest_state = UiTheme.label("", 16, Bars.LINE, UiTheme.bold_font())
 	UiTheme.outline(_quest_state, 0)
 	_quest_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qc.add_child(_quest_state)
-	_quest_title = UiTheme.label("", 20, UiTheme.C_INK, UiTheme.bold_font())
+	_quest_title = UiTheme.label("", 20, C_VALUE, UiTheme.bold_font())
 	UiTheme.outline(_quest_title, 0)
 	_quest_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quest_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -536,10 +494,8 @@ func _build_vezir() -> void:
 	hand.name = "Hand"
 	hand.texture = UiTheme.icon("el")
 	hand.custom_minimum_size = Vector2(58, 58)
-	hand.size = Vector2(58, 58)
 	hand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hand.size = Vector2(76, 76)   # after expand_mode, or the picture's own size wins
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hand.hide()
 	add_child(hand)
@@ -614,13 +570,13 @@ func _build_quick() -> void:
 	quick_bar.add_theme_constant_override("separation", 6)
 	quick_bar.hide()
 	add_child(quick_bar)
-	menu_btn = IconButton.make("MenuButton", "yonet", "Menü", Vector2(64, 84))
+	menu_btn = IconButton.make("MenuButton", "bar:menu", "Menü", Vector2(64, 84))
 	menu_btn.tone = "teal"
 	menu_btn.pressed.connect(func(): dialog.state.open("menu"))
-	daily_btn = IconButton.make("DailyButton", "takvim", "Ödül", Vector2(64, 84))
+	daily_btn = IconButton.make("DailyButton", "bar:odul", "Ödül", Vector2(64, 84))
 	daily_btn.tone = "dark"
 	daily_btn.pressed.connect(func(): dialog.open_daily())
-	festival_btn = IconButton.make("FestivalButton", "kupa", "Şenlik", Vector2(64, 84))
+	festival_btn = IconButton.make("FestivalButton", "bar:kupa", "Şenlik", Vector2(64, 84))
 	festival_btn.tone = "dark"
 	festival_btn.pressed.connect(func(): dialog.open_tasks("festival"))
 	for b in [menu_btn, daily_btn, festival_btn]:
@@ -912,42 +868,27 @@ func _lay_upright(view: Vector2) -> void:
 	var top := maxf(_safe.position.y, 0.0) + 6.0
 	var bottom := maxf(view.y - _safe.end.y, 0.0)
 	var top_bar: PanelContainer = $TopBar
-	for side in ["left", "right"]:
-		$TopBar/Margin.add_theme_constant_override("margin_" + side, 4)
-	resource_row.add_theme_constant_override("separation", 3)
-	for res in _chips:
-		var chip: Control = _chips[res]["chip"]
-		var icon: Control = chip.get_node("Margin/Row/Icon")
-		icon.custom_minimum_size = Vector2(40, 40)
-		chip.get_node("Margin").add_theme_constant_override("margin_left", 0)
-		chip.get_node("Margin").add_theme_constant_override("margin_right", 4)
-		chip.get_node("Margin/Row").add_theme_constant_override("separation", 1)
-		chip.get_node("Margin/Row/Col").custom_minimum_size.x = 44
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_chips[res]["value"].add_theme_font_size_override("font_size", 20)
-	top_bar.scale = Vector2.ONE
-	top_bar.reset_size()
-	if top_bar.size.x > view.x - 8.0:
-		top_bar.scale = Vector2.ONE * (view.x - 8.0) / top_bar.size.x
-	else:
-		top_bar.size.x = view.x - 8.0
-	top_bar.position = Vector2(4, top - 4.0)
-	top_bar.queue_redraw()
-	var under := top_bar.position.y + top_bar.size.y * top_bar.scale.y - 4.0
 	_seat_plaque()
+	# First line: portrait, town, akçe and tuğra. Second line: the five goods.
 	city_panel.reset_size()
-	city_panel.position = Vector2(4, under)
-	city_panel.queue_redraw()
+	city_panel.position = Vector2(8, top)
+	var gold: Control = _chips["akce"]["chip"]
+	tugra_chip.size = Vector2(100, 40)
+	tugra_chip.position = Vector2(view.x - 108.0, top + 2.0)
+	gold.size = Vector2(120, 40)
+	gold.position = Vector2(tugra_chip.position.x - 128.0, top + 2.0)
+	top_bar.scale = Vector2.ONE
+	top_bar.position = Vector2(110, top + 50.0)
+	top_bar.size = Vector2(view.x - 118.0, 42.0)
+	top_bar.queue_redraw()
 	header.show()
 	header.position = Vector2.ZERO
-	header.size = Vector2(view.x, city_panel.get_rect().end.y + 12.0)
-	queue_chip.add_theme_stylebox_override("panel", _builder_well())
-	queue_chip.custom_minimum_size.x = view.x - city_panel.get_rect().end.x - 22.0
-	queue_chip.custom_minimum_size.y = 80.0
+	header.size = Vector2(view.x, top + 102.0)
+	queue_chip.custom_minimum_size = Vector2(196, 42)
 	queue_chip.reset_size()
-	queue_chip.position = Vector2(view.x - 10.0 - queue_chip.size.x, city_panel.position.y + (city_panel.size.y - queue_chip.size.y) * 0.5)
+	queue_chip.position = Vector2(8, header.size.y + 10.0)
 	advisor_bar.reset_size()
-	advisor_bar.position = Vector2(view.x - 8.0 - advisor_bar.size.x, header.size.y + 12.0)
+	advisor_bar.position = Vector2(view.x - 10.0 - advisor_bar.size.x, header.size.y + 14.0)
 	nav.add_theme_constant_override("h_separation", 0)
 	# The map button is the raised middle of the bar; the world waits above it.
 	if world_btn.get_parent() == nav:
@@ -959,53 +900,81 @@ func _lay_upright(view: Vector2) -> void:
 	for b in nav.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.look = "hero" if b == view_btn else "tab"
-		b.custom_minimum_size = Vector2(view.x / 5.0, 88)
+		b.custom_minimum_size = Vector2(view.x / 5.0, 80)
 	nav.columns = 5
 	_refresh_queue()
 	nav.reset_size()
 	nav.size.x = view.x
-	nav.position = Vector2(0, view.y - bottom - nav.size.y - 6.0)
-	view_btn.custom_minimum_size.y = 88
-	nav_bar.position = Vector2(0, nav.position.y - 14.0)
+	nav.position = Vector2(0, view.y - bottom - nav.size.y - 5.0)
+	nav_bar.position = Vector2(0, nav.position.y - 6.0)
 	nav_bar.size = Vector2(view.x, view.y - nav_bar.position.y)
 	nav_bar.visible = nav.visible
 	nav_bar.queue_redraw()
 	world_btn.size = world_btn.custom_minimum_size
-	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 104.0)
+	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 26.0)
 	celebration_top = header.size.y + 8.0
-	quick_bar.position = Vector2(10, celebration_top + 4.0)
+	quick_bar.position = Vector2(10, queue_chip.get_rect().end.y + 12.0)
 	_refresh_quick()
 	if celebration:
 		celebration.top_y = celebration_top
 	_place_quest()
 	_place_context()
 
-## Name over people and Berat, beside the medallion.
+## Once: the parts of the landscape plaque take their places in the header.
 func _seat_plaque() -> void:
-	var info: VBoxContainer = city_panel.get_node("Inside/Info")
-	if info.has_node("Line"):
+	if tugra_chip.get_parent() == self:
 		return
-	var line := HBoxContainer.new()
-	line.name = "Line"
-	line.add_theme_constant_override("separation", 22)
-	info.add_child(line)
-	people_btn.reparent(line)
-	tugra_chip.reparent(line)
-	info.add_theme_constant_override("separation", 4)
+	var info: VBoxContainer = city_panel.get_node("Inside/Info")
 	info.custom_minimum_size.x = 0
-	profile_btn.custom_minimum_size = Vector2(108, 100)
-	city_badge.custom_minimum_size = Vector2(236, 38)
-	people_btn.custom_minimum_size = Vector2(108, 36)
-	tugra_chip.custom_minimum_size = Vector2(118, 36)
-
-func _builder_well() -> StyleBox:
-	var b := UiTheme.box(Color(WELL, 0.92), Color("c9984a"), 0, 16)
-	b.set_border_width_all(2)
-	b.content_margin_left = 10
-	b.content_margin_right = 10
-	b.content_margin_top = 8
-	b.content_margin_bottom = 8
-	return b
+	info.alignment = BoxContainer.ALIGNMENT_BEGIN
+	info.add_theme_constant_override("separation", -3)
+	city_panel.get_node("Inside").add_theme_constant_override("separation", 10)
+	profile_btn.custom_minimum_size = Vector2(92, 92)
+	city_badge.custom_minimum_size = Vector2(206, 30)
+	city_badge.add_theme_font_size_override("font_size", 25)
+	people_btn.custom_minimum_size = Vector2(120, 22)
+	people_btn.add_theme_font_size_override("font_size", 18)
+	people_btn.add_theme_constant_override("icon_max_width", 20)
+	for b in [city_badge, people_btn]:
+		b.add_theme_constant_override("outline_size", 0)
+	var gold: Control = _chips["akce"]["chip"]
+	gold.name = "Gold"
+	for chip in [gold, tugra_chip]:
+		chip.reparent(self, false)
+		move_child(chip, city_panel.get_index() + 1)
+	gold.draw.connect(func(): Bars.well(gold, Rect2(Vector2.ZERO, gold.size), 20))
+	tugra_chip.add_theme_constant_override("icon_max_width", 28)
+	tugra_chip.custom_minimum_size = Vector2.ZERO
+	for state in ["normal", "hover", "pressed"]:
+		var pad: StyleBoxFlat = Bars.well_box(20).duplicate()
+		pad.content_margin_left = 6
+		tugra_chip.add_theme_stylebox_override(state, pad)
+	tugra_chip.draw.connect(func(): Bars.plus(tugra_chip, Vector2(tugra_chip.size.x - 16.0, 20.0)))
+	resource_row.add_theme_constant_override("separation", 0)
+	for side in ["left", "right", "top", "bottom"]:
+		$TopBar/Margin.add_theme_constant_override("margin_" + side, 0)
+	for res in _chips:
+		var chip: Control = _chips[res]["chip"]
+		chip.custom_minimum_size = Vector2(0, 42)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.get_node("Margin").add_theme_constant_override("margin_left", 6)
+		chip.get_node("Margin").add_theme_constant_override("margin_right", 2)
+		chip.get_node("Margin/Row").add_theme_constant_override("separation", 5)
+		chip.get_node("Margin/Row/Icon").custom_minimum_size = Vector2(32, 32)
+		chip.get_node("Margin/Row/Col").custom_minimum_size.x = 48
+		var value: Label = _chips[res]["value"]
+		value.add_theme_font_size_override("font_size", 20)
+		value.add_theme_constant_override("outline_size", 0)
+	for l in [_queue_label, _queue_time]:
+		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_constant_override("outline_size", 0)
+	var pill: StyleBoxFlat = Bars.tile_box("", 13).duplicate()
+	pill.content_margin_left = 8
+	pill.content_margin_right = 10
+	pill.content_margin_top = 4
+	pill.content_margin_bottom = 5
+	queue_chip.add_theme_stylebox_override("panel", pill)
+	_queue_bar.custom_minimum_size.y = 5
 
 var celebration_top := 74.0
 var _card_upright := false
@@ -1023,7 +992,9 @@ func _paint_card() -> void:
 	var pill: StyleBoxFlat = UiTheme.box(Color("13233f"), Color("c89a4a"), 1, 10)
 	if _upright:
 		face = PaperSkin.sheet(true)
-		head = UiTheme.painted(preload("res://assets/ui/premium/baslik.webp"), [30, 30, 30, 8], [14, 6, 14, 13])
+		head = PaperSkin.bar()
+		head.content_margin_left = 14
+		head.content_margin_right = 14
 		pill = PaperSkin.chip()
 	else:
 		pill.content_margin_top = 2
@@ -1095,6 +1066,14 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
 		_offer_daily()
 
+## The people stand before the Divan: why, and what calms them.
+func warn_unrest(why: String) -> void:
+	if why == "yolsuzluk":
+		var seat := "palace" if GameState.current == 0 else "sancakbeyi_konagi"
+		show_toast("Halk Divan önünde: yolsuzluk %%%d. %s yükselt" % [roundi(GameState.corruption() * 100.0), GameData.building_name(seat)], true)
+	else:
+		show_toast("Halk Divan önünde: huzur kalmadı. Kahve dağıt, vergiyi indir", true)
+
 func show_toast(text: String, warn := false) -> void:
 	_toast_label.text = text
 	_toast_label.add_theme_color_override("font_color", UiTheme.C_WARN if warn else UiTheme.C_TEXT)
@@ -1147,6 +1126,8 @@ func _refresh_profile() -> void:
 	var lv := GameState.player_level()
 	if tugra_chip:
 		var chip := "Berat etkin" if GameState.berat_active() else "Berat"
+		if _upright:   # like the gems of any phone game: how many, and a plus
+			chip = _short(GameState.tugra())
 		tugra_chip.tooltip_text = "Hünkâr Beratı · %d Tuğra" % GameState.tugra()
 		if chip != tugra_chip.text:
 			tugra_chip.text = chip
@@ -1295,11 +1276,11 @@ func _place_quest() -> void:
 	var view := get_viewport_rect().size
 	var left := maxf(_safe.position.x, 0.0) + 8.0
 	var floor_y := view.y - maxf(view.y - _safe.end.y, 0.0) - 4.0
-	_quest_title.custom_minimum_size.x = view.x - 150.0 if _upright else 230.0
+	_quest_title.custom_minimum_size.x = minf(view.x - 210.0, UiTheme.bold_font().get_string_size(_quest_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 6.0) if _upright else 230.0
 	if _upright:
 		left = 6.0
-		floor_y = nav_bar.position.y - 46.0
-		quest_chip.get_child(0).get_node("Portrait").custom_minimum_size = Vector2(66, 66)
+		floor_y = nav_bar.position.y - 40.0
+		quest_chip.get_child(0).get_node("Portrait").custom_minimum_size = Vector2(60, 60)
 	quest_chip.reset_size()
 	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
 	if bottom_panel.visible and quest_chip.get_global_rect().intersects(bottom_panel.get_global_rect().grow(4)):
@@ -1355,6 +1336,7 @@ func _point_hand() -> void:
 	hand.visible = target.size != Vector2.ZERO and get_viewport_rect().has_point(target.get_center())
 	if hand.visible:
 		var bob := 6.0 * sin(_time * 5.0)
+		hand.size = Vector2(76, 76)
 		hand.position = Vector2(target.get_center().x - hand.size.x * 0.5, target.position.y - hand.size.y + 6.0 + bob)
 
 # Only display values supplied by the economy. A real zero must not look unknown.
@@ -1429,18 +1411,10 @@ func _stat_button(node_name: String, tex: Texture2D, tip: String) -> Button:
 		b.add_theme_color_override(state, C_VALUE)
 	return b
 
-func _luxury_summary() -> String:
-	var parts: Array[String] = []
-	for res in LUXURIES:
-		var r := GameState.rate_per_hour(res)
-		parts.append("%s %s%s" % [GameData.resource_name(res), GameState.format_amount(GameState.amount(res)),
-			(" (%+.0f/sa)" % r) if absf(r) >= 0.5 else ""])
-	return " · ".join(parts)
-
 func set_resource_amounts(snapshot: Dictionary) -> void:
-	for key in RESOURCE_NODES:
+	for key in SNAPSHOT:
 		var amount: Variant = snapshot.get(key)
-		var value: Label = resource_row.get_node(RESOURCE_NODES[key] + "/Margin/Row/Col/Value")
+		var value: Label = _chips[SNAPSHOT[key]]["value"]
 		value.text = "—" if amount == null else str(amount)
 
 static func _short(value: float) -> String:
@@ -1479,7 +1453,6 @@ func _refresh_city_panel() -> void:
 		people_btn.text = people
 	people_btn.tooltip_text = "Nüfus · Memnuniyet %+d" % roundi(GameState.happiness())
 
-const FLY_CHIPS := {"kereste": "Wood", "mermer": "Marble", "akce": "Gold", "kahve": "Kahve", "cini": "Cini", "guherchile": "Guherchile"}
 var _last_amounts: Dictionary = {}
 var _last_city := -1
 
@@ -1488,13 +1461,13 @@ func _watch_gains() -> void:
 	if GameState.current != _last_city:
 		_last_city = GameState.current
 		_last_amounts.clear()
-	for res in FLY_CHIPS:
+	for res in _chips:
 		var now := GameState.amount(res)
 		if _last_amounts.has(res):
 			var before: int = _last_amounts[res]
 			if now - before >= maxi(20, before / 50):
-				var chip: Control = resource_row.get_node_or_null(FLY_CHIPS[res])
-				if chip and chip.visible and chip.is_visible_in_tree():
+				var chip: Control = _chips[res]["chip"]
+				if chip.is_visible_in_tree():
 					fly_goods(res, chip)
 		_last_amounts[res] = now
 
@@ -1515,7 +1488,7 @@ func show_gift(g: Dictionary, at: Vector2) -> void:
 	tw.parallel().tween_property(tag, "modulate:a", 0.0, 0.4).set_delay(0.6)
 	tw.tween_callback(tag.queue_free)
 	_last_amounts[res] = GameState.amount(res)
-	var chip: Control = resource_row.get_node_or_null(FLY_CHIPS[res]) if FLY_CHIPS.has(res) else null
+	var chip: Control = _chips[res]["chip"] if _chips.has(res) else null
 	if chip and chip.visible and chip.is_visible_in_tree():
 		fly_goods(res, chip, at)
 
@@ -1558,7 +1531,7 @@ func fly_goods(res: String, chip: Control, from := Vector2.INF) -> void:
 func set_view(view: String) -> void:
 	_view = view
 	view_btn.text = "Ada" if view == "city" else "Şehir"
-	view_btn.set_icon_name("ada" if view == "city" else "sehir")
+	view_btn.set_icon_name("bar:ada" if view == "city" else "bar:sehir")
 	world_btn.visible = view != "city"
 	world_btn.disabled = view == "world"
 	nav.columns = 6 if world_btn.visible and not _upright else 5
@@ -1673,7 +1646,7 @@ func _island_picture(info: Dictionary) -> Texture2D:
 		"site":
 			return UiTheme.resource_icon(info["resource"])
 		"island":
-			path = "res://assets/map/island_%s.svg" % info.get("resource", "")
+			return WorldMap.picture(info["id"])
 		"empty":
 			path = "res://assets/map/town_1.svg"
 	path = UiTheme.art_path(path) if path != "" else ""
