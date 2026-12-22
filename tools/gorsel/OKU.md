@@ -32,7 +32,7 @@ Sırayla: `plan.py` → `ground.py` → `gen.py sehir_v32.json` → `boya.py`.
 - `erit.py`: her binanın taş avlusunun kenarını eritip zeminle birleştirir (asıllar `c/st0/` içinde, tekrar çalıştırılabilir).
 - `asama.json`: her binanın mütevazı (1. seviye) ve görkemli (13. seviye) hâlinin komutları; `stage.py <bina>_<seviye>` keser ve
   arsaya oturtur, `yerlestir.py` yerine koyar. Örnek resim olarak binanın kendisini değil boş avluyu ver.
-- `ada.py`: dikey ada taslağı ve dört adanın boyama işleri; yerler `data/world.json` içindeki `spot_layout` ile aynıdır.
+- `ada.py`: dikey ada taslağı; `gen.py` boyar, `ada_yaz.py` büyütüp `assets/map/ada/` içine yazar; yerler `data/world.json` içindeki `spot_layout` ile aynıdır.
 
 ## Arayüz
 

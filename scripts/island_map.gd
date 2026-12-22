@@ -31,7 +31,7 @@ var _sites := {}
 func _ready() -> void:
 	var ocean := ColorRect.new()
 	ocean.name = "Ocean"
-	ocean.color = Color("0d5388")
+	ocean.color = Color("0b2f6b")   # the edge of the painted sea (tools/gorsel/ada_yaz.py)
 	ocean.position = Vector2(-2400, -2400)
 	ocean.size = Vector2(4800, 4800)
 	ocean.mouse_filter = Control.MOUSE_FILTER_IGNORE

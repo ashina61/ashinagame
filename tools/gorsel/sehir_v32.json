@@ -81,41 +81,41 @@
   "out": "s/ada2_mermer.png",
   "w": 640,
   "h": 1152,
-  "seed": 5,
+  "seed": 11,
   "refs": [
    "c/ada_taslak.png"
   ],
-  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game. Keep the exact layout: the coastline, every dirt path and every bare round clearing stay in exactly the same place and size. High bird's-eye view. A green island with white marble rocks and boulders scattered on the meadows, olive trees and dark cypresses between the clearings. The clearings are empty trodden earth with soft grassy edges. Winding sandy shore with small rocks, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft shadows, warm daylight from the upper left. NO houses, no buildings, no people, no ships, no text."
+  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game, seen from high above. Keep the exact layout: the coastline, every dirt path and all 20 bare round clearings stay in exactly the same place and size. Every single clearing along the coast is EMPTY and fully visible: flat trodden light brown earth with a soft grassy edge, nothing stands on it or covers it, no tree, no rock. Low white marble rock outcrops and a few olive trees and dark cypresses stand only in the open meadow of the middle. The strips between the coast clearings have only short grass, flowers and tiny pebbles. Winding sandy shore, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft daylight. NO houses, no buildings, no people, no ships, no text."
  },
  {
   "out": "s/ada2_kahve.png",
   "w": 640,
   "h": 1152,
-  "seed": 5,
+  "seed": 11,
   "refs": [
    "c/ada_taslak.png"
   ],
-  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game. Keep the exact layout: the coastline, every dirt path and every bare round clearing stay in exactly the same place and size. High bird's-eye view. A lush warm island with rows of round coffee bushes, terraced hills, palm trees and dense dark green woods between the clearings. The clearings are empty trodden earth with soft grassy edges. Winding sandy shore with small rocks, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft shadows, warm daylight from the upper left. NO houses, no buildings, no people, no ships, no text."
+  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game, seen from high above. Keep the exact layout: the coastline, every dirt path and all 20 bare round clearings stay in exactly the same place and size. Every single clearing along the coast is EMPTY and fully visible: flat trodden light brown earth with a soft grassy edge, nothing stands on it or covers it, no tree, no rock. Rows of small round coffee bushes, a few palm trees and small dark green groves stand only in the open meadow of the middle. The strips between the coast clearings have only short grass, flowers and tiny pebbles. Winding sandy shore, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft daylight. NO houses, no buildings, no people, no ships, no text."
  },
  {
   "out": "s/ada2_cini.png",
   "w": 640,
   "h": 1152,
-  "seed": 5,
+  "seed": 11,
   "refs": [
    "c/ada_taslak.png"
   ],
-  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game. Keep the exact layout: the coastline, every dirt path and every bare round clearing stay in exactly the same place and size. High bird's-eye view. An island with reddish clay earth and terracotta coloured hillocks, wild red tulips, fruit trees and light green meadows between the clearings. The clearings are empty trodden earth with soft grassy edges. Winding sandy shore with small rocks, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft shadows, warm daylight from the upper left. NO houses, no buildings, no people, no ships, no text."
+  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game, seen from high above. Keep the exact layout: the coastline, every dirt path and all 20 bare round clearings stay in exactly the same place and size. Every single clearing along the coast is EMPTY and fully visible: flat trodden light brown earth with a soft grassy edge, nothing stands on it or covers it, no tree, no rock. Reddish clay earth patches, wild red tulips and a few small fruit trees stand only in the open meadow of the middle. The strips between the coast clearings have only short grass, flowers and tiny pebbles. Winding sandy shore, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft daylight. NO houses, no buildings, no people, no ships, no text."
  },
  {
   "out": "s/ada2_guherchile.png",
   "w": 640,
   "h": 1152,
-  "seed": 5,
+  "seed": 11,
   "refs": [
    "c/ada_taslak.png"
   ],
-  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game. Keep the exact layout: the coastline, every dirt path and every bare round clearing stay in exactly the same place and size. High bird's-eye view. A dry island with pale yellow grass, white salt crusts, grey volcanic rocks and a few pine trees between the clearings. The clearings are empty trodden earth with soft grassy edges. Winding sandy shore with small rocks, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft shadows, warm daylight from the upper left. NO houses, no buildings, no people, no ships, no text."
+  "prompt": "Repaint this map sketch as a beautiful finished hand-painted island for a mobile strategy game, seen from high above. Keep the exact layout: the coastline, every dirt path and all 20 bare round clearings stay in exactly the same place and size. Every single clearing along the coast is EMPTY and fully visible: flat trodden light brown earth with a soft grassy edge, nothing stands on it or covers it, no tree, no rock. Pale yellow dry grass, white salt crusts, low grey volcanic rocks and a few small pine trees stand only in the open meadow of the middle. The strips between the coast clearings have only short grass, flowers and tiny pebbles. Winding sandy shore, white foam and clear turquoise shallows, deep blue sea at the picture edges. Crisp clean painterly detail, soft daylight. NO houses, no buildings, no people, no ships, no text."
  },
  {
   "out": "s/zb2.png",
