@@ -10,6 +10,8 @@ signal closed
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 ## Wide, low cards: the strip stays under a third of a landscape phone.
 const CARD := Vector2(250, 96)
+## Upright phones have the height for tall cards: big picture, name, price.
+const TALL_CARD := Vector2(188, 246)
 
 var plot_id := ""
 var sheet: PanelContainer
@@ -19,6 +21,7 @@ var title_label: Label
 var close_btn: Button
 var _entries: Dictionary = {}   # building_id -> {"card", "cost", "result"}
 var _tween: Tween
+var _upright := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -67,6 +70,8 @@ func _ready() -> void:
 
 func open(plot: String) -> void:
 	plot_id = plot
+	_upright = UiTheme.tall(get_viewport_rect().size)
+	scroll.custom_minimum_size.y = (TALL_CARD.y if _upright else CARD.y) + 8
 	var kind: String = GameData.plot(plot).get("kind", "land")
 	title_label.text = "%s · ne kuralım?" % GameData.plot_kind_name(kind)
 	for c in cards.get_children():
@@ -83,6 +88,11 @@ func open(plot: String) -> void:
 	order.sort_custom(func(a, b): return int(a.get_meta("locked", false)) < int(b.get_meta("locked", false)))
 	for i in order.size():
 		cards.move_child(order[i], i)
+	# One or two choices fill the strip instead of leaving it half empty.
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _upright and order.size() < 3 else Control.SIZE_FILL
+	for c in order:
+		if _upright and c is Button:
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL if order.size() < 3 else Control.SIZE_FILL
 	_refresh()
 	scroll.scroll_horizontal = 0
 	if not visible:
@@ -118,7 +128,7 @@ func _card(building_id: String) -> Control:
 	var card := Button.new()
 	card.name = "Row_" + building_id
 	card.focus_mode = Control.FOCUS_NONE
-	card.custom_minimum_size = CARD
+	card.custom_minimum_size = TALL_CARD if _upright else CARD
 	card.clip_contents = true
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	var locked := GameState.check_upgrade(plot_id, building_id) == GameState.Result.LOCKED
@@ -126,7 +136,8 @@ func _card(building_id: String) -> Control:
 	var face := UiTheme.frame("card_locked" if locked else "card")
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		card.add_theme_stylebox_override(state, face)
-	var h := HBoxContainer.new()
+	var h := BoxContainer.new()
+	h.vertical = _upright
 	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	h.offset_left = 4
 	h.offset_right = -6
@@ -136,7 +147,7 @@ func _card(building_id: String) -> Control:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(h)
 	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(92, 0)
+	pic.custom_minimum_size = Vector2(0, 118) if _upright else Vector2(92, 0)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,6 +178,8 @@ func _card(building_id: String) -> Control:
 	var name_label := UiTheme.label(GameData.building_name(building_id), 21, UiTheme.C_INK, UiTheme.title_font())
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.clip_text = true
+	if _upright:
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(name_label)
 	var price := VBoxContainer.new()
@@ -188,7 +201,11 @@ func _build(building_id: String) -> void:
 		GameState.Result.NOT_ENOUGH:
 			notice.emit("Kaynak yetmiyor", true)
 		GameState.Result.BUSY:
-			notice.emit("Önce süren inşaat bitmeli", true)
+			# The master is busy: the building waits its turn in the plan.
+			var why: String = GameState.realm.add_plan(plot_id, building_id)
+			notice.emit(why if why != "" else "%s sıraya eklendi" % GameData.building_name(building_id), why != "")
+			if why == "":
+				close()
 		GameState.Result.LOCKED:
 			notice.emit(GameState.lock_reason(building_id), true)
 
@@ -209,7 +226,9 @@ func _refresh() -> void:
 		if result == GameState.Result.LOCKED:
 			var why := UiTheme.label(GameState.lock_reason(building_id), 17, Color("3a3f4c"))
 			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			why.custom_minimum_size = Vector2(CARD.x - 110, 0)
+			why.custom_minimum_size = Vector2((TALL_CARD.x - 24) if _upright else (CARD.x - 110), 0)
+			if _upright:
+				why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			price.add_child(why)
 			continue
 		var cost := GameState.next_level_cost(plot_id, building_id)
@@ -218,6 +237,11 @@ func _refresh() -> void:
 		price.add_child(row)
 		var time := UiTheme.cost_row({}, 18, GameState.build_time(building_id, 1), false)
 		price.add_child(time)
+		if _upright:
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			time.alignment = BoxContainer.ALIGNMENT_CENTER
 		if result == GameState.Result.BUSY:
-			var busy := UiTheme.label("Sıra dolu", 17, UiTheme.C_CORAL, UiTheme.bold_font())
+			var busy := UiTheme.label("Sıraya eklenir", 17, UiTheme.C_CORAL, UiTheme.bold_font())
+			if _upright:
+				busy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			price.add_child(busy)

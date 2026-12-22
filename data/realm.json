@@ -1,0 +1,46 @@
+{
+	"version": 1,
+	"orders": {
+		"change_akce_per_city": 1500, "change_hours": 3, "change_hours_per_city": 1,
+		"unrest": {"site_pct": -20, "tax_pct": -20},
+		"list": [
+			{"id": "kadim", "name": "Kadim Nizam", "text": "Alışılmış düzen. Artısı da eksisi de yoktur.", "icon": "divan", "effects": {}},
+			{"id": "timar", "name": "Tımar Nizamı", "text": "Toprak ve ocaklar öne çıkar.", "icon": "kaynaklar", "research": "timar_defteri", "effects": {"site_pct": 8, "upkeep_pct": -5, "science_pct": -5}},
+			{"id": "ilim", "name": "İlim Nizamı", "text": "Medreseler devletin gözbebeği olur.", "icon": "ilim", "research": "kutuphane", "effects": {"science_pct": 10, "build_time_pct": -3, "tax_pct": -5}},
+			{"id": "sefer", "name": "Sefer Nizamı", "text": "Bütün devlet orduya çalışır.", "icon": "harp", "research": "talimhane", "effects": {"attack_pct": 3, "train_time_pct": -10, "upkeep_pct": -10, "science_pct": -10}},
+			{"id": "ticaret", "name": "Ticaret Nizamı", "text": "Limanlar işler, gemiler boş dönmez.", "icon": "iktisat", "research": "kervan_yollari", "effects": {"tax_pct": 5, "ship_capacity_pct": 10, "travel_pct": -8, "attack_pct": -3}},
+			{"id": "adalet", "name": "Adalet Nizamı", "text": "Kadılar gezer, halk rahat uyur.", "icon": "anlasma", "research": "tahrir_defteri", "effects": {"happiness": 40, "corruption_pct": -20, "loot_pct": -15}},
+			{"id": "vakif", "name": "Vakıf Nizamı", "text": "Hayır işleri çoğalır, şehirler kalabalıklaşır.", "icon": "memnuniyet", "research": "evkaf_nezareti", "effects": {"growth_pct": 20, "happiness": 15, "safe_pct": 10, "tax_pct": -5}},
+			{"id": "merkez", "name": "Merkez Nizamı", "text": "Her karar payitahttan çıkar, inşaat hızlanır.", "icon": "insa", "research": "lonca_nizami", "effects": {"build_time_pct": -8, "build_cost_pct": -3, "happiness": -25}}
+		]
+	},
+	"mastery": {
+		"cost": 6000, "growth": 1.35,
+		"branches": {
+			"iktisat": {"name": "İktisatta Kemal", "effects": {"tax_pct": 2, "happiness": 5}},
+			"ilim": {"name": "İlimde Kemal", "effects": {"science_pct": 2}},
+			"denizcilik": {"name": "Denizcilikte Kemal", "effects": {"ship_capacity_pct": 3}},
+			"harp": {"name": "Harpte Kemal", "effects": {"attack_pct": 1, "naval_attack_pct": 1}}
+		}
+	},
+	"charity": {
+		"building": "vakif_dairesi", "hours": 12, "hours_per_level": 1, "second_at_level": 8,
+		"list": [
+			{"id": "imaret", "name": "İmaret", "text": "Fakire aş, yolcuya ekmek.", "cost": {"akce": 600, "kereste": 300}, "effects": {"growth_pct": 25}},
+			{"id": "sebil", "name": "Sebil", "text": "Meydanlarda serin su ve şerbet.", "cost": {"akce": 500, "mermer": 200}, "effects": {"happiness": 40}},
+			{"id": "burs", "name": "Talebe Bursu", "text": "Âlimlere kâğıt, mum ve harçlık.", "cost": {"akce": 700, "cini": 100}, "effects": {"science_pct": 8}},
+			{"id": "ocak", "name": "Ocak Yardımı", "text": "Ocak işçilerine alet ve kumanya.", "cost": {"akce": 600, "guherchile": 100}, "effects": {"site_pct": 8}},
+			{"id": "gazi", "name": "Gazi Aşevi", "text": "Asker aileleri doyurulur.", "cost": {"akce": 600, "kahve": 100}, "effects": {"upkeep_pct": -10}},
+			{"id": "imar", "name": "İmar Vakfı", "text": "Ustalara gündelik, inşaata erzak.", "cost": {"akce": 700, "kereste": 400}, "effects": {"build_time_pct": -6}}
+		]
+	},
+	"black_market": {
+		"building": "karaborsa", "lots": 3, "price_factor": 2.2, "sell_share": 0.45, "people_per_level": 6, "goods_worth": 2.0
+	},
+	"routes": {"base": 1, "iskele_levels_per_route": 4, "max": 6, "hours": [6, 12, 24]},
+	"plans": {"free": 2, "berat": 5},
+	"rest": {"min_hours": 48},
+	"demolish_refund": 0.5,
+	"move_akce_per_level": 100,
+	"rivals": {"points_per_level": 130, "points_per_level_day": 4}
+}

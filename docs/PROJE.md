@@ -122,6 +122,9 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Şehirde canlı görünüm: sokaklarda yürüyen halk (nüfusla artar), iskelede boştaki şaykalar, açıkta geçen tüccar gemileri
 - [x] SVG binalar PNG binaların tarzına getirildi: kalın kaide, taş sıraları, kemerli pencereler, kiremit çizgileri, kurşun kubbe ve alem
 - [x] Ses sistemi: 15 efekt, liman ortam sesi, müzik klasörü, Ayarlar'dan aç/kapat (şimdilik geçici sesler; liste docs/SESLER.md)
+- [x] Devlet (0.26): 8 nizam (yönetim biçimi), dal bitince süren Kemal seviyeleri, valiler sıralaması, notlar, İnziva (tatil modu)
+- [x] İnşaat sırası (0.26): beklemede 2, Berat'la 5 iş; kaynak yetince oyun kapalıyken de başlar. Bina taşıma ve bir seviye yıkma, şehri terk etme
+- [x] Düzenli seferler, Karaborsa (paralı asker, asker satma), terhis, Vakıf Dairesi (6 hayır işi), Haritahane, savaş provası (0.26)
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın

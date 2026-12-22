@@ -195,9 +195,10 @@
 			"requires": [
 				"kalafatcilik"
 			],
-			"text": "Korsan Kalesi kurulabilir: korsan seferleri, mürettebat ve reis baskınları.",
+			"text": "Korsan Kalesi kurulabilir: korsan seferleri, mürettebat ve reis baskınları. Karaborsa da açılır.",
 			"unlocks": [
-				"korsan_kalesi"
+				"korsan_kalesi",
+				"karaborsa"
 			]
 		},
 		{
@@ -238,9 +239,10 @@
 			"requires": [
 				"vakif_usulu"
 			],
-			"text": "Cami kurulabilir: memnuniyet ve nüfus artışı yükselir.",
+			"text": "Cami kurulabilir: memnuniyet ve nüfus artışı yükselir. Vakıf Dairesi de açılır.",
 			"unlocks": [
-				"cami"
+				"cami",
+				"vakif_dairesi"
 			]
 		},
 		{
@@ -608,7 +610,10 @@
 			"effects": {
 				"travel_pct": -10
 			},
-			"text": "Deniz yolculukları %10 kısalır."
+			"text": "Deniz yolculukları %10 kısalır. Haritahane kurulabilir.",
+			"unlocks": [
+				"haritahane"
+			]
 		},
 		{
 			"id": "sifahane",

@@ -7,6 +7,9 @@ signal notice(text: String, warn: bool)
 ## Asks the HUD to show the city, island or world.
 signal view_wanted(view: String)
 signal map_target(island_id: String)
+## Show this plot on the map; pick a new plot for the building on this one.
+signal plot_wanted(plot_id: String)
+signal move_wanted(plot_id: String)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
@@ -56,6 +59,14 @@ var _watermark: TextureRect
 var _speaker_pic: TextureRect
 var _speaker_line: Label
 var _divan_tab := "halk"
+var _banner: Control
+## Height of an upright page; it only grows while the page is open, so tabs do not jump.
+var _sheet_h := 0.0
+const TallPage := preload("res://scripts/ui/tall_page.gd")
+
+## An upright phone: pages scroll, with a picture on top, instead of the painted wide scenes.
+func _tall() -> bool:
+	return UiTheme.tall(get_viewport_rect().size)
 ## Small, quick things stay a card over the city; the rest is a full page.
 const SMALL_MODES := ["building", "daily", "quest", "report"]
 ## Who speaks on the left of a page: art in assets/ui/characters/<id>_boy.png,
@@ -124,6 +135,9 @@ func _ready() -> void:
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 14)
 	margin.add_child(outer)
+	_banner = TallPage.Banner.new()
+	_banner.hide()
+	outer.add_child(_banner)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	outer.add_child(header)
@@ -168,7 +182,7 @@ func _ready() -> void:
 	scroll.add_child(body)
 	# Wrapped text learns its height only after layout: refit small windows then.
 	body.minimum_size_changed.connect(func():
-		if visible and not is_page():
+		if visible and (not is_page() or _tall()):
 			_fit_scroll())
 	visibility_changed.connect(func():
 		if visible:
@@ -209,6 +223,9 @@ func _process(_delta: float) -> void:
 ## Opening: the card springs up from a little smaller, the speaker slides in.
 func _animate_open() -> void:
 	if mobile or folio:return
+	if _tall() and is_page():
+		_settle_sheet()
+		return
 	card.pivot_offset = card.size * 0.5
 	card.scale = Vector2.ONE * 0.88
 	card.modulate.a = 0.0
@@ -226,6 +243,7 @@ func close() -> void:
 		Audio.play("close")
 		hide()
 		_mode = ""
+		_sheet_h = 0.0
 		closed.emit()
 
 # --- A building, side by side: its picture left, what the next level brings right ---
@@ -317,6 +335,53 @@ func _fill_building() -> void:
 	more.name = "Encyclopedia"
 	more.pressed.connect(func(): open_help("buildings", id))
 	actions.add_child(more)
+	_fill_works(id)
+
+var _works_armed := ""
+
+## Line up the next level, move the building or take a level down.
+func _fill_works(id: String) -> void:
+	var realm: RefCounted = GameState.realm
+	var row := HBoxContainer.new()
+	row.name = "Works"
+	row.add_theme_constant_override("separation", 10)
+	body.add_child(row)
+	var line_up := _button("Sıraya ekle", false)
+	line_up.name = "Plan"
+	line_up.pressed.connect(func():
+		var why: String = realm.add_plan(_plot_id)
+		notice.emit(why if why != "" else "Yükseltme sıraya eklendi", why != ""))
+	row.add_child(line_up)
+	var move := _button("Taşı", false)
+	move.name = "Move"
+	move.pressed.connect(func():
+		var why: String = realm.check_move(_plot_id)
+		if why != "":
+			notice.emit(why, true)
+			return
+		var from := _plot_id
+		close()
+		move_wanted.emit(from))
+	row.add_child(move)
+	if id != "divan":
+		var armed := _works_armed == _plot_id
+		var down := _button("Emin misin?" if armed else "Bir seviye yık", armed)
+		down.name = "Demolish"
+		down.pressed.connect(func():
+			if _works_armed != _plot_id:
+				_works_armed = _plot_id
+				_rebuild()
+				return
+			_works_armed = ""
+			var why: String = realm.demolish(_plot_id)
+			notice.emit(why if why != "" else "Bir seviye yıkıldı, bedelin yarısı döndü", why != "")
+			if GameState.building_of(_plot_id) == "":
+				close()
+			else:
+				_rebuild())
+		row.add_child(down)
+	for b in row.get_children():
+		b.custom_minimum_size = Vector2(170, 56)
 
 # --- Divan -----------------------------------------------------------------
 
@@ -378,7 +443,8 @@ func _info_tile(key: String, caption: String, tex: Texture2D, big := false) -> P
 	tile.add_child(h)
 	var pic := TextureRect.new()
 	pic.texture = tex
-	pic.custom_minimum_size = Vector2(64, 64) if big else Vector2(42, 42)
+	var tall := _tall()
+	pic.custom_minimum_size = Vector2(46, 46) if tall else (Vector2(64, 64) if big else Vector2(42, 42))
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -387,12 +453,15 @@ func _info_tile(key: String, caption: String, tex: Texture2D, big := false) -> P
 	v.add_theme_constant_override("separation", -2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(_label(caption, 18 if big else 16, C_MUTED))
-	var value := UiTheme.label("", 30 if big else 22, Color("fff3df"), UiTheme.title_font() if big else UiTheme.bold_font())
+	var word := _label(caption, 18 if big else 16, C_MUTED)
+	if tall:
+		word.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(word)
+	var value := UiTheme.label("", 24 if tall else (30 if big else 22), Color("fff3df"), UiTheme.title_font() if big else UiTheme.bold_font())
 	value.name = "Stat_" + key
 	UiTheme.outline(value, 4)
 	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	value.custom_minimum_size = Vector2(130, 0)
+	value.custom_minimum_size = Vector2(110 if tall else 130, 0)
 	v.add_child(value)
 	_live_labels[key] = value
 	return tile
@@ -508,6 +577,9 @@ func _fill_medrese() -> void:
 		return ka < kb if ka != kb else int(a["cost"]) < int(b["cost"]))
 	if rows.is_empty():
 		return
+	if _tall():
+		_research_list(rows)
+		return
 	if _study == "":
 		_study = rows[0].id
 	for i in rows.size():
@@ -594,6 +666,37 @@ func _research_picture(r: Dictionary) -> Texture2D:
 		"sahi_topu", "barut", "tophane_i_amire":
 			return _art(10, "bombard")
 	return UiTheme.icon(r.branch)
+
+## Upright: one list to scroll with the thumb; what can be studied now on top,
+## each with its own button, then what waits, then what is done.
+func _research_list(rows: Array) -> void:
+	var heads := ["Şimdi araştırılabilir", "Sırada bekleyen", "Tamamlanan"]
+	var at := -1
+	for r in rows:
+		var rank := _research_rank(r)
+		if rank != at:
+			at = rank
+			body.add_child(UiTheme.label(heads[rank], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+		var id: String = r.id
+		var text := str(r.get("text", "")).replace(";", ".")
+		var btn: Button = null
+		var price: Control = null
+		if rank == 0:
+			btn = _button("Araştır", true)
+			btn.pressed.connect(func():
+				if GameState.do_research(id) == GameState.Research.OK:
+					notice.emit("%s tamamlandı" % r.name, false)
+					_rebuild())
+			_live_labels["r_" + id] = btn
+			price = UiTheme.cost_row({"ilim": int(r.cost)}, 20)
+		elif rank == 1:
+			var missing: Array = r.get("requires", []).filter(func(q): return not GameState.has_research(q))
+			text += "\nÖnce: " + ", ".join(missing.map(func(q): return GameData.research_def(q).get("name", q)))
+		var card: PanelContainer = state._row(body, "Research_" + id, _research_picture(r) if rank == 0 else UiTheme.icon("kilit" if rank == 1 else "onay"), r.name, text, btn, price, rank == 0)
+		if btn:
+			btn.name = "Research"
+		if rank == 2:
+			card.modulate.a = 0.7
 
 func _research_card(r: Dictionary) -> Control:
 	var box := PanelContainer.new()
@@ -936,6 +1039,11 @@ func _fill_missions() -> void:
 	to_reports.custom_minimum_size = Vector2(300, 52)
 	to_reports.pressed.connect(open_reports)
 	body.add_child(to_reports)
+	var standing := _button("Düzenli seferler", false)
+	standing.name = "Routes"
+	standing.custom_minimum_size = Vector2(300, 52)
+	standing.pressed.connect(func(): state.open("routes"))
+	body.add_child(standing)
 	if GameState.missions.is_empty():
 		_empty_state("res://assets/ui/iznik_08/rota.webp", "Denizde gemin yok",
 			"Boştaki şayka: %d · Hamle: %d / %d. Adada bir komşuya dokun: yağma, hafiye, diplomasi ya da sancak kurmak için sefer buradan izlenir." % [
@@ -1048,6 +1156,18 @@ func _fill_cities() -> void:
 		else:
 			notice.emit("Ad %d ile %d harf arasında olmalı ve başka şehrinle aynı olmamalı" % [GameState.NAME_MIN, GameState.NAME_MAX], true))
 	rename_row.add_child(save)
+	if not GameState.is_capital():
+		var at := GameState.current
+		var town: String = GameState.city["name"]
+		var leave: Button = state._sure("Abandon", "%s şehrini terk et" % town, func():
+			var why: String = GameState.realm.abandon(at)
+			notice.emit(why if why != "" else "%s terk edildi" % town, why != "")
+			if why == "":
+				close())
+		leave.custom_minimum_size = Vector2(300, 56)
+		body.add_child(leave)
+		if state._armed == "Abandon":
+			body.add_child(_label("Binaları, malları ve askerleriyle birlikte gider; geri alınamaz.", UiTheme.SIZE_SMALL, C_WARN))
 	if GameState.cities.size() < GameState.max_cities():
 		body.add_child(_label("Yeni şehir için adada boş bir yere dokun ve \"Sancak kur\" de.", UiTheme.SIZE_SMALL, C_MUTED))
 	else:
@@ -1245,6 +1365,9 @@ func _fill_army() -> void:
 			_rebuild())
 		choices.add_child(pick)
 	body.add_child(choices)
+	if GameState.unit_count(_recruit) > 0:
+		body.add_child(UiTheme.label("Terhis", 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+		state.discharge(body, false, _recruit)
 
 func _unit_row(unit_id: String) -> Control:
 	var u := GameData.unit(unit_id)
@@ -1834,6 +1957,7 @@ func open_quest() -> void:
 
 const EFFECT_NAMES := {
 	"storage": "Depo", "safe": "Korunan mal", "housing": "Nüfus sınırı", "happiness": "Memnuniyet",
+	"travel_cut": "Yol kısalması %", "mercenaries": "Paralı asker", "charity_hours": "Hayır süresi (saat)",
 	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "coffee_save_pct": "Kahve tasarrufu %",
 	"growth_pct": "Nüfus artışı +%", "wall": "Sur gücü", "treaties": "Anlaşma yeri", "spies": "Hafiye yeri",
 	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme",
@@ -2471,6 +2595,9 @@ func open_settings(tab := "profile") -> void:
 	_profile_tab = tab
 	scroll.scroll_vertical = 0
 	_open("settings")
+
+# --- Menu, state affairs, plans, routes, black market, rehearsal: scripts/ui/state_page.gd
+var state: RefCounted = preload("res://scripts/ui/state_page.gd").new(self)
 
 # --- VIP: scripts/ui/vip_page.gd -------------------------------------------
 
@@ -3337,6 +3464,8 @@ func _fill_tophane() -> void:
 		row.name = "Forge_" + unit_id
 		row.add_theme_constant_override("separation", 10)
 		body.add_child(row)
+		if _tall():
+			row.add_child(_thumb(unit_picture(unit_id), 72))
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(v)
@@ -3716,7 +3845,7 @@ func _drop_folio() -> void:
 		_center.show()
 
 func _sync_folio() -> void:
-	var key: String = "" if details else Atlas.route(self)
+	var key: String = "" if details or _tall() else Atlas.route(self)
 	if folio and folio.page != key:
 		_drop_folio()
 	if key.is_empty():
@@ -3753,7 +3882,7 @@ func show_details(focus := "") -> void:
 			scroll.ensure_control_visible.call_deferred(item)
 
 func _surface_page() -> String:
-	if details:return ""
+	if details or _tall():return ""
 	match _mode:
 		"alliance":return "council" if _alliance.tab=="" else ""
 		"settings":return {"options":"settings","profile":"profile","crest":"crest"}.get(_profile_tab,"")
@@ -3787,7 +3916,7 @@ func _rebuild() -> void:
 			mobile.open(self,surface)
 		mobile.queue_redraw()
 		return
-	if folio and folio.page != Atlas.route(self):
+	if folio and (_tall() or folio.page != Atlas.route(self)):
 		_drop_folio()
 	_layout_page()
 	if _mode == "building":
@@ -3854,19 +3983,31 @@ func _rebuild() -> void:
 	elif _mode == "alliance":
 		title_label.text = _alliance.title()
 		_alliance.fill(body)
+	elif state.has(_mode):
+		state.fill(body, _mode)
 	_refresh_live()
 	_decorate()
-	if _phone():
+	title_label.add_theme_font_size_override("font_size", 22 if _tall() and title_label.text.length() > 22 else UiTheme.SIZE_TITLE)
+	if _tall():
+		TallPage.fit(body, _room())
+	elif _phone():
 		_enlarge(body)
 	_fit_scroll()
 	_sync_folio()
 	# Wrapped text knows its height only after one layout pass.
 	_fit_scroll.call_deferred()
 
+## Width for the content inside the frame of an upright page or window.
+func _room() -> float:
+	return card.custom_minimum_size.x - card.get_theme_stylebox("panel").get_minimum_size().x - 18.0
+
 ## Scroll only when the content is taller than the screen allows.
 func _fit_scroll() -> void:
 	if is_page():
 		scroll.custom_minimum_size.y = 0
+		if _tall():
+			_fit_sheet()
+			return
 		# Content wider than the room beside the speaker: the page takes the whole width.
 		var view := get_viewport_rect().size
 		if _hero.visible and card.get_combined_minimum_size().x > view.x - _hero_width() - 11.0:
@@ -3893,10 +4034,13 @@ func _refresh_live() -> void:
 	if not visible and _mode == "":
 		return
 	_redecorate()
-	if _hero.visible or _speaker.visible:
+	if _hero.visible or _speaker.visible or _banner.visible:
 		var line := _hero_text()
 		if _hero_line.text != line:
 			_hero_line.text = line
+		if _banner.visible and _banner.line.text != line:
+			_banner.line.text = line
+			_banner.place.call_deferred()
 		if _speaker_line.text != line:
 			_speaker_line.text = line
 	if _mode == "building" and _live_labels.has("upgrade"):
@@ -4068,7 +4212,7 @@ func _icon_for(b: Button) -> Texture2D:
 		return preload("res://assets/ui/iznik_07/hazine.webp")
 	if n in ["Music", "Sfx"] or n.begins_with("Notify_"):
 		return preload("res://assets/ui/iznik_07/acik.webp") if b.text == "Açık" else preload("res://assets/ui/iznik_07/kapali.webp")
-	if n.begins_with("Flag_") or b.text.length() <= 1:
+	if n.begins_with("Flag_") or n.begins_with("Step") or b.text.length() <= 1:
 		return null
 	if TAB_ICONS.has(n):
 		return UiTheme.icon(TAB_ICONS[n])
@@ -4252,6 +4396,13 @@ func _layout_page() -> void:
 	_hero.visible = page and hw > 0.0
 	_center.offset_left = hw
 	_speaker.visible = page and not _hero.visible
+	var tall := UiTheme.tall(view)
+	_banner.visible = tall and page
+	_center.offset_top = 0.0
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if tall else ScrollContainer.SCROLL_MODE_DISABLED
+	if tall:
+		_layout_tall(view, page)
+		return
 	_watermark.get_parent().visible = page
 	if page:
 		_watermark.texture = UiTheme.icon(PAGE_MARKS.get(_mode, "sancak"))
@@ -4285,6 +4436,54 @@ func _layout_page() -> void:
 	bubble.size = Vector2(hw - 20.0, 0)
 	_hero_line.custom_minimum_size.x = hw - 44.0
 
+## A short page is a sheet from the bottom edge with the city above it; a long
+## one fills the screen.
+func _fit_sheet() -> void:
+	var view := get_viewport_rect().size
+	var room := view.y - _top_inset()
+	var frame := card.get_combined_minimum_size().y
+	if card.custom_minimum_size.y >= frame:
+		card.custom_minimum_size.y = 0
+		frame = card.get_combined_minimum_size().y
+	var want := frame - scroll.get_combined_minimum_size().y + body.get_combined_minimum_size().y + 24.0
+	var h := clampf(maxf(want, _sheet_h), room * 0.55, room)
+	card.custom_minimum_size.y = h
+	_center.offset_top = view.y - h
+
+## Wrapped words need a few frames to learn their height; only then does the
+## sheet remember it, and a new one becomes visible.
+func _settle_sheet() -> void:
+	card.modulate.a = 0.0
+	for i in 3:
+		await get_tree().process_frame
+	if not visible or not is_page() or not _tall():
+		card.modulate.a = 1.0
+		return
+	_fit_sheet()
+	_sheet_h = card.custom_minimum_size.y
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "modulate:a", 1.0, 0.12)
+	tw.tween_method(func(v: float): card.position.y = v, 90.0, 0.0, 0.2)
+
+func _top_inset() -> float:
+	var screen := Vector2(DisplayServer.screen_get_size())
+	if OS.has_feature("mobile") and screen.y > 0:
+		return DisplayServer.get_display_safe_area().position.y * get_viewport_rect().size.y / screen.y
+	return 0.0
+
+## Upright: the page fills the screen under the camera hole, a window keeps a rim.
+func _layout_tall(view: Vector2, page: bool) -> void:
+	_hero.hide()
+	_speaker.hide()
+	_dim.color = Color(0.03, 0.06, 0.12, 0.6)
+	card.custom_minimum_size = Vector2(view.x, maxf(_sheet_h, view.y * 0.55)) if page else Vector2(view.x - 28.0, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL if page else Control.SIZE_FILL
+	if page:
+		_watermark.texture = UiTheme.icon(PAGE_MARKS.get(_mode, "sancak"))
+		_banner.custom_minimum_size.y = clampf(view.y * 0.17, 150.0, 230.0)
+		var where := _army_building if _mode == "army" else ""
+		_banner.show_scene(TallPage.scene_of(_mode, where), _hero_texture(), _hero_text())
+
 func _hero_id() -> String:
 	match _mode:
 		"settings", "cities", "resource", "site":
@@ -4302,12 +4501,16 @@ func _hero_id() -> String:
 				"spy":
 					return "hafiye"
 			return "serasker"
-		"raid", "deploy", "tophane":
+		"raid", "deploy", "tophane", "drill":
 			return "serasker"
 		"pirate":
 			return "kaptan"
-		"market", "iskele", "transport":
+		"market", "iskele", "transport", "routes":
 			return "tuccar"
+		"blackmarket":
+			return "hafiye"
+		"plan":
+			return "kethuda"
 		"diplomacy", "treaties", "alliance":
 			return "reisulkuttap"
 		"advisor":
@@ -4349,6 +4552,13 @@ const HERO_LINES := {
 	"tasks": "Günün işlerini bitir, sandık senin paşam!",
 	"alliance": "Birlikten kuvvet doğar paşam.",
 	"vip": "Padişahın beratı, devletin bereketidir paşam.",
+	"menu": "Devletin bütün işleri burada paşam.",
+	"state": "Düzen kurulursa devlet ayakta kalır.",
+	"plan": "Ustalar iş bekler, sırayı siz verin.",
+	"routes": "Siz uyurken gemiler çalışsın efendim.",
+	"blackmarket": "Burada soru sorulmaz efendim...",
+	"charity": "Hayır yapan el, dert görmez paşam.",
+	"drill": "Önce harita üstünde savaşalım paşam.",
 }
 
 func _hero_text() -> String:
