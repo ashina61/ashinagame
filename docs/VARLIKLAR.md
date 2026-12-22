@@ -145,3 +145,8 @@ Kare (1:1): `Mobile game app icon: a golden Ottoman dome with a crescent finial 
 Dosyaları yukarıdaki adlarla adlandır (ör. `palace_kucuk.png`, `palace_orta.png`, `palace_buyuk.png`),
 tek bir zip yap ve sohbete ekle. Her adımdan sonra gönderebilirsin; ben yerleştirip
 oyundaki hâlinin ekran görüntüsünü gösteririm.
+
+## FLUX.2 klein ile üretilenler
+
+`assets/ui/kapak/*.webp`, `assets/map/abide_*.webp`, `assets/map/eskiya.webp`,
+`assets/buildings/{haritahane,karaborsa,vakif_dairesi}_lvl1.png`. Model: FLUX.2 klein 4B, Apache 2.0. Araçlar: `tools/gorsel/`.

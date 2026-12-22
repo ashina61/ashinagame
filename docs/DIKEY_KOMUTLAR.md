@@ -4,6 +4,8 @@ Toplam **12 görsel**. Köylerin, abidelerin ve yeni binaların yerinde şimdili
 Gelen görseli sohbete at: kesme, magentayı silme ve oyuna koyma işini Claude yapar.
 Görselde yazı, düğme ya da çerçeve çıkarsa kullanma, yeniden üret: yazıları oyun kendisi basar.
 
+> **Durum (22 Aralık 2026):** Kapaklar, abideler, eşkıya yatağı ve üç yeni bina FLUX.2 klein ile üretildi ve oyunda (`tools/gorsel/OKU.md`). Köyler eldeki bina çizimleriyle kaldı. Aşağıdaki komutlar yalnız yeniden çizmek istersen gerekir.
+
 ## 1. Ada köyleri ve eşkıya yatağı (1 görsel)
 
 Oyundaki yeri: `assets/map/town_1..4` ve `eskiya` (160 × 130 oran, 4 kat büyük: 640 × 520).

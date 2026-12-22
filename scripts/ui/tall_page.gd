@@ -16,11 +16,21 @@ const SCENES := {
 	"deniz": ["iznik_10/deniz", Rect2(0, 0, 1, 1)],
 	"kusatma": ["iznik_10/kusatma", Rect2(0, 0, 1, 1)],
 	"meydan": ["iznik_10/meydan", Rect2(0, 0, 1, 1)],
+	"medrese": ["kapak/medrese", Rect2(0, 0.27, 1, 0.73)],
+	"divan": ["kapak/divan", Rect2(0, 0.2, 1, 0.72)],
+	"tophane": ["kapak/tophane", Rect2(0, 0.24, 1, 0.74)],
+	"kahvehane": ["kapak/kahvehane", Rect2(0, 0.24, 1, 0.76)],
+	"seferler": ["kapak/seferler", Rect2(0, 0.25, 1, 0.72)],
+	"raporlar": ["kapak/raporlar", Rect2(0, 0.08, 1, 0.8)],
+	"ittifak": ["kapak/ittifak", Rect2(0, 0.14, 1, 0.76)],
+	"sehirler": ["kapak/sehirler", Rect2(0, 0.14, 1, 0.76)],
 }
 const PAGES := {
-	"iskele": "liman", "transport": "liman", "colony": "deniz", "missions": "deniz", "market": "carsi", "empire": "safak",
-	"army": "meydan", "raid": "kusatma", "deploy": "meydan", "reports": "kusatma", "tophane": "kusatma",
-	"diplomacy": "arz", "treaties": "arz", "vip": "arz", "pirate": "tayfa", "tasks": "sandik", "alliance": "meydan",
+	"iskele": "liman", "transport": "liman", "colony": "deniz", "missions": "seferler", "market": "carsi", "empire": "sehirler",
+	"army": "meydan", "raid": "kusatma", "deploy": "meydan", "reports": "raporlar", "tophane": "tophane",
+	"diplomacy": "arz", "treaties": "arz", "vip": "arz", "pirate": "tayfa", "tasks": "sandik", "alliance": "ittifak",
+	"divan": "divan", "state": "divan", "advisor": "divan", "medrese": "medrese", "help": "medrese", "kahvehane": "kahvehane",
+	"cities": "sehirler", "menu": "sehirler",
 	"routes": "deniz", "blackmarket": "carsi", "drill": "kusatma",
 }
 ## Scenes with people in front: no second figure stands before them.
