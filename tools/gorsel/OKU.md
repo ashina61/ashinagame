@@ -21,5 +21,7 @@ solid magenta background, no ground plate, no shadow, no text, no people. The ne
 
 ## Şehir
 
-- `sehir.json`: şehir zemini, Divan ve 31 binanın komutları. Zemin önce küçük çizilir, `zbase.py` renklerini açar ve 6 parçaya böler, parçalar tek tek keskinleştirilir, `zcomp.py` birleştirip Divan'ı meydana koyar.
-- `cutb.py`: binaları 512x512 tuvale, arsa ovaline sığacak boyda yerleştirir.
+- `sehir.json`: şehir zemini, meydan ve 31 binanın komutları.
+- Zemin: `zbase.py` renkleri açar ve 6 parçaya böler, `zcomp.py` keskinleşen parçaları birleştirir (boş meydan), `zmeydan.py` Divan'lı meydanı zemine işler. Divan'ın dokunma alanı `building_slot.gd` içinde elle yazılıdır.
+- Binalar: `pads.py` zeminden taş avlu keser; her bina bu avlunun üstüne çizilir, böylece açı, ışık ve gölge zeminle aynı olur. `cutb.py` keser, avlunun kenarını çimene eritir ve arsaya oturtur.
+- Yeni bina eklerken aynı komutu kullan; ikinci örnek resim olarak başka bir binayı verme, onun şeklini kopyalıyor.

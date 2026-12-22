@@ -21,8 +21,4 @@ o=(acc/wt).clip(0,255)
 yy,xx=np.mgrid[0:H,0:W]; m=np.clip(1-np.hypot(xx/760,yy/480),0,1)[...,None]
 l=o.mean(2,keepdims=True); o=o*(1-m*.42)+l*np.array([.62,.95,.42])*.0*m
 im=Image.fromarray(o.clip(0,255).astype('uint8')).resize((2505,1413),Image.LANCZOS).convert('RGBA')
-d=key('c/divan_buyuk.png'); k=2505/1670; w=round(345*k); d=d.resize((w,round(d.height*w/d.width)),Image.LANCZOS)
-cx=818*k; foot=418*k; pos=(round(cx-w/2),round(foot-d.height))
-sh=Image.new('L',im.size); sh.paste(d.getchannel('A').point(lambda v:v*.45),(pos[0]+14,pos[1]+12)); sh=sh.filter(ImageFilter.GaussianBlur(9))
-im.paste((20,40,30),(0,0),sh); im.alpha_composite(d,pos); im=im.convert('RGB')
-im.save('/home/user/ashinagame/assets/map/city_ground_ottoman.webp',quality=88,method=6); im.resize((1670,942)).save('cmp.png')
+im=im.convert('RGB'); im.save('c/zemin_bos.png')

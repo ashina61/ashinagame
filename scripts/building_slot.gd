@@ -132,7 +132,7 @@ func hit_art(viewport_point: Vector2) -> bool:
 		return false
 	if _in_square():
 		var point := get_global_transform_with_canvas().affine_inverse() * viewport_point
-		return Rect2(-197, -53, 394, 76).has_point(point) or Rect2(-99, -109, 198, 112).has_point(point) or Rect2(64, -170, 26, 116).has_point(point)
+		return Rect2(-163, -133, 314, 172).has_point(point) or Rect2(-88, -178, 115, 60).has_point(point) or Rect2(80, -262, 60, 140).has_point(point)
 	var local := art.get_global_transform_with_canvas().affine_inverse() * viewport_point
 	return art.is_pixel_opaque(local)
 
@@ -146,9 +146,6 @@ func _oval(size: Vector2) -> PackedVector2Array:
 	return points
 
 func _draw() -> void:
-	if art_texture and show_empty_footprint and not _in_square() and slot_id != "slot_08":
-		for k in 5:
-			draw_colored_polygon(_oval(footprint() * (0.98 - k*0.105)), Color(0.25,0.13,0.05,0.11))
 	if _is_open_plot():
 		# Leave the ground untouched until selection.
 		if is_selected:
