@@ -394,7 +394,7 @@ func total_workers() -> int:
 func max_workers(res: String) -> int:
 	var free := floori(population) - total_workers() + int(workers.get(res, 0))
 	var cap := int(GameData.effect("medrese", "scholars", building_level("medrese"))) if res == "ilim" \
-		else int(GameData.effect("cami", "imams", building_level("cami"))) if res == "imam" else site_worker_cap(res)
+		else int(GameData.effect("cami", "imams", building_level("cami"))) if res == "imam" else site_worker_cap(res) + int(site_worker_cap(res) * bonus("overtime_pct") / 100.0)
 	return maxi(0, mini(cap, free))
 
 func citizens() -> int:
@@ -403,7 +403,7 @@ func citizens() -> int:
 func rate_per_hour(res: String) -> float:
 	match res:
 		"akce":
-			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0) * (1.0 - corruption()) - upkeep()
+			return citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0)) * (1.0 + bonus("tax_pct") / 100.0) * (1.0 - corruption()) - upkeep() - scholar_pay()
 		"ilim":
 			return int(workers.get("ilim", 0)) * float(GameData.econ("science_per_scholar_hour", 2.0)) * (1.0 + bonus("science_pct") / 100.0)
 	var made := _site_rate(res)
@@ -418,23 +418,35 @@ func _site_rate(res: String) -> float:
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
 	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else bonus("lux_pct")
 	pct += production_boost(res) + bonus("site_pct")
-	return int(workers.get(res, 0)) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0) * (1.0 - corruption())
+	return working_hands(res) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0) * (1.0 - corruption())
+
+## Workers counted by what they do: those above the site's limit are in each
+## other's way and give only a share of a full day's work.
+func working_hands(res: String) -> float:
+	var n := int(workers.get(res, 0))
+	var full := mini(n, site_worker_cap(res))
+	return full + (n - full) * float(GameData.econ("overtime_yield", 0.25))
+
+## Scholars draw a wage instead of paying tax.
+func scholar_pay() -> float:
+	return int(workers.get("ilim", 0)) * float(GameData.econ("scholar_pay_hour", 3.0))
 
 ## Where a resource's hourly figure comes from, for the top bar's detail window.
 ## {"workers", "base", "pct", "corruption", "gross", "use", "tax", "upkeep", "net"}
 func production_breakdown(res: String) -> Dictionary:
-	var out := {"workers": 0, "base": 0.0, "pct": 0.0, "corruption": corruption(), "gross": 0.0, "use": 0.0, "tax": 0.0, "upkeep": 0.0, "net": rate_per_hour(res)}
+	var out := {"workers": 0, "base": 0.0, "pct": 0.0, "corruption": corruption(), "gross": 0.0, "use": 0.0, "tax": 0.0, "upkeep": 0.0, "scholars": 0.0, "net": rate_per_hour(res)}
 	if res == "akce":
 		out["workers"] = citizens()
 		out["base"] = citizens() * float(GameData.econ("tax_per_citizen_hour", 3.0))
 		out["pct"] = bonus("tax_pct")
 		out["tax"] = out["base"] * (1.0 + out["pct"] / 100.0) * (1.0 - out["corruption"])
 		out["upkeep"] = upkeep()
+		out["scholars"] = scholar_pay()
 		return out
 	if res in city_sites():
 		var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
 		out["workers"] = int(workers.get(res, 0))
-		out["base"] = out["workers"] * float(per_worker.get(res, 0.0))
+		out["base"] = working_hands(res) * float(per_worker.get(res, 0.0))
 		out["pct"] = (bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else bonus("lux_pct")) + production_boost(res) + bonus("site_pct")
 		out["gross"] = _site_rate(res)
 	if res == "kahve":
@@ -715,6 +727,7 @@ func _simulate_city(hours: float) -> void:
 		# goods above the cap are lost.
 		resources[res] = maxf(value, 0.0) if res == "akce" else clampf(value, 0.0, maxf(cap, resources[res]))
 	ilim += rate_per_hour("ilim") * hours
+	_unpaid_army(hours)
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
 	# A shrinking town loses scholars first, then site workers.
@@ -726,6 +739,29 @@ func _simulate_city(hours: float) -> void:
 		var cut := mini(excess, int(workers.get(res, 0)))
 		workers[res] = int(workers.get(res, 0)) - cut
 		excess -= cut
+
+## An empty treasury that keeps losing money: after a few hours soldiers and
+## crews at home start to leave, the dearest first, until the books balance.
+func _unpaid_army(hours: float) -> void:
+	if resources["akce"] > 0.0 or rate_per_hour("akce") >= 0.0 or upkeep() <= 0.0:
+		city["unpaid"] = 0.0
+		return
+	var rule: Dictionary = GameData.econ("desertion", {})
+	city["unpaid"] = float(city.get("unpaid", 0.0)) + hours
+	if float(city["unpaid"]) < float(rule.get("after_hours", 4)):
+		return
+	city["unpaid"] = float(city["unpaid"]) - float(rule.get("every_hours", 2))
+	var worst := ""
+	for unit_id in units_home():
+		if worst == "" or float(GameData.unit(unit_id).get("upkeep", 0)) > float(GameData.unit(worst).get("upkeep", 0)):
+			worst = unit_id
+	if worst == "":
+		return
+	var gone := maxi(1, ceili(int(city["units"][worst]) * float(rule.get("share", 0.1))))
+	city["units"][worst] = int(city["units"][worst]) - gone
+	if int(city["units"][worst]) <= 0:
+		city["units"].erase(worst)
+	add_news("serasker", "%s: maaş ödenemedi, %d %s firar etti. Akçe geliri artmalı ya da ordu küçülmeli." % [city["name"], gone, GameData.unit(worst).get("name", worst)], last_tick, current)
 
 ## Applies the current city's finished jobs and returns them.
 func _finish_jobs(t: float) -> Array[Dictionary]:
@@ -1047,6 +1083,7 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 		c["resources"][res] = float(raw.get("resources", {}).get(res, c["resources"][res]))
 	c["population"] = float(raw.get("population", c["population"]))
 	c["coffee"] = maxi(0, int(raw.get("coffee", 0)))
+	c["unpaid"] = maxf(0.0, float(raw.get("unpaid", 0.0)))
 	c["gift_at"] = float(raw.get("gift_at", 0.0))
 	for g in raw.get("gifts", []):
 		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL:
@@ -1148,6 +1185,15 @@ func travel_seconds(from_island: String, to_island: String) -> int:
 		t = float(rule.get("base_seconds", 480)) + float(rule.get("per_tile_seconds", 420)) * GameData.island_distance(from_island, to_island)
 	return maxi(30, roundi(t * (1.0 + bonus("travel_pct") / 100.0)))
 
+## Time the harbour of the current city needs to load a cargo; each İskele level
+## brings more porters.
+func loading_seconds(cargo: Dictionary) -> int:
+	var total := 0
+	for res in cargo:
+		total += int(cargo[res])
+	var pace := float(GameData.econ("ships", {}).get("load_per_minute", 100)) + GameData.effect("iskele", "loading", building_level("iskele"))
+	return ceili(total * 60.0 / maxf(pace, 1.0))
+
 func check_transport(to_index: int, cargo: Dictionary) -> Mission:
 	if to_index < 0 or to_index >= cities.size() or to_index == current:
 		return Mission.BAD_TARGET
@@ -1232,9 +1278,10 @@ func found_colony(island_id: String, spot: String, city_id := "") -> Mission:
 func _launch(kind: String, island_id: String, spot: String, cargo: Dictionary, ship_count: int, to_city: String, at := -1.0) -> void:
 	var t := now() if at < 0.0 else at
 	var one_way := travel_seconds(city["island"], island_id)
+	var load := loading_seconds(cargo)
 	missions.append({
 		"id": "m_%d" % _next_id, "kind": kind, "from": city["id"], "to": to_city, "island": island_id, "spot": spot,
-		"cargo": cargo.duplicate(), "ships": ship_count, "depart": t, "arrive": t + one_way, "back": t + 2 * one_way,
+		"cargo": cargo.duplicate(), "ships": ship_count, "depart": t, "load": load, "arrive": t + load + one_way, "back": t + load + 2 * one_way,
 		"phase": "out",
 	})
 	_next_id += 1

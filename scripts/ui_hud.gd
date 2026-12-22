@@ -170,18 +170,48 @@ func _edge(target: Control, x: float, y: float, w: float, h: float) -> void:
 
 ## Upright: goods, player, town and builder share one enamel header.
 var header: Panel
-const WELL := Color("12294a")
+const WELL := Color("081a33")
+## Painted pieces of the upright bars: embossed cloth, gold rails, the seat.
+const CLOTH := preload("res://assets/ui/premium/kumas.webp")
+const RAIL := preload("res://assets/ui/premium/pervaz.webp")
+const TRIM := preload("res://assets/ui/premium/pervaz_alt.webp")
+const SEAT := preload("res://assets/ui/frames/medallion_teal.webp")
+const PLUS := Color("3aa655")
+
+## Header: cloth down to a gold trim whose tulip hangs in the middle.
+func _draw_header() -> void:
+	var w := header.size.x
+	var h := header.size.y
+	header.draw_rect(Rect2(0, h - 4, w, 12), Color(0, 0, 0, 0.28))
+	header.draw_texture_rect(CLOTH, Rect2(0, 0, w, h - 6), false)
+	header.draw_rect(Rect2(0, 0, w, h - 6), Color(0.02, 0.07, 0.16, 0.25))
+	header.draw_texture_rect(TRIM, Rect2(-10, h - 21, w + 20, 28), false)
 
 ## A sunken pill on the enamel for one number.
 func _well(on: CanvasItem, box: Rect2) -> void:
-	on.draw_style_box(UiTheme.box(WELL, Color("2f5580"), 1, int(box.size.y * 0.5)), box)
+	var pill := UiTheme.box(Color(WELL, 0.92), Color("c9984a"), 0, int(box.size.y * 0.5))
+	pill.set_border_width_all(2)
+	pill.shadow_color = Color(1, 1, 1, 0.07)
+	pill.shadow_size = 1
+	pill.shadow_offset = Vector2(0, 2)
+	on.draw_style_box(pill, box)
+	# Light from above falls on the lower half of a hollow.
+	on.draw_style_box(UiTheme.box(Color(0.45, 0.66, 0.95, 0.10), Color.TRANSPARENT, 0, int(box.size.y * 0.25)), Rect2(box.position + Vector2(5, box.size.y * 0.52), box.size - Vector2(10, box.size.y * 0.52 + 4)))
+
+## The green plus at the end of a capsule that opens something to get more.
+func _plus(on: CanvasItem, c: Vector2) -> void:
+	on.draw_circle(c, 13, Color("e2b869"), true, -1.0, true)
+	on.draw_circle(c, 11, PLUS, true, -1.0, true)
+	on.draw_circle(c + Vector2(0, -3), 7, Color(1, 1, 1, 0.16), true, -1.0, true)
+	on.draw_rect(Rect2(c - Vector2(6, 1.75), Vector2(12, 3.5)), Color.WHITE)
+	on.draw_rect(Rect2(c - Vector2(1.75, 6), Vector2(3.5, 12)), Color.WHITE)
 
 func _draw_goods() -> void:
 	var bar: Control = $TopBar
 	if _upright:
 		for chip in resource_row.get_children():
 			var at: Vector2 = $TopBar/Margin.position + resource_row.position + chip.position
-			_well(bar, Rect2(at + Vector2(9, 8), chip.size - Vector2(11, 16)))
+			_well(bar, Rect2(at + Vector2(14, 8), chip.size - Vector2(15, 16)))
 		return
 	var box := Rect2(Vector2.ZERO,bar.size)
 	if box.size.x < 40 or box.size.y < 10:
@@ -206,14 +236,19 @@ func _draw_goods() -> void:
 ## The menu shelf: a thin tile strip, gold hairlines between the tabs and a
 ## round seat that lifts the map button above the edge.
 func _draw_shelf() -> void:
-	_edge(nav_bar, 0, 3, nav_bar.size.x, 4)
-	var part := nav_bar.size.x / 5.0
+	var w := nav_bar.size.x
+	var h := nav_bar.size.y
+	nav_bar.draw_rect(Rect2(0, -7, w, 8), Color(0, 0, 0, 0.22))
+	nav_bar.draw_texture_rect(CLOTH, Rect2(0, 0, w, h), false)
+	nav_bar.draw_rect(Rect2(0, h * 0.55, w, h * 0.45), Color(0.01, 0.05, 0.12, 0.35))
+	var part := w / 5.0
 	for i in [1, 4]:
-		nav_bar.draw_line(Vector2(part * i, 22), Vector2(part * i, nav_bar.size.y - 16), Color(BRASS, 0.35), 1.5)
-	var seat := Vector2(nav_bar.size.x * 0.5, 24)
-	nav_bar.draw_circle(seat, 66, BRASS, true, -1.0, true)
-	nav_bar.draw_circle(seat, 63.5, Color("071a30"), true, -1.0, true)
-	nav_bar.draw_rect(Rect2(seat + Vector2(-66, 14), Vector2(132, 60)), Color("071a30"))
+		for dx in [[-1.0, Color(0, 0, 0, 0.4)], [1.0, Color("e2b86988")]]:
+			nav_bar.draw_line(Vector2(part * i + dx[0], 26), Vector2(part * i + dx[0], h - 18), dx[1], 1.5)
+	nav_bar.draw_texture_rect(RAIL, Rect2(0, -3, w, 15), false)
+	var seat := Vector2(w * 0.5, 22)
+	nav_bar.draw_circle(seat + Vector2(0, 5), 71, Color(0, 0, 0, 0.3), true, -1.0, true)
+	nav_bar.draw_texture_rect(SEAT, Rect2(seat - Vector2(70, 70), Vector2(140, 140)), false)
 
 func _draw_ribbons() -> void:
 	if not is_instance_valid(tugra_chip):
@@ -221,7 +256,10 @@ func _draw_ribbons() -> void:
 	if _upright:
 		var origin := city_panel.get_global_rect().position
 		for b in [people_btn, tugra_chip]:
-			_well(city_panel, Rect2(b.get_global_rect().position - origin, b.size).grow_individual(4, 0, 4, 0))
+			var pill := Rect2(b.get_global_rect().position - origin, b.size).grow_individual(-8, 0, 4, 0)
+			_well(city_panel, pill)
+			if b == tugra_chip:
+				_plus(city_panel, Vector2(pill.end.x - 12, pill.get_center().y))
 		return
 	for b in [city_badge,people_btn,tugra_chip]:
 		var start: Vector2 = b.get_parent().position + b.position
@@ -260,14 +298,8 @@ func _build_chrome() -> void:
 	header = Panel.new()
 	header.name = "Header"
 	header.mouse_filter = Control.MOUSE_FILTER_STOP
-	var enamel := UiTheme.box(INK, BRASS, 0, 0)
-	enamel.border_width_bottom = 2
-	enamel.corner_radius_bottom_left = 22
-	enamel.corner_radius_bottom_right = 22
-	enamel.shadow_color = Color(0, 0, 0, 0.4)
-	enamel.shadow_size = 8
-	header.add_theme_stylebox_override("panel", enamel)
-	header.draw.connect(func(): _edge(header, 24, header.size.y - 9, header.size.x - 48, 4))
+	header.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	header.draw.connect(_draw_header)
 	header.hide()
 	add_child(header)
 	move_child(header, 0)
@@ -367,11 +399,7 @@ func _build_chrome() -> void:
 	nav_bar = Panel.new()
 	nav_bar.name = "NavBar"
 	nav_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	var shelf := UiTheme.box(INK, BRASS, 0, 0)
-	shelf.border_width_top = 2
-	shelf.shadow_color = Color(0, 0, 0, 0.4)
-	shelf.shadow_size = 10
-	nav_bar.add_theme_stylebox_override("panel", shelf)
+	nav_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	nav_bar.draw.connect(_draw_shelf)
 	nav_bar.hide()
 	add_child(nav_bar)
@@ -410,6 +438,7 @@ func _build_chrome() -> void:
 	add_child(queue_chip)
 	var qv := VBoxContainer.new()
 	qv.add_theme_constant_override("separation", 3)
+	qv.alignment = BoxContainer.ALIGNMENT_CENTER
 	qv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_chip.add_child(qv)
 	var qh := HBoxContainer.new()
@@ -867,6 +896,7 @@ func _apply_safe_area() -> void:
 	var factor := minf(1.0, room / maxf(1.0, top_bar.size.x))
 	top_bar.scale = Vector2.ONE * factor
 	top_bar.position = Vector2(view.x - right - top_bar.size.x * factor, safe.position.y + 6)
+	queue_chip.custom_minimum_size.y = 0.0
 	queue_chip.reset_size()
 	queue_chip.position = Vector2(left, city_panel.get_rect().end.y + 6)
 	advisor_bar.reset_size()
@@ -888,11 +918,11 @@ func _lay_upright(view: Vector2) -> void:
 	for res in _chips:
 		var chip: Control = _chips[res]["chip"]
 		var icon: Control = chip.get_node("Margin/Row/Icon")
-		icon.custom_minimum_size = Vector2(36, 36)
+		icon.custom_minimum_size = Vector2(40, 40)
 		chip.get_node("Margin").add_theme_constant_override("margin_left", 0)
 		chip.get_node("Margin").add_theme_constant_override("margin_right", 4)
 		chip.get_node("Margin/Row").add_theme_constant_override("separation", 1)
-		chip.get_node("Margin/Row/Col").custom_minimum_size.x = 46
+		chip.get_node("Margin/Row/Col").custom_minimum_size.x = 44
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_chips[res]["value"].add_theme_font_size_override("font_size", 20)
 	top_bar.scale = Vector2.ONE
@@ -906,13 +936,14 @@ func _lay_upright(view: Vector2) -> void:
 	var under := top_bar.position.y + top_bar.size.y * top_bar.scale.y - 4.0
 	_seat_plaque()
 	city_panel.reset_size()
-	city_panel.position = Vector2(8, under)
+	city_panel.position = Vector2(4, under)
 	city_panel.queue_redraw()
 	header.show()
 	header.position = Vector2.ZERO
-	header.size = Vector2(view.x, city_panel.get_rect().end.y + 6.0)
+	header.size = Vector2(view.x, city_panel.get_rect().end.y + 12.0)
 	queue_chip.add_theme_stylebox_override("panel", _builder_well())
 	queue_chip.custom_minimum_size.x = view.x - city_panel.get_rect().end.x - 22.0
+	queue_chip.custom_minimum_size.y = 80.0
 	queue_chip.reset_size()
 	queue_chip.position = Vector2(view.x - 10.0 - queue_chip.size.x, city_panel.position.y + (city_panel.size.y - queue_chip.size.y) * 0.5)
 	advisor_bar.reset_size()
@@ -935,7 +966,7 @@ func _lay_upright(view: Vector2) -> void:
 	nav.size.x = view.x
 	nav.position = Vector2(0, view.y - bottom - nav.size.y - 6.0)
 	view_btn.custom_minimum_size.y = 88
-	nav_bar.position = Vector2(0, nav.position.y - 10.0)
+	nav_bar.position = Vector2(0, nav.position.y - 14.0)
 	nav_bar.size = Vector2(view.x, view.y - nav_bar.position.y)
 	nav_bar.visible = nav.visible
 	nav_bar.queue_redraw()
@@ -956,19 +987,20 @@ func _seat_plaque() -> void:
 		return
 	var line := HBoxContainer.new()
 	line.name = "Line"
-	line.add_theme_constant_override("separation", 14)
+	line.add_theme_constant_override("separation", 22)
 	info.add_child(line)
 	people_btn.reparent(line)
 	tugra_chip.reparent(line)
 	info.add_theme_constant_override("separation", 4)
 	info.custom_minimum_size.x = 0
-	profile_btn.custom_minimum_size = Vector2(88, 88)
-	city_badge.custom_minimum_size = Vector2(232, 36)
-	people_btn.custom_minimum_size = Vector2(112, 34)
-	tugra_chip.custom_minimum_size = Vector2(106, 34)
+	profile_btn.custom_minimum_size = Vector2(108, 100)
+	city_badge.custom_minimum_size = Vector2(236, 38)
+	people_btn.custom_minimum_size = Vector2(108, 36)
+	tugra_chip.custom_minimum_size = Vector2(118, 36)
 
 func _builder_well() -> StyleBox:
-	var b := UiTheme.box(WELL, Color("2f5580"), 1, 16)
+	var b := UiTheme.box(Color(WELL, 0.92), Color("c9984a"), 0, 16)
+	b.set_border_width_all(2)
 	b.content_margin_left = 10
 	b.content_margin_right = 10
 	b.content_margin_top = 8
@@ -1268,7 +1300,8 @@ func _place_quest() -> void:
 	_quest_title.custom_minimum_size.x = view.x - 150.0 if _upright else 230.0
 	if _upright:
 		left = 6.0
-		floor_y = nav_bar.position.y - 6.0
+		floor_y = nav_bar.position.y - 46.0
+		quest_chip.get_child(0).get_node("Portrait").custom_minimum_size = Vector2(66, 66)
 	quest_chip.reset_size()
 	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
 	if bottom_panel.visible and quest_chip.get_global_rect().intersects(bottom_panel.get_global_rect().grow(4)):

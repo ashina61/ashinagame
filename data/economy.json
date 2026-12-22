@@ -114,12 +114,20 @@
 		]
 	},
 	"neighbor_donation_per_hour": 25.0,
+	"scholar_pay_hour": 3.0,
+	"overtime_yield": 0.25,
+	"desertion": {
+		"after_hours": 4,
+		"every_hours": 2,
+		"share": 0.1
+	},
 	"science_per_scholar_hour": 2.0,
 	"ships": {
 		"capacity": 500,
 		"base_price": 300,
 		"price_growth": 1.35,
-		"needs": "iskele"
+		"needs": "iskele",
+		"load_per_minute": 100
 	},
 	"travel": {
 		"same_island_seconds": 300,

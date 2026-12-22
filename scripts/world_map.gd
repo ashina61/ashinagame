@@ -218,7 +218,7 @@ func _route(m: Dictionary) -> void:
 	var t: float
 	var now := GameState.now()
 	if m["phase"] == "out":
-		t = inverse_lerp(float(m["depart"]), float(m["arrive"]), now)
+		t = clampf(inverse_lerp(float(m["depart"]) + float(m.get("load", 0)), float(m["arrive"]), now), 0.0, 1.0)
 	else:
 		t = 1.0 - inverse_lerp(float(m["arrive"]), float(m["back"]), now)
 	var ship := a.lerp(b, clampf(t, 0.0, 1.0))

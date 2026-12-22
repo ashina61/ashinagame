@@ -24,11 +24,21 @@ var _zoom_memory := {"city": 0.0, "island": 1.0, "world": 1.0}
 var _pan: Tween
 var _pan_at := Vector2.ZERO
 
+## The town sits between the header and the menu bar, not behind them.
+func _fit_bars() -> void:
+	var on: bool = ui_hud.header.visible
+	camera.inset_top = ui_hud.header.size.y - 10.0 if on else 0.0
+	camera.inset_bottom = ui_hud.nav_bar.size.y - 10.0 if on else 0.0
+	camera._clamp_position()
+
 func _ready() -> void:
 	add_child(preload("res://scripts/ui/writing_strip.gd").new())
+	add_child(preload("res://scripts/ui/touch_scroll.gd").new())
 	_use_cutout_area()
 	UiTheme.apply_phone_scale(get_window())
-	get_window().size_changed.connect(func(): UiTheme.apply_phone_scale(get_window()))
+	get_window().size_changed.connect(func():
+		UiTheme.apply_phone_scale(get_window())
+		_fit_bars.call_deferred())
 	_center_island_camera()
 	if UiTheme.tall(get_viewport_rect().size):
 		# Upright: the whole town, from the gate to the harbour, is on screen.
@@ -38,6 +48,9 @@ func _ready() -> void:
 	camera.map_bounds = BOUNDS["city"]
 	camera.position = _camera_memory["city"]
 	camera._apply_zoom(_zoom_memory["city"])
+	_fit_bars.call_deferred()
+	if UiTheme.tall(get_viewport_rect().size):
+		(func(): camera.position.y -= (camera.inset_top - camera.inset_bottom) * 0.5 / camera.zoom.y).call_deferred()
 	city_map.active_slot_changed.connect(ui_hud.show_slot_info)
 	island_map.element_selected.connect(ui_hud.show_island_info)
 	world_map.island_selected.connect(ui_hud.show_island_info)
@@ -47,6 +60,8 @@ func _ready() -> void:
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
 		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.world_btn, ui_hud.header])
+	camera.soft_controls.assign([ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.advisor_bar, ui_hud.online_btn,
+		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.world_btn])
 	for command in ui_hud.picks.get_children():
 		if command is BaseButton:
 			camera.blocking_controls.append(command)
@@ -117,6 +132,7 @@ func show_view(view: String, keep_island := false) -> void:
 	world_map.visible = view == "world"
 	camera.map_bounds = BOUNDS[view]
 	camera.min_zoom = MIN_ZOOM[view]
+	camera.stop()
 	camera.position = _camera_memory[view]
 	camera._apply_zoom(_zoom_memory[view])
 	camera.force_update_scroll()
@@ -180,6 +196,7 @@ func _bring_into_view(slot: Node2D) -> void:
 	_glide(camera.position + (at - goal) / camera.zoom)
 
 func _glide(target: Vector2) -> void:
+	camera.stop()
 	if _pan:
 		_pan.kill()
 	_pan = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

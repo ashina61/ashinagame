@@ -67,9 +67,10 @@
 			],
 			"effects": {
 				"wood_pct": 10,
-				"marble_pct": 10
+				"marble_pct": 10,
+				"overtime_pct": 50
 			},
-			"text": "Kereste ve mermer üretimi %10 artar."
+			"text": "Kereste ve mermer üretimi %10 artar. Ocaklara sınırın yarısı kadar fazladan işçi verebilirsin; onlar dörtte bir verimle çalışır."
 		},
 		{
 			"id": "kutuphane",

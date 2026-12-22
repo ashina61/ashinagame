@@ -1249,8 +1249,8 @@ func _refresh_sea() -> void:
 			if _live_labels.has("voyage"):
 				var target: Dictionary = GameState.cities[_target]
 				var need := GameState.ships_for(_cargo)
-				_live_labels["voyage"].text = "Yolculuk %s  ·  gereken şayka %d / boşta %d" % [
-					GameState.format_duration(GameState.travel_seconds(GameState.city["island"], target["island"])), need, GameState.ships_free()]
+				_live_labels["voyage"].text = "Yükleme %s  ·  yolculuk %s  ·  gereken şayka %d / boşta %d" % [
+					GameState.format_duration(GameState.loading_seconds(_cargo)), GameState.format_duration(GameState.travel_seconds(GameState.city["island"], target["island"])), need, GameState.ships_free()]
 				for res in GameData.econ("resources", []):
 					if _live_labels.has("cargo_" + res):
 						_live_labels["cargo_" + res].text = "%s: %s" % [GameData.resource_name(res), GameState.format_amount(int(_cargo.get(res, 0)))]
@@ -1993,15 +1993,15 @@ const EFFECT_NAMES := {
 	"travel_cut": "Yol kısalması %", "mercenaries": "Paralı asker", "charity_hours": "Hayır süresi (saat)",
 	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "coffee_save_pct": "Kahve tasarrufu %",
 	"growth_pct": "Nüfus artışı +%", "wall": "Sur gücü", "treaties": "Anlaşma yeri", "spies": "Hafiye yeri",
-	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme",
+	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme (dakikada mal)",
 }
 
 const GUIDE := [
-	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir. Ambar depo sınırını belirler; sınırdaki üretim boşa gider."],
+	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider."],
 	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
 	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür."],
 	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],
-	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır, yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın. Yeni şehir (sancak) kurmak için Saray ve boş bir şehir yeri gerekir."],
+	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın. Yeni şehir (sancak) kurmak için Saray ve boş bir şehir yeri gerekir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
 	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut."],
@@ -2340,6 +2340,8 @@ func _resource_block(res: String, heading: bool) -> void:
 		rows.append(["Vergi", "%s vatandaş · +%s/sa%s" % [GameState.format_amount(int(b["workers"])), GameState.format_amount(roundi(b["tax"])),
 			("  (araştırma %+d%%)" % roundi(b["pct"])) if b["pct"] != 0.0 else ""]])
 		rows.append(["Asker bakımı", "-%s/sa" % GameState.format_amount(roundi(b["upkeep"]))])
+		if b["scholars"] > 0.0:
+			rows.append(["Âlim maaşı", "-%s/sa" % GameState.format_amount(roundi(b["scholars"]))])
 	else:
 		rows.append(["Depoda", "%s / %s" % [GameState.format_amount(have), GameState.format_amount(int(cap))]])
 		if res in GameState.city_sites():

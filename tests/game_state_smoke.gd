@@ -103,7 +103,7 @@ func _test() -> void:
 	var tax_before: float = gs.rate_per_hour("akce")
 	check(gs.do_research("kahve_ticareti") == gs.Research.NEEDS_PREVIOUS, "branch order is enforced")
 	check(gs.do_research("olcu_tarti") == gs.Research.OK and gs.amount("ilim") == 4, "research spends ilim")
-	check(absf(gs.rate_per_hour("akce") - tax_before * 1.1) < 0.01, "Ölçü ve Tartı adds 10% tax")
+	check(absf(gs.rate_per_hour("akce") - (tax_before + gs.scholar_pay()) * 1.1 + gs.scholar_pay()) < 0.01, "Ölçü ve Tartı adds 10% tax")
 	check(gs.do_research("olcu_tarti") == gs.Research.DONE, "no double research")
 	var gd_research: Array = root.get_node("GameData").research
 	gd_research.append({"id": "zz_later", "branch": "harp", "name": "Sonra", "cost": 1, "requires": ["talimhane"], "locked": "Sonra"})

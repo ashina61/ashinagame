@@ -35,6 +35,17 @@ yalnız Kahvehane, Hamam, Cami, kahve ikramı, Saray ve kültür anlaşmalarıyl
 ulaşılır — Ikariam'daki "şarap + meyhane" dengesinin karşılığı.
 Vergi yalnız boştaki vatandaştan alınır; işçi ve âlim vergi vermez.
 
+## Maaş, fazla işçi, yükleme (0.31.0)
+
+- Âlimler vergi vermez, saatte 3 akçe maaş alır (`scholar_pay_hour`).
+- Tımar Defteri araştırılınca ocaklara sınırın %50 fazlası kadar işçi verilebilir;
+  sınırı aşanlar %25 verimle çalışır (`overtime_yield`).
+- Mal taşınırken önce yükleme yapılır: dakikada 100 mal + İskele'nin yükleme gücü.
+- Hazine 4 saat boş kalır ve gelir eksideyse, her 2 saatte bir en pahalı birliğin
+  onda biri firar eder; Serasker haber verir (`desertion`).
+
+Bu dört kural şimdilik yalnız oyunda çalışır; `server/src/rules.ts` içinde yoktur.
+
 ## Depo
 
 Ambar: `1.500 + 1.500 × (seviye − 1)^1,4` (+ taban 1.500, + Antrepo).

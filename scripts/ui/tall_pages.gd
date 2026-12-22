@@ -1005,6 +1005,8 @@ func _goods(body: Control, res: String) -> void:
 	if money:
 		rows.append(["Vergi (%s kişi)" % gs.format_amount(int(b["workers"])), "+%s" % gs.format_amount(roundi(b["tax"]))])
 		rows.append(["Asker bakımı", "−%s" % gs.format_amount(roundi(b["upkeep"]))])
+		if b["scholars"] > 0.0:
+			rows.append(["Âlim maaşı", "−%s" % gs.format_amount(roundi(b["scholars"]))])
 	else:
 		if res in gs.city_sites():
 			rows.append(["Ocak (%d işçi)" % int(b["workers"]), "+%s" % gs.format_amount(roundi(b["base"]))])

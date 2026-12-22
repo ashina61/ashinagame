@@ -180,21 +180,21 @@ func _draw() -> void:
 	if look == "tab":
 		if is_pressed():
 			draw_style_box(UiTheme.box(Color("2c5688"), Color("2c5688"), 0, 14), Rect2(Vector2(3, 0), size - Vector2(6, 0)))
-	elif ring:
+	elif ring and look != "hero":
 		draw_texture_rect(ring, disc, false)
 	if _icon:
-		var s := d * (0.86 if look == "tab" else (0.6 if look == "hero" else 0.5))
+		var s := d * (0.96 if look == "tab" else (0.84 if look == "hero" else 0.62))
 		var tint := Color(1, 1, 1, 0.45) if disabled else Color.WHITE
 		draw_texture_rect(_icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, tint)
 	var font := UiTheme.bold_font()
 	if not show_caption:
 		return
 	# caption under the disc, outlined
-	var fs := 18
+	var fs := 20 if look != "" else 18
 	var y := (size.y if look != "" else d + CAPTION_H) - 4.0
 	var col := Color("cdb999") if disabled else Color("fff3df")
 	var words := caption if caption != "" else text
-	draw_string_outline(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, 6, Color("140c07"))
+	draw_string_outline(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, 7, Color("0a1526"))
 	draw_string(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, col)
 	if badge != "":
 		var bfs := 17
