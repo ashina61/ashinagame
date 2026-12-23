@@ -10,6 +10,8 @@ const BOUNDS := {
 
 ## The town is drawn to fill an upright phone, so it may shrink further than the maps.
 const MIN_ZOOM := {"city": 0.35, "island": 0.4, "world": 0.55}
+## Upright, no closer than the paintings stay crisp.
+const MAX_ZOOM := {"city": 1.2, "island": 1.35, "world": 1.5}
 
 @onready var city_map: Node2D = $CityMap
 @onready var island_map: Node2D = $IslandMap
@@ -46,6 +48,7 @@ func _ready() -> void:
 		_zoom_memory = {"city": 0.0, "island": 0.0, "world": 0.0}
 	_camera_memory["city"] = Vector2(0, -25)
 	camera.min_zoom = MIN_ZOOM["city"]
+	camera.max_zoom = _max_zoom("city")
 	camera.map_bounds = BOUNDS["city"]
 	camera.position = _camera_memory["city"]
 	camera._apply_zoom(_zoom_memory["city"])
@@ -113,6 +116,9 @@ func _center_island_camera() -> void:
 func _home_pull() -> float:
 	return 0.8 if UiTheme.tall(get_viewport_rect().size) else 0.5
 
+func _max_zoom(view: String) -> float:
+	return MAX_ZOOM[view] if UiTheme.tall(get_viewport_rect().size) else 1.65
+
 func current_view() -> String:
 	if world_map.visible:
 		return "world"
@@ -133,6 +139,7 @@ func show_view(view: String, keep_island := false) -> void:
 	world_map.visible = view == "world"
 	camera.map_bounds = BOUNDS[view]
 	camera.min_zoom = MIN_ZOOM[view]
+	camera.max_zoom = _max_zoom(view)
 	camera.stop()
 	camera.position = _camera_memory[view]
 	camera._apply_zoom(_zoom_memory[view])

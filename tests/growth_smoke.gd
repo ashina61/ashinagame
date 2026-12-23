@@ -25,8 +25,8 @@ func _test() -> void:
 	var city: Node2D = game.get_node("CityMap")
 	var ground: Sprite2D = city.get_node("IslandArt")
 	check(ground.texture.resource_path.ends_with("city_ground_1.webp") and city.get_node("CityLife").stage == 0, "a young town starts small")
-	var growth: Node2D = city.get_node("CityGrowth")
-	var few := growth.get_child_count()
+	var growth: Node = city.get_node("CityGrowth")
+	var few: int = growth.count(growth.level)
 	check(few < 12, "bare land around a new Divan, got %d things" % few)
 	var life: Node2D = city.get_node("CityLife")
 	check(life.crowd.is_empty(), "a new town is quiet")
@@ -49,8 +49,9 @@ func _test() -> void:
 	check(low.tier == 0 and mid.tier == 1 and high.tier == 2, "tiers follow the level")
 	check(high.art.scale == low.art.scale, "a grown building keeps its footprint")
 	check(mid.dress.visible and mid.dress.tier == 1 and mid.dress.level == 6, "a level 6 building shows its level")
+	check(ground.material.get_shader_parameter("bare").resource_path.ends_with("city_bare_4.webp"), "the empty land of the same stage lies under it")
 	check(mid.dress.title == "Medrese", "the plate names the building")
-	check(growth.get_child_count() > few + 100, "the land fills with houses and trees, got %d" % growth.get_child_count())
+	check(growth.count(growth.level) > few + 100, "the land fills with houses and trees, got %d" % growth.count(growth.level))
 
 	# Two sancaks and no Saray to watch over them: bribery brings the people out.
 	var warned := []

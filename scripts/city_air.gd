@@ -55,7 +55,7 @@ func _draw() -> void:
 	if stage >= 2:
 		for i in TOWERS.size():
 			_pennant(TOWERS[i], i * 1.3)
-	for i in 7:
+	for i in 4:
 		_gull(i)
 
 func _pennant(foot: Vector2, phase: float) -> void:
@@ -65,17 +65,24 @@ func _pennant(foot: Vector2, phase: float) -> void:
 	draw_colored_polygon(PackedVector2Array([top, top + Vector2(17, 3 + w * 2.0), top + Vector2(34, 8 + w * 4.0), top + Vector2(17, 14 + w * 2.0), top + Vector2(0, 17)]), RED)
 	draw_circle(top, 3.0, Color("e2b456"), true, -1.0, true)
 
-## A gull: two wings on a wide loop over the shore.
+## A gull: two curved wings and a small body on a wide loop over the bay.
 func _gull(i: int) -> void:
-	var a := _time * (0.13 + 0.02 * (i % 3)) + i * 0.9
-	var at := Vector2(cos(a) * (330.0 + i * 38.0), 880.0 + sin(a * 1.7 + i) * 150.0)
-	var beat := sin(_time * 7.0 + i * 2.1) * (0.4 + 0.6 * maxf(0.0, sin(_time * 0.8 + i)))
-	var span := 15.0
-	var wing := PackedVector2Array([at + Vector2(-span, -6.0 * beat - 2.0), at + Vector2(-span * 0.5, -7.0 * beat - 4.0), at,
-		at + Vector2(span * 0.5, -7.0 * beat - 4.0), at + Vector2(span, -6.0 * beat - 2.0)])
-	var under := PackedVector2Array()
-	for p in wing:
-		under.append(p + Vector2(10, 58))
-	draw_polyline(under, Color(0.0, 0.1, 0.15, 0.16), 4.0, true)
-	draw_polyline(wing, Color("f7f4ea"), 4.5, true)
-	draw_polyline(wing, Color("8f98a3"), 1.2, true)
+	var a := _time * (0.10 + 0.02 * (i % 3)) + i * 1.7
+	var at := Vector2(cos(a) * (330.0 + i * 50.0), 1060.0 + sin(a * 1.7 + i) * 90.0)
+	var beat := sin(_time * 6.0 + i * 2.1) * (0.35 + 0.65 * maxf(0.0, sin(_time * 0.8 + i)))
+	draw_set_transform(at, sin(a) * 0.25, Vector2.ONE * (0.8 + 0.1 * (i % 3)))
+	for side in [-1.0, 1.0]:
+		var front := PackedVector2Array()
+		var back := PackedVector2Array()
+		for k in 7:
+			var t := k / 6.0
+			var p := Vector2(side * t * 15.0, -sin(t * PI * 0.62) * (3.5 + 3.5 * beat) + t * t * 2.5)
+			front.append(p)
+			back.append(p + Vector2(0, 3.4 * (1.0 - t)))
+		back.reverse()
+		front.append_array(back)
+		draw_colored_polygon(front, Color("fbf8ef"))
+		draw_line(front[5], front[6], Color("6b7480"), 1.6, true)
+	draw_set_transform(at, sin(a) * 0.25, Vector2(0.55, 1.0))
+	draw_circle(Vector2(0, 1.6), 3.6, Color("ffffff"), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)

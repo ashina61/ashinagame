@@ -523,8 +523,8 @@ func _build_advisors() -> void:
 		glow.name = "Glow"
 		var ring := StyleBoxFlat.new()
 		ring.bg_color = Color(0, 0, 0, 0)
-		ring.set_corner_radius_all(31)
-		ring.set_border_width_all(4)
+		ring.set_corner_radius_all(14)
+		ring.set_border_width_all(3)
 		ring.border_color = UiTheme.C_ACCENT
 		glow.add_theme_stylebox_override("panel", ring)
 		glow.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -823,6 +823,13 @@ func _action(node_name: String, icon_id: String, caption: String, parent: Contro
 	parent.add_child(b)
 	return b
 
+## A single camera hole in the middle of the top edge, not a wide notch.
+static func _small_camera(cutouts: Array, screen: Vector2) -> bool:
+	if cutouts.size() != 1:
+		return false
+	var hole := Rect2(cutouts[0])
+	return hole.size.x < screen.x * 0.14 and absf(hole.get_center().x - screen.x * 0.5) < screen.x * 0.06
+
 ## Keeps every corner piece out of notches and rounded screen corners.
 func _apply_safe_area() -> void:
 	var view := get_viewport_rect().size
@@ -832,8 +839,13 @@ func _apply_safe_area() -> void:
 		var s := DisplayServer.get_display_safe_area()
 		var k := view / screen
 		safe = Rect2(Vector2(s.position) * k, Vector2(s.size) * k)
-	_safe = safe
 	_upright = UiTheme.tall(view)
+	if _upright and _small_camera(DisplayServer.get_display_cutouts(), screen):
+		# Portrait and town name sit left of the hole, the money right of it.
+		var lift := safe.position.y * 0.62
+		safe.position.y -= lift
+		safe.size.y += lift
+	_safe = safe
 	_arrange_card()
 	if _upright:
 		_lay_upright(view)

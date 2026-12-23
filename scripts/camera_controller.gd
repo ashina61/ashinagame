@@ -14,8 +14,9 @@ const DRAG_THRESHOLD := 10.0
 const GLIDE_KEEP := 0.03
 const GLIDE_MIN := 25.0
 const GLIDE_MAX := 3200.0
-## Screen pixels the map gives way past its edge before it springs back.
-const EDGE_GIVE := 90.0
+## Screen pixels the map gives way past its edge before it springs back. The
+## town's ground is painted a little wider than its bounds, so nothing bare shows.
+const EDGE_GIVE := 36.0
 var blocking_controls: Array[Control] = []
 ## Small round buttons and chips over the map: a touch on them is theirs, but a
 ## slide that starts on them moves the map.

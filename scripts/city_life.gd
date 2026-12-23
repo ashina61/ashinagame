@@ -20,7 +20,7 @@ const CHILDREN := [6, 10]
 const MIN_WALKERS := 12
 const MAX_WALKERS := 40
 const PEOPLE_PER_WALKER := 8.0
-const WALKER_SCALE := 0.40   # an adult is some 48 units tall: readable with the whole town in view
+const WALKER_SCALE := 0.31   # an adult is some 37 units tall: as high as a door
 const MAX_CROWD := 30
 const SHOUTS := {
 	"yolsuzluk": ["Adalet isteriz!", "Rüşvete hayır!", "Kadı nerede?", "Hakkımızı yediler!"],
