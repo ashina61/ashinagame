@@ -68,16 +68,29 @@ def whole(kind,n):
         if kind=='sev' or y==0: out[y:y+h]=im; continue
         k=round(20*PX)-2; w=np.clip(np.arange(h)/k,0,1)[:,None,None]; out[y:y+h]=out[y:y+h]*(1-w)+im*w
     return out
+def touched(n):
+    """Where the plan changes at this moment; everything else keeps its old look, down to the leaves of the trees."""
+    from PIL import ImageDraw
+    im=Image.new('L',(Wt//4,Ht//4)); d=ImageDraw.Draw(im); g=lambda x,y:((x-X0)*PX/4,(y-Y0)*PX/4)
+    def rect(r,e=0): d.polygon([g(*S(*p)) for p in((r[0]-e,r[1]-e),(r[2]+e,r[1]-e),(r[2]+e,r[3]+e),(r[0]-e,r[3]+e))],fill=255)
+    [rect(c['r'],24) for c in J['cells'] if c['kb']==n]; [rect(q['r'],8) for q in J['lanes'] if n in(q['kb'],q['kp'])]; [rect(q['r'],8) for q in J['yards'] if q['ks']==n]
+    a=C.P_/2+12; [rect((p['u']-a,p['v']-a,p['u']+a,p['v']+a)) for p in J['parcels'] if p['kp']==n]; d.rectangle([*g(-1180,790),*g(1180,1070)],fill=255)
+    a=np.asarray(im)>0; up=a.copy()
+    for s in range(4,18,4): up[:-s]|=a[s:]                       # a tree that goes stood taller than its block
+    return np.asarray(Image.fromarray(up).resize((Wt,Ht)))
 def ground():
-    P=[whole('dolu',n) for n in range(7)] if 0 else None; old=whole('dolu',0); save=lambda a,n:Image.fromarray(a.clip(0,255).astype('uint8')).save(f'{G}/assets/map/city_ground_{n}.webp',quality=88,method=5); save(old,0)
+    old=whole('dolu',0); save=lambda a,n:Image.fromarray(a.clip(0,255).astype('uint8')).save(f'{G}/assets/map/city_ground_{n}.webp',quality=88,method=5); save(old,0)
     for n in range(1,7):
         new=whole('dolu',n); lv=np.rint(whole('sev',n)[...,0]).astype(np.uint8); a,b=C.SPAN[n]; diff=np.abs(nd.uniform_filter(new,(3,3,1))-nd.uniform_filter(old,(3,3,1))).max(-1)
-        lv[(lv>24)]=0; own=np.where((lv>=a)&(lv<=b),lv,0); need=(diff>10)&(own==0); dark=(new.sum(-1)-old.sum(-1))<-40     # shadows belong to what throws them: look back towards the sun
-        got=np.zeros_like(own)
+        lv[(lv>24)]=0; own=np.where((lv>=a)&(lv<=b),lv,0); need=(nd.gaussian_filter((diff>8).astype(np.float32),4)>.3)&(own==0); dark=(new.sum(-1)-old.sum(-1))<-40     # shadows belong to what throws them: look back towards the sun
+        got=np.zeros_like(own); T_=touched(n)
         for s in range(3,170,5):
             dx,dy=round(s*.94),round(s*.30); sh=np.zeros_like(own); sh[:Ht-dy,dx:]=own[dy:,:Wt-dx]; m=need&(got==0)&(sh>0); got[m]=sh[m]
-        i=nd.distance_transform_edt(own==0,return_distances=True,return_indices=True); far,near=i[0],own[i[1][0],i[1][1]]; res=np.where(own>0,own,np.where(need&(got>0),got,np.where(need&(far<60),near,np.where(need,a,0))))
-        res=res[::2,::2]; Image.fromarray(res.astype('uint8')).save(f'{G}/assets/map/city_reveal_{n}.png',optimize=True); save(new,n); print(n,'levels',{int(l):int((res==l).sum()) for l in np.unique(res)},'no owner',int((need&(got==0)&(far>=60)).sum())); old=new
+        i=nd.distance_transform_edt(own==0,return_distances=True,return_indices=True); far,near=i[0],own[i[1][0],i[1][1]]; res=np.where(own>0,own,np.where(need&(got>0),got,np.where(need&(far<60)&T_,near,np.where(need&T_,a,0))))
+        sm=np.zeros(res.shape,np.uint8); best=np.full(res.shape,.0,np.float32)
+        for q in [0]+list(range(a,b+1)): s_=nd.gaussian_filter((res==q).astype(np.float32),3); m=s_>best; best[m]=s_[m]; sm[m]=q
+        res=np.where(own>0,own,sm); w=nd.gaussian_filter((res>0).astype(np.float32),1.2)[...,None]; new=old*(1-w)+new*w
+        res_=res; res=res[::2,::2]; Image.fromarray(res.astype('uint8')).save(f'{G}/assets/map/city_reveal_{n}.png',optimize=True); save(new,n); print(n,'levels',{int(l):int((res==l).sum()) for l in np.unique(res)},'left as it was',int((need&(res_==0)).sum())); old=new
 def buildings():
     os.makedirs(G+'/assets/buildings/liman',exist_ok=True); n=0
     for src,dst in(('tek','{}_lvl{}'),('lim','liman/{}_lvl{}')):

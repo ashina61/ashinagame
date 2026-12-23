@@ -2,28 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4swqm0ho0vs3"
-path="res://.godot/imported/city_bare_2.webp-17fa43f99400eb4eba9b0a3baaa49b09.ctex"
+uid="uid://dji82slai43bu"
+path="res://.godot/imported/city_reveal_6.png-fbba7c06fa84810443ca7e644a0be421.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map/city_bare_2.webp"
-dest_files=["res://.godot/imported/city_bare_2.webp-17fa43f99400eb4eba9b0a3baaa49b09.ctex"]
+source_file="res://assets/map/city_reveal_6.png"
+dest_files=["res://.godot/imported/city_reveal_6.png-fbba7c06fa84810443ca7e644a0be421.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

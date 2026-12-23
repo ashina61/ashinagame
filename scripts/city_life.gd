@@ -85,6 +85,7 @@ func _ready() -> void:
 	_shout.hide()
 	add_child(_shout)
 	GameState.city_changed.connect(refresh)
+	GameState.plot_changed.connect(func(_plot: String): _sync_guards())
 	refresh()
 
 func refresh() -> void:

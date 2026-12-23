@@ -222,5 +222,5 @@ if PASS:                                                          # not a pictur
         if me.materials: me.materials[0]=zm if me.name.startswith('zemin') else m
     for ob in S.collection.objects:
         if ob.name!='t' and not ob.name.startswith('t.'): ob.color=(0,0,0,1)
-    S.view_settings.view_transform='Raw'; S.view_settings.look='None'; S.view_settings.exposure=0; S.cycles.samples=1; S.cycles.use_denoising=False; S.cycles.pixel_filter_type='BOX'; S.cycles.filter_width=.01
+    S.view_settings.view_transform='Raw'; S.view_settings.look='None'; S.view_settings.exposure=0; S.cycles.samples=1; S.cycles.use_denoising=False; S.render.dither_intensity=0; S.cycles.pixel_filter_type='BOX'; S.cycles.filter_width=.01
 bpy.ops.render.render(write_still=True); print('rendered',round(time.time()-t0,1))
