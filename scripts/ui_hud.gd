@@ -19,6 +19,7 @@ const Avatar := preload("res://scripts/ui/avatar.gd")
 const Bars := preload("res://scripts/ui/bars.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
 const ForeignCity := preload("res://scripts/ui/foreign_city.gd")
+const PaperSkin := preload("res://scripts/ui/tall_skin.gd")
 const SeaChart := preload("res://scripts/ui/sea_chart.gd")
 const SNAPSHOT := {"wood": "kereste", "marble": "mermer", "gold": "akce"}
 ## The goods on the top bar, left to right: chip name and resource.
@@ -1018,7 +1019,6 @@ var _card_words: Label
 ## Upright the card wears the look of the pages: navy head, parchment, white
 ## picture ground. The landscape card keeps its carved frame.
 func _paint_card() -> void:
-	const PaperSkin := preload("res://scripts/ui/tall_skin.gd")
 	var face: StyleBox = UiTheme.frame("card")
 	var head: StyleBox = UiTheme.frame("ribbon")
 	var pill: StyleBoxFlat = UiTheme.box(Color("13233f"), Color("c89a4a"), 1, 10)
@@ -1469,7 +1469,8 @@ func _refresh_resources() -> void:
 		var parts: Dictionary = _chips[res]
 		var amount := float(GameState.amount(res))
 		var r := GameState.rate_per_hour(res)
-		parts["value"].text = _short(amount)
+		if not _rolling.has(res):
+			parts["value"].text = _short(amount)
 		parts["chip"].tooltip_text = "%s · %s" % [GameData.resource_name(res), _rate_text(r)]
 		# Goods at the Ambar limit (or running out) turn amber.
 		var full: bool = res != "akce" and amount >= cap
@@ -1488,21 +1489,41 @@ func _refresh_city_panel() -> void:
 
 var _last_amounts: Dictionary = {}
 var _last_city := -1
+var _rolling: Dictionary = {}
 
 ## A lump of goods (a reward, loot, a sale) flies as coins and logs to its counter.
 func _watch_gains() -> void:
 	if GameState.current != _last_city:
 		_last_city = GameState.current
 		_last_amounts.clear()
+		for tw in _rolling.values():
+			tw.kill()
+		_rolling.clear()
 	for res in _chips:
 		var now := GameState.amount(res)
 		if _last_amounts.has(res):
 			var before: int = _last_amounts[res]
+			if absi(now - before) >= maxi(20, before / 50):
+				_roll(res, before, now)
 			if now - before >= maxi(20, before / 50):
 				var chip: Control = _chips[res]["chip"]
 				if chip.is_visible_in_tree():
 					fly_goods(res, chip)
 		_last_amounts[res] = now
+
+## The counter runs from the old amount to the new one instead of jumping.
+func _roll(res: String, from: int, to: int) -> void:
+	var value: Label = _chips[res]["value"]
+	if not value.is_visible_in_tree():
+		return
+	if _rolling.has(res):
+		_rolling[res].kill()
+	var tw := value.create_tween()
+	_rolling[res] = tw
+	tw.tween_method(func(v: float): value.text = _short(v), float(from), float(to), 0.6)
+	tw.tween_callback(func():
+		_rolling.erase(res)
+		value.text = _short(float(GameState.amount(res))))
 
 ## A gift opened at a screen point: "+N" rises and the goods fly to their chip.
 func show_gift(g: Dictionary, at: Vector2) -> void:
@@ -1599,7 +1620,8 @@ func show_island_info(info: Dictionary) -> void:
 	upgrade_btn.disabled = false
 	berat_btn.visible = false
 	cost_label.text = ""
-	cost_label.add_theme_color_override("font_color", C_COST)
+	cost_label.add_theme_color_override("font_color", PaperSkin.INK if _upright else C_COST)
+	UiTheme.outline(cost_label, 0 if _upright else 4)
 	var here: bool = info.get("island", "") == GameState.city.get("island", "")
 	match info.get("kind"):
 		"player":

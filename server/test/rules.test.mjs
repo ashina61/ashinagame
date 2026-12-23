@@ -18,8 +18,8 @@ function fresh() {
 
 test("yeni şehir başlangıç kaynakları ve Divan ile açılır", () => {
   const { c } = fresh();
-  assert.equal(c.resources.kereste, 400);
-  assert.equal(c.resources.akce, 300);
+  assert.equal(c.resources.kereste, DATA.economy.start.kereste);
+  assert.equal(c.resources.akce, DATA.economy.start.akce);
   assert.equal(c.population, 40);
   assert.deepEqual({ ...c.plots.slot_01 }, { building: "divan", level: 1 });
 });
@@ -66,10 +66,10 @@ test("kaynaklar zamanla üretilir ve depo sınırını aşmaz", () => {
   const rate = Rules.ratePerHour(e, c, "kereste");
   assert.equal(rate, 20 * DATA.economy.per_worker_hour.kereste);
   Rules.advance(e, T0 + 3600);
-  assert.ok(Math.abs(c.resources.kereste - (400 + rate)) < 1e-6);
+  assert.ok(Math.abs(c.resources.kereste - (DATA.economy.start.kereste + rate)) < 1e-6);
   Rules.advance(e, T0 + 3600 * 1000);
   assert.ok(c.resources.kereste <= Rules.storageCap(e, c) + 1e-6);
-  assert.ok(c.resources.akce > 300, "vergi gelir");
+  assert.ok(c.resources.akce > DATA.economy.start.akce, "vergi gelir");
 });
 
 test("işçi sayısı ocak sınırına ve boş nüfusa bağlıdır", () => {

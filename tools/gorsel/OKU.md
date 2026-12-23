@@ -35,6 +35,13 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
 5. `oyuna.py plan|zemin|bina <oyun klasörü>` hepsini oyuna yazar: `data/city_layout.json`, `city_ground_0..6`,
    `city_reveal_1..6`, `assets/buildings/` ve `assets/buildings/liman/`.
 
+6. `surlu.sh` surların dört hâlini (hendek, alçak, kuleli, toplu) ayrı saydam katman olarak çizer; `surlar.py <oyun klasörü>`
+   bunları karolara böler: `assets/map/sur/`, `data/city_wall.json`. Zeminde artık sur yoktur.
+7. `santiye.py` inşaatın üç hâli, `santiyeler.py` oyuna yazar (`assets/map/santiye/`, `assets/map/halk/isci.webp`).
+8. `arazi.py` ada arazisi, `ada.py` / `ada_son.sh` adalar, `maket.py` ada ve deniz haritasındaki küçük şehirler, ocaklar,
+   abideler ve gemiler, `deniz_doku.py` deniz dokusu; `haritaya.py <oyun klasörü> ada|dunya|maket` oyuna yazar.
+9. `kapak_yap.py` giriş ekranının resmi, `kapak_boya.py` göğü ve pusu, `yazi.py` + `yazi_son.py` logo (Cinzel Black, SIL OFL 1.1).
+
 `sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
 `insan.py` halkı, eylemcileri ve sur devriyesindeki yeniçerileri çizer (`assets/map/halk/`).
 `baca.py` duman çıkan bacaların yerini verir (`scripts/city_air.gd`). Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti.

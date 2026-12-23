@@ -115,7 +115,8 @@ func _ready() -> void:
 	UiTheme.outline(_count, 6)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_count.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_count.position.y = -36.0
 	_bar.add_child(_count)
 	_bar.value_changed.connect(func(v: float): _count.text = "Şehir hazırlanıyor  %%%d" % roundi(v * 100.0))
 	_tip = UiTheme.label(TIPS[randi() % TIPS.size()], 22, Color("f6ecd6"), UiTheme.bold_font())
@@ -145,7 +146,7 @@ func _make_tagline() -> Control:
 	for i in 3:
 		if i == 1:
 			var words := UiTheme.label("KUR  ·  YÖNET  ·  FETHET", 23, Color("fff1cf"), UiTheme.title_font())
-			UiTheme.outline(words, 8, Color("2a1408"))
+			UiTheme.outline(words, 5, Color("2a1408"))
 			row.add_child(words)
 			continue
 		var rule := TextureRect.new()

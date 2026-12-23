@@ -35,6 +35,8 @@ var _chips: HFlowContainer
 var _grid: GridContainer
 var _more: Button
 var _tween: Tween
+var _measure := 0
+var _rising := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -57,9 +59,10 @@ func _ready() -> void:
 	head.add_theme_constant_override("separation", 12)
 	v.add_child(head)
 	_art = TextureRect.new()
-	_art.custom_minimum_size = Vector2(120, 104)
+	_art.custom_minimum_size = Vector2(146, 118)
+	_art.clip_contents = true
 	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	head.add_child(_art)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -110,6 +113,8 @@ func _words(to: Control, size_: int, color: Color, font: Font = null) -> Label:
 	var l := UiTheme.label("", size_, color, font)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if color.get_luminance() < 0.37:
+		UiTheme.outline(l, 0)   # ink on paper
 	to.add_child(l)
 	return l
 
@@ -157,16 +162,12 @@ func open(about: Dictionary, picture: Texture2D) -> void:
 	_art.texture = picture
 	if not visible:
 		Audio.play("open")
-	show()
-	_refresh()
-	var to := sheet.position.y
-	sheet.position.y = to + 80.0
-	sheet.modulate.a = 0.0
 	if _tween:
 		_tween.kill()
-	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(sheet, "position:y", to, 0.22)
-	_tween.tween_property(sheet, "modulate:a", 1.0, 0.15)
+	sheet.modulate.a = 0.0
+	_rising = true
+	show()
+	_refresh()
 
 func close() -> void:
 	if visible:
@@ -332,19 +333,31 @@ func _give(kind: String) -> void:
 	order.emit(kind, about)
 
 ## Full width along the bottom edge; a landscape phone keeps the six in a row.
+## Wrapped lines know their height only once they have their width, so the sheet
+## is measured on the next frames and laid along the edge then.
 func _place() -> void:
 	if not visible:
 		return
+	_measure += 1
+	var mine := _measure
 	var view := get_viewport_rect().size
 	var tall := UiTheme.tall(view)
 	_grid.columns = 3 if tall else 6
 	var wide := view.x if tall else minf(view.x, 1100.0)
-	sheet.reset_size()
-	sheet.size = Vector2(wide, sheet.get_combined_minimum_size().y)
-	sheet.position = Vector2(floorf((view.x - wide) * 0.5), floorf(view.y - sheet.size.y))
-	# Wrapped lines know their height only after they got their width.
-	(func():
-		if not visible or (_tween and _tween.is_running()):
+	sheet.position.x = floorf((view.x - wide) * 0.5)
+	sheet.size.x = wide
+	for i in 2:
+		await get_tree().process_frame
+		if mine != _measure or not visible:
 			return
-		sheet.size.y = sheet.get_combined_minimum_size().y
-		sheet.position.y = floorf(view.y - sheet.size.y)).call_deferred()
+		sheet.size = Vector2(wide, sheet.get_combined_minimum_size().y)
+	var to := floorf(view.y - sheet.size.y)
+	if not _rising:
+		sheet.position.y = to
+		sheet.modulate.a = 1.0
+		return
+	_rising = false
+	sheet.position.y = to + 80.0
+	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(sheet, "position:y", to, 0.22)
+	_tween.tween_property(sheet, "modulate:a", 1.0, 0.15)

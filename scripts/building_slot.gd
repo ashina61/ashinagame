@@ -1,5 +1,6 @@
 extends Area2D
 
+const Burst := preload("res://scripts/burst.gd")
 const Sign := preload("res://scripts/ui/map_sign.gd")
 
 ## A building site of the town: a square of 187 seen from the corner.
@@ -119,6 +120,8 @@ func _celebrate() -> void:
 	_bounce = create_tween()
 	_bounce.tween_property(art, "self_modulate", Color(1.35, 1.22, 1.08), 0.12)
 	_bounce.tween_property(art, "self_modulate", Color.WHITE, 0.35)
+	if is_visible_in_tree():
+		add_child(Burst.new().setup(footprint()))
 
 func _apply_art() -> void:
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

@@ -135,6 +135,13 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Barlar (0.32): portre, şehir, akçe, Tuğra ve beş mal tek düz başlıkta; altta kemerli orta sekmeli, elle çizilmiş simgeli bar (`scripts/ui/bars.gd`, `assets/ui/bar/`)
 - [x] Dikey ada ve dünya haritası (0.32): adada 16 şehir yeri kıyı boyunca, ocaklar, abide ve eşkıya ortada; dünyada adalar şehrin çevresinde sıra sıra, her adanın altında yol süresi
 - [x] 3D şehir (0.34): bütün şehir ve 31 bina tek güneş altında 3D kuruldu; ekrana sığmayan geniş ve düzenli şehir, eşit arsalar, düz rıhtım, avlulu saray gibi Divanhane, moloz ve tuğladan surlar, üstünde toplar ve yeniçeri devriyesi. Kır, bağ ve sürülerle başlar, Divan'ın her seviyesinde (24'e kadar) birkaç ev, sokak ve sur parçası eklenir (`tools/gorsel/sehir3d/`)
+- [x] Büyük deniz (0.35): 80×80 koordinatlı dünyada 974 ada, her adada 16 şehir yeri; koordinat düğmesi, bütün denizi gösteren küçük harita, koordinat yazıp gitme, "Şehrime dön"
+- [x] 3D ada ve dünya haritası (0.35): dört çeşit ada şehirle aynı güneş ve kamerayla çizildi; dalgalı deniz, bayraklar, ocak dumanı, gemiler, bulut gölgeleri
+- [x] Yabancı şehir paneli (0.35): yağma, işgal, liman ablukası, hafiye, hediye, kültür anlaşması tek sayfada; yapılamayanın sebebi üstünde yazar
+- [x] Rüşvet (0.35): acele inşaat, toplu asker yazma ve büyük harcama yolsuzluğu artırır; zamanla ya da Müfettiş'le azalır (docs/EKONOMI.md)
+- [x] İnşaat sahnesi (0.35): önce temel, sonra yükselen duvarlar, sonra iskele içindeki yeni bina; çekiç vuran, kalas ve taş taşıyan, kum küreyen işçiler; bitince toz ve altın ışıltı
+- [x] Hendek ve sur (0.35): sur yokken şehrin etrafında kazıklı hendek, Surlar 1. seviyede alçak ama kesintisiz sur, 6'da kuleli, 13'te toplu sur (`scripts/city_wall.gd`)
+- [x] Yeni giriş (0.35): 3D şehirden gün batımı kapağı, altın logo, yaklaşan kamera, dalgalar ve martılar; haritalar arası geçişte açılan bulutlar
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın

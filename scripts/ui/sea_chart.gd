@@ -17,6 +17,9 @@ var field_y: LineEdit
 var _towns: HBoxContainer
 var _note: Label
 var _centre := Vector2i.ZERO
+var _layer := 0
+var _top := 0.0
+var _bottom := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -113,8 +116,10 @@ func _field(id: String) -> LineEdit:
 ## Called by the HUD whenever the bars around it are measured.
 func place(top: float, bottom: float, on: bool) -> void:
 	visible = on
+	_top = top
+	_bottom = bottom
 	if not on:
-		panel.hide()
+		close()
 		return
 	chip.reset_size()
 	chip.size = Vector2(maxf(chip.size.x, 128.0), 52)
@@ -146,13 +151,24 @@ func toggle() -> void:
 		var b := _dark_button("Town", "%s  %d:%d" % [c["name"], cell.x, cell.y], 18)
 		b.pressed.connect(_go.bind(cell))
 		_towns.add_child(b)
+	# Over the buttons of the screen while it is open.
+	_layer = get_index()
+	move_to_front()
+	panel.modulate.a = 0.0
 	panel.show()
 	chart.queue_redraw()
+	for i in 2:
+		await get_tree().process_frame   # wrapped lines learn their height
+	panel.size.y = 0.0
+	panel.position.y = floorf((_top + _bottom - panel.size.y) * 0.5)
+	create_tween().tween_property(panel, "modulate:a", 1.0, 0.15)
 
 func close() -> void:
 	field_x.release_focus()
 	field_y.release_focus()
-	panel.hide()
+	if panel.visible:
+		panel.hide()
+		get_parent().move_child(self, _layer)
 
 func _go_typed() -> void:
 	var sea := GameData.sea_size()

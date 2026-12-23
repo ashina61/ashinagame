@@ -1,5 +1,6 @@
 extends Node2D
 
+const CloudVeil := preload("res://scripts/ui/cloud_veil.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 const BOUNDS := {
@@ -25,6 +26,7 @@ const HOME_ZOOM := 0.62
 var _zoom_memory := {"city": 0.0, "island": 1.0, "world": 1.0}
 var _pan: Tween
 var _pan_at := Vector2.ZERO
+var _veil: Control
 
 ## The town sits between the header and the menu bar, not behind them.
 func _fit_bars() -> void:
@@ -41,6 +43,9 @@ func _ready() -> void:
 	get_window().size_changed.connect(func():
 		UiTheme.apply_phone_scale(get_window())
 		_fit_bars.call_deferred())
+	_veil = CloudVeil.new()
+	ui_hud.get_parent().add_child(_veil)
+	ui_hud.get_parent().move_child(_veil, ui_hud.get_index())
 	city_map.life.gathered.connect(ui_hud.warn_unrest)
 	_center_island_camera()
 	if UiTheme.tall(get_viewport_rect().size):
@@ -59,6 +64,7 @@ func _ready() -> void:
 			camera.position.y -= (camera.inset_top - camera.inset_bottom) * 0.5 / camera.zoom.y).call_deferred()
 	city_map.active_slot_changed.connect(ui_hud.show_slot_info)
 	island_map.element_selected.connect(ui_hud.show_island_info)
+	island_map.element_selected.connect(_show_town)
 	world_map.island_selected.connect(ui_hud.show_island_info)
 	camera.map_tapped.connect(_on_map_tapped)
 	ui_hud.city_map = city_map
@@ -151,6 +157,7 @@ func show_view(view: String, keep_island := false) -> void:
 	camera._apply_zoom(_zoom_memory[view])
 	camera.force_update_scroll()
 	ui_hud.set_view(view)
+	_veil.part()
 
 ## Opens any island, e.g. from the world map.
 func show_island(island_id: String) -> void:
@@ -224,6 +231,14 @@ func _bring_into_view(slot: Node2D) -> void:
 	if room.has_point(at):
 		return
 	_glide(camera.position + (at - goal) / camera.zoom)
+
+## A foreign town stays in sight above its tall sheet.
+func _show_town(info: Dictionary) -> void:
+	if not ui_hud.city_sheet.visible or not info.has("pos"):
+		return
+	var view := get_viewport_rect().size
+	camera.pad_bottom = view.y * (0.55 if UiTheme.tall(view) else 0.4)
+	_glide(Vector2(info["pos"]) - (view * Vector2(0.5, 0.36 if UiTheme.tall(view) else 0.3) - view * 0.5) / camera.zoom)
 
 func _glide(target: Vector2) -> void:
 	camera.stop()
