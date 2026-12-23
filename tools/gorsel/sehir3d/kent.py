@@ -22,6 +22,9 @@ def depth(x,y):
         if (b>y)!=(d>y) and x<(c-a)*(y-b)/(d-b)+a: ins=not ins
         dx,dy=c-a,(d-b)/K; px,py=x-a,(y-b)/K; L=dx*dx+dy*dy or 1; t=max(0,min(1,(px*dx+py*dy)/L)); best=min(best,math.hypot(px-t*dx,py-t*dy))
     return best if ins else -best
+def under_wall(u,v):
+    """So close behind the northern wall that a roof would cover its foot."""
+    x,y=scr(u,v); return y<-560 and depth(x,y)<92
 P_,B_,ST_=196,206,40                               # building site, block of houses, street
 T=B_+ST_; O=E.DIVAN[1]/K/Q2-B_-ST_/2
 at=lambda i:O+i*T

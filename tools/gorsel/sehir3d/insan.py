@@ -73,10 +73,22 @@ def sheet(name,who,cw,ch,cols,tall):
     for i,f in enumerate(who):
         K=Kit({k:D+k+'.png' for k in('ahsap','siva')}); 
         if base: K.mats=base
-        a=math.radians(17); K.warp=lambda x,y,a=a:(x*math.cos(a)-y*math.sin(a),x*math.sin(a)+y*math.cos(a)); g=C.Q2/2; w=K.warp; K.warp=lambda x,y,w=w:(lambda p:((p[0]+p[1])*.7071,(-p[0]+p[1])*.7071))(w(x,y)); f(K); o=K.build(name+str(i)); base=K.mats; c,r=i%cols,i//cols; at=right*((c+.5)*cw-cols*cw/2)*u+up*((rows*ch/2-(r+1)*ch+6))*u
+        a=math.radians(17); K.warp=lambda x,y,a=a:(x*math.cos(a)-y*math.sin(a),x*math.sin(a)+y*math.cos(a)); g=C.Q2/2; w=K.warp; K.warp=lambda x,y,w=w:(lambda p:((p[0]+p[1])*.7071,(-p[0]+p[1])*.7071))(w(x,y)); f(K); o=K.build(name+str(i)); base=K.mats; c,r=i%cols,i//cols; at=right*((c+.5)*cw-cols*cw/2)*u+up*((rows*ch/2-(r+1)*ch+(14 if name=='isci' else 6)))*u
         for q in o: q.location=at
         for q in o:
             for p in q.data.polygons: p.use_smooth=True
     sahne(S,.45); S.render.film_transparent=True; cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera=cam; cam.data.type='ORTHO'; W,H=cols*cw,rows*ch; cam.data.sensor_fit='HORIZONTAL'; cam.data.ortho_scale=W*u; cam.location=d*200; cam.rotation_euler=d.to_track_quat('Z','Y').to_euler(); cam.data.clip_end=1000
     S.render.resolution_x,S.render.resolution_y=W,H; S.render.engine='CYCLES'; S.cycles.samples=spp; S.cycles.use_denoising=False; S.render.threads_mode='FIXED'; S.render.threads=4; S.render.image_settings.file_format='PNG'; S.render.image_settings.color_mode='RGBA'; S.render.filepath=os.path.abspath(f'{out}/{name}.png'); bpy.ops.render.render(write_still=True)
-sheet('halk',FOLK,112,128,8,50); sheet('eylem',CROWD,128,150,8,62); sheet('asker',GUARD,112,144,4,54)
+CAP=('takke',(.62,.48,.32)); CLOTH=(1.0,.88,.66); LEG=(.42,.36,.3)
+def mallet(K,h,a,r=9.):                                             # held at h, pointing along the angle a
+    t=(h[0]+r*math.cos(a),h[1],h[2]+r*math.sin(a)); pipe(K,'bez',h,t,.7,LEA,None,6); pipe(K,'demir',(t[0]-2.6*math.sin(a),t[1],t[2]+2.6*math.cos(a)),(t[0]+2.6*math.sin(a),t[1],t[2]-2.6*math.cos(a)),1.7,(5,5,5),None,8)
+def plank(K,z=33.,y=-5.5): [K.box('ahsap',-24,y-2.2+q*2.4,25,y+q*2.4,z+q*.5,z+1.6+q*.5,(1.7,1.25,.75),60) for q in(0,1)]
+def hod(K): K.box('ahsap',-11,-5,-5,5,20,30,(1.3,.95,.6)); [K.box('tas',-11+q*.6,-4.6+q*3.1,-5.6,-1.8+q*3.1,30,33.4,(1.1,1.06,.98)) for q in range(3)]
+def spade(K,a,b): pipe(K,'bez',a,b,.7,LEA,None,6); ball(K,*b,2.6,(.9,.85,.8),.6)
+W_=lambda K,arms,step,vest=(.5,.3,.17),t=CLOTH:man(K,t,LEG,CAP,BLK,(.6,.2,.13),vest=vest,arms=arms,step=step)
+WORK=[lambda K:(W_(K,('up','front'),.6),mallet(K,(2.4,-6.6,41.5),2.0)), lambda K:(W_(K,('front','front'),.6),mallet(K,(7.,-3.,24),-.35)),
+ lambda K:(W_(K,('shoulder','swing'),1.25,(.2,.34,.5)),plank(K)), lambda K:(W_(K,('shoulder','swing'),-1.25,(.2,.34,.5)),plank(K)),
+ lambda K:(W_(K,('front','front'),1.2,(.32,.42,.22)),hod(K)), lambda K:(W_(K,('front','front'),-1.2,(.32,.42,.22)),hod(K)),
+ lambda K:(W_(K,('front','stick'),.7,(.6,.2,.12)),spade(K,(3.,4.,31),(13.,4.6,3))), lambda K:(W_(K,('fist','front'),.7,(.6,.2,.12)),spade(K,(2.,4.6,24),(17.,1.,33)))]
+SHEETS=dict(halk=(FOLK,112,128,8,50),eylem=(CROWD,128,150,8,62),asker=(GUARD,112,144,4,54),isci=(WORK,128,144,8,58))
+for n in sys.argv[3:] or SHEETS: sheet(n,*SHEETS[n])

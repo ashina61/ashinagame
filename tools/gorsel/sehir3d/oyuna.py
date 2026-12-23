@@ -43,7 +43,9 @@ def plan():
         if abs(p[0])>90 or p[1]>0: T.append([p[0],round(p[1]-66,1),min(c['kb'],5)])
     d['life']=dict(streets=st,piers=[[-430,q+44],[430,q+44],[735,q+52]],sea_lane=[[-1420,1440],[1420,1440]],towers=T,patrols=patrols())
     g=[]
-    for h in J['houses']: x,y=S(h['u'],h['v']); g.append(["ev",round(x),round(y),LV[h['ks']][h['b']] if h['ks'] else 1])
+    for h in J['houses']:
+        if C.under_wall(h['u'],h['v']): continue
+        x,y=S(h['u'],h['v']); g.append(["ev",round(x),round(y),LV[h['ks']][h['b']] if h['ks'] else 1])
     for y_ in J['yards']:
         a,b,c,e=y_['r']; x,y=S((a+c)/2,(b+e)/2); g.append(["mescit" if 'mosque' in y_ else "bahce",round(x),round(y),LV[y_['ks']][y_['b']]])
     for h in J['harbour']: g.append(["dukkan",h['x'],h['y'],LV[h['ks']][h['id']]])
@@ -61,7 +63,7 @@ def whole(kind,n):
     """The strips of one moment as one picture; neighbours melt into each other over their overlap."""
     out=np.zeros((Ht,Wt,3),np.float32)
     for name,a,b in STR:
-        f=f'r/son/{name}.png' if name in('ust','deniz') else f'r/son/{kind}{n}{name}.png'
+        f=f'r/son/{name}.png' if name in('ust','deniz') else f'r/sursuz/{kind}{n}{name}.png'
         if kind=='sev' and name in('ust','deniz'): continue
         im=np.asarray(Image.open(f).convert('RGB')).astype(np.float32); y=round((a-Y0)*PX); h=min(im.shape[0],Ht-y); im=im[:h,:Wt]
         if im.shape[1]<Wt: im=np.pad(im,((0,0),(0,Wt-im.shape[1]),(0,0)),'edge')
