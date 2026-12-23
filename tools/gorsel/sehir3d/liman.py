@@ -27,7 +27,7 @@ def upturned(K,x,y,L=40,a=0.,c=(1.7,1.25,.85)):
         t=i/n; w=L*.19*math.sin(math.pi*min(1,.1+t*.9))**.6 if 0<t<1 else .4; Q.append([p(-L/2+L*t,w*math.cos(math.pi*k/8),5+w*1.05*math.sin(math.pi*k/8)) for k in range(9)])
     for A_,B_ in zip(Q,Q[1:]):
         for k in range(8):
-            f=[A_[k],B_[k],B_[k+1],A_[k+1]]; s=1.15 if k%2 else .95; K.f('ahsap',f[::-1],[(0,k*.05),(.2,k*.05),(.2,k*.05+.05),(0,k*.05+.05)],tuple(s*q for q in c)); K.f('ahsap',f,None,DARK)
+            f=[A_[k],B_[k],B_[k+1],A_[k+1]]; s=1.15 if k%2 else .95; K.f('ahsap',f[::-1],[(0,k*.05),(.2,k*.05),(.2,k*.05+.05),(0,k*.05+.05)],tuple(s*q for q in c))
     pipe(K,'ahsap',p(-L/2,0,6+1),p(L/2,0,6+1),1.,DARK)
     for u in(-L*.28,L*.28): pipe(K,'ahsap',p(u,-10,0),p(u,-6,6),1.1,WOOD); pipe(K,'ahsap',p(u,10,0),p(u,6,6),1.1,WOOD); pipe(K,'ahsap',p(u,-10,5),p(u,10,5),1.1,WOOD)
 def spars(K,x,y,L=70,n=4):
@@ -42,7 +42,7 @@ def stall(K,x,y,c=(.55,.8,.95)):
     for u in(-13,13):
         for v in(-8,8): pipe(K,'ahsap',(x+u,y+v,0),(x+u,y+v,21 if v<0 else 17),.9,WOOD)
     n=6
-    for i in range(n): a,b=x-16+32*i/n,x-16+32*(i+1)/n; k=[(a,y+13,15.5),(b,y+13,15.5),(b,y-10,22),(a,y-10,22)]; K.f('siva',k,[(0,0),(.1,0),(.1,.4),(0,.4)],c if i%2 else (1.1,1.06,.98)); K.f('siva',[(p,q,z-.3) for p,q,z in k[::-1]],None,(.6,.58,.52))
+    for i in range(n): a,b=x-16+32*i/n,x-16+32*(i+1)/n; k=[(a,y+13,15.5),(b,y+13,15.5),(b,y-10,22),(a,y-10,22)]; K.f('siva',k,[(0,0),(.1,0),(.1,.4),(0,.4)],c if i%2 else (1.1,1.06,.98)); K.f('siva',[(p,q,z-.8) for p,q,z in k[::-1]],None,(.6,.58,.52))
     K.box('ahsap',x-14,y+6,x+14,y+13,0,6,WOOD,20); K.f('ahsap',[(x-14,y+13,6.2),(x+14,y+13,6.2),(x+14,y+3,10),(x-14,y+3,10)],[(0,0),(1,0),(1,.3),(0,.3)],(1.4,1.2,.95))
     for i in range(8):
         for j in range(2): u=x-12+i*3.4; v=y+11-j*4.6; z=7.4+j*1.8; K.lathe('kursun',u,v,[(0,z-.6),(1.4,z),(.9,z+1),(0,z+1.3)],6,(1.5,1.55,1.6) if (i+j)%3 else (1.7,.9,.7))

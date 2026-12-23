@@ -84,6 +84,29 @@ if 1:
         m=u0+(u1-u0)*R.uniform(.35,.65); gwall(m,v0,m+2.6,v1,8)
         if v1-v0>70: q=v0+(v1-v0)*R.uniform(.35,.65); gwall(u0,q,m,q+2.6,8)
         for _ in range(max(1,int((u1-u0)*(v1-v0)/1100))): tree(R.choice(['servi','servi','cinar','cinar','cinar']),R.uniform(u0+8,u1-8),R.uniform(v0+8,v1-8),R.uniform(.55,.95))
+# land nobody has built on yet: scattered trees and brush, an orchard, a flock, hay
+K.lvl=0
+for c in J['cells']:
+    if c['kb']<=n or c['site'] or not inside((c['r'][0]+c['r'][2])/2,(c['r'][1]+c['r'][3])/2,160): continue
+    R=random.Random(c['id']*31+5); u0,v0,u1,v1=c['r']; q=c['id']%5; at=lambda e=16:(R.uniform(u0+e,u1-e),R.uniform(v0+e,v1-e)); ok=lambda u,v:C.depth(*C.scr(u,v))>24
+    def put(k,u,v,s):
+        if ok(u,v): tree(k,u,v,s)
+    if q==4:                                                     # an orchard in rows
+        for i in range(4):
+            for j in range(4): put('cinar',u0+34+i*46+R.uniform(-4,4),v0+34+j*46+R.uniform(-4,4),R.uniform(.42,.56))
+        continue
+    for _ in range(R.randint(1,3) if q in(0,3) else R.randint(3,7)):  # round a field they keep to its edge
+        u,v=at(); 
+        if q in(0,3): u,v=(R.choice((u0+8,u1-8)),v) if R.random()<.5 else (u,R.choice((v0+8,v1-8)))
+        put(R.choice(('cinar','cinar','servi')),u,v,R.uniform(.5,.95))
+    for _ in range(R.randint(3,8)): u,v=at(4) if q not in(0,3) else (R.choice((u0+6,u1-6)),R.uniform(v0,v1)); put('cinar',u,v,R.uniform(.15,.28))
+    if q==1 and R.random()<.6:                                   # sheep at pasture
+        a,b=at(50)
+        for _ in range(R.randint(6,11)):
+            u,v=a+R.uniform(-30,30),b+R.uniform(-30,30); s=1.25; w=(1.5,1.45,1.3)
+            if ok(u,v): B.pipe(K,'bez',(u-3*s,v,4.6*s),(u+3*s,v,4.6*s),2.5*s,w,2.4*s,9); B.pipe(K,'bez',(u+4.2*s,v,5.6*s),(u+6.4*s,v,4.4*s),1.2*s,(.35,.3,.27),.8*s,7); [B.pipe(K,'bez',(u+i*s,v+j*s,3*s),(u+i*s,v+j*s,0),.45*s,(.35,.3,.27),None,5) for i in(-2,2) for j in(-1.2,1.2)]
+    if q==3 and c['id']%3!=0:
+        for i in range(3): u,v=u0+40+i*52,v1-26; ok(u,v) and K.lathe('siva',u,v,[(8,0),(9,6),(7,13),(2.4,19),(0,20)],14,(1.1,.88,.5),sc=20)
 # parcels and the square: a low kerb, cypresses at the corners
 K.lvl=0; R=random.Random(2)
 for p in J['parcels']:

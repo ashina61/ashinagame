@@ -56,7 +56,7 @@ def plan():
         else: o.append(' %s: %s%s'%(K(k),K(v),e))
     open(path,'w').write('\n'.join(o)+'\n}\n'); print('streets',len(st),'growth',len(g),{q['id']:q['pos'] for q in d['plots']})
 PX=C.E.PX; X0,Y0=-C.E.ART[0]/2,-C.E.ART[1]/2; Wt,Ht=round(C.E.ART[0]*PX),round(C.E.ART[1]*PX)
-STR=[('ust',-1560,-1170),('1',-1270,-420),('2',-440,330),('3',310,1070),('deniz',1050,1560)]
+STR=[('ust',-1560,-1230),('1',-1270,-420),('2',-440,330),('3',310,1070),('deniz',1050,1560)]
 def whole(kind,n):
     """The strips of one moment as one picture; neighbours melt into each other over their overlap."""
     out=np.zeros((Ht,Wt,3),np.float32)

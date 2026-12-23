@@ -13,7 +13,7 @@ def noise(s,seed):
     n=PX//10; a=nd.gaussian_filter(np.random.default_rng(seed).standard_normal((n,n)).astype(f32),s/10*k); a/=a.std(); return np.asarray(Image.fromarray(a).resize((PX,PX),Image.BICUBIC))
 def mask(fn,soft=1.5,rough=0,seed=1):
     im=Image.new('L',(PX,PX)); fn(ImageDraw.Draw(im)); a=np.asarray(im).astype(f32)/255; a=nd.gaussian_filter(a,max(.8,soft*k))
-    if rough: a=np.clip((a-.5+noise(9,seed)*rough)*4+.5,0,1)
+    if rough: a=np.clip((a-.5+noise(9,seed)*rough*np.clip(a*(1-a)*8,0,1))*4+.5,0,1)      # only the edge is ragged
     return a[...,None]
 def sy_gate(k): return np.ones((1,1,1),f32)
 def build(n):
@@ -21,18 +21,22 @@ def build(n):
     def rect(d,r,e=0,fill=255):
         m=[i/12 for i in range(12)]; a,b,c,s=r[0]-e,r[1]-e,r[2]+e,r[3]+e; d.polygon([P((a+(c-a)*t,b)) for t in m]+[P((c,b+(s-b)*t)) for t in m]+[P((c-(c-a)*t,s)) for t in m]+[P((a,s-(s-b)*t)) for t in m],fill=fill)
     n1,n2,n3=noise(60,1),noise(170,2),noise(24,3); H=C.ST_/2; sq=lambda u,v:(u-C.P_/2,v-C.P_/2,u+C.P_/2,v+C.P_/2)
-    a=tex('cimen',150); a=a*.6+a.mean((0,1))*.4; a=a*(1+.10*n2+.07*n1)[...,None]*np.array([.95,.92,.92],f32); dry=np.clip(noise(110,21)*.5-.25,0,.5)[...,None]; a=a*(1-dry)+np.array([150,130,84],f32)*dry
+    a=tex('cimen',150); a=a*.6+a.mean((0,1))*.4; a=a*(1+.045*n2+.04*n1+.02*n3)[...,None]*np.array([.95,.92,.92],f32); dry=np.clip(noise(110,21)*.35-.2,0,.32)[...,None]; a=a*(1-dry)+np.array([150,130,84],f32)*dry
     earth=tex('toprak',130)*np.array([1.04,1.0,.94],f32); cob=tex('arnavut',84); flag=tex('kayrak',120); road=cob*np.array([1,.98,.93],f32)
     town=mask(lambda d:d.polygon([P(g(*p)) for p in C.OUT],fill=255),8,.12)
     inner=mask(lambda d:d.polygon([P(g(*p)) for p in C.OUT],fill=255),2)
     # settled blocks wear the grass off; the rest of the walled land is still meadow
     lived=mask(lambda d:[rect(d,c['r'],H) for c in J['cells'] if c['kb']<=n]+[rect(d,J['square'],H)],16,.3,11)
     worn=np.clip((n1*.6+n2*.4+.55)*1.4,0,.92)[...,None]*town*lived; a=a*(1-worn)+earth*worn
-    fields=[c for c in J['cells'] if c['kb']>n and not c['site'] and c['id']%5 in(0,2,3)]      # until then: kitchen gardens and stubble
-    for q,(tx,tt,s) in enumerate((('bahce',(.95,.95,.8),90),('cimen',(1.45,1.22,.8),150),('toprak',(1.0,.95,.85),130))):
-        f=mask(lambda d:[rect(d,(c['r'][0]+22,c['r'][1]+22,c['r'][2]-22,c['r'][3]-22) if c['id']%2 else (c['r'][0]+22,c['r'][1]+22,c['r'][2]-22,c['r'][3]-100)) for c in fields if c['id']%3==q],4,.10,31+q)*inner*.8; a=a*(1-f)+tex(tx,s)*np.array(tt,f32)*f
+    fields=[c for c in J['cells'] if c['kb']>n and not c['site'] and c['id']%5 in(0,3)]      # until then: kitchen gardens and stubble
+    for q,(tx,tt,s) in enumerate((('bahce',(.95,.95,.8),90),('cimen',(1.22,1.08,.80),150),('toprak',(1.0,.95,.85),130))):
+        f=mask(lambda d:[rect(d,(c['r'][0]+22,c['r'][1]+22,c['r'][2]-22,c['r'][3]-22) if c['id']%2 else (c['r'][0]+22,c['r'][1]+22,c['r'][2]-22,c['r'][3]-100)) for c in fields if c['id']%3==q],4,.10,31+q)*inner*.66; a=a*(1-f)+tex(tx,s)*np.array(tt,f32)*f
     y=mask(lambda d:[rect(d,q['r']) for q in J['yards'] if 'mosque' not in q and q['ks']<=n],5,.15,4)*np.clip(.75+n3*.4,0,1)[...,None]*.85; a=a*(1-y)+tex('cimen',150)*np.array([.85,.92,.8],f32)*y
-    dirt=mask(lambda d:[rect(d,q['r'],-9 if q['kb']>n and max(q['r'][2]-q['r'][0],q['r'][3]-q['r'][1])<41 else 0) for q in J['lanes'] if q['kp']>n],6,.13,5)*inner; a=a*(1-dirt*.86)+earth*dirt*.86
+    dirt=mask(lambda d:[rect(d,q['r']) for q in J['lanes'] if q['kp']>n>=q['kb']],6,.13,5)*inner; a=a*(1-dirt*.86)+earth*dirt*.86
+    def track(d):                                                # nobody lives there yet: a footpath through the grass
+        for q in J['lanes']:
+            if q['kb']>n: x0,y0,x1,y1=q['r']; w,h=x1-x0,y1-y0; e=12.5; rect(d,(x0+(e if w<41 else -14),y0+(e if h<41 or w>41 else -14),x1-(e if w<41 else -14),y1-(e if h<41 or w>41 else -14)))
+    m=mask(track,5,.16,12)*inner; m=m*np.clip(.62+n1*.2,.25,.8)[...,None]; a=a*(1-m)+earth*m
     ring=lambda f:(lambda d:[d.line([P(g(*p)) for p in w['p']],fill=255,width=round(110*k),joint='curve') for w in J['wall'] if f(w)])
     m=mask(ring(lambda w:1),6,.3,6)*inner; a=a*(1-m*.8)+earth*m*.8
     pave=mask(lambda d:[rect(d,q['r'],1) for q in J['lanes'] if q['kp']<=n]+[0 for _ in ring(lambda w:w['kb']<=n)(d)],3,.12,5)*inner; a=a*(1-pave)+road*pave
