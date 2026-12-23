@@ -2,8 +2,7 @@ extends Node2D
 ## What moves above the roofs: chimney smoke, pennants on the wall towers,
 ## gulls over the harbour and slow cloud shadows. Drawn over the whole town.
 
-const SMOKY := {"tascibasi": Vector2(20, -120), "tophane": Vector2(26, -150), "baruthane": Vector2(-40, -120), "cinihane": Vector2(50, -78),
-	"fisekhane": Vector2(30, -120), "hamam": Vector2(24, -92), "kahve_degirmeni": Vector2(10, -110), "kahvehane": Vector2(20, -96), "neccarhane": Vector2(20, -90)}
+const SMOKY := {"tophane": Vector2(0, -98), "cinihane": Vector2(50, -74), "hamam": Vector2(44, -84), "vakif_dairesi": Vector2(-1, -78), "kahvehane": Vector2(7, -22)}
 const RED := Color("b8262b")
 
 ## Where the wall towers stand: data/city_layout.json, life.towers.
