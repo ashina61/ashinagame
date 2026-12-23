@@ -22,7 +22,8 @@ for i,(x,y) in TILES.items():
     if not os.path.exists(p): continue
     q=read(p); have+=1; b=base[y:y+N,x:x+N]
     q=q+(low(b,60)-low(q,60))*.75                 # the tiles agree on the colour of the whole
-    out[y:y+N,x:x+N]+=q*feather; t[y:y+N,x:x+N]+=feather
+    k=.03 if i>=16 and n>1 else 1                 # the woods behind come from the first stage, and give way to this stage's own wall
+    out[y:y+N,x:x+N]+=q*feather*k; t[y:y+N,x:x+N]+=feather*k
 def heal(a,at,axis):
     """A step of tone along one straight line: half of it to either side, fading out."""
     b=a if axis else a.transpose(1,0,2); w=b.shape[1]
@@ -37,7 +38,7 @@ if n==1 and not os.path.exists('s/m1_15.png'):
     for v in sorted({x+N for x,_ in TILES.values()}): heal(out,v,1)
     for v in sorted({y+N for _,y in TILES.values()}): heal(out,v,0)
     out=out*t
-k=np.clip(t/.25,0,1); full=np.where(t>0,out/np.maximum(t,1e-6),base)*k+base*(1-k)
+k=np.clip(t/(.0075 if n>1 else .25),0,1); full=np.where(t>0,out/np.maximum(t,1e-6),base)*k+base*(1-k)
 # what the brush misread comes back from the draft, in the brush's own tone: vegetable rows, small monuments
 import plan as P
 _y,_x=np.ogrid[:H,:W]
@@ -47,9 +48,6 @@ def back(m,s):
     if len(ys)==0: return
     a,b,c,d=max(0,ys.min()-90),ys.max()+90,max(0,xs.min()-90),xs.max()+90; q=full[a:b,c:d]; e=base[a:b,c:d]; full[a:b,c:d]=q*(1-m[a:b,c:d,None])+(e+low(q-e,34)*.6)*m[a:b,c:d,None]
 for cx,cy,rx,ry in P.GARDENS: back(((_x-cx*S-W/2)/(rx*S*1.06))**2+((_y-cy*S-H/2)/(ry*S*1.06))**2<1,5)
-for q in D.G:
-    if q[3]<=D.LAST and q[0]=='sus':
-        s_,x,y,f,w=D.pic(q); m=np.zeros((H,W),bool); al=np.asarray(s_.getchannel('A'))>60; y0,x0=round(y-s_.height+f),x-s_.width//2; yy=slice(max(0,y0),min(H,y0+al.shape[0])); xx=slice(max(0,x0),min(W,x0+al.shape[1])); m[yy,xx]=al[yy.start-y0:yy.stop-y0,xx.start-x0:xx.stop-x0]; back(nd.binary_dilation(m,iterations=2),1.2)
 # all empty plots are whole: lawn that crept into a yard is trodden earth again
 R_=np.random.default_rng(3)
 for cx,cy in P.LAND.values():
@@ -58,6 +56,20 @@ for cx,cy in P.LAND.values():
     m=np.clip(nd.gaussian_filter(np.clip(gr*2.2,0,1)*(r<1),3)*1.5,0,1)*inn; w_=((r<.95)&(nd.binary_dilation(gr>.2,iterations=5)==0)).astype(f32)[...,None]
     if m.max()<.3 or w_.sum()<900: continue
     e=low(q*w_,24)/np.maximum(low(w_,24),1e-3); v=np.clip(low(w_,24)*8,0,1); e=e*v+(q*w_).sum((0,1))/w_.sum()*(1-v); g_=nd.gaussian_filter(R_.standard_normal(r.shape),1.1); e=e+(g_/g_.std()*4.5)[...,None]; full[a:b,c:d]=q*(1-m[...,None])+e*m[...,None]
+for q in D.G:
+    if q[3]<=D.LAST and q[0]=='sus':
+        s_,x,y,f,w=D.pic(q); m=np.zeros((H,W),bool); al=np.asarray(s_.getchannel('A'))>60; y0,x0=round(y-s_.height+f),x-s_.width//2; yy=slice(max(0,y0),min(H,y0+al.shape[0])); xx=slice(max(0,x0),min(W,x0+al.shape[1])); m[yy,xx]=al[yy.start-y0:yy.stop-y0,xx.start-x0:xx.stop-x0]; back(nd.binary_dilation(m,iterations=2),1.2)
+if n>1:                                          # the top of the back wall lies on the edge of the painted tiles: the draft's battlements finish it
+    a,b=660,790; e=base[a:b]; q=full[a:b]; m=nd.binary_opening((e[...,0]>e[...,1]*1.0)&(e[...,2]>e[...,1]*.62),iterations=2); l,c=nd.label(m); z=nd.sum(m,l,range(1,c+1)); m=np.isin(l,[i+1 for i,v in enumerate(z) if v>3000]); m[:,:300]=m[:,2200:]=False
+    y=np.arange(a,b)[:,None]; k=(y>745)&(y<775)&m; w=nd.gaussian_filter(nd.binary_dilation(m,iterations=1).astype(f32),.9)*np.clip((752-y)/22,0,1); full[a:b]=q*(1-w[...,None])+(e+np.median((q-e)[k],0))*w[...,None]
+# slips of the brush, found by eye: taken again from the draft ('d'), from the empty land ('z') or from the paint beside it (a step in x)
+FIX={2:[('d',1852,2169,100,88),(150,1884,2316,52,40),('d',999,2344,58,84),(24,995,2278,13,38)],
+     3:[('d',2011,2166,50,66),('d',1042,1085,54,68),('d',1240,2437,46,56),('d',1240,2656,40,44)],
+     4:[(30,1544,1692,12,14),('d',1125,2556,58,74),(20,1123,2494,10,16)]}.get(n,[])
+for src,cx,cy,rx,ry in FIX:
+    e=np.roll(full,-src,1) if isinstance(src,int) else base if src=='d' else land
+    r=np.sqrt(((_x-cx)/rx)**2+((_y-cy)/ry)**2); ring=(r>1.05)&(r<1.35); m=nd.gaussian_filter((r<1).astype(f32),4)[...,None]
+    full=full*(1-m)+(e+np.median((full-e)[ring],0))*m
 Image.fromarray(full.clip(0,255).astype('uint8')).save(f's/tam{n}.png')
 # reveal: every painted thing owns the texels around it; the bare land borrows grass from beside it
 its=[(D.pic(q),q) for q in D.G if q[3]<=D.LAST]; own=np.zeros((H//8,W//8),'uint8'); hole=np.zeros((H,W),bool)
