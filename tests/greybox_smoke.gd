@@ -93,18 +93,19 @@ func _test() -> void:
 	print("Selected with pointer: ",selected_count," / ",slots.size())
 	var level: int = slots[-1].building_level
 	var upgrade: Button = hud.upgrade_btn
-	var close: Button = hud.close_btn
+	# The last coast plot opens the build cards, which have their own closing button.
+	var close: Button = hud.build_sheet.close_btn if hud.build_sheet.visible else hud.close_btn
 	var p := upgrade.get_global_rect().get_center()
 	button(p, MOUSE_BUTTON_LEFT, true)
 	button(p, MOUSE_BUTTON_LEFT, false)
 	await frames()
-	check(slots[-1].building_level == level and upgrade.disabled, "empty plot has nothing to build yet")
+	check(slots[-1].building_level == level and (upgrade.disabled or not upgrade.is_visible_in_tree()), "empty plot has nothing to build yet")
 	check(gs.queue.is_empty(), "disabled button starts no job")
 	p = close.get_global_rect().get_center()
 	button(p, MOUSE_BUTTON_LEFT, true)
 	button(p, MOUSE_BUTTON_LEFT, false)
 	await frames()
-	check(not panel.visible and not slots[-1].is_selected, "close clears selection")
+	check(not panel.visible and not hud.build_sheet.visible and not slots[-1].is_selected, "close clears selection")
 	camera.position = Vector2.ZERO
 	camera.force_update_scroll()
 	await frames()
@@ -134,7 +135,7 @@ func _test() -> void:
 	touch(bg + Vector2(150, 0), 1, false)
 	await frames()
 	check(camera.zoom.x > old_zoom, "two fingers zoom")
-	camera.position = Vector2.ZERO
+	camera.position = slots[0].position
 	camera.force_update_scroll()
 	await frames()
 	var slot_point: Vector2 = slots[0].get_global_transform_with_canvas().origin

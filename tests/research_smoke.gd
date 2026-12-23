@@ -5,7 +5,7 @@ var errors := 0
 
 const KNOWN_EFFECTS := ["tax_pct", "wood_pct", "marble_pct", "lux_pct", "site_pct", "science_pct", "build_time_pct",
 	"build_cost_pct", "storage_pct", "travel_pct", "happiness", "growth_pct", "upkeep_pct", "corruption_pct",
-	"coffee_save_pct", "safe_pct", "action_points", "ship_capacity_pct", "train_time_pct", "loot_pct", "tribute_pct",
+	"coffee_save_pct", "safe_pct", "action_points", "ship_capacity_pct", "train_time_pct", "loot_pct", "overtime_pct", "tribute_pct",
 	"naval_attack_pct", "naval_armor", "attack_pct", "armor", "morale", "wall_damage_pct", "spy_pct", "unit_cost_pct"]
 
 func _initialize() -> void:

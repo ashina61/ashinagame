@@ -1,8 +1,18 @@
 extends Area2D
 
+const Sign := preload("res://scripts/ui/map_sign.gd")
+
 const FOOTPRINT := Vector2(172, 86) * 1.176
 ## Larger plots (the Divan in the town square) scale the footprint and the art.
 var size_scale := 1.0
+
+var mark_scale := 1.0
+
+func set_mark_scale(v: float) -> void:
+	mark_scale = v
+	if dress:
+		dress.mark = v
+	queue_redraw()
 
 func footprint() -> Vector2:
 	return FOOTPRINT * size_scale
@@ -27,7 +37,7 @@ var build_progress := -1.0
 @onready var label: Label = $Label
 
 var is_selected: bool = false
-## Flags, lanterns and the level medallion on top of the art (see building_dress.gd).
+## The name plate (and the banners of the Divan) on top of the art (see building_dress.gd).
 var dress: Node2D
 var scaffold: Node2D
 var gift: Node2D
@@ -81,6 +91,10 @@ func set_gift(res: String) -> void:
 	gift.position = Vector2(0, top - 34.0)
 	gift.show_gift(res)
 
+func set_ready_up(on: bool) -> void:
+	if dress:
+		dress.ready_up = on
+
 func set_build_progress(progress: float) -> void:
 	if not is_equal_approx(progress, build_progress):
 		build_progress = progress
@@ -98,18 +112,14 @@ func _celebrate() -> void:
 	_bounce.tween_property(art, "self_modulate", Color(1.35, 1.22, 1.08), 0.12)
 	_bounce.tween_property(art, "self_modulate", Color.WHITE, 0.35)
 
-# The permanent Divan and courtyard are painted into the town square.
-# Its slot still owns selection, progress, levels and gifts.
-func _in_square() -> bool:
-	return slot_id == "slot_01" and building_id == "divan" and show_empty_footprint
-
 func _apply_art() -> void:
-	art.visible = not _in_square()
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.texture = art_texture
 	if art.texture == null:
 		return
 	var size := art.texture.get_size()
-	art_anchor = Vector2(size.x * 0.5, size.y * 186.0 / 256.0)
+	# Measured from the top by the width: harbour art is taller, its jetty hangs below.
+	art_anchor = Vector2(size.x * 0.5, size.x * 186.0 / 256.0)
 	art_footprint_width = size.x * 180.0 / 256.0
 	# Keep the same footprint at every tier.
 	var ratio := footprint().x / art_footprint_width
@@ -118,7 +128,7 @@ func _apply_art() -> void:
 
 func hit_base(viewport_point: Vector2) -> bool:
 	var local := get_global_transform_with_canvas().affine_inverse() * viewport_point
-	if _is_open_plot() and local.distance_to(Vector2(0, -30)) <= 16:
+	if _is_open_plot() and local.distance_to(Vector2(0, -30) * mark_scale) <= 16 * mark_scale:
 		return true
 	if art.texture != null or _is_open_plot():
 		var point := local.abs() / (footprint() * 0.5)
@@ -129,9 +139,6 @@ func hit_base(viewport_point: Vector2) -> bool:
 func hit_art(viewport_point: Vector2) -> bool:
 	if art.texture == null:
 		return false
-	if _in_square():
-		var point := get_global_transform_with_canvas().affine_inverse() * viewport_point
-		return Rect2(-197, -53, 394, 76).has_point(point) or Rect2(-99, -109, 198, 112).has_point(point) or Rect2(64, -170, 26, 116).has_point(point)
 	var local := art.get_global_transform_with_canvas().affine_inverse() * viewport_point
 	return art.is_pixel_opaque(local)
 
@@ -145,9 +152,6 @@ func _oval(size: Vector2) -> PackedVector2Array:
 	return points
 
 func _draw() -> void:
-	if art_texture and show_empty_footprint and not _in_square() and slot_id != "slot_08":
-		for k in 5:
-			draw_colored_polygon(_oval(footprint() * (0.98 - k*0.105)), Color(0.25,0.13,0.05,0.11))
 	if _is_open_plot():
 		# Leave the ground untouched until selection.
 		if is_selected:
@@ -155,17 +159,7 @@ func _draw() -> void:
 			draw_colored_polygon(rim, Color("#f3d28a30"))
 			rim.append(rim[0])
 			draw_polyline(rim, Color("#f3d28a"), 3.0, true)
-		# A builder's stake with a gilded "+" disc: a free plot, small and clear.
-		var ink := Color("#3b2412")
-		draw_line(Vector2(0, 2), Vector2(0, -22), Color("#00000040"), 6.0, true)
-		draw_line(Vector2(0, 0), Vector2(0, -22), Color("#7a5232"), 4.0, true)
-		var c := Vector2(0, -30)
-		draw_circle(c + Vector2(0, 2), 14, Color("#00000050"), true, -1.0, true)
-		draw_circle(c, 13, Color("#e2b456"), true, -1.0, true)
-		draw_circle(c, 13, Color("#6b4519"), false, 2.0, true)
-		draw_circle(c, 9.5, Color("#13233f"), true, -1.0, true)
-		draw_line(c + Vector2(-5.5, 0), c + Vector2(5.5, 0), Color("#f3d58a"), 3.0, true)
-		draw_line(c + Vector2(0, -5.5), c + Vector2(0, 5.5), Color("#f3d58a"), 3.0, true)
+		Sign.stake(self, Vector2.ZERO, mark_scale)
 	elif is_selected and art_texture != null:
 		# A golden halo on the ground around the chosen building.
 		var t := Time.get_ticks_msec() * 0.004
@@ -198,6 +192,8 @@ func _update_visual() -> void:
 	box.visible = not has_art and not _is_open_plot()
 	if dress:
 		dress.visible = has_art
+		dress.title = GameData.short_name(building_id)
+		dress.flags = building_id == "divan"
 		dress.setup(tier, building_level, footprint())
 	border.visible = box.visible
 	label.visible = box.visible

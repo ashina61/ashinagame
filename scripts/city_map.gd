@@ -7,18 +7,25 @@ const BUILDING_SLOT_SCENE: PackedScene = preload("res://scenes/building_slot.tsc
 @onready var island_art: Sprite2D = $IslandArt
 @onready var slots_container: Node2D = $Slots
 var _current_selected: Node2D = null
+var _marks_at := 0.0
 var _slots: Dictionary = {}   # plot_id -> slot
+var growth: Node2D
+var life: Node2D
+var air: Node2D
 
 func _ready() -> void:
 	if "--greybox" in OS.get_cmdline_user_args():
 		island_art.hide()
 	$IslandGround.visible = not island_art.visible
+	# Houses, people and buildings share one depth order; the ground lies under all.
+	y_sort_enabled = true
+	for flat in [$OceanBG, $IslandGround, island_art]:
+		flat.z_index = -1
+	island_art.scale = Vector2.ONE * GameData.town_size.x / island_art.texture.get_width()
 	if island_art.visible:
-		var life := Node2D.new()
-		life.name = "CityLife"
-		life.set_script(load("res://scripts/city_life.gd"))
-		add_child(life)
-		move_child(life, slots_container.get_index())
+		growth = _layer("CityGrowth", preload("res://scripts/city_growth.gd"))
+		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
+		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
 	_spawn_slots()
 	_refresh_ground()
 	GameState.plot_changed.connect(_refresh_plot)
@@ -30,8 +37,32 @@ func _ready() -> void:
 	GameState.plot_changed.connect(func(_p): _refresh_gifts())
 	_refresh_gifts()
 
+func _layer(id: String, script: Script) -> Node2D:
+	var n := Node2D.new()
+	n.name = id
+	n.set_script(script)
+	add_child(n)
+	return n
+
+## Level seals and free-plot signs keep a readable size when the town is far away.
+func _scale_marks() -> void:
+	var z := get_global_transform_with_canvas().get_scale().x
+	if is_equal_approx(z, _marks_at) or z <= 0.0:
+		return
+	_marks_at = z
+	for plot_id in _slots:
+		_slots[plot_id].set_mark_scale(clampf(0.95 / z, 0.7, 2.1))
+
 func _process(_delta: float) -> void:
+	_scale_marks()
 	_refresh_progress()
+	if Engine.get_process_frames() % 30 == 0:
+		_refresh_ready()
+
+## Green levels: these can go up right now.
+func _refresh_ready() -> void:
+	for plot_id in _slots:
+		_slots[plot_id].set_ready_up(GameState.check_upgrade(plot_id) == GameState.Result.OK)
 
 ## Plot positions come from data/city_layout.json; contents from GameState.
 func _spawn_slots() -> void:
@@ -48,11 +79,14 @@ func _spawn_slots() -> void:
 		slots_container.add_child(slot)
 	_refresh_progress()
 
-## The town grows with its Divan: flowers and lanterns around the central square.
+## The town grows with its Divan: the ground in four steps, houses at every level.
 func _refresh_ground() -> void:
 	var level := GameState.building_level("divan")
-	if has_node("CityLife"):
-		$CityLife.stage = GameData.ground_stage(level)
+	if life:
+		life.stage = GameData.ground_stage(level)
+		air.stage = life.stage
+		air.refresh()
+		growth.set_level(level)
 	var tex := GameData.ground_texture(level)
 	if tex and island_art.texture != tex:
 		island_art.texture = tex

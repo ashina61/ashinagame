@@ -8,6 +8,7 @@ signal notice(text: String, warn: bool)
 signal closed
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Paper := preload("res://scripts/ui/tall_skin.gd")
 ## Wide, low cards: the strip stays under a third of a landscape phone.
 const CARD := Vector2(250, 96)
 ## Upright phones have the height for tall cards: big picture, name, price.
@@ -71,9 +72,20 @@ func _ready() -> void:
 func open(plot: String) -> void:
 	plot_id = plot
 	_upright = UiTheme.tall(get_viewport_rect().size)
+	var paper: StyleBox = UiTheme.frame("sheet")
+	if _upright:
+		paper = Paper.sheet(true)
+		paper.content_margin_left = 12
+		paper.content_margin_right = 12
+		paper.content_margin_top = 8
+		paper.content_margin_bottom = 12
+	sheet.add_theme_stylebox_override("panel", paper)
+	title_label.add_theme_color_override("font_color", Paper.HEAD if _upright else UiTheme.C_CREAM)
+	UiTheme.outline(title_label, 0 if _upright else 6)
+	title_label.add_theme_font_size_override("font_size", 27 if _upright else 22)
 	scroll.custom_minimum_size.y = (TALL_CARD.y if _upright else CARD.y) + 8
 	var kind: String = GameData.plot(plot).get("kind", "land")
-	title_label.text = "%s · ne kuralım?" % GameData.plot_kind_name(kind)
+	title_label.text = ("Liman arsası · deniz binaları ve diğerleri" if kind == "coast" else "%s · ne kuralım?" % GameData.plot_kind_name(kind))
 	for c in cards.get_children():
 		cards.remove_child(c)
 		c.queue_free()
@@ -133,7 +145,11 @@ func _card(building_id: String) -> Control:
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	var locked := GameState.check_upgrade(plot_id, building_id) == GameState.Result.LOCKED
 	card.set_meta("locked", locked)
-	var face := UiTheme.frame("card_locked" if locked else "card")
+	var face: StyleBox = UiTheme.frame("card_locked" if locked else "card")
+	if _upright:
+		face = Paper.card()
+		if locked:
+			face.bg_color = Color("e6d9ba")
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		card.add_theme_stylebox_override(state, face)
 	var h := BoxContainer.new()
@@ -158,7 +174,7 @@ func _card(building_id: String) -> Control:
 		atlas.region = Rect2(tex.get_size() * Vector2(0.06, 0.26), tex.get_size() * Vector2(0.88, 0.66))
 		pic.texture = atlas
 	if locked:
-		pic.modulate = Color(0.55, 0.57, 0.62)
+		pic.modulate = Color(0.75, 0.72, 0.68) if _upright else Color(0.55, 0.57, 0.62)
 		var lock := TextureRect.new()
 		lock.texture = UiTheme.icon("kilit")
 		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -224,7 +240,7 @@ func _refresh() -> void:
 			price.remove_child(c)
 			c.queue_free()
 		if result == GameState.Result.LOCKED:
-			var why := UiTheme.label(GameState.lock_reason(building_id), 17, Color("3a3f4c"))
+			var why := UiTheme.label(GameState.lock_reason(building_id), 17, Paper.RED if _upright else Color("3a3f4c"))
 			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			why.custom_minimum_size = Vector2((TALL_CARD.x - 24) if _upright else (CARD.x - 110), 0)
 			if _upright:

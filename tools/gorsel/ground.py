@@ -1,33 +1,144 @@
-import numpy as np,glob
-from PIL import Image
+# Composes the walled town's ground from painted textures. python ground.py <stage 1-4> -> ../s/z<stage>.png
+import numpy as np,random,sys,os
+os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v32','.']
+from PIL import Image,ImageDraw,ImageFilter
 from scipy import ndimage as nd
-import subprocess,io
-T={'kahve':(.80,.97,.95,1),'cini':(1.07,.95,.95,1),'guherchile':(.95,.97,1.15,.62),'mermer':(1.04,1.03,1.12,.9)}
-rng=np.random.default_rng(3)
-for n,(kr,kg,kb,sat) in T.items():
-    f=f'/home/user/ashinagame/assets/map/island_{n}.webp'
-    raw=subprocess.run(['git','-C','/home/user/ashinagame','show',f'HEAD:assets/map/island_{n}.webp'],capture_output=True).stdout
-    a=np.asarray(Image.open(io.BytesIO(raw)).convert('RGB')).astype(float)
-    def patch(wx,wy,sx,sy,rx,ry):
-        cx,cy=int(1275+wx*1.5),int(750+wy*1.5); x0,y0=int(1275+sx*1.5),int(750+sy*1.5)
-        src=a[y0-ry:y0+ry,x0-rx:x0+rx].copy(); y,x=np.mgrid[-ry:ry,-rx:rx]; m=np.clip((1-np.hypot(x/rx,y/ry))*4,0,1)[...,None]
-        d=a[cy-ry:cy+ry,cx-rx:cx+rx]; d[:]=d*(1-m)+src*m
-    patch(200,28,0,215,130,105); patch(-190,-32,-110,190,100,85)
-    r,g,b=a[...,0],a[...,1],a[...,2]
-    # flat beige discs and roads become trodden earth
-    be=(abs(r-230)<16)&(abs(g-204)<18)&(abs(b-150)<24); be=nd.binary_opening(be,iterations=3); 
-    disc=nd.binary_dilation(be,iterations=9); m=np.clip(nd.gaussian_filter(disc.astype(float),4),0,1)
-    jag=nd.gaussian_filter(rng.normal(size=m.shape),6); jag/=jag.std(); m=np.clip((m-.5+jag*.13)*3+.5,0,1)[...,None]
-    fine=nd.gaussian_filter(rng.normal(size=m.shape[:2]),1.3); fine/=fine.std(); wide=nd.gaussian_filter(rng.normal(size=m.shape[:2]),14); wide/=wide.std()
-    earth=np.array([196,164,104.])*(1+.05*fine+.05*wide)[...,None]
-    a=a*(1-m*.93)+earth*m*.93
-    r,g,b=a[...,0],a[...,1],a[...,2]
-    land=np.clip((np.minimum(r,g)-b-25)/45,0,1)[...,None]*(1-m*.6)
-    l=a.mean(2,keepdims=True); t=(l+(a-l)*sat)*np.array([kr,kg,kb]); a=a*(1-land)+t*land
-    r,g,b=a[...,0],a[...,1],a[...,2]
-    k=np.clip((b-np.maximum(r,g)-8)/40,0,1)[...,None]; l=(.45*b+.4*g+.15*r)[...,None]
-    a=a*(1-k)+l*np.array([.12,1.18,1.32])*k
-    Image.fromarray(a.clip(0,255).astype('uint8')).save(f,quality=88,method=5)
-o=Image.new('RGB',(1700,1000))
-for i,n in enumerate(T): o.paste(Image.open(f'/home/user/ashinagame/assets/map/island_{n}.webp').resize((850,500)),(i%2*850,i//2*500))
-o.save('cmp.png')
+import plan as P
+from cutb import key
+TMP='s/_t%d.png'%os.getpid(); S=1792/P.W; W,H=1792,3968; X=lambda x:(x+P.W/2)*S; Y=lambda y:(y+P.H/2)*S
+Z=Image.open('c/zemin_bos.png').convert('RGB')
+def G(a,s): return nd.gaussian_filter(a,(s,s,0) if a.ndim==3 else s)
+def quilt(box,seed,flat=30,size=None):
+    p=np.asarray(Z.crop(box).resize(size,Image.LANCZOS) if size else Z.crop(box)).astype(float)
+    m=p.mean((0,1)); p=p-G(p,flat)+m; h,w=p.shape[:2]; r=np.random.default_rng(seed); o=np.zeros((H,W,3)); t=np.zeros((H,W,1))
+    yy,xx=np.mgrid[0:h,0:w]; f=(np.minimum(np.minimum(xx,w-1-xx)/(w*.35),1)*np.minimum(np.minimum(yy,h-1-yy)/(h*.35),1))[...,None]+1e-4
+    for y in range(-h//2,H,int(h*.6)):
+        for x in range(-w//2,W,int(w*.6)):
+            q=p[:,::-1] if r.random()<.5 else p; k=1+r.normal()*.02
+            y0,x0=max(0,y),max(0,x); y1,x1=min(H,y+h),min(W,x+w)
+            if y1>y0 and x1>x0: s=(slice(y0-y,y1-y),slice(x0-x,x1-x)); o[y0:y1,x0:x1]+=q[s]*k*f[s]; t[y0:y1,x0:x1]+=f[s]
+    return o/t
+def noise(s,seed):
+    n=nd.gaussian_filter(np.random.default_rng(seed).normal(size=(H//8,W//8)),s/8); n/=n.std()
+    return np.asarray(Image.fromarray(n.astype('float32')).resize((W,H),Image.BICUBIC))
+def mask(fn,soft=5,rough=.1,blur=1.2,seed=1):
+    im=Image.new('L',(W,H)); fn(ImageDraw.Draw(im)); a=np.asarray(im).astype(float)/255
+    if rough: a=np.clip((nd.gaussian_filter(a,soft)-.5+(noise(16,seed)+.6*noise(60,seed+9))*rough*np.clip(nd.gaussian_filter(a,soft*2)*5,0,1))*3+.5,0,1)
+    return nd.gaussian_filter(a,blur)[...,None]
+def stroke(d,pts,w):
+    q=[(X(x),Y(y)) for x,y in pts]
+    for (a,b),(c,e) in zip(q,q[1:]):
+        n=max(2,int(np.hypot(c-a,e-b)/4))
+        for k in range(n+1): x=a+(c-a)*k/n; y=b+(e-b)*k/n; r=w*S/2; d.ellipse((x-r,y-r*.66,x+r,y+r*.66),fill=255)
+def el(d,c,rx,ry): d.ellipse((X(c[0]-rx),Y(c[1]-ry),X(c[0]+rx),Y(c[1]+ry)),fill=255)
+def cells(f,cols,rows):
+    im=Image.open(f).convert('RGB'); w,h=im.width//cols,im.height//rows; o=[]
+    for r in range(rows):
+        for c in range(cols): im.crop((c*w,r*h,c*w+w,r*h+h)).save(TMP); o.append(key(TMP))
+    os.remove(TMP); return o
+def wall(im,pts,stage,sh):
+    """A walkway on top of a lit face; side walls show mostly their walkway."""
+    h={1:26,2:30,3:40,4:46}[stage]*S; w={1:9,2:18,3:22,4:24}[stage]*S; R=random.Random(5)
+    face,top,line={1:((122,84,52),(150,108,68),(84,56,34)),2:((150,138,116),(186,172,144),(120,108,88)),3:((190,174,144),(226,214,186),(150,134,106)),4:((214,200,170),(243,234,210),(166,148,118))}[stage]
+    q=[]; 
+    for (a,b),(c,e) in zip(pts,pts[1:]):
+        n=max(1,int(np.hypot((c-a)*S,(e-b)*S)/3))
+        q+=[(X(a+(c-a)*k/n),Y(b+(e-b)*k/n)) for k in range(n)]
+    q.append((X(pts[-1][0]),Y(pts[-1][1]))); d=ImageDraw.Draw(im); ds=ImageDraw.Draw(sh)
+    for x,y in q: ds.ellipse((x-w*.5+8,y-6,x+w*.5+20,y+14),fill=120)
+    order=sorted(range(len(q)),key=lambda i:q[i][1])
+    if stage==1:
+        for i in order[::4]:
+            x,y=q[i]; v=R.randint(-14,14); t=R.randint(-4,4); c=tuple(k+v for k in face)
+            d.polygon([(x-5,y),(x+5,y),(x+5,y-h-t),(x,y-h-10-t),(x-5,y-h-t)],fill=c,outline=line); d.line([(x-2,y-2),(x-2,y-h-t)],fill=tuple(k+v for k in top),width=2)
+        return
+    for i in order:
+        x,y=q[i]; v=R.randint(-5,5); d.rectangle((x-w/2,y-h,x+w/2,y),fill=tuple(k+v for k in face))
+    for i in order[::3]:
+        x,y=q[i]
+        for r in range(1,int(h/11)): d.line([(x-w/2,y-r*11),(x+w/2,y-r*11)],fill=line,width=1)
+        if i%4==0: d.line([(x,y-(i//4%4)*11),(x,y-(i//4%4)*11-11)],fill=line,width=1)
+    for i in order: x,y=q[i]; d.ellipse((x-w/2,y-h-w*.3,x+w/2,y-h+w*.3),fill=top)
+    if stage>=2:
+        for n,i in enumerate(order):     # merlons on both edges
+            if i%7 or i in(0,len(q)-1): continue
+            x,y=q[i]; a=q[max(0,i-3)]; b=q[min(len(q)-1,i+3)]; dx,dy=b[0]-a[0],b[1]-a[1]; L=np.hypot(dx,dy)+1e-6; nx,ny=-dy/L*w*.46,dx/L*w*.3
+            for s in(-1,1):
+                px,py=x+nx*s,y+ny*s-h; m=4.2; d.rectangle((px-m,py-10,px+m,py),fill=face); d.rectangle((px-m,py-13,px+m,py-8),fill=tuple(min(255,k+12) for k in top))
+def build(st):
+    R=random.Random(11); y=np.mgrid[0:H,0:W][0]/S-P.H/2
+    plain=quilt((1830,222,2045,284),1,18); mead=quilt((1503,825,1640,898),2,18); w=np.clip(noise(70,12)*1.5-.3,0,1)[...,None]
+    grass=np.array([134,160,66.])+(plain-plain.mean((0,1)))*1.2*(1-w)+(mead-mead.mean((0,1)))*1.2*w
+    sand=quilt((330,1070,590,1170),3); water=quilt((1200,1290,1880,1410),4,60); pave=quilt((1070,430,1390,660),5,40,(210,150)); big=quilt((1070,430,1390,660),6,40)
+    earth=(sand*.35+sand.mean((0,1))*.65)*np.array([.84,.76,.66])
+    n1,n2,n3=noise(150,2),noise(40,3),noise(90,14)
+    a=grass*(1+.07*n1+.04*n2)[...,None]+np.array([13,4,-7])*n3[...,None]
+    # worn ground: most of the young town, only the edges of the old one
+    inside=mask(lambda d:d.polygon([(X(p[0]),Y(p[1])) for p in P.WALL_N[1]+P.WALL_E[1]+P.WALL_S[1]+P.WALL_S[0][::-1]+P.WALL_E[0][::-1]+P.WALL_N[0][::-1]],fill=255),6,0)
+    bare=np.clip((noise(46,9)*.8+noise(120,21)*.6-{1:-.1,2:.35,3:.7,4:1.1}[st])*1.3,0,1)[...,None]*{1:.75,2:.6,3:.5,4:.4}[st]*inside
+    a=a*(1-bare)+earth*bare
+    road={1:earth*1.05,2:earth*.55+pave*.45,3:pave*np.array([.95,.92,.86]),4:pave*np.array([1.0,.98,.94])}[st]
+    yard={1:earth*1.0,2:earth*.8+pave*.2,3:earth*.35+pave*.65*np.array([.98,.95,.9]),4:big*np.array([1,.98,.93])}[st]
+    def lay(a,m,tex,edge):
+        rim=np.clip(nd.gaussian_filter(m[...,0],7)-m[...,0],0,1)[...,None]; a=a*(1-rim*edge); return a*(1-m)+tex*m
+    ro={1:.16,2:.11,3:.06,4:.035}[st]
+    # every building stands on the same worn yard, tied to its lane: no rings, no plates
+    def yards(d):
+        for c in P.LAND.values(): el(d,(c[0],c[1]+4),116,60); stroke(d,[c,(c[0],c[1]+76)],70)
+    a=lay(a,mask(yards,9,ro*1.25,2.5,5),yard,.35)
+    k={1:.98,2:.98,3:1,4:1.06}[st]
+    def roads(d):
+        for r in P.LANES: stroke(d,r,27*k)
+        for r in P.MAIN: stroke(d,r,40*k)
+        stroke(d,P.RING,38*k); stroke(d,[(0,-405),(0,-270)],44*k); stroke(d,[(0,-30),(0,110)],44*k)
+    a=lay(a,mask(roads,4,ro,{1:5,2:3,3:1.2,4:1.2}[st]),road,{1:.08,2:.2,3:.4,4:.4}[st])
+    a=lay(a,mask(lambda d:el(d,P.DIVAN,228,124),8,ro,1.6),yard if st<3 else big*np.array([1,.98,.93]),.35)
+    # shore, quay street, sea
+    sh=mask(lambda d:d.rectangle((0,Y(604),W,Y(840)),fill=255),14,.14,1.2,5); a=a*(1-sh)+sand*sh
+    a=lay(a,mask(lambda d:stroke(d,P.QUAY,54*k),4,ro),road,.35)
+    xs=np.mgrid[0:H,0:W][1]/W; edge=770+16*np.sin(xs*9+1)+9*np.sin(xs*23)+5*noise(60,8)
+    sea=nd.gaussian_filter(np.clip((y-edge)/5,0,1),2)[...,None]; dep=np.clip((y-edge)/420,0,1)[...,None]; wv=water-water.mean((0,1))
+    sc=np.array([104,200,200])*(1-dep**.55)+np.array([20,112,160])*dep**.55+wv*(.6+.6*dep)
+    wet=np.clip(1-np.abs(y-edge+14)/16,0,1)[...,None]*.22; a=a*(1-wet); a=a*(1-sea)+sc*sea
+    for o,s,f in((5,5,.65),(26,4,.28),(52,4,.14)): m=np.exp(-((y-edge-o-7*noise(40,30+o))/s)**2)[...,None]*f; a=a*(1-m)+np.array([238,249,247])*m
+    # a low landing at every harbour plot; the building's own quay covers it
+    if st>1:
+        for c in P.COAST.values():
+            f=lambda o:mask(lambda d:d.rounded_rectangle((X(c[0]-116),Y(c[1]-50+o),X(c[0]+116),Y(c[1]+52+o)),20,fill=255),3,.02)
+            s=f(12); a=a*(1-s*.45); a=lay(a,f(0),road,.3)
+    im=Image.fromarray(a.clip(0,255).astype('uint8')).convert('RGBA')
+    isl=Z.crop((1925,1055,2470,1385)); q=np.asarray(isl).astype(float); g=(q[...,2]>q[...,0]*1.25)&(q[...,2]>q[...,1]*.92); L,n=nd.label(~nd.binary_opening(g,iterations=2)); m=L==1+np.argmax(np.bincount(L.ravel())[1:]); m=nd.gaussian_filter(nd.binary_fill_holes(m).astype(float),1.5)
+    isl=Image.fromarray(np.dstack([q,m*255]).astype('uint8'),'RGBA'); w=round(350*S); isl=isl.resize((w,round(w*isl.height/isl.width)),Image.LANCZOS); im.alpha_composite(isl,(round(X(P.PIRATE[0])-w/2),round(Y(P.PIRATE[1])-isl.height/2-4)))
+    sh=Image.new('L',(W,H)); lay2=Image.new('RGBA',(W,H)); T=[]
+    trees=json_trees(); su=cells('s/sur.png',2,2)
+    def put(s,x,yy,w): T.append((yy,s,x,w))
+    for i in range(190):
+        x0,y0=R.uniform(-655,655),R.uniform(-1455,-985)
+        if abs(x0-20)>70 and y0<-985-0*abs(x0): k=R.choice([0,0,1,2,2,2,3]); put(trees[k],x0,y0,{0:R.uniform(20,28),1:R.uniform(40,50)}.get(k,R.uniform(50,80)))
+    for sg in(-1,1):
+        for i in range(9): put(trees[R.choice([0,2,3])],sg*R.uniform(590,655),R.uniform(-990,-880)-0,R.uniform(30,60))
+    T.sort(key=lambda t:t[0])
+    def flush():
+        for yy,s,x0,ww in sorted(T,key=lambda t:t[0]):
+            w=round(ww*S); h=round(s.height*w/s.width); s=s.resize((w,h),Image.LANCZOS); x,yb=round(X(x0)-w/2),round(Y(yy)-h)
+            e=Image.new('L',(w,max(4,h//3))); ImageDraw.Draw(e).ellipse((0,0,w-1,h//3-1),fill=255); sh.paste(105,(x+round(w*.16),yb+h-h//4),e)
+            t=Image.new('RGBA',(W,h)); t.paste(s,(x,0),s); lay2.alpha_composite(t,(0,max(0,yb)),(0,max(0,-yb)))
+        T.clear()
+    flush()
+    for p in P.WALL_N: wall(lay2,p,st,sh)
+    for p in P.WALL_E: wall(lay2,p,st,sh)
+    for p in P.WALL_S: wall(lay2,p,st,sh)
+    if st>=2:
+        t=su[1] if st==2 else su[0]; tw={2:44,3:58,4:66}[st]
+        spots=[p for q in P.WALL_N for p in(q[14],q[27])]+[p for q in P.WALL_E for p in(q[0],q[10],q[20],q[30],q[-1])]+[p for q in P.WALL_S for p in(q[14],q[-1])]
+        if st==2: spots=[p for q in P.WALL_E for p in(q[0],q[-1])]+[q[-1] for q in P.WALL_S]
+        for x0,y0 in spots: put(t,max(-624,min(624,x0)),y0+9,tw)
+        flush()
+    im.paste((34,40,34),(0,0),sh.filter(ImageFilter.GaussianBlur(5))); im.alpha_composite(lay2); return im.convert('RGB')
+def json_trees():
+    B=[(55,8,132,178),(148,20,272,178),(296,8,480,182),(296,8,480,182)]; im=Image.open('s/agaclar.png').convert('RGB'); k=im.width/512; o=[]
+    for i,b in enumerate(B):
+        im.crop([round(v*k) for v in b]).save(TMP); t=key(TMP); o.append(t.transpose(Image.FLIP_LEFT_RIGHT) if i==3 else t)
+    os.remove(TMP); return o
+if __name__=='__main__':
+    for n in sys.argv[1:]: build(int(n)).save(f's/z{n}.png')

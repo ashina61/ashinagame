@@ -2,52 +2,48 @@ extends Node2D
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Sign := preload("res://scripts/ui/map_sign.gd")
-## The island around the player's city: 16 city spots, the shared Koru and
-## the island's special site, and the monument. The ground is an SVG made by
-## tools/art/island_plan.py around the same coordinates as data/world.json.
+## The island around the player's city, drawn upright so that it fills a phone:
+## 16 city places along the shore, and between them the shared Koru, the
+## island's special site, the monument and the bandits. The painted ground
+## (tools/gorsel/ada.py) has a clearing at every place of data/world.json.
 
 signal element_selected(info: Dictionary)
 
-## Ground SVGs are rasterised at 1.5x for sharp zooming.
-const GROUND_SCALE := 1.0 / 1.5
-const TOWN_RECT := Rect2(-80, -90, 160, 130)
-const MONUMENT_RECT := Rect2(-60, -120, 120, 150)
-const HIT_RADIUS := 62.0
+const TOWN := 196.0
+const SITE := 268.0
+const MONUMENT := 150.0
+const HIT_RADIUS := 92.0
 const INK := Color("4a3a26")
-const C_PLAYER := Color("a0523a")
 const C_NEIGHBOR := Color("6f7f8c")
 const C_REMOTE := Color("3f7a5a")
+const GOODS := ["mermer", "kahve", "cini", "guherchile"]
 
 var elements: Array[Dictionary] = []   # {"kind", "id", "pos", ...}
 var island_id := ""
 var selected_id := ""
-var _font: Font
 var _ground: Sprite2D
 var _towns: Array[Texture2D] = []
 var _monuments: Dictionary = {}
 var _camp: Texture2D
-var _empty: Texture2D
+var _zoom := 1.0
 var _sites := {}
 
 func _ready() -> void:
-	_font = preload("res://scripts/ui/ui_theme.gd").bold_font()
 	var ocean := ColorRect.new()
 	ocean.name = "Ocean"
-	ocean.color = Color("0b4452")
-	ocean.position = Vector2(-1600, -1000)
-	ocean.size = Vector2(3200, 2000)
+	ocean.color = Color("0b2f6b")   # the edge of the painted sea (tools/gorsel/ada_yaz.py)
+	ocean.position = Vector2(-2400, -2400)
+	ocean.size = Vector2(4800, 4800)
 	ocean.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ocean.show_behind_parent = true
 	add_child(ocean)
 	_ground = Sprite2D.new()
 	_ground.name = "Ground"
-	_ground.scale = Vector2.ONE * GROUND_SCALE
 	_ground.show_behind_parent = true
 	add_child(_ground)
 	for size in range(1, 5):
 		_towns.append(load(UiTheme.art_path("res://assets/map/town_%d.svg" % size)))
 	_camp = load(UiTheme.art_path("res://assets/map/eskiya.svg"))
-	_empty = load("res://assets/map/bos_yer.webp") if ResourceLoader.exists("res://assets/map/bos_yer.webp") else null
 	island_id = GameData.home_island()
 	_apply_ground()
 	_build_elements()
@@ -82,11 +78,20 @@ func _remote(spot: String) -> Dictionary:
 	var online := get_node_or_null("/root/Online")
 	return online.remote_city(island_id, spot) if online else {}
 
-## Each special resource has its own ground: quarry, coffee garden, clay pits or saltpetre flats.
+## Each special good has its own ground: marble rocks, coffee rows, red clay or dry salt flats.
 func _apply_ground() -> void:
 	var res: String = GameData.island_data(island_id).get("resource", "mermer")
-	var path := "res://assets/map/island_%s.svg" % res
-	_ground.texture = load(UiTheme.art_path(path if ResourceLoader.exists(path) else "res://assets/map/island_mermer.svg"))
+	_ground.texture = load("res://assets/map/ada/%s.webp" % (res if res in GOODS else "mermer"))
+	_ground.scale = Vector2.ONE * GameData.island_size.x / _ground.texture.get_width()
+
+## Names keep their size on the screen when the whole island is in view.
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var z := get_global_transform_with_canvas().get_scale().x
+	if not is_equal_approx(z, _zoom):
+		_zoom = z
+		queue_redraw()
 
 func _monument_texture() -> Texture2D:
 	var id: String = GameData.island_abide(island_id).get("id", "")
@@ -173,61 +178,59 @@ func screen_point(id: String) -> Vector2:
 	return get_global_transform_with_canvas() * Vector2(element(id).get("pos", Vector2.ZERO))
 
 func _draw() -> void:
+	var g := clampf(0.95 / maxf(_zoom, 0.1), 0.8, 2.0)
 	# Back to front so nearer towns overlap the ones behind them.
 	var order := elements.duplicate()
 	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)
 	for e in order:
 		var p: Vector2 = e["pos"]
 		if e["id"] == selected_id:
-			_ring(p + Vector2(0, 4), Vector2(84, 42))
+			_ring(p + Vector2(0, 4), Vector2(112, 58))
 		match e["kind"]:
 			"player":
 				_town(p, 4 if e["city_index"] == 0 else 3, GameState.flag_color())
 			"remote":
 				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_REMOTE)
+			"neighbor":
+				_town(p, clampi(1 + e["level"] / 2, 1, 4), GameState.flag_color() if e["held"] != "" else C_NEIGHBOR)
 			"settling":
 				_tent(p)
 			"empty":
-				var plot := _empty
-				if plot:
-					var wide := Vector2(150, 150.0 * plot.get_height() / plot.get_width())
-					draw_texture_rect(plot, Rect2(p + Vector2(-75.0, 46.0 - wide.y), wide), false)
-			"neighbor":
-				_town(p, clampi(1 + e["level"] / 2, 1, 4), GameState.flag_color() if e["held"] != "" else C_NEIGHBOR)
+				Sign.stake(self, p, g)
 			"site":
-				var place := _site_texture(e["resource"])
-				if place:
-					var size := Vector2(210, 210.0 * place.get_height() / place.get_width())
-					draw_texture_rect(place, Rect2(p + Vector2(-size.x * 0.5, 34.0 - size.y), size), false)
+				_seat(_site_texture(e["resource"]), p, SITE)
 			"camp":
-				draw_texture_rect(_camp, Rect2(p + TOWN_RECT.position, TOWN_RECT.size), false)
+				_seat(_camp, p, TOWN)
 			"monument":
 				if GameState.abide_active_left(island_id) > 0:
-					draw_circle(p + Vector2(0, -40), 62.0, Color("ffd76a48"))
-				var tex := _monument_texture()
-				if tex:
-					draw_texture_rect(tex, Rect2(p + MONUMENT_RECT.position, MONUMENT_RECT.size), false)
-	# Names last, so no building covers them.
+					draw_circle(p + Vector2(0, -50), 82.0, Color("ffd76a48"))
+				_seat(_monument_texture(), p, MONUMENT)
+	# Names last, so no building covers them; from close by they say more.
+	var near := _zoom > 0.8
 	for e in order:
-		var p: Vector2 = e["pos"]
+		var at: Vector2 = e["pos"] + Vector2(0, 40)
 		match e["kind"]:
 			"player":
-				_caption(p, e["name"], "Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin", C_PLAYER)
+				Sign.plate(self, at, e["name"], ("Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin") if near else "", "", true, g)
 			"settling":
-				_caption(p, e["name"], "Sancak kuruluyor", Color("e5b76d"))
+				Sign.plate(self, at, e["name"], "Sancak kuruluyor" if near else "", "", true, g)
 			"remote":
-				_caption(p, e["name"], "%s · Oyuncu" % e["owner"], C_REMOTE)
+				Sign.plate(self, at, e["name"], "%s · Oyuncu" % e["owner"] if near else "", str(e["level"]), false, g, C_REMOTE)
 			"neighbor":
-				var sub := "%s · Sv. %d" % [e["owner"], e["level"]]
-				if e["held"] != "":
-					sub += " · " + ("işgalde" if e["held"] == "occupy" else "ablukada")
-				_caption(p, e["name"], sub, C_PLAYER if e["held"] != "" else C_NEIGHBOR)
+				var held: String = {"occupy": "işgalde", "blockade": "ablukada"}.get(e["held"], "")
+				Sign.plate(self, at, e["name"], (e["owner"] + (" · " + held if held != "" else "")) if near else held, str(e["level"]), held != "", g)
 			"camp":
-				_caption(p, e["name"], "Eşkıyalar · Sv. %d" % e["level"], Color("8c3b2c"))
+				Sign.plate(self, at, e["name"], "Eşkıyalar" if near else "", str(e["level"]), false, g, Color("b23a2a"))
 			"site":
-				_caption(p, e["name"], "Seviye %d" % GameState.site_level(e["resource"], island_id), Color("8a6a3a"), UiTheme.resource_icon(e["resource"]))
+				Sign.plate(self, at, "%s %d" % [e["name"], GameState.site_level(e["resource"], island_id)], "", UiTheme.resource_icon(e["resource"]), false, g)
 			"monument":
-				_caption(p, e["name"], "Abide · Sv. %d%s" % [GameState.abide_level(island_id), " · bereket" if GameState.abide_active_left(island_id) > 0 else ""], Color("c9a04a"))
+				Sign.plate(self, at, e["name"], "Bereket sürüyor" if GameState.abide_active_left(island_id) > 0 else "", str(GameState.abide_level(island_id)), false, g)
+
+## A picture standing on its clearing.
+func _seat(tex: Texture2D, p: Vector2, width: float) -> void:
+	if tex:
+		var size := Vector2(width, width * tex.get_height() / tex.get_width())
+		draw_texture_rect(tex, Rect2(p + Vector2(-size.x * 0.5, 46.0 - size.y), size), false)
 
 func _ring(c: Vector2, r: Vector2) -> void:
 	var pts := PackedVector2Array()
@@ -235,20 +238,18 @@ func _ring(c: Vector2, r: Vector2) -> void:
 		var a := TAU * i / 40.0
 		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
 	draw_colored_polygon(pts, Color("ffe7a040"))
-	draw_polyline(pts, Color("ffe7a0"), 3.0, true)
+	draw_polyline(pts, Color("ffe7a0"), 4.0, true)
 
-## An SVG house cluster for the town's size and a flag in the owner's colour.
+## A cluster of houses for the town's size and a flag in the owner's colour.
 func _town(c: Vector2, size: int, flag: Color) -> void:
-	draw_texture_rect(_towns[clampi(size, 1, 4) - 1], Rect2(c + TOWN_RECT.position, TOWN_RECT.size), false)
-	var top := c + Vector2(0, -62)
-	draw_line(top + Vector2(0, 34), top, INK, 3.5, true)
-	draw_colored_polygon(PackedVector2Array([top, top + Vector2(32, 8), top + Vector2(0, 18)]), flag)
-	draw_circle(top, 3.0, Color("f0c060"), true, -1.0, true)
+	var tex := _towns[clampi(size, 1, 4) - 1]
+	_seat(tex, c, TOWN)
+	var top := c + Vector2(0, 26.0 - TOWN * tex.get_height() / tex.get_width())
+	draw_line(top + Vector2(0, 40), top, INK, 4.5, true)
+	draw_colored_polygon(PackedVector2Array([top, top + Vector2(42, 11), top + Vector2(0, 24)]), flag)
+	draw_circle(top, 4.0, Color("f0c060"), true, -1.0, true)
 
 func _tent(c: Vector2) -> void:
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-26, 10), c + Vector2(0, -22), c + Vector2(26, 10)]), Color("e8dcc0"))
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -22), c + Vector2(26, 10), c + Vector2(6, 10)]), Color("c9b98f"))
-	draw_line(c + Vector2(0, -22), c + Vector2(0, -38), INK, 2.0, true)
-
-func _caption(c: Vector2, title: String, sub: String, accent: Color, icon: Texture2D = null) -> void:
-	Sign.paint(self, _font, c + Vector2(0, 50), title, sub, icon, accent == C_PLAYER, 1.0, accent.lightened(0.25))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-38, 15), c + Vector2(0, -32), c + Vector2(38, 15)]), Color("e8dcc0"))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -32), c + Vector2(38, 15), c + Vector2(9, 15)]), Color("c9b98f"))
+	draw_line(c + Vector2(0, -32), c + Vector2(0, -56), INK, 3.0, true)

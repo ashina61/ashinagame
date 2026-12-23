@@ -70,7 +70,8 @@ func _test() -> void:
 	gs.new_game()
 	var land: Array = gs.buildable_on("slot_02")
 	check(land.has("ambar") and land.has("palace") and not land.has("tersane") and not land.has("divan"), "land menu")
-	check(gs.buildable_on("slot_23") == ["tersane", "iskele"], "coast plot offers the shipyard and quay")
+	var coast: Array = gs.buildable_on("slot_23")
+	check(coast.has("tersane") and coast.has("iskele") and coast.has("ambar"), "coast plot offers the harbour buildings and the rest")
 	check(gs.buildable_on("slot_01").is_empty(), "built plot has no menu")
 	check(gs.check_upgrade("slot_02", "tersane") == gs.Result.WRONG_PLOT, "shipyard needs a coast plot")
 	check(gs.check_upgrade("nope") == gs.Result.UNKNOWN_PLOT, "unknown plot")
@@ -102,7 +103,7 @@ func _test() -> void:
 	var tax_before: float = gs.rate_per_hour("akce")
 	check(gs.do_research("kahve_ticareti") == gs.Research.NEEDS_PREVIOUS, "branch order is enforced")
 	check(gs.do_research("olcu_tarti") == gs.Research.OK and gs.amount("ilim") == 4, "research spends ilim")
-	check(absf(gs.rate_per_hour("akce") - tax_before * 1.1) < 0.01, "Ölçü ve Tartı adds 10% tax")
+	check(absf(gs.rate_per_hour("akce") - (tax_before + gs.scholar_pay()) * 1.1 + gs.scholar_pay()) < 0.01, "Ölçü ve Tartı adds 10% tax")
 	check(gs.do_research("olcu_tarti") == gs.Research.DONE, "no double research")
 	var gd_research: Array = root.get_node("GameData").research
 	gd_research.append({"id": "zz_later", "branch": "harp", "name": "Sonra", "cost": 1, "requires": ["talimhane"], "locked": "Sonra"})

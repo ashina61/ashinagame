@@ -15,6 +15,9 @@ var d: Control  # the city dialog
 var tab := ""
 var search := ""
 var draft := ""
+## An alliance being looked at from outside, and whether its inner pages are shown.
+var visiting := ""
+var touring := false
 ## Button waiting for a second tap before something that cannot be undone.
 var _armed := ""
 
@@ -30,6 +33,12 @@ func title() -> String:
 
 func fill(body: VBoxContainer) -> void:
 	var m: Dictionary = al().mine()
+	if visiting != "":
+		var seen: Dictionary = al().look_at(visiting)
+		if not seen.is_empty():
+			_visit(body, seen, m)
+			return
+		visiting = ""
 	var tabs: Array
 	if m.is_empty():
 		tabs = [["liste", "İttifaklar"], ["kur", "İttifak kur"]]
@@ -56,16 +65,198 @@ func fill(body: VBoxContainer) -> void:
 		body.add_child(_note("Çevrimdışı: ittifaklar ve üyeleri örnektir. Sunucu açılınca gerçek oyuncularla oynanır."))
 	match tab:
 		"genel": _overview(body, m)
-		"gorev": _tasks(body)
+		"gorev": _tasks(body, m)
 		"uyeler": _members(body, m)
 		"sohbet": _chat(body, m)
 		"liste": _list(body, m)
 		"kur": _found(body)
 		"yonet": _manage(body, m)
 
+# --- Another alliance, from outside ----------------------------------------------
+
+func _go(id: String, inside := false) -> void:
+	visiting = id
+	touring = inside
+	tab = "genel" if inside else ""
+	_armed = ""
+	d.scroll.scroll_vertical = 0
+	d._rebuild()
+
+func _visit(body: VBoxContainer, seen: Dictionary, m: Dictionary) -> void:
+	var back: Button = d._button("‹  Bütün ittifaklar" if not touring else "‹  Tanıtım sayfası", false)
+	back.name = "Back"
+	back.custom_minimum_size = Vector2(230, 48)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.pressed.connect(func(): _go(visiting if touring else "", false))
+	body.add_child(back)
+	if touring:
+		var row: HBoxContainer = d._tab_row([["genel", "Genel"], ["gorev", "Görevler"], ["uyeler", "Üyeler"], ["sohbet", "Sohbet"]], tab, func(id: String):
+			tab = id
+			d._rebuild())
+		row.name = "AllianceTabs"
+		body.add_child(row)
+		body.add_child(_note("Gezinti: %s ittifakının içi böyle görünür. Düğmeler katılınca açılır." % seen["name"]))
+		var inside := VBoxContainer.new()
+		inside.add_theme_constant_override("separation", 10)
+		body.add_child(inside)
+		match tab:
+			"genel": _overview(inside, seen)
+			"gorev": _tasks(inside, seen)
+			"uyeler": _members(inside, seen)
+			"sohbet": _chat(inside, seen)
+		for b in inside.find_children("*", "Button", true, false):
+			b.disabled = true
+		for e in inside.find_children("*", "LineEdit", true, false):
+			e.editable = false
+		return
+	_crest_card(body, seen)
+	_numbers(body, seen)
+	if String(seen["about"]) != "":
+		body.add_child(_section("Tanıtım"))
+		body.add_child(_paper(String(seen["about"])))
+	if m.is_empty():
+		var need: String = al().requirement()
+		var go := HBoxContainer.new()
+		go.add_theme_constant_override("separation", 12)
+		body.add_child(go)
+		for b in _doors(seen, need):
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			go.add_child(b)
+		if not al().remote():
+			var tour: Button = d._button("İçini gez", false)
+			tour.name = "Tour"
+			tour.custom_minimum_size = Vector2(150, 54)
+			tour.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var id: String = seen["id"]
+			tour.pressed.connect(func(): _go(id, true))
+			go.add_child(tour)
+		if need != "":
+			body.add_child(_need_card(need))
+	if not seen["members"].is_empty():
+		body.add_child(_section("Üyeler"))
+		_members(body, seen)
+
+## The join / apply / withdraw button that fits this alliance now.
+func _doors(a: Dictionary, need: String) -> Array:
+	var id: String = a["id"]
+	var count: int = int(a.get("count", 0))
+	var closed: bool = need != "" or count >= int(a.get("capacity", al().CAP))
+	if al().applied().has(id):
+		return [_action("Withdraw", "Başvuruyu çek", func(): return await al().withdraw(id), "Başvuru geri çekildi.")]
+	var b: Button
+	if a["open"]:
+		b = _action("Join", "Katıl", func():
+			var err: String = await al().join(id)
+			if err == "":
+				visiting = ""
+			return err, "%s ittifakına katıldın!" % a["name"], false, true)
+	else:
+		b = _action("Apply", "Başvur", func(): return await al().apply(id, "Paşam, ittifakınıza katılmak isterim."), "Başvurun gönderildi, cevap bekleniyor.", false, true)
+	b.disabled = closed
+	return [b]
+
+## Alliances start at the Kervansaray: says so and leads there.
+func _need_card(need: String) -> Control:
+	var card := PanelContainer.new()
+	card.name = "NeedCard"
+	card.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	card.add_child(h)
+	h.add_child(_pic(GameData.building_texture("kervansaray", 1), 84))
+	var l := _note(need, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
+	var spot := ""
+	for p in GameData.plots:
+		if spot == "" and "kervansaray" in GameState.buildable_on(p["id"]):
+			spot = p["id"]
+	if spot != "":
+		var go: Button = d._button("Arsa seç", true)
+		go.name = "GoKervansaray"
+		go.custom_minimum_size = Vector2(130, 54)
+		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		go.pressed.connect(func():
+			d.close()
+			d.plot_wanted.emit(spot))
+		h.add_child(go)
+	return card
+
+func _crest_card(body: VBoxContainer, m: Dictionary) -> void:
+	var card := PanelContainer.new()
+	card.name = "Crest"
+	card.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	body.add_child(card)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	card.add_child(h)
+	h.add_child(_shield(String(m["tag"]), 92))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(UiTheme.label(String(m["name"]), 28, C_GOLD, UiTheme.title_font()))
+	var lead := ""
+	for p in m["members"]:
+		if p["rank"] == "lider":
+			lead = p["name"]
+	if lead != "":
+		v.add_child(UiTheme.label("Lider: %s" % lead, 20, C_TEXT, UiTheme.bold_font()))
+	var line := "Senin rütben: %s" % al().RANK_NAMES[m["rank"]] if m["rank"] != "" else ("Kapı açık, hemen katılabilirsin" if m["open"] else "Başvuruyla üye alıyor")
+	v.add_child(UiTheme.label(line, 19, C_MUTED))
+
+## The banner of an alliance: a pennon in its own colour with its letters.
+func _shield(tag: String, size: int) -> Control:
+	var c := ReferenceRect.new()   # a bare Control would be dropped as a spacer on narrow pages
+	c.custom_minimum_size = Vector2(size, size)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cloth := Color.from_hsv(float(posmod(hash(tag), 12)) / 12.0, 0.62, 0.52)
+	c.draw.connect(func():
+		var s := c.size
+		var pts := PackedVector2Array([Vector2(0.08, 0.04) * s, Vector2(0.92, 0.04) * s, Vector2(0.92, 0.72) * s, Vector2(0.5, 0.98) * s, Vector2(0.08, 0.72) * s])
+		c.draw_colored_polygon(pts, cloth)
+		pts.append(pts[0])
+		c.draw_polyline(pts, Color("d9a441"), 3.0, true)
+		c.draw_circle(Vector2(0.5, 0.3) * s, s.x * 0.17, Color("f6ecd6"), true, -1.0, true)
+		c.draw_circle(Vector2(0.56, 0.29) * s, s.x * 0.135, cloth, true, -1.0, true)
+		var fs := int(s.x * 0.23)
+		c.draw_string(UiTheme.bold_font(), Vector2(0, s.y * 0.7), tag, HORIZONTAL_ALIGNMENT_CENTER, s.x, fs, Color("fff3df")))
+	return c
+
+func _numbers(body: VBoxContainer, m: Dictionary) -> void:
+	var place := 1
+	for a in al().listing():
+		if int(a["score"]) > int(m["score"]):
+			place += 1
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	body.add_child(grid)
+	for t in [["kupa", "Sıralama", "%d." % place], ["sehir", "Üye", "%d / %d" % [int(m.get("count", m["members"].size())), m.get("capacity", al().CAP)]],
+			["artis", "Puan", str(m["score"])], ["kilit", "Kapı", "Açık" if m["open"] else "Onaylı"]]:
+		var tile: PanelContainer = d._stat_tile(t[0], t[1], t[2])
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(tile)
+
+func _section(text: String) -> Label:
+	return UiTheme.label(text, 23, C_GOLD, UiTheme.title_font())
+
+func _paper(text: String) -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+	var l := UiTheme.label(text, 21, C_TEXT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p.add_child(l)
+	return p
+
 # --- Genel ---------------------------------------------------------------------
 
 func _overview(body: VBoxContainer, m: Dictionary) -> void:
+	_crest_card(body, m)
+	_numbers(body, m)
 	var plaque := PanelContainer.new()
 	plaque.name = "Announcement"
 	plaque.add_theme_stylebox_override("panel", UiTheme.frame("card"))
@@ -73,7 +264,7 @@ func _overview(body: VBoxContainer, m: Dictionary) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
 	plaque.add_child(h)
-	h.add_child(_pic(preload("res://assets/ui/iznik_07/muhur.webp"), 72))
+	h.add_child(_pic(preload("res://assets/ui/iznik_07/guvercin.webp"), 60))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
@@ -81,16 +272,6 @@ func _overview(body: VBoxContainer, m: Dictionary) -> void:
 	var text := UiTheme.label(m["announcement"] if m["announcement"] != "" else "Henüz duyuru yok. Lider ve vekiller Yönet sekmesinden yazar.", 21, C_INK)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(text)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 10)
-	body.add_child(grid)
-	var tiles := [["sehir", "Üye", "%d / %d" % [m["members"].size(), m.get("capacity", al().CAP)]], ["kupa", "Puan", str(m["score"])],
-		[RANK_ICONS.get(m["rank"], "sancak"), "Rütben", al().RANK_NAMES.get(m["rank"], "")], ["kilit", "Kapı", "Açık" if m["open"] else "Başvuruyla"]]
-	for t in tiles:
-		var tile: PanelContainer = d._stat_tile(t[0], t[1], t[2])
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(tile)
 	var free := int(m.get("available", 0)) if al().remote() else maxi(0, al().diplomacy_points() - 1 - int(m.get("pledged", 0)))
 	var council := HBoxContainer.new()
 	body.add_child(council)
@@ -101,7 +282,7 @@ func _overview(body: VBoxContainer, m: Dictionary) -> void:
 	var pledge := _action("Pledge", "1 puan aktar", func(): return await al().contribute(), "Diplomasi puanı aktarıldı.", true)
 	pledge.disabled = free == 0 or int(m.get("capacity", al().CAP)) >= al().CAP
 	council.add_child(pledge)
-	_task_teaser(body)
+	_task_teaser(body, m)
 	if m["about"] != "":
 		var about := UiTheme.label(m["about"], 20, C_MUTED)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -123,8 +304,8 @@ func _overview(body: VBoxContainer, m: Dictionary) -> void:
 
 # --- Görevler ----------------------------------------------------------------------
 
-func _task_teaser(body: VBoxContainer) -> void:
-	var t: Dictionary = al().tasks()
+func _task_teaser(body: VBoxContainer, m: Dictionary) -> void:
+	var t: Dictionary = al().tasks(m if touring else {})
 	if t.is_empty():
 		return
 	var done := 0
@@ -148,8 +329,8 @@ func _task_teaser(body: VBoxContainer) -> void:
 		d._rebuild())
 	h.add_child(go)
 
-func _tasks(body: VBoxContainer) -> void:
-	var t: Dictionary = al().tasks()
+func _tasks(body: VBoxContainer, m: Dictionary) -> void:
+	var t: Dictionary = al().tasks(m if touring else {})
 	if t.is_empty():
 		return
 	var head := HBoxContainer.new()
@@ -330,16 +511,33 @@ func _chat_line(c: Dictionary) -> Control:
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return n
-	var line := RichTextLabel.new()
-	line.bbcode_enabled = true
-	line.fit_content = true
-	line.scroll_active = false
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_font_size_override("normal_font_size", 20)
-	line.add_theme_color_override("default_color", C_TEXT)
-	var color := "f0c060" if c["me"] else "9fd3c7"
-	line.text = "[color=#cfb995]%s[/color]  [color=#%s]%s:[/color] %s" % [_clock(float(c["at"])), color, _plain(c["name"]), _plain(c["text"])]
-	return line
+	# A speech bubble: mine on the right, the others on the left.
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_meta("skinned", true)
+	row.set_meta("fitted", true)
+	row.alignment = BoxContainer.ALIGNMENT_END if c["me"] else BoxContainer.ALIGNMENT_BEGIN
+	var bubble := PanelContainer.new()
+	var look := UiTheme.box(Color("d5ecd2") if c["me"] else Color("fffdf6"), Color("8dbb8c") if c["me"] else Color("dcc59b"), 1, 14)
+	look.content_margin_left = 12
+	look.content_margin_right = 12
+	look.content_margin_top = 5
+	look.content_margin_bottom = 7
+	bubble.add_theme_stylebox_override("panel", look)
+	row.add_child(bubble)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	bubble.add_child(v)
+	var who := UiTheme.label("%s  ·  %s" % ["Sen" if c["me"] else String(c["name"]), _clock(float(c["at"]))], 17, Color("23713c") if c["me"] else Color("70400f"), UiTheme.bold_font())
+	who.add_theme_constant_override("outline_size", 0)
+	v.add_child(who)
+	var words := UiTheme.label(String(c["text"]), 21, C_INK)
+	words.add_theme_constant_override("outline_size", 0)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var wide := UiTheme.bold_font().get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 8.0
+	words.custom_minimum_size.x = clampf(wide, 60.0, 400.0)
+	v.add_child(words)
+	return row
 
 # --- İttifaklar ----------------------------------------------------------------
 
@@ -367,11 +565,10 @@ func _list(body: VBoxContainer, m: Dictionary) -> void:
 	h.add_child(find)
 	var need: String = al().requirement()
 	if m.is_empty() and need != "":
-		body.add_child(_note(need, true))
+		body.add_child(_need_card(need))
 	var rows: Array = al().listing(search)
 	if rows.is_empty():
 		body.add_child(_note("Aranan ittifak bulunamadı."))
-	var waiting: Array = al().applied()
 	for a in rows:
 		var row := PanelContainer.new()
 		row.name = "Alliance_" + String(a["id"])
@@ -380,13 +577,7 @@ func _list(body: VBoxContainer, m: Dictionary) -> void:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 12)
 		row.add_child(r)
-		var tag := UiTheme.label(a["tag"], 22, Color("fff3df"), UiTheme.bold_font())
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		tag.custom_minimum_size = Vector2(96, 56)
-		tag.add_theme_stylebox_override("normal", UiTheme.box(Color("7a2f1f"), Color("d9b26a"), 2, 10))
-		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		r.add_child(tag)
+		r.add_child(_shield(String(a["tag"]), 72))
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 0)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -399,20 +590,18 @@ func _list(body: VBoxContainer, m: Dictionary) -> void:
 			about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			v.add_child(about)
 		var id: String = a["id"]
+		var look: Button = d._button("İncele", false)
+		look.name = "Look"
+		look.custom_minimum_size = Vector2(110, 54)
+		look.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		look.pressed.connect(func(): _go(id))
+		r.add_child(look)
 		if not m.is_empty():
 			if m["id"] == id:
 				r.add_child(_badge("Senin ittifakın"))
 			continue
-		if waiting.has(id):
-			r.add_child(_action("Withdraw", "Başvuruyu çek", func(): return await al().withdraw(id), "Başvuru geri çekildi."))
-		elif a["open"]:
-			var join := _action("Join", "Katıl", func(): return await al().join(id), "%s ittifakına katıldın!" % a["name"], false, true)
-			join.disabled = need != "" or a.members >= a.get("capacity", al().CAP)
-			r.add_child(join)
-		else:
-			var ask := _action("Apply", "Başvur", func(): return await al().apply(id, "Paşam, ittifakınıza katılmak isterim."), "Başvurun gönderildi, cevap bekleniyor.")
-			ask.disabled = need != "" or a.members >= a.get("capacity", al().CAP)
-			r.add_child(ask)
+		for b in _doors(a, need):
+			r.add_child(b)
 
 # --- Kur ------------------------------------------------------------------------
 
@@ -597,7 +786,3 @@ func _pic(tex: Texture2D, size: int) -> TextureRect:
 static func _clock(t: float) -> String:
 	var dt := Time.get_datetime_dict_from_unix_time(int(t + Time.get_time_zone_from_system()["bias"] * 60))
 	return "%02d:%02d" % [dt["hour"], dt["minute"]]
-
-## Players' text never turns into markup.
-static func _plain(text: String) -> String:
-	return String(text).replace("[", "[lb]")

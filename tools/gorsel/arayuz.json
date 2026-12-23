@@ -1,0 +1,68 @@
+[
+ {
+  "out": "s/u_kaynak.png",
+  "w": 768,
+  "h": 512,
+  "seed": 5,
+  "prompt": "Premium polished mobile strategy game UI art, hand-painted, glossy, crisp clean edges, rich Ottoman style, soft studio light from above. Set of six separate glossy game icons in a tidy grid of three columns and two rows, each centred in its own cell with wide gaps, all the same size, bold readable shapes, thick soft highlights, no frames around them. Top row: three stacked golden-brown timber logs; three polished white marble blocks; an open burlap sack full of roasted coffee beans. Bottom row: one square blue and white Iznik tile with a red tulip; a cluster of pale violet white saltpetre crystals; a pile of shiny gold coins. Isolated on a perfectly uniform flat magenta #FF00FF background, no shadow on the background, no text, no letters."
+ },
+ {
+  "out": "s/u_menu.png",
+  "w": 768,
+  "h": 512,
+  "seed": 5,
+  "prompt": "Premium polished mobile strategy game UI art, hand-painted, glossy, crisp clean edges, rich Ottoman style, soft studio light from above. Set of six separate glossy game icons in a tidy grid of three columns and two rows, each centred in its own cell with wide gaps, all the same size, bold readable shapes, thick soft highlights, no frames around them. Top row: a rolled parchment quest scroll with a green check mark seal; a red silk banner with a white crescent on a golden pole; two crossed curved golden-hilted sabres over a round shield. Bottom row: a sealed cream letter with a red wax seal; a small green island with a harbour and a sailing ship; a small Ottoman town with a lead dome and minaret. Isolated on a perfectly uniform flat magenta #FF00FF background, no shadow on the background, no text, no letters."
+ },
+ {
+  "out": "s/u_yan.png",
+  "w": 768,
+  "h": 512,
+  "seed": 5,
+  "prompt": "Premium polished mobile strategy game UI art, hand-painted, glossy, crisp clean edges, rich Ottoman style, soft studio light from above. Set of six separate glossy game icons in a tidy grid of three columns and two rows, each centred in its own cell with wide gaps, all the same size, bold readable shapes, thick soft highlights, no frames around them. Top row: an open treasure chest full of gold; a wrapped gift box with a golden ribbon; a golden trophy cup. Bottom row: a wooden hammer over a small brick wall; a golden globe on a stand; a golden royal seal stamp on a red velvet cushion. Isolated on a perfectly uniform flat magenta #FF00FF background, no shadow on the background, no text, no letters."
+ },
+ {
+  "out": "s/u_alt.png",
+  "w": 1088,
+  "h": 320,
+  "seed": 5,
+  "prompt": "Premium polished mobile strategy game UI art, hand-painted, glossy, crisp clean edges, rich Ottoman style, soft studio light from above. One single empty wide bottom navigation bar of a mobile game, seen flat from the front, full width: a deep navy blue lacquered panel with a fine embossed tulip pattern, a thick bevelled polished gold rim along its top edge, and in the exact middle the rim rises into a big round golden medallion ring with an empty dark teal enamel centre. Perfectly symmetrical, empty, no icons, no buttons. Isolated on a perfectly uniform flat magenta #FF00FF background, no shadow on the background, no text, no letters."
+ },
+ {
+  "out": "s/u_ust.png",
+  "w": 1088,
+  "h": 320,
+  "seed": 5,
+  "prompt": "Premium polished mobile strategy game UI art, hand-painted, glossy, crisp clean edges, rich Ottoman style, soft studio light from above. One single empty wide header panel of a mobile game, seen flat from the front, full width: a deep navy blue lacquered panel with a fine embossed tulip pattern, a thick bevelled polished gold rim along its bottom edge with a small golden tulip ornament in the exact middle of that rim. Perfectly symmetrical, empty, no icons, no buttons. Isolated on a perfectly uniform flat magenta #FF00FF background, no shadow on the background, no text, no letters."
+ },
+ {
+  "out": "s/u_cerceve.png",
+  "w": 768,
+  "h": 512,
+  "seed": 5,
+  "prompt": "Premium polished mobile strategy game UI art, hand-painted, glossy, crisp clean edges, rich Ottoman style, soft studio light from above. Three separate empty game UI pieces, seen flat from the front, with wide gaps: at the left a round ornate polished gold portrait frame ring with small tulip ornaments, its centre filled with flat magenta; at the right top a long glossy emerald green button with a bevelled gold rim and rounded corners, empty; at the right bottom a long glossy royal blue button with a bevelled gold rim and rounded corners, empty. Isolated on a perfectly uniform flat magenta #FF00FF background, no shadow on the background, no text, no letters."
+ },
+ {
+  "out": "s/u_iki1.png",
+  "w": 768,
+  "h": 512,
+  "seed": 5,
+  "prompt": "Premium polished mobile strategy game UI art, hand-painted, glossy, crisp clean edges, rich Ottoman style, soft studio light from above. Set of six separate glossy game icons in a tidy grid of three columns and two rows, each centred in its own cell with wide gaps, all the same size, bold readable shapes, thick soft highlights, no frames and no tiles behind them. Top row: a big ornate golden key; an hourglass with golden caps and glowing sand; a bright green upward arrow with a golden rim. Bottom row: an open blue book with a glowing oil lamp; three cheerful Ottoman townspeople busts with turbans and a headscarf; a golden smiling sun face. Isolated on a perfectly uniform flat magenta #FF00FF background, no shadow on the background, no text, no letters."
+ },
+ {
+  "out": "s/u_iki2.png",
+  "w": 768,
+  "h": 512,
+  "seed": 5,
+  "prompt": "Premium polished mobile strategy game UI art, hand-painted, glossy, crisp clean edges, rich Ottoman style, soft studio light from above. Set of six separate glossy game icons in a tidy grid of three columns and two rows, each centred in its own cell with wide gaps, all the same size, bold readable shapes, thick soft highlights, no frames and no tiles behind them. Top row: a silver Ottoman helmet with a red plume; a wooden sailing galley with cream sails; two shaking hands with ornate cuffs over an olive branch. Bottom row: a golden padlock; a bronze cannon on wheels; a brass spyglass over a rolled sea map. Isolated on a perfectly uniform flat magenta #FF00FF background, no shadow on the background, no text, no letters."
+ },
+ {
+  "out": "s/kaptan.png",
+  "w": 512,
+  "h": 1280,
+  "seed": 5,
+  "refs": [
+   "s/kaptan_ref.png"
+  ],
+  "prompt": "Change only the clothes of the young man into a 16th-century Ottoman sea captain: a dark red turban cloth wrapped around a small cap, no modern hat, no shirt collar, no tie, a navy blue long kaftan with gold embroidery open over a cream tunic, wide red silk sash with a curved dagger, holding the brass spyglass. Keep his pose, size, place, the sea, the stone wall, the neighbouring green robe and the light exactly the same. Same painted storybook game style."
+ }
+]

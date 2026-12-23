@@ -92,7 +92,7 @@ func _run() -> void:
 	# Demolish and move.
 	check(r.demolish("slot_01") != "", "the Divan stays")
 	check(r.demolish("slot_06") == "" and gs.level_of("slot_06") == 1, "one level down")
-	check(r.move_building("slot_06", "slot_04") != "", "not onto another kind of plot")
+	check(r.move_building("slot_06", "slot_08") != "", "not onto the wall's place")
 	check(r.move_building("slot_06", "slot_07") == "" and gs.building_of("slot_07") == "medrese" and gs.building_of("slot_06") == "", "the building moves")
 	check(r.demolish("slot_07") == "" and gs.building_of("slot_07") == "", "the last level empties the plot")
 

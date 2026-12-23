@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/version="0.28.0-dikey"
+config/version="0.32.0-dikey"
 
 config/name="Payitaht"
 boot_splash/image="res://assets/boot.png"
@@ -36,6 +36,7 @@ pointing/emulate_touch_from_mouse=false
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=2
 textures/vram_compression/import_etc2_astc=true
 
 renderer/rendering_method="gl_compatibility"

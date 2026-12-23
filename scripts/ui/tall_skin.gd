@@ -35,15 +35,16 @@ static func sheet(page: bool) -> StyleBoxFlat:
 	b.shadow_size = 14
 	return b
 
-static func bar() -> StyleBoxFlat:
-	var b := UiTheme.box(NAVY, GOLD, 0, 0)
+## The page header: the same plain face and gold line as the bars of the town.
+static func bar() -> StyleBox:
+	var b := UiTheme.box(Color("16304e"), Color("d9b26a"), 0, 0)
 	b.corner_radius_top_left = 23
 	b.corner_radius_top_right = 23
-	b.border_width_bottom = 3
+	b.border_width_bottom = 2
 	b.content_margin_left = 74
-	b.content_margin_right = 8
 	b.content_margin_top = 5
-	b.content_margin_bottom = 7
+	b.content_margin_right = 8
+	b.content_margin_bottom = 8
 	return b
 
 static func card(lit := false) -> StyleBoxFlat:
@@ -62,18 +63,11 @@ static func chip() -> StyleBoxFlat:
 	return b
 
 ## A key of the keyboard: a flat face standing on a darker lip.
-static func key(face: Color, state := "normal") -> StyleBoxFlat:
+static func key(face: Color, state := "normal") -> StyleBox:
 	var id := "%s|%s" % [face.to_html(), state]
-	if _boxes.has(id):
-		return _boxes[id]
-	var down := state == "pressed"
-	var b := UiTheme.box(face.darkened(0.12) if down else face, face.darkened(0.38), 0, 14)
-	b.border_width_bottom = 1 if down else 5
-	b.border_width_top = 0
-	b.content_margin_top = 11 if down else 8
-	b.content_margin_bottom = 9 if down else 12
-	_boxes[id] = b
-	return b
+	if not _boxes.has(id):
+		_boxes[id] = preload("res://scripts/ui/glossy_key.gd").new().setup(face, state == "pressed")
+	return _boxes[id]
 
 static func tab(on: bool) -> StyleBoxFlat:
 	var b := UiTheme.box(NAVY if on else Color("e2d0a6"), GOLD if on else Color("cdb67f"), 2 if on else 1, 12)

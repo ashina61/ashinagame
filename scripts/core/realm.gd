@@ -564,12 +564,12 @@ func _drop_plot(plot_id: String) -> void:
 func move_cost(plot_id: String) -> int:
 	return int(rules["move_akce_per_level"]) * gs.level_of(plot_id)
 
-## Empty plots of the same kind this building could move to.
+## Empty plots this building could move to.
 func move_targets(plot_id: String) -> Array:
-	var kind := String(GameData.plot(plot_id).get("kind", "land"))
+	var building: String = gs.building_of(plot_id)
 	var out: Array = []
 	for p in GameData.plots:
-		if p["id"] != plot_id and p.get("kind", "land") == kind and gs.building_of(p["id"]) == "" and gs.job_for(p["id"]).is_empty():
+		if p["id"] != plot_id and GameData.fits_plot(building, p["id"]) and gs.building_of(p["id"]) == "" and gs.job_for(p["id"]).is_empty():
 			out.append(p["id"])
 	return out
 

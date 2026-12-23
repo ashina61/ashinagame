@@ -16,5 +16,25 @@ solid magenta background, no ground plate, no shadow, no text, no people. The ne
 ## Haritalar
 
 - `harita.json`: dünya ve ada haritasındaki her resmin komutu (`gen.py harita.json`).
-- `cutw.py`: adaları, gemileri, bulutu ve deniz dokusunu keser. `cuty.py`: ada içindeki maden yerleri ve boş arsa.
-- `ground.py`: dört ada zeminini git'teki eski hallerinden boyar. **Yeniden çalıştırma**: kaynağı `HEAD` olduğu için boyalı zemini ikinci kez boyar; önce eski sürümü (0.27.1 commit'i) `HEAD` yerine yaz.
+- `cutw.py`: adaları, gemileri, bulutu ve deniz dokusunu keser. `cuty.py`: ada içindeki maden yerleri.
+
+## Şehir (0.32.0'dan beri)
+
+Sırayla: `plan.py` → `ground.py` → `gen.py sehir_v32.json` → `boya.py`.
+
+- `plan.py` şehrin planını (yollar, surlar, arsalar, sahil, ev ve ağaç yerleri) hesaplar ve `data/city_layout.json` dosyasını yazar.
+- `ground.py <1-4>` boyalı parçaları (çim, yol, kum, deniz, ağaç, sur) bu plana göre dizer: `s/z<aşama>.png`. Köyde ahşap çit,
+  kasabada moloz duvar, sonra kuleli taş sur çıkar.
+- `gen.py` bu dizimi baştan boyar (`s/zb<aşama>.png`); `boya.py <1-4>` boyanın biçimini planın ince dokusuyla birleştirip
+  büyütür (`s/zs<aşama>.png`) → `assets/map/city_ground_<aşama>.webp`. Yerleşim planla aynı kalır, arsalar kaymaz.
+- `atlas.py`: halk, eylemciler, evler ve sokak eşyaları tabakalarını keser → `assets/map/halk/`. Bu dört dosyanın `.import`
+  ayarında `mipmaps/generate=true` olmalı.
+- `erit.py`: her binanın taş avlusunun kenarını eritip zeminle birleştirir (asıllar `c/st0/` içinde, tekrar çalıştırılabilir).
+- `asama.json`: her binanın mütevazı (1. seviye) ve görkemli (13. seviye) hâlinin komutları; `stage.py <bina>_<seviye>` keser ve
+  arsaya oturtur, `yerlestir.py` yerine koyar. Örnek resim olarak binanın kendisini değil boş avluyu ver.
+- `ada.py`: dikey ada taslağı; `gen.py` boyar, `ada_yaz.py` büyütüp `assets/map/ada/` içine yazar; yerler `data/world.json` içindeki `spot_layout` ile aynıdır.
+
+## Arayüz
+
+- `arayuz.json`: simgeler ve açılış kapağının kaptanı. `simge_kes.py --write` simgeleri; üst ve alt barın simgeleri elle çizilmiş SVG'dir (`assets/ui/bar/`).
+- Küçük basılan simgelerin `.import` dosyasında `mipmaps/generate=true` olmalı, yoksa kenarları tırtıklı görünür.

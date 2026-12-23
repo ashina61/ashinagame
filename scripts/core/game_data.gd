@@ -38,6 +38,11 @@ var abides: Dictionary = {}
 var realm: Dictionary = {}
 ## Streets, piers and the sea lane for the animated town (world units).
 var city_life: Dictionary = {}
+## What the Divan's levels bring to the town: [kind, x, y, from level, look].
+var growth: Array = []
+## World size of the painted ground.
+var town_size := Vector2(1320, 2923)
+var island_size := Vector2(1200, 2160)
 ## The town's ground art by Divan level: few houses and dirt roads at first,
 ## stone streets, then walls with towers, then a grand flagged city.
 var ground_stages: Array = []
@@ -49,6 +54,7 @@ func _init() -> void:
 	tier_levels.assign(table.get("tier_levels", [1]))
 	economy = _read_json(ECONOMY_PATH)
 	world = _read_json(WORLD_PATH)
+	island_size = _vec(world.get("island_size", [1200, 2160]))
 	abides = _read_json(ABIDES_PATH)
 	realm = _read_json(REALM_PATH)
 	for raw in world.get("islands", []):
@@ -65,6 +71,8 @@ func _init() -> void:
 	piracy = _read_json(PIRACY_PATH)
 	var layout := _read_json(LAYOUT_PATH)
 	city_life = layout.get("life", {})
+	growth = layout.get("growth", [])
+	town_size = _vec(layout.get("size", [1320, 2923]))
 	ground_stages = layout.get("ground_stages", [])
 	for raw in layout.get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
@@ -81,6 +89,10 @@ func building(building_id: String) -> Dictionary:
 
 func building_name(building_id: String) -> String:
 	return building(building_id).get("name", "Boş Arsa")
+
+## For the name plates of the map: one or two short words.
+func short_name(building_id: String) -> String:
+	return building(building_id).get("short", building_name(building_id))
 
 func max_level(building_id: String) -> int:
 	return int(building(building_id).get("max_level", 1))
@@ -281,6 +293,13 @@ func plot(plot_id: String) -> Dictionary:
 		if p["id"] == plot_id:
 			return p
 	return {}
+
+## Any town building stands on any free plot, on land or by the sea. Only what
+## needs the water (shipyard, quay), the wall and the pirate cape keep their place.
+func fits_plot(building_id: String, plot_id: String) -> bool:
+	var needs := String(building(building_id).get("plot", "land"))
+	var kind := String(plot(plot_id).get("kind", "land"))
+	return needs == kind or (needs == "land" and kind == "coast")
 
 func plot_kind_name(kind: String) -> String:
 	return PLOT_KIND_NAMES.get(kind, "Arsa")
