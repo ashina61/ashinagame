@@ -6,14 +6,20 @@ os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['.','v
 from PIL import Image,ImageDraw,ImageFilter
 from scipy import ndimage as nd
 WIDE=dict(palace=292,hafiyehane=214,kahve_degirmeni=262,haritahane=236,cami=316,tophane=300,cinihane=316,korsan_kalesi=300,hamam=300,kilerhane=316,baruthane=322,sancakbeyi_konagi=300,nakkashane=310,medrese=310,ambar=300,mimar_odasi=322,kahvehane=326,neccarhane=322)
-def cut(f):
+WISP=dict(hafiyehane=[(0,0,136,186)],tophane=[(180,0,340,127)],hamam=[(222,0,350,150)],vakif_dairesi=[(148,186,190,221),(228,232,262,262)])   # painted smoke: the game makes its own
+def cut(f,wisp=()):
     """The backdrop is one flat pink; it goes, with the shadow lying on it, by its hue."""
     a=np.asarray(Image.open(f).convert('RGB')).astype(float); c0=np.median(np.r_[a[:4].reshape(-1,3),a[-4:].reshape(-1,3),a[:,:4].reshape(-1,3),a[:,-4:].reshape(-1,3)],0)
+    
+    for x0,y0,x1,y1 in wisp: a[y0:y1,x0:x1]=c0
     m=a.max(2); hue=a/np.maximum(a.sum(2,keepdims=True),1); h0=c0/c0.sum(); d=np.sqrt(((hue-h0)**2).sum(2))
     # unmix: a = k*c0 + (1-k)*thing, thing without any pink of its own: G tells how much is backdrop
     p=np.clip(1-(d-.05)/.16,0,1)*np.clip((m-24)/24,0,1)
     L,n=nd.label(p>.5); sz=np.bincount(L.ravel()); e=np.unique(np.r_[L[0],L[-1],L[:,0],L[:,-1]]); mean=nd.mean(p,L,range(n+1)) if n else []
     bg=np.isin(L,[i for i in range(1,n+1) if i in e or (sz[i]>14 and mean[i]>.75)])
+    # light falling on the backdrop: everything smooth and rosy that is joined to the frame
+    b=nd.gaussian_filter(a,(1,1,0)); gr=np.sqrt(sum(nd.sobel(b[...,i],0)**2+nd.sobel(b[...,i],1)**2 for i in range(3)))/8
+    fl=((gr<4.5)&(a[...,0]>a[...,1]+30)&(a[...,2]>a[...,1]*.62))|bg; F,k=nd.label(fl); e=np.unique(np.r_[F[0],F[-1],F[:,0],F[:,-1]]); bg2=np.isin(F,e[e>0]); p=np.where(nd.binary_dilation(bg2,iterations=2)&~bg,np.maximum(p,np.where(bg2,1,p)),p); bg=bg|bg2
     near=nd.binary_dilation(bg,iterations=2); al=np.where(near,1-p,1.); al[bg&(p>.8)]=0; al=nd.gaussian_filter(al,.55); al=np.clip((al-.3)/.55,0,1)
     rim=nd.binary_dilation(bg,iterations=5); q=np.clip(1-(d-.05)/.45,0,1)*rim; g=a.mean(2)*.8
     for i in range(3): a[...,i]=np.where(rim,a[...,i]*(1-q)+np.array([1.05,.95,.8])[i]*g*q,a[...,i])
@@ -62,7 +68,7 @@ def ground(c,seed,tufts=True):
 if __name__=='__main__':
     src,l=sys.argv[1:3]; os.makedirs('c/st',exist_ok=True)
     for n in sys.argv[3:]:
-        im=cut(f'{src}/{n}.png')
+        im=cut(f'{src}/{n}.png',WISP.get(n,()) if l=='1' else ())
         if n in('tersane','iskele'):
             w=344; t=im.resize((w,round(im.height*w/im.width)),Image.LANCZOS); c=Image.new('RGBA',(512,664)); c.alpha_composite(t,(256-w//2,max(0,560-t.height)))
         else:
