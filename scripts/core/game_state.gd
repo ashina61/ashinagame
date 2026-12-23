@@ -486,7 +486,72 @@ func corruption(index := -1) -> float:
 	var colonies := cities.size() - 1
 	var level := building_level("palace" if i == 0 else "sancakbeyi_konagi", i)
 	var share := (colonies - level) * float(GameData.econ("corruption_per_missing_level", 0.25))
-	return clampf(share * maxf(0.0, 1.0 + bonus("corruption_pct") / 100.0), 0.0, 1.0)
+	var bribes := graft(i) - float(_graft_rule("unseen"))
+	return clampf((maxf(0.0, share) + maxf(0.0, bribes)) * maxf(0.0, 1.0 + bonus("corruption_pct") / 100.0), 0.0, 1.0)
+
+# --- Haste breeds bribery -------------------------------------------------------
+#
+# Buildings finished overnight, a town emptied into the barracks at once, sacks
+# of akçe spent in one go: officials line their pockets. Each adds a little to
+# the town's graft; it is capped, a small amount goes unseen, and it fades by
+# the hour. An audit clears part of it for akçe.
+
+func _graft_rule(key: String) -> Variant:
+	return GameData.econ("graft", {}).get(key, 0.0)
+
+## 0..cap: bribery this town has gathered by haste.
+func graft(index := -1) -> float:
+	var i := current if index < 0 else index
+	return float(cities[i].get("graft", 0.0)) if i < cities.size() else 0.0
+
+func _add_graft(share: float) -> void:
+	if share > 0.0:
+		city["graft"] = minf(graft() + share, float(_graft_rule("cap")))
+
+## What skipping this many seconds of building adds.
+func graft_of_haste(seconds: float) -> float:
+	return clampf(seconds / 3600.0 * float(_graft_rule("per_hour_skipped")), 0.0, float(_graft_rule("most_per_skip")))
+
+## What drafting so many people at once adds: a tenth of the town goes unnoticed.
+func graft_of_draft(people: int) -> float:
+	var share := people / maxf(population, 1.0) - float(_graft_rule("draft_unseen"))
+	return clampf(share * float(_graft_rule("per_draft")), 0.0, float(_graft_rule("most_per_draft")))
+
+## What spending so much akçe in one go adds, against what the town can store.
+func graft_of_spending(akce: float) -> float:
+	return clampf(akce / maxf(storage_cap(), 1.0) * float(_graft_rule("per_store_spent")), 0.0, float(_graft_rule("most_per_spend")))
+
+func audit_cost() -> int:
+	return int(_graft_rule("audit_akce")) * maxi(1, building_level("divan"))
+
+## Why the auditors cannot come now, or "".
+func audit_check() -> String:
+	if graft() <= 0.0:
+		return "Müfettişin bulacağı bir şey yok."
+	var left := ceili(float(city.get("audit_at", 0.0)) - now())
+	if left > 0:
+		return "Müfettiş %s sonra yine gelebilir." % format_duration(left)
+	return "Teftiş için %d akçe gerekiyor." % audit_cost() if amount("akce") < audit_cost() else ""
+
+## Auditors go through the books: part of the graft is gone at once.
+func send_audit() -> String:
+	advance()
+	var why := audit_check()
+	if why != "":
+		return why
+	resources["akce"] -= audit_cost()
+	city["graft"] = maxf(0.0, graft() - float(_graft_rule("audit_clears")))
+	city["audit_at"] = now() + float(_graft_rule("audit_hours")) * 3600.0
+	_dirty = true
+	resources_changed.emit()
+	return ""
+
+## What brings corruption down here, in the player's words.
+func corruption_advice() -> String:
+	var seat := "Saray'ı" if is_capital() else "Sancakbeyi Konağı'nı"
+	if cities.size() - 1 > building_level("palace" if is_capital() else "sancakbeyi_konagi"):
+		return seat + " yükselt"
+	return "Acele işler rüşveti artırdı; zamanla azalır ya da müfettiş gönder"
 
 ## Sum of one research effect, e.g. "tax_pct" -> 10.
 func bonus(key: String) -> float:
@@ -727,6 +792,7 @@ func _simulate_city(hours: float) -> void:
 		# goods above the cap are lost.
 		resources[res] = maxf(value, 0.0) if res == "akce" else clampf(value, 0.0, maxf(cap, resources[res]))
 	ilim += rate_per_hour("ilim") * hours
+	city["graft"] = maxf(0.0, graft() - float(_graft_rule("fades_per_hour")) * hours)
 	_unpaid_army(hours)
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
@@ -1084,6 +1150,8 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	c["population"] = float(raw.get("population", c["population"]))
 	c["coffee"] = maxi(0, int(raw.get("coffee", 0)))
 	c["unpaid"] = maxf(0.0, float(raw.get("unpaid", 0.0)))
+	c["graft"] = clampf(float(raw.get("graft", 0.0)), 0.0, float(_graft_rule("cap")))
+	c["audit_at"] = float(raw.get("audit_at", 0.0))
 	c["gift_at"] = float(raw.get("gift_at", 0.0))
 	for g in raw.get("gifts", []):
 		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL:
@@ -1222,6 +1290,50 @@ func send_transport(to_index: int, cargo: Dictionary) -> Mission:
 	_launch("transport", target["island"], target["spot"], cargo, ships_for(cargo), target["id"])
 	return Mission.OK
 
+## A gift for a governor who holds a grudge: his ships come home empty, his anger shorter.
+func check_gift(island_id: String, spot: String, cargo: Dictionary) -> Mission:
+	var n := neighbor_at(island_id, spot)
+	if n.is_empty() or is_camp(spot) or grudge_left(n.get("owner", "")) <= 0:
+		return Mission.BAD_TARGET
+	var total := 0
+	for res in cargo:
+		if int(cargo[res]) < 0 or amount(res) < int(cargo[res]):
+			return Mission.NOT_ENOUGH
+		total += int(cargo[res])
+	if total <= 0:
+		return Mission.NO_CARGO
+	if ships_for(cargo) > ships_free():
+		return Mission.NO_SHIPS
+	return Mission.NO_ACTIONS if actions_free() <= 0 else Mission.OK
+
+func send_gift(island_id: String, spot: String, cargo: Dictionary) -> Mission:
+	advance()
+	var result := check_gift(island_id, spot, cargo)
+	if result != Mission.OK:
+		return result
+	for res in cargo:
+		resources[res] -= int(cargo[res])
+	_launch("gift", island_id, spot, cargo, ships_for(cargo), "")
+	return Mission.OK
+
+## Seconds of anger that a cargo takes away; a bigger town wants more.
+func gift_worth(island_id: String, spot: String, cargo: Dictionary) -> int:
+	var total := 0
+	for res in cargo:
+		total += int(cargo[res])
+	var per_hour := float(GameData.econ("diplomacy", {}).get("gift_per_level_hour", 40)) * maxi(1, int(neighbor_at(island_id, spot).get("level", 1)))
+	return roundi(total / per_hour * 3600.0)
+
+func _hand_over_gift(m: Dictionary) -> void:
+	var n := neighbor_at(m["island"], m["spot"])
+	var owner: String = n.get("owner", "")
+	if grudges.has(owner):
+		grudges[owner] = float(grudges[owner]) - gift_worth(m["island"], m["spot"], m["cargo"])
+	m["cargo"] = {}
+	var calm := grudge_left(owner) <= 0
+	_letter(owner, "Hediyeleriniz ulaştı", "%s halkı gönderdiklerinizi konuşuyor. Eski hesapları kapattık; kapımız size açık." % n.get("city", "") if calm
+		else "Gönderdikleriniz gönlümüzü biraz aldı. Yine de olanları unutmak için zaman gerek.")
+
 ## Most cities the empire may hold: the capital plus one per Payitaht Sarayı level.
 func max_cities() -> int:
 	return 1 + int(cities[0]["plots"].values().reduce(func(acc, p): return acc + (int(p["level"]) if p["building"] == "palace" else 0), 0))
@@ -1332,6 +1444,8 @@ func _arrive(m: Dictionary) -> void:
 		_resolve_raid(m)
 	elif m["kind"] == "blockade":
 		_resolve_blockade(m)
+	elif m["kind"] == "gift":
+		_hand_over_gift(m)
 	elif m["kind"] == "spy":
 		_resolve_spy(m)
 	elif m["kind"] == "attack_in":
@@ -1465,6 +1579,7 @@ func train(unit_id: String, n: int) -> Army:
 	for res in cost:
 		resources[res] -= float(cost[res])
 	var people := n * int(GameData.unit(unit_id).get("people", 1))
+	_add_graft(graft_of_draft(people))
 	population -= float(people)
 	var t := now()
 	training().append({
@@ -3577,6 +3692,7 @@ func apply_item(item: String) -> void:
 	elif item.begins_with("ferman_"):
 		var id := item.trim_prefix("ferman_")
 		profile["boosts"][id] = maxi(int(profile["boosts"].get(id, 0)), t) + seconds
+		_add_graft(float(_graft_rule("per_ferman")))
 	resources_changed.emit()
 
 ## Finishes a building at once for Tuğra (or free, see speedup_cost).
@@ -3591,6 +3707,7 @@ func speed_up(plot_id: String) -> String:
 	var old := profile.duplicate(true)
 	if cost > 0:
 		_spend(cost, "Hızlandırma · " + GameData.building_name(job["building"]))
+	_add_graft(graft_of_haste(float(job["finish"]) - now()))
 	job["finish"] = now()
 	if not _commit_wallet(old):
 		return "Kayıt yazılamadı."
@@ -3601,6 +3718,7 @@ func speed_up(plot_id: String) -> String:
 func finish_now(plot_id: String) -> void:
 	var job := job_for(plot_id)
 	if not job.is_empty():
+		_add_graft(graft_of_haste(float(job["finish"]) - now()))
 		job["finish"] = now()
 		advance()
 
@@ -3809,6 +3927,7 @@ func trade(res: String, units: int) -> bool:
 		var price := units * buy_price(res)
 		if amount("akce") < price:
 			return false
+		_add_graft(graft_of_spending(price))
 		resources["akce"] -= price
 		resources[res] = resources.get(res, 0.0) + units
 	else:

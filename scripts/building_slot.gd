@@ -103,7 +103,11 @@ func set_build_progress(progress: float) -> void:
 	if not is_equal_approx(progress, build_progress):
 		build_progress = progress
 		if scaffold:
-			scaffold.set_active(progress >= 0.0, footprint(), outline(0.84))
+			scaffold.work(progress, building_level == 0, footprint(), straight)
+			if building_level == 0 and progress >= scaffold.ROOFED and art_texture == null:
+				# The new house already stands behind its scaffolding.
+				art_texture = GameData.building_texture(building_id, 1, straight)
+				_apply_art()
 		queue_redraw()
 
 ## Flash on completion without moving the footprint or its touch target.
@@ -146,7 +150,7 @@ func hit_art(viewport_point: Vector2) -> bool:
 	return art.is_pixel_opaque(local)
 
 func _is_open_plot() -> bool:
-	return show_empty_footprint and building_level == 0 and art_texture == null
+	return show_empty_footprint and building_level == 0 and art_texture == null and build_progress < 0.0
 
 ## The edge of the site: a diamond between the lanes, a rectangle by the sea.
 func outline(k := 1.0) -> PackedVector2Array:

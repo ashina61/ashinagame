@@ -4,14 +4,19 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Sign := preload("res://scripts/ui/map_sign.gd")
 ## The island around the player's city, drawn upright so that it fills a phone:
 ## 16 city places along the shore, and between them the shared Koru, the
-## island's special site, the monument and the bandits. The painted ground
-## (tools/gorsel/ada.py) has a clearing at every place of data/world.json.
+## island's special site, the monument and the bandits. The ground (3D models of
+## tools/gorsel/sehir3d/ada.py) has a clearing at every place of data/world.json;
+## the open sea round it is the moving water of the world map.
 
 signal element_selected(info: Dictionary)
 
-const TOWN := 196.0
-const SITE := 268.0
-const MONUMENT := 150.0
+const WorldMap := preload("res://scripts/world_map.gd")
+const Air := preload("res://scripts/island_air.gd")
+## How much of the map the picture of the ground covers.
+const GROUND_WIDTH := 1600.0
+## Every model stands in a square of this size at (50 %, 70.3 %).
+const MODEL := 256.0
+const MODEL_FOOT := Vector2(0.5, 0.703)
 const HIT_RADIUS := 92.0
 const INK := Color("4a3a26")
 const C_NEIGHBOR := Color("6f7f8c")
@@ -25,15 +30,18 @@ var _ground: Sprite2D
 var _towns: Array[Texture2D] = []
 var _monuments: Dictionary = {}
 var _camp: Texture2D
+var _tents: Texture2D
+var air: Node2D
 var _zoom := 1.0
 var _sites := {}
 
 func _ready() -> void:
 	var ocean := ColorRect.new()
 	ocean.name = "Ocean"
-	ocean.color = Color("0b2f6b")   # the edge of the painted sea (tools/gorsel/ada_yaz.py)
-	ocean.position = Vector2(-2400, -2400)
-	ocean.size = Vector2(4800, 4800)
+	ocean.color = Color("26707f")
+	ocean.position = Vector2(-2600, -3000)
+	ocean.size = Vector2(5200, 6000)
+	ocean.material = WorldMap.water(ocean.size)
 	ocean.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ocean.show_behind_parent = true
 	add_child(ocean)
@@ -44,9 +52,13 @@ func _ready() -> void:
 	for size in range(1, 5):
 		_towns.append(load(UiTheme.art_path("res://assets/map/town_%d.svg" % size)))
 	_camp = load(UiTheme.art_path("res://assets/map/eskiya.svg"))
+	_tents = load("res://assets/map/cadir.webp")
+	air = Air.new()
+	air.name = "Air"
+	add_child(air)
 	island_id = GameData.home_island()
 	_apply_ground()
-	_build_elements()
+	_rebuild()
 	GameState.site_changed.connect(func(_r): queue_redraw())
 	GameState.abide_changed.connect(func(_i): queue_redraw())
 	GameState.missions_changed.connect(_rebuild)
@@ -82,7 +94,7 @@ func _remote(spot: String) -> Dictionary:
 func _apply_ground() -> void:
 	var res: String = GameData.island_data(island_id).get("resource", "mermer")
 	_ground.texture = load("res://assets/map/ada/%s.webp" % (res if res in GOODS else "mermer"))
-	_ground.scale = Vector2.ONE * GameData.island_size.x / _ground.texture.get_width()
+	_ground.scale = Vector2.ONE * GROUND_WIDTH / _ground.texture.get_width()
 
 ## Names keep their size on the screen when the whole island is in view.
 func _process(_delta: float) -> void:
@@ -109,6 +121,8 @@ func _site_texture(res: String) -> Texture2D:
 
 func _rebuild() -> void:
 	_build_elements()
+	if air:
+		air.show_over(elements, island_id)
 	queue_redraw()
 
 func _build_elements() -> void:
@@ -178,6 +192,7 @@ func screen_point(id: String) -> Vector2:
 	return get_global_transform_with_canvas() * Vector2(element(id).get("pos", Vector2.ZERO))
 
 func _draw() -> void:
+	air.flags.clear()
 	var g := clampf(0.95 / maxf(_zoom, 0.1), 0.8, 2.0)
 	# Back to front so nearer towns overlap the ones behind them.
 	var order := elements.duplicate()
@@ -185,7 +200,7 @@ func _draw() -> void:
 	for e in order:
 		var p: Vector2 = e["pos"]
 		if e["id"] == selected_id:
-			_ring(p + Vector2(0, 4), Vector2(112, 58))
+			_ring(p + Vector2(0, 4), Vector2(116, 68))
 		match e["kind"]:
 			"player":
 				_town(p, 4 if e["city_index"] == 0 else 3, GameState.flag_color())
@@ -194,21 +209,21 @@ func _draw() -> void:
 			"neighbor":
 				_town(p, clampi(1 + e["level"] / 2, 1, 4), GameState.flag_color() if e["held"] != "" else C_NEIGHBOR)
 			"settling":
-				_tent(p)
+				_seat(_tents, p)
 			"empty":
 				Sign.stake(self, p, g)
 			"site":
-				_seat(_site_texture(e["resource"]), p, SITE)
+				_seat(_site_texture(e["resource"]), p)
 			"camp":
-				_seat(_camp, p, TOWN)
+				_seat(_camp, p)
 			"monument":
 				if GameState.abide_active_left(island_id) > 0:
-					draw_circle(p + Vector2(0, -50), 82.0, Color("ffd76a48"))
-				_seat(_monument_texture(), p, MONUMENT)
+					draw_circle(p + Vector2(0, -34), 92.0, Color("ffd76a48"))
+				_seat(_monument_texture(), p)
 	# Names last, so no building covers them; from close by they say more.
 	var near := _zoom > 0.8
 	for e in order:
-		var at: Vector2 = e["pos"] + Vector2(0, 40)
+		var at: Vector2 = e["pos"] + Vector2(0, 56)
 		match e["kind"]:
 			"player":
 				Sign.plate(self, at, e["name"], ("Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin") if near else "", "", true, g)
@@ -226,11 +241,10 @@ func _draw() -> void:
 			"monument":
 				Sign.plate(self, at, e["name"], "Bereket sürüyor" if GameState.abide_active_left(island_id) > 0 else "", str(GameState.abide_level(island_id)), false, g)
 
-## A picture standing on its clearing.
-func _seat(tex: Texture2D, p: Vector2, width: float) -> void:
+## A model standing on its clearing.
+func _seat(tex: Texture2D, p: Vector2) -> void:
 	if tex:
-		var size := Vector2(width, width * tex.get_height() / tex.get_width())
-		draw_texture_rect(tex, Rect2(p + Vector2(-size.x * 0.5, 46.0 - size.y), size), false)
+		draw_texture_rect(tex, Rect2(p - MODEL_FOOT * MODEL, Vector2.ONE * MODEL), false)
 
 func _ring(c: Vector2, r: Vector2) -> void:
 	var pts := PackedVector2Array()
@@ -240,16 +254,11 @@ func _ring(c: Vector2, r: Vector2) -> void:
 	draw_colored_polygon(pts, Color("ffe7a040"))
 	draw_polyline(pts, Color("ffe7a0"), 4.0, true)
 
-## A cluster of houses for the town's size and a flag in the owner's colour.
-func _town(c: Vector2, size: int, flag: Color) -> void:
-	var tex := _towns[clampi(size, 1, 4) - 1]
-	_seat(tex, c, TOWN)
-	var top := c + Vector2(0, 26.0 - TOWN * tex.get_height() / tex.get_width())
-	draw_line(top + Vector2(0, 40), top, INK, 4.5, true)
-	draw_colored_polygon(PackedVector2Array([top, top + Vector2(42, 11), top + Vector2(0, 24)]), flag)
-	draw_circle(top, 4.0, Color("f0c060"), true, -1.0, true)
+## Where the flag of a town flies: over the roofs of its middle.
+static func flag_top(p: Vector2, size: int) -> Vector2:
+	return p + Vector2(0, [-74.0, -84.0, -104.0, -112.0][clampi(size, 1, 4) - 1])
 
-func _tent(c: Vector2) -> void:
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-38, 15), c + Vector2(0, -32), c + Vector2(38, 15)]), Color("e8dcc0"))
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -32), c + Vector2(38, 15), c + Vector2(9, 15)]), Color("c9b98f"))
-	draw_line(c + Vector2(0, -32), c + Vector2(0, -56), INK, 3.0, true)
+## Houses for the town's size; its flag waves in the air layer above.
+func _town(c: Vector2, size: int, flag: Color) -> void:
+	_seat(_towns[clampi(size, 1, 4) - 1], c)
+	air.flags.append([flag_top(c, size), flag])

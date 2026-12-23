@@ -79,8 +79,9 @@ func _test() -> void:
 	await frames()
 	click(island.screen_point(target))
 	await frames()
-	check(hud.upgrade_btn.text == "Yağma et", "neighbour offers a raid")
-	click(hud.upgrade_btn.get_global_rect().get_center())
+	await create_timer(0.4).timeout   # the sheet slides in
+	check(hud.city_sheet.visible, "neighbour offers a raid")
+	click(hud.city_sheet.tiles["raid"].get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.visible and hud.dialog.title_label.text.begins_with("Yağma"), "raid dialog")
 	check(hud.dialog.body.get_node("Send_azap").find_child("Count", true, false).value == 30, "all soldiers picked")

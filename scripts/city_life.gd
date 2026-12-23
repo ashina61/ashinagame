@@ -25,6 +25,7 @@ const MAX_WALKERS := 60
 const PEOPLE_PER_WALKER := 8.0
 const WALKER_SCALE := 0.18   # an adult is some 20 units tall: as high as a door
 const GUARD_SCALE := 0.19
+const CityWall := preload("res://scripts/city_wall.gd")
 const MAX_CROWD := 30
 const SHOUTS := {
 	"yolsuzluk": ["Adalet isteriz!", "Rüşvete hayır!", "Kadı nerede?", "Hakkımızı yediler!"],
@@ -176,10 +177,14 @@ func _walker_pos(w: Dictionary) -> Vector2:
 
 # --- The watch on the wall ---------------------------------------------------------------
 
-## One janissary for every stretch of the wall that stands at its full height.
+## One janissary for every stretch of a wall high enough to have a walk; the
+## full height has them all, the battlements before it every second one.
 func _sync_guards() -> void:
-	var divan := GameState.building_level("divan")
-	var beats: Array = GameData.city_life.get("patrols", []).filter(func(b: Array): return int(b[0]) <= divan)
+	var look: int = CityWall.look_of(GameState.building_level("surlar"))
+	var beats: Array = GameData.city_life.get("patrols", []) if look >= 2 else []
+	if look == 2:
+		beats = range(0, beats.size(), 2).map(func(i: int): return beats[i])
+	var lower := Vector2(0, 0.0 if look == 3 else CityWall.LOWER_WALK)
 	if _guards.size() == beats.size():
 		return
 	for g in _guards:
@@ -188,7 +193,7 @@ func _sync_guards() -> void:
 	for i in beats.size():
 		var line := PackedVector2Array()
 		for p in beats[i].slice(1):
-			line.append(Vector2(p[0], p[1]))
+			line.append(Vector2(p[0], p[1]) + lower)
 		_guards.append({"node": _person(GUARDS, GUARD_CELL, 0, 4, GUARD_SCALE), "line": line, "length": _length(line),
 			"d": _length(line) * fposmod(i * 0.37, 1.0), "dir": 1.0 if i % 2 == 0 else -1.0, "pause": 0.0})
 
@@ -220,7 +225,7 @@ static func unrest() -> float:
 func _sync_crowd() -> void:
 	var bad := unrest()
 	cause = "yolsuzluk" if GameState.corruption() > 0.0 else "huzur"
-	var want := 0 if bad <= 0.0 else clampi(6 + int(bad * 32.0), 8, MAX_CROWD)
+	var want := 0 if bad < 0.04 else clampi(6 + int(bad * 32.0), 8, MAX_CROWD)
 	if crowd.size() == want:
 		return
 	var before := crowd.size()

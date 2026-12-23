@@ -18,6 +18,8 @@ const Advisors := preload("res://scripts/core/advisors.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Bars := preload("res://scripts/ui/bars.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
+const ForeignCity := preload("res://scripts/ui/foreign_city.gd")
+const SeaChart := preload("res://scripts/ui/sea_chart.gd")
 const SNAPSHOT := {"wood": "kereste", "marble": "mermer", "gold": "akce"}
 ## The goods on the top bar, left to right: chip name and resource.
 const CHIPS := [["Wood", "kereste"], ["Marble", "mermer"], ["Kahve", "kahve"], ["Cini", "cini"],
@@ -34,6 +36,8 @@ const C_INK_TEXT := Color("3b2412")
 
 var dialog: Control
 var build_sheet: Control
+## Someone else's city on the island: who rules it and every order for it.
+var city_sheet: Control
 ## The actions of what is selected: round buttons and the price under them.
 var bottom_panel: PanelContainer
 var _art_box: PanelContainer
@@ -61,6 +65,8 @@ var nav: GridContainer
 var city_badge: Button
 var tugra_chip: Button
 var world_btn: IconButton
+## Coordinates, the way home and the chart of the whole sea (world view).
+var sea_chart: Control
 var missions_btn: IconButton
 var reports_btn: IconButton
 var tasks_btn: IconButton
@@ -123,6 +129,14 @@ func _ready() -> void:
 	build_sheet.name = "BuildSheet"
 	add_child(build_sheet)
 	build_sheet.notice.connect(show_toast)
+	city_sheet = ForeignCity.new()
+	city_sheet.name = "ForeignCity"
+	add_child(city_sheet)
+	city_sheet.notice.connect(show_toast)
+	city_sheet.order.connect(_on_foreign_order)
+	city_sheet.closed.connect(func():
+		if not _switching:
+			_on_close_pressed())
 	# Closing the cards drops the plot; after a build its countdown and İptal show.
 	build_sheet.closed.connect(func():
 		if _switching or not is_instance_valid(_active_slot) or bottom_panel.visible:
@@ -373,6 +387,10 @@ func _build_chrome() -> void:
 	world_btn = _nav_button("WorldButton", "Dünya", "bar:dunya")
 	world_btn.pressed.connect(func(): view_requested.emit("world"))
 	world_btn.hide()
+	sea_chart = SeaChart.new()
+	sea_chart.name = "SeaChart"
+	add_child(sea_chart)
+	sea_chart.hide()
 	view_btn = _nav_button("ViewButton", "Ada", "bar:ada")
 	view_btn.tone = "teal"
 	view_btn.pressed.connect(func(): view_requested.emit("island" if _view == "city" else "city"))
@@ -871,6 +889,7 @@ func _apply_safe_area() -> void:
 	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, top_bar.position.y + top_bar.size.y * factor + 8)
 	nav.reset_size()
 	nav.position = Vector2(view.x - right - nav.size.x, view.y - bottom - nav.size.y)
+	sea_chart.place(city_panel.get_rect().end.y, nav.position.y, _view == "world")
 	_place_quest()
 	_place_context()
 
@@ -924,6 +943,7 @@ func _lay_upright(view: Vector2) -> void:
 	nav_bar.queue_redraw()
 	world_btn.size = world_btn.custom_minimum_size
 	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 26.0)
+	sea_chart.place(header.size.y, nav_bar.position.y, _view == "world")
 	celebration_top = header.size.y + 8.0
 	quick_bar.position = Vector2(10, queue_chip.get_rect().end.y + 12.0)
 	_refresh_quick()
@@ -1081,8 +1101,7 @@ func _notification(what: int) -> void:
 ## The people stand before the Divan: why, and what calms them.
 func warn_unrest(why: String) -> void:
 	if why == "yolsuzluk":
-		var seat := "palace" if GameState.current == 0 else "sancakbeyi_konagi"
-		show_toast("Halk Divan önünde: yolsuzluk %%%d. %s yükselt" % [roundi(GameState.corruption() * 100.0), GameData.building_name(seat)], true)
+		show_toast("Halk Divan önünde: yolsuzluk %%%d. %s" % [roundi(GameState.corruption() * 100.0), GameState.corruption_advice()], true)
 	else:
 		show_toast("Halk Divan önünde: huzur kalmadı. Kahve dağıt, vergiyi indir", true)
 
@@ -1178,6 +1197,8 @@ func _on_mission_arrived(m: Dictionary) -> void:
 		show_toast("Yeni şehir kuruldu: %s" % GameState.cities[-1]["name"])
 	elif m["kind"] == "transport":
 		show_toast("Yük teslim edildi")
+	elif m["kind"] == "gift":
+		show_toast("Hediyeler teslim edildi")
 	elif m["kind"] == "deploy":
 		var i := GameState.city_index(m["to"])
 		show_toast("Birlikler konuşlandı: %s" % (GameState.cities[i]["name"] if i >= 0 else ""))
@@ -1271,7 +1292,7 @@ func _dress_action(b: IconButton) -> void:
 ## The Vezir's current advice in the bottom-left corner; glows when the reward is ready.
 func _refresh_quest() -> void:
 	var q := GameState.current_quest()
-	quest_chip.visible = not picks.visible and not q.is_empty() and not dialog.visible and not build_sheet.visible and not (_upright and bottom_panel.visible)
+	quest_chip.visible = not picks.visible and not q.is_empty() and not dialog.visible and not build_sheet.visible and not city_sheet.visible and not (_upright and bottom_panel.visible)
 	if q.is_empty():
 		return
 	var p := GameState.quest_progress(q)
@@ -1302,7 +1323,7 @@ func _place_quest() -> void:
 ## points at that building (or a free plot for it), workers at the Divan.
 func _hand_target() -> Rect2:
 	var q := GameState.current_quest()
-	if q.is_empty() or _view != "city" or dialog.visible or build_sheet.visible:
+	if q.is_empty() or _view != "city" or dialog.visible or build_sheet.visible or city_sheet.visible:
 		return Rect2()
 	var p := GameState.quest_progress(q)
 	if p[0] >= p[1]:
@@ -1544,8 +1565,7 @@ func set_view(view: String) -> void:
 	_view = view
 	view_btn.text = "Ada" if view == "city" else "Şehir"
 	view_btn.set_icon_name("bar:ada" if view == "city" else "bar:sehir")
-	world_btn.visible = view != "city"
-	world_btn.disabled = view == "world"
+	world_btn.visible = view == "island"
 	nav.columns = 6 if world_btn.visible and not _upright else 5
 	view_btn.active = false
 	_apply_safe_area.call_deferred()
@@ -1554,6 +1574,7 @@ func close_panel() -> void:
 	_on_close_pressed()
 	dialog.close()
 	build_sheet.close()
+	city_sheet.close()
 
 ## Name and buttons for something tapped on the island or the world map.
 func show_island_info(info: Dictionary) -> void:
@@ -1564,6 +1585,13 @@ func show_island_info(info: Dictionary) -> void:
 	_switching = false
 	info_btn.visible = false
 	_island_info = info
+	if info.get("kind") in ["neighbor", "remote"]:
+		_close_context()
+		city_sheet.open(info, _island_picture(info))
+		return
+	_switching = true
+	city_sheet.close()
+	_switching = false
 	title_label.text = info.get("name", "")
 	manage_btn.visible = false
 	cancel_btn.visible = false
@@ -1584,20 +1612,6 @@ func show_island_info(info: Dictionary) -> void:
 				upgrade_btn.text = "Şehre geç"
 				manage_btn.text = "Kaynak gönder"
 				manage_btn.visible = true
-		"neighbor":
-			meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
-			var town := GameState.ai_city(info["island"], info["id"])
-			cost_label.text = "Muhafız ~%d asker · Sur %d%s" % [
-				CityDialog.round_guess(GameState.Battle.count(town["units"])), town["wall"],
-				" · Donanması var" if GameState.Battle.count(town["fleet"]) > 0 else ""]
-			upgrade_btn.text = "Yağma et"
-			manage_btn.text = "Diplomasi"
-			manage_btn.visible = true
-			if GameState.has_treaty(info["owner"]):
-				cost_label.text += " · Anlaşmalı"
-			var held: Dictionary = GameState.stationed_at(info["island"], info["id"])
-			if not held.is_empty():
-				cost_label.text += " · " + ("Senin işgalinde" if held["kind"] == "occupy" else "Senin ablukanda")
 		"camp":
 			var band := GameState.ai_city(info["island"], info["id"])
 			meta_label.text = "Eşkıyalar  ·  Seviye %d" % band["level"]
@@ -1626,15 +1640,11 @@ func show_island_info(info: Dictionary) -> void:
 			else:
 				cost_label.text += "  ·  Bu adada şehrin yok"
 				upgrade_btn.visible = false
-		"remote":
-			meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
-			cost_label.text = "Başka bir oyuncunun şehri. Oyuncular arası ticaret ve savaş yakında."
-			upgrade_btn.visible = false
 		"settling":
 			meta_label.text = "Yerleşimciler yolda"
 			upgrade_btn.visible = false
 		"island":
-			meta_label.text = "%s adası  ·  %d komşu şehir" % [GameData.resource_name(info["resource"]), info["neighbors"]]
+			meta_label.text = "%s adası  ·  %d:%d  ·  %d vali, %d boş yer" % [GameData.resource_name(info["resource"]), info["cell"].x, info["cell"].y, info["neighbors"], info["free"]]
 			cost_label.text = "Yolculuk %s" % GameState.format_duration(info["distance"])
 			if not info["own"].is_empty():
 				cost_label.text += "  ·  Şehirlerin: " + ", ".join(info["own"])
@@ -1984,7 +1994,7 @@ func _on_upgrade_pressed() -> void:
 				island_requested.emit(_island_info["id"])
 			"empty":
 				dialog.open_colony(_island_info["island"], _island_info["id"])
-			"neighbor", "camp":
+			"camp":
 				dialog.open_raid(_island_info["island"], _island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):
@@ -2017,12 +2027,19 @@ func _report(result: int, building_id: String) -> void:
 		GameState.Result.BUSY:
 			show_toast("Önce süren inşaat bitmeli", true)
 
+func _on_foreign_order(kind: String, info: Dictionary) -> void:
+	match kind:
+		"raid", "occupy", "blockade":
+			dialog.open_raid(info["island"], info["id"], kind)
+		"gift":
+			dialog.open_gift(info["island"], info["id"])
+		"relations":
+			dialog.open_diplomacy(info["island"], info["id"])
+
 func _on_manage_pressed() -> void:
 	if not _island_info.is_empty():
 		if _island_info.get("kind") == "player":
 			dialog.open_transport(_island_info["city_index"])
-		elif _island_info.get("kind") == "neighbor":
-			dialog.open_diplomacy(_island_info["island"], _island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):
 		return

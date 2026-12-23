@@ -11,6 +11,7 @@ var _marks_at := 0.0
 var _slots: Dictionary = {}   # plot_id -> slot
 var growth: Node
 var life: Node2D
+var wall: Node2D
 var air: Node2D
 
 func _ready() -> void:
@@ -26,6 +27,7 @@ func _ready() -> void:
 		growth = preload("res://scripts/city_growth.gd").new()
 		growth.name = "CityGrowth"
 		add_child(growth)
+		wall = _layer("CityWall", preload("res://scripts/city_wall.gd"))
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
 	_spawn_slots()

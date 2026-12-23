@@ -37,6 +37,8 @@ var _cargo: Dictionary = {}
 var _colony: Dictionary = {}
 var _army_building := ""
 var _train_counts: Dictionary = {}
+## The governor's town a gift is loaded for; empty for our own cities.
+var _gift := {}
 var _raid: Dictionary = {}
 var _raid_counts: Dictionary = {}
 var _report_id := ""
@@ -897,6 +899,14 @@ func open_cities() -> void:
 
 func open_transport(to_index: int) -> void:
 	_target = to_index
+	_gift = {}
+	_cargo.clear()
+	_open("transport")
+
+## The loading page of open_transport, for a gift to a governor.
+func open_gift(island_id: String, spot: String) -> void:
+	_target = -1
+	_gift = {"island": island_id, "spot": spot}
 	_cargo.clear()
 	_open("transport")
 
@@ -977,8 +987,10 @@ func _fill_market() -> void:
 			_live_labels["%s_%s" % [b.name, res]] = b
 
 func _fill_transport() -> void:
-	var target: Dictionary = GameState.cities[_target]
-	title_label.text = "Kaynak gönder · %s" % target["name"]
+	var town: String = GameState.neighbor_at(_gift["island"], _gift["spot"]).get("city", "") if not _gift.is_empty() else GameState.cities[_target]["name"]
+	title_label.text = ("Kaynak gönder · %s" if _gift.is_empty() else "Hediye gönder · %s") % town
+	if not _gift.is_empty():
+		body.add_child(_label("Vali sana kinli. Gönderdiğin mallar kinini kısaltır; kin bitince seninle yine anlaşma yapar.", 18, C_MUTED))
 	var info := _label("", 21, C_MUTED)
 	_live_labels["voyage"] = info
 	body.add_child(info)
@@ -1013,7 +1025,7 @@ func _fill_transport() -> void:
 		for k in cargo.keys():
 			if int(cargo[k]) <= 0:
 				cargo.erase(k)
-		var result := GameState.send_transport(_target, cargo)
+		var result := GameState.send_transport(_target, cargo) if _gift.is_empty() else GameState.send_gift(_gift["island"], _gift["spot"], cargo)
 		if result == GameState.Mission.OK:
 			notice.emit("Şayka yola çıktı", false)
 			close()
@@ -1086,12 +1098,12 @@ func _fill_missions() -> void:
 		row.add_theme_constant_override("separation", 12)
 		body.add_child(row)
 		var isl := GameData.island_data(m["island"])
-		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "occupy": "İşgal", "blockade": "Abluka", "spy": "Hafiye", "recall": "Hafiye dönüşü", "deploy": "Konuşlandırma"}.get(m["kind"], "Sefer")
+		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "occupy": "İşgal", "blockade": "Abluka", "spy": "Hafiye", "recall": "Hafiye dönüşü", "deploy": "Konuşlandırma", "gift": "Hediye"}.get(m["kind"], "Sefer")
 		var text := "%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]]
 		var color := C_TEXT
 		var target_name: String = GameState.neighbor_at(m["island"], m["spot"]).get("city", isl.get("name", ""))
 		row.add_child(_thumb(UiTheme.icon({"transport": "git", "colonize": "sancak", "raid": "saldir", "occupy": "saldir", "blockade": "gemi",
-			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "attack_in": "saldir"}.get(m["kind"], "seferler")), 44))
+			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "gift": "odul", "attack_in": "saldir"}.get(m["kind"], "seferler")), 44))
 		var action: Button = null
 		if m["phase"] == "siege":
 			var b: Dictionary = m["battle"]
@@ -1247,10 +1259,14 @@ func _refresh_sea() -> void:
 					_live_labels["Sell_" + res].disabled = GameState.market_limit() < 100 or GameState.amount(res) < 100
 		"transport":
 			if _live_labels.has("voyage"):
-				var target: Dictionary = GameState.cities[_target]
+				var to_island: String = GameState.cities[_target]["island"] if _gift.is_empty() else _gift["island"]
 				var need := GameState.ships_for(_cargo)
 				_live_labels["voyage"].text = "Yükleme %s  ·  yolculuk %s  ·  gereken şayka %d / boşta %d" % [
-					GameState.format_duration(GameState.loading_seconds(_cargo)), GameState.format_duration(GameState.travel_seconds(GameState.city["island"], target["island"])), need, GameState.ships_free()]
+					GameState.format_duration(GameState.loading_seconds(_cargo)), GameState.format_duration(GameState.travel_seconds(GameState.city["island"], to_island)), need, GameState.ships_free()]
+				if not _gift.is_empty():
+					var owner: String = GameState.neighbor_at(_gift["island"], _gift["spot"]).get("owner", "")
+					_live_labels["voyage"].text += "\nKin %s sürecek  ·  bu yük %s siler" % [GameState.format_span(GameState.grudge_left(owner)),
+						GameState.format_span(GameState.gift_worth(_gift["island"], _gift["spot"], _cargo))]
 				for res in GameData.econ("resources", []):
 					if _live_labels.has("cargo_" + res):
 						_live_labels["cargo_" + res].text = "%s: %s" % [GameData.resource_name(res), GameState.format_amount(int(_cargo.get(res, 0)))]
@@ -1303,8 +1319,9 @@ func open_deploy(to_index: int) -> void:
 	_raid_counts.clear()
 	_open("deploy")
 
-func open_raid(island_id: String, spot: String) -> void:
-	_raid = {"island": island_id, "spot": spot}
+## kind: "raid", "occupy" or "blockade"; the page shows what that order needs.
+func open_raid(island_id: String, spot: String, kind := "raid") -> void:
+	_raid = {"island": island_id, "spot": spot, "kind": kind}
 	_raid_counts.clear()
 	_open("raid")
 
@@ -1499,7 +1516,8 @@ func _fill_raid() -> void:
 	var n := GameState.neighbor_at(_raid["island"], _raid["spot"])
 	var town := GameState.ai_city(_raid["island"], _raid["spot"])
 	var camp: bool = n.get("camp", false)
-	title_label.text = ("Eşkıya baskını · %s" if camp else "Yağma seferi · %s") % n.get("city", "")
+	var kind: String = _raid["kind"]
+	title_label.text = ("Eşkıya baskını · %s" if camp else {"raid": "Yağma seferi · %s", "occupy": "İşgal seferi · %s", "blockade": "Liman ablukası · %s"}[kind]) % n.get("city", "")
 	var guard := GameState.Battle.count(town["units"])
 	var fleet := GameState.Battle.count(town["fleet"])
 	var held := GameState.stationed_at(_raid["island"], _raid["spot"])
@@ -1517,40 +1535,27 @@ func _fill_raid() -> void:
 		exact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		exact.custom_minimum_size = Vector2(780, 0)
 		body.add_child(exact)
-	var have := _fill_unit_sliders()
+	if not camp:
+		body.add_child(_label({"raid": "Yağma: kazanırsan ordun şaykaların taşıdığı kadar mal alıp eve döner.",
+			"occupy": "İşgal: kazanırsan askerler şehirde kalır, vali öç alamaz ve saatlik haraç toplanır.",
+			"blockade": "Abluka: savaş gemilerin limanı kapatır; şehir yavaş toparlanır, öç ordusu çıkamaz, yağmada deniz savaşı olmaz."}[kind], 17, C_TEXT))
+	var have := _fill_unit_sliders(["sea"] if kind == "blockade" else ["land", "sea"])
 	if not have:
-		body.add_child(_label("Şehirde asker yok. Kışla'da asker yetiştir.", 21, C_WARN))
+		body.add_child(_label("Limanda savaş gemisi yok. Tersane'de gemi yap." if kind == "blockade" else "Şehirde asker yok. Kışla'da asker yetiştir.", 21, C_WARN))
 		return
-	if fleet > 0 and held.is_empty():
+	if fleet > 0 and held.is_empty() and kind != "blockade":
 		body.add_child(_label("Bu şehrin donanması var: önce deniz savaşı olur, kaybedersen asker karaya çıkamaz.", 16, C_MUTED))
-	body.add_child(_label("Kuşatma turlarla sürer: her %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % GameState.format_duration(int(GameData.battle_rule("round_seconds", 600))), 16, C_MUTED))
+	if kind != "blockade":
+		body.add_child(_label("Kuşatma turlarla sürer: her %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % GameState.format_duration(int(GameData.battle_rule("round_seconds", 600))), 16, C_MUTED))
 	var summary := _label("", 21, C_MUTED)
 	_live_labels["raid_summary"] = summary
 	body.add_child(summary)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 14)
-	body.add_child(buttons)
-	var go := _button("Yağmaya çık", true)
-	go.name = "Raid"
-	go.custom_minimum_size = Vector2(240, 64)
-	go.pressed.connect(func(): _send_raid("raid"))
-	buttons.add_child(go)
+	var go := _button({"raid": "Yağmaya çık", "occupy": "İşgale çık", "blockade": "Ablukaya çık"}[kind], true)
+	go.name = {"raid": "Raid", "occupy": "Occupy", "blockade": "Blockade"}[kind]
+	go.custom_minimum_size = Vector2(280, 64)
+	go.pressed.connect(func(): _send_raid(kind))
+	body.add_child(go)
 	_live_labels["raid"] = go
-	if camp:
-		return
-	var occupy := _button("İşgal et", false)
-	occupy.name = "Occupy"
-	occupy.custom_minimum_size = Vector2(200, 64)
-	occupy.pressed.connect(func(): _send_raid("occupy"))
-	buttons.add_child(occupy)
-	_live_labels["occupy"] = occupy
-	var block := _button("Liman ablukası", false)
-	block.name = "Blockade"
-	block.custom_minimum_size = Vector2(230, 64)
-	block.pressed.connect(func(): _send_raid("blockade"))
-	buttons.add_child(block)
-	_live_labels["blockade"] = block
-	body.add_child(_label("İşgal: kazanırsan askerler şehirde kalır, vali öç alamaz ve saatlik haraç toplanır. Abluka: savaş gemilerin limanı kapatır; şehir yavaş toparlanır, öç ordusu çıkamaz, yağmada deniz savaşı olmaz.", 15, C_MUTED))
 
 func _send_raid(kind: String) -> void:
 	var result: int
@@ -1573,9 +1578,9 @@ static func _step_button(increase: bool) -> Button:
 	b.custom_minimum_size = Vector2(64, 52)
 	return b
 
-func _fill_unit_sliders() -> bool:
+func _fill_unit_sliders(kinds := ["land", "sea"]) -> bool:
 	var have := false
-	for kind in ["land", "sea"]:
+	for kind in kinds:
 		for unit_id in GameData.units:
 			if GameData.unit(unit_id)["kind"] != kind or GameState.unit_count(unit_id) <= 0:
 				continue
@@ -1934,13 +1939,13 @@ func _refresh_army() -> void:
 					_live_labels["send_" + unit_id].text = "%s: %d / %d" % [GameData.unit_name(unit_id), int(_raid_counts[unit_id]), GameState.unit_count(unit_id)]
 			var land := _raid_army("land")
 			var need := GameState.ships_for_troops(land)
-			_live_labels["raid_summary"].text = "Gereken şayka %d / boşta %d · Yolculuk %s · Ganimet yeri %s" % [
+			_live_labels["raid_summary"].text = "Yolculuk %s" % GameState.format_duration(GameState.travel_seconds(GameState.city["island"], _raid["island"])) if _raid["kind"] == "blockade" \
+				else "Gereken şayka %d / boşta %d · Yolculuk %s · Ganimet yeri %s" % [
 				need, GameState.ships_free(), GameState.format_duration(GameState.travel_seconds(GameState.city["island"], _raid["island"])),
 				GameState.format_amount(need * GameState.ship_capacity())]
-			_live_labels["raid"].disabled = GameState.check_raid(_raid["island"], _raid["spot"], land, _raid_army("sea")) != GameState.Mission.OK
-			if _live_labels.has("occupy"):
-				_live_labels["occupy"].disabled = GameState.check_raid(_raid["island"], _raid["spot"], land, _raid_army("sea"), "occupy") != GameState.Mission.OK
-				_live_labels["blockade"].disabled = GameState.check_blockade(_raid["island"], _raid["spot"], _raid_army("sea")) != GameState.Mission.OK
+			var ready_to_sail := GameState.check_blockade(_raid["island"], _raid["spot"], _raid_army("sea")) if _raid["kind"] == "blockade" \
+				else GameState.check_raid(_raid["island"], _raid["spot"], land, _raid_army("sea"), _raid["kind"])
+			_live_labels["raid"].disabled = ready_to_sail != GameState.Mission.OK
 		"deploy":
 			if not _live_labels.has("raid"):
 				return
@@ -4118,7 +4123,7 @@ func _refresh_live() -> void:
 		_live_labels["buyume"].text = ("%+.1f / saat" % growth) if absf(growth) > 0.05 else "Durdu"
 		_live_labels["vergi"].text = "%s akçe / saat" % GameState.format_amount(roundi(GameState.rate_per_hour("akce")))
 		var c := GameState.corruption()
-		_live_labels["yolsuzluk"].text = "Yok" if c <= 0.0 else "%%%d · %s" % [roundi(c * 100.0), "Saray'ı yükselt" if GameState.is_capital() else "Sancakbeyi Konağı'nı yükselt"]
+		_live_labels["yolsuzluk"].text = "Yok" if c <= 0.0 else "%%%d · %s" % [roundi(c * 100.0), GameState.corruption_advice()]
 		_tint(_live_labels["yolsuzluk"], C_TEXT if c <= 0.0 else C_WARN)
 		_live_labels["kahve"].text = coffee_short()
 		_live_labels["kahve"].tooltip_text = coffee_text()

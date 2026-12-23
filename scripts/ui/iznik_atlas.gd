@@ -225,7 +225,7 @@ func forge():
 		var r=GameState.start_forge(u,kind)
 		say("Geliştirme başladı" if r==GameState.Forge.OK else dialog.forge_text(r)))
 
-const KINDS={"transport":"Kaynak taşıma","raid":"Yağma","occupy":"İşgal","blockade":"Abluka","spy":"Hafiye","recall":"Hafiye dönüşü","deploy":"Konuşlandırma","colonize":"Sancak kurma","attack_in":"Düşman saldırısı"}
+const KINDS={"transport":"Kaynak taşıma","raid":"Yağma","occupy":"İşgal","blockade":"Abluka","spy":"Hafiye","recall":"Hafiye dönüşü","deploy":"Konuşlandırma","gift":"Hediye","colonize":"Sancak kurma","attack_in":"Düşman saldırısı"}
 
 func city_name(id,fallback):
 	var i=GameState.city_index(id)

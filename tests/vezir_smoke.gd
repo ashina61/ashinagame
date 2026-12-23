@@ -65,8 +65,9 @@ func _test() -> void:
 	await frames()
 	click(island.screen_point(target["id"]))
 	await frames()
-	check(hud.manage_btn.visible and hud.manage_btn.text == "Diplomasi", "neighbour offers diplomacy")
-	click(hud.manage_btn.get_global_rect().get_center())
+	await create_timer(0.4).timeout   # the sheet slides in
+	check(hud.city_sheet.visible and view.encloses(hud.city_sheet.sheet.get_global_rect()), "neighbour opens the city panel")
+	click(hud.city_sheet._more.get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.visible and hud.dialog.title_label.text.begins_with("Diplomasi"), "diplomacy dialog")
 	var treaty: Button = hud.dialog.body.find_child("Treaty", true, false)

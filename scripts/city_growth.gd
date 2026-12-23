@@ -27,6 +27,7 @@ func set_level(divan: int, art: Sprite2D) -> void:
 		_look.set_shader_parameter("bare", bare)
 		_look.set_shader_parameter("reveal", load("res://assets/map/city_reveal_%d.png" % stage))
 	art.material = _look
+	_look.set_shader_parameter("extent", GameData.town_size)
 	if _tween:
 		_tween.kill()
 	if first:

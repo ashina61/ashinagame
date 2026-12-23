@@ -57,7 +57,7 @@ static func _kethuda(gs: Node) -> Array:
 			out.append(_w("%s: kahve bitti, ikram durdu." % name, true, i, "kahvehane"))
 		var c: float = gs.corruption()
 		if c > 0.0:
-			out.append(_w("%s: yolsuzluk %%%d. %s yükselt." % [name, roundi(c * 100.0), "Saray'ı" if i == 0 else "Sancakbeyi Konağı'nı"], c >= 0.25, i, "divan"))
+			out.append(_w("%s: yolsuzluk %%%d. %s." % [name, roundi(c * 100.0), gs.corruption_advice()], c >= 0.25, i, "divan"))
 	gs.current = keep
 	return out
 

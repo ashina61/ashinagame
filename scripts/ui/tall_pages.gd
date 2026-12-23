@@ -356,7 +356,15 @@ func _people(body: Control) -> void:
 		[UiTheme.icon("seferler"), "Boşta hamle", func(): return "%d / %d" % [gs.actions_free(), gs.action_points()]],
 	], 2)
 	if gs.corruption() > 0.0:
-		_add(body, _text("Yolsuzluğu azaltmak için %s yükselt." % ("Saray'ı" if gs.is_capital() else "Sancakbeyi Konağı'nı"), 20, Paper.RED))
+		_add(body, _text("Yolsuzluk vergiyi ve üretimi düşürür. %s." % gs.corruption_advice(), 20, Paper.RED))
+	if gs.graft() > 0.0:
+		var bribes := _card(body, "Graft")
+		_add(bribes, _text("Rüşvet %%%d  ·  saatte %%%d azalır" % [ceili(gs.graft() * 100.0), roundi(float(GameData.econ("graft", {}).get("fades_per_hour", 0.01)) * 100.0)], 22, Paper.HEAD, true))
+		_add(bribes, _text("Tuğrayla biten inşaat, toplu asker yazma ve bir seferde çok akçe harcama rüşveti artırır.", 18, Paper.MUTED))
+		_add(bribes, _btn("Audit", "Müfettiş gönder · %d akçe" % gs.audit_cost(), gs.audit_check() == "", func():
+			var why: String = gs.send_audit()
+			d.notice.emit(why if why != "" else "Müfettiş defterleri inceledi, rüşvet azaldı", why != "")
+			d._rebuild()))
 	_add(body, _text("Divan'ın her 4 seviyesi bir hamle daha açar: aynı anda daha çok sefer.", 20, Paper.MUTED))
 
 # --- Kışla, Tersane, Hafiyehane ------------------------------------------------------------

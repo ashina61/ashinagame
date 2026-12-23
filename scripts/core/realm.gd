@@ -702,8 +702,8 @@ func end_rest() -> String:
 func ranking() -> Array:
 	var by_owner := {}
 	var days := maxf(0.0, (gs.now() - gs.created_at) / 86400.0)
-	for island_id in GameData.island_ids():
-		for n in GameData.island_data(island_id).get("neighbors", []):
+	for island_id in GameData.first_island_ids():
+		for n in GameData.island_brief(island_id).get("neighbors", []):
 			var row: Dictionary = by_owner.get(n["owner"], {"name": n["owner"], "towns": 0, "points": 0, "me": false})
 			row["towns"] += 1
 			row["points"] += int(n["level"]) * int(rules["rivals"]["points_per_level"]) + floori(int(n["level"]) * float(rules["rivals"]["points_per_level_day"]) * days)
