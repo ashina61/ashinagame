@@ -38,8 +38,8 @@ def cells(f,cols,rows):
     os.remove(TMP); return o
 def wall(im,pts,stage,sh):
     """A walkway on top of a lit face; side walls show mostly their walkway."""
-    h={1:26,2:30,3:40,4:46}[stage]*S; w={1:9,2:18,3:22,4:24}[stage]*S; R=random.Random(5)
-    face,top,line={1:((122,84,52),(150,108,68),(84,56,34)),2:((150,138,116),(186,172,144),(120,108,88)),3:((190,174,144),(226,214,186),(150,134,106)),4:((214,200,170),(243,234,210),(166,148,118))}[stage]
+    h={1:19,2:30,3:40,4:46}[stage]*S; w={1:14,2:18,3:22,4:24}[stage]*S; R=random.Random(5)
+    face,top,line={1:((172,156,126),(206,190,158),(136,120,94)),2:((150,138,116),(186,172,144),(120,108,88)),3:((190,174,144),(226,214,186),(150,134,106)),4:((214,200,170),(243,234,210),(166,148,118))}[stage]
     q=[]; 
     for (a,b),(c,e) in zip(pts,pts[1:]):
         n=max(1,int(np.hypot((c-a)*S,(e-b)*S)/3))
@@ -47,11 +47,6 @@ def wall(im,pts,stage,sh):
     q.append((X(pts[-1][0]),Y(pts[-1][1]))); d=ImageDraw.Draw(im); ds=ImageDraw.Draw(sh)
     for x,y in q: ds.ellipse((x-w*.5+8,y-6,x+w*.5+20,y+14),fill=120)
     order=sorted(range(len(q)),key=lambda i:q[i][1])
-    if stage==1:
-        for i in order[::4]:
-            x,y=q[i]; v=R.randint(-14,14); t=R.randint(-4,4); c=tuple(k+v for k in face)
-            d.polygon([(x-5,y),(x+5,y),(x+5,y-h-t),(x,y-h-10-t),(x-5,y-h-t)],fill=c,outline=line); d.line([(x-2,y-2),(x-2,y-h-t)],fill=tuple(k+v for k in top),width=2)
-        return
     for i in order:
         x,y=q[i]; v=R.randint(-5,5); d.rectangle((x-w/2,y-h,x+w/2,y),fill=tuple(k+v for k in face))
     for i in order[::3]:
@@ -108,13 +103,13 @@ def build(st):
     inside=mask(lambda d:d.polygon([(X(p[0]),Y(p[1])) for p in P.WALL_N[1]+P.WALL_E[1]+P.WALL_S[1]+P.WALL_S[0][::-1]+P.WALL_E[0][::-1]+P.WALL_N[0][::-1]],fill=255),6,0)
     bare=np.clip((noise(46,9)*.8+noise(120,21)*.6-{1:.85,2:.85,3:1.1,4:1.4}[st])*1.3,0,1)[...,None]*{1:.5,2:.45,3:.4,4:.35}[st]*inside
     a=a*(1-bare)+earth*bare
-    road={1:earth*1.1,2:earth*.55+pave*.45,3:pave*np.array([.95,.92,.86]),4:pave*np.array([1.0,.98,.94])}[st]
-    yard={1:earth*1.0,2:earth*.8+pave*.2,3:earth*.35+pave*.65*np.array([.98,.95,.9]),4:big*np.array([1,.98,.93])}[st]
+    road={1:earth*.55+pave*.45,2:earth*.55+pave*.45,3:pave*np.array([.95,.92,.86]),4:pave*np.array([1.0,.98,.94])}[st]
+    yard={1:earth*.85+pave*.15,2:earth*.8+pave*.2,3:earth*.35+pave*.65*np.array([.98,.95,.9]),4:big*np.array([1,.98,.93])}[st]
     lawn=[1-bare[...,0]/{1:.5,2:.45,3:.4,4:.35}[st]]
     def lay(a,m,tex,edge):
         lawn[0]=lawn[0]*(1-m[...,0])
         rim=np.clip(nd.gaussian_filter(m[...,0],7)-m[...,0],0,1)[...,None]; a=a*(1-rim*edge); return a*(1-m)+tex*m
-    ro={1:.16,2:.11,3:.06,4:.035}[st]
+    ro={1:.12,2:.11,3:.06,4:.035}[st]
     # every building stands on the same worn yard, tied to its lane: no rings, no plates
     def yards(d):
         for c in P.LAND.values(): el(d,(c[0],c[1]+4),116,60); stroke(d,[c,(c[0],c[1]+76)],70)
@@ -127,7 +122,7 @@ def build(st):
         for r in P.LANES: stroke(d,r,27*k)
         for r in P.MAIN: stroke(d,r,40*k)
         stroke(d,P.RING,38*k); stroke(d,[(0,-405),(0,-270)],44*k); stroke(d,[(0,-30),(0,110)],44*k)
-    a=lay(a,mask(roads,4,ro,{1:5,2:3,3:1.2,4:1.2}[st]),road,{1:.08,2:.2,3:.4,4:.4}[st])
+    a=lay(a,mask(roads,4,ro,{1:3,2:2,3:1.2,4:1.2}[st]),road,{1:.08,2:.2,3:.4,4:.4}[st])
     a=lay(a,mask(lambda d:el(d,P.DIVAN,228,124),8,ro,1.6),yard if st<3 else big*np.array([1,.98,.93]),.35)
     # shore, quay street, sea
     sh=mask(lambda d:d.rectangle((0,Y(606),W,Y(900)),fill=255),14,.14,1.2,5); a=a*(1-sh)+sand*sh; lawn[0]=lawn[0]*(1-sh[...,0])

@@ -6,7 +6,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['.','v
 from PIL import Image,ImageDraw,ImageFilter
 from scipy import ndimage as nd
 WIDE=dict(palace=292,hafiyehane=214,kahve_degirmeni=262,haritahane=236,cami=316,tophane=300,cinihane=316,korsan_kalesi=300,hamam=300,kilerhane=316,baruthane=322,sancakbeyi_konagi=300,nakkashane=310,medrese=310,ambar=300,mimar_odasi=322,kahvehane=326,neccarhane=322)
-WISP=dict(hafiyehane=[(0,0,136,186)],tophane=[(180,0,340,127)],hamam=[(222,0,350,150)],vakif_dairesi=[(148,186,190,221),(228,232,262,262)])   # painted smoke: the game makes its own
+WISP={}   # boxes of painted smoke to wipe, per building
 def cut(f,wisp=()):
     """The backdrop is one flat pink; it goes, with the shadow lying on it, by its hue."""
     a=np.asarray(Image.open(f).convert('RGB')).astype(float); c0=np.median(np.r_[a[:4].reshape(-1,3),a[-4:].reshape(-1,3),a[:,:4].reshape(-1,3),a[:,-4:].reshape(-1,3)],0)
