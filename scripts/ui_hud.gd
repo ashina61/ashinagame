@@ -169,7 +169,7 @@ func _ready() -> void:
 	GameState.cruise_finished.connect(func(c: Dictionary):
 		show_toast("%s döndü: +%d korsan puanı" % [c["name"], int(c["points"])]))
 	GameState.attack_incoming.connect(func(m: Dictionary):
-		show_toast("%s öç almak için yola çıktı!" % m.get("owner", ""), true)
+		show_toast({"occupy": "%s şehrini işgale geliyor!", "blockade": "%s limanını kapatmaya geliyor!"}.get(m.get("goal", ""), "%s öç almak için yola çıktı!") % m.get("owner", ""), true)
 		_refresh_nav())
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_refresh_resources()
@@ -408,6 +408,7 @@ func _build_chrome() -> void:
 		elif e is InputEventMouseButton and not e.pressed:
 			focus_plot_requested.emit(GameState.queue[0]["plot"]))
 	add_child(queue_chip)
+	_build_siege_strip()
 	var qv := VBoxContainer.new()
 	qv.add_theme_constant_override("separation", 3)
 	qv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -921,6 +922,8 @@ func _lay_upright(view: Vector2) -> void:
 	queue_chip.position = Vector2(8, header.size.y + 10.0)
 	advisor_bar.reset_size()
 	advisor_bar.position = Vector2(view.x - 10.0 - advisor_bar.size.x, header.size.y + 14.0)
+	siege_strip.position = queue_chip.position + Vector2(queue_chip.size.x + 8.0, 0)
+	siege_strip.size = Vector2(advisor_bar.position.x - siege_strip.position.x - 16.0, 52)
 	nav.add_theme_constant_override("h_separation", 0)
 	# The map button is the raised middle of the bar; the world waits above it.
 	if world_btn.get_parent() == nav:
@@ -1126,6 +1129,42 @@ func show_toast(text: String, warn := false) -> void:
 	_toast_tween.tween_property(toast, "modulate:a", 0.0, 0.35)
 	_toast_tween.tween_callback(toast.hide)
 
+## Red strip beside the queue while an enemy holds the city or its port; the way
+## to the siege page.
+var siege_strip: Button
+var _siege_words: Label
+
+func _build_siege_strip() -> void:
+	siege_strip = Button.new()
+	siege_strip.name = "SiegeStrip"
+	siege_strip.focus_mode = Control.FOCUS_NONE
+	siege_strip.hide()
+	for state in ["normal", "hover", "pressed"]:
+		var look := UiTheme.box(Color("8f1d1a") if state != "pressed" else Color("6d1412"), Color("f0c060"), 2, 13)
+		siege_strip.add_theme_stylebox_override(state, look)
+	siege_strip.pressed.connect(func(): dialog.open_siege())
+	add_child(siege_strip)
+	_siege_words = UiTheme.label("", 17, Color("fff1d0"), UiTheme.bold_font())
+	_siege_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_siege_words.offset_left = 8
+	_siege_words.offset_right = -8
+	_siege_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_siege_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_siege_words.clip_text = true
+	_siege_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	siege_strip.add_child(_siege_words)
+
+func _refresh_siege() -> void:
+	var g := GameState.siege
+	var town: String = g.holder("held")
+	var port: String = g.holder("port")
+	siege_strip.visible = _upright and nav.visible and (town != "" or port != "")
+	if not siege_strip.visible:
+		return
+	_siege_words.text = "%s\n%s · %s" % ["Şehir işgalde, liman ablukada" if town != "" and port != "" else "Şehir işgal altında" if town != "" else "Liman ablukada",
+		town if town != "" else port, GameState.format_duration(g.seconds_left("held" if town != "" else "port"))]
+	siege_strip.self_modulate = Color.WHITE.lerp(Color(1.35, 1.1, 1.1), 0.5 + 0.5 * sin(_time * 3.4))
+
 func _refresh_queue() -> void:
 	queue_chip.visible = not GameState.queue.is_empty() or _upright
 	_queue_bar.visible = not GameState.queue.is_empty()
@@ -1219,7 +1258,7 @@ func _on_report_added(r: Dictionary) -> void:
 			else:
 				show_toast(("Hafiye yerleşti: %s" if r.get("task", "") == "plant" else "Hafiye raporu geldi: %s") % r["target"])
 		"defense":
-			show_toast("%s savunuldu!" % r["target"] if r["won"] else "%s yağmalandı!" % r["target"], not r["won"])
+			show_toast(GameState._report_news(r), not r["won"])
 		"letter":
 			show_toast("Mektup: %s" % r["title"])
 		"pirate_raid":
@@ -1227,7 +1266,9 @@ func _on_report_added(r: Dictionary) -> void:
 		"pirate_defense":
 			show_toast("Kale savunuldu: %s" % r["target"] if r["won"] else "Kale yağmalandı: -%d puan" % r["stolen"], not r["won"])
 		_:
-			if r.get("mode", "") == "blockade":
+			if r.get("mode", "") in ["revolt", "harbour"]:
+				show_toast(GameState._report_news(r), not r["won"])
+			elif r.get("mode", "") == "blockade":
 				show_toast(("Abluka kuruldu: %s" if r["won"] else "Abluka kırıldı: %s") % r["target"], not r["won"])
 			elif r.get("occupied", false):
 				show_toast("%s işgal edildi!" % r["target"])
@@ -1257,6 +1298,7 @@ func _process(delta: float) -> void:
 		_place_context()
 	if queue_chip.visible:
 		_refresh_queue()
+	_refresh_siege()
 	_refresh_quest()
 	_point_hand()
 

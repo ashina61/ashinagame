@@ -590,6 +590,18 @@
 		"station": {
 			"tribute_per_level_hour": 25,
 			"blockade_recover_factor": 0.5
+		},
+		"hold": {
+			"min_divan": 5,
+			"occupy_from_level": 3,
+			"occupy_hours": 10,
+			"blockade_hours": 8,
+			"tax_pct": 20,
+			"seize_pct": 20,
+			"drill_cost": 2,
+			"upkeep": 2,
+			"ransom_per_level": 150,
+			"bridgehead_pct": 40
 		}
 	},
 	"spy": {

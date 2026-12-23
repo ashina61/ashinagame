@@ -63,6 +63,7 @@ func _ready() -> void:
 	GameState.abide_changed.connect(func(_i): queue_redraw())
 	GameState.missions_changed.connect(_rebuild)
 	GameState.city_changed.connect(_rebuild)
+	GameState.siege_changed.connect(_rebuild)
 	var online := get_node_or_null("/root/Online")
 	if online:
 		online.remote_cities_changed.connect(func(id: String):
@@ -139,16 +140,20 @@ func _build_elements() -> void:
 		var info := {"id": spot["id"], "pos": spot["pos"], "island": island_id}
 		var own: Dictionary = GameState.city_at(island_id, spot["id"])
 		if not own.is_empty():
-			info.merge({"kind": "player", "name": own["name"], "city_index": GameState.city_index(own["id"])})
+			info.merge({"kind": "player", "name": own["name"], "city_index": GameState.city_index(own["id"]),
+				"fleet": GameState.siege.holder("port", GameState.city_index(own["id"]))})
 		elif by_spot.has(spot["id"]):
 			var n: Dictionary = by_spot[spot["id"]]
 			info.merge({"kind": "neighbor", "name": n["city"], "owner": n["owner"], "level": int(n["level"]),
 				"held": GameState.stationed_at(island_id, spot["id"]).get("kind", "")})
+			if info["held"] == "blockade":
+				info["fleet"] = GameState.ME
 		elif not _remote(spot["id"]).is_empty():
 			var r := _remote(spot["id"])
 			info.merge({"kind": "remote", "name": r["name"], "owner": r["owner"], "level": int(r["level"])})
 			if r.get("holder", "") != "":
 				info["holder"] = r["holder"]
+			info["fleet"] = r.get("port", "")
 		elif sailing.has(spot["id"]):
 			info.merge({"kind": "settling", "name": "Yerleşimciler yolda"})
 		else:
@@ -228,7 +233,7 @@ func _draw() -> void:
 		var at: Vector2 = e["pos"] + Vector2(0, 56)
 		match e["kind"]:
 			"player":
-				Sign.plate(self, at, e["name"], ("Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin") if near else "", "", true, g)
+				Sign.plate(self, at, e["name"], _state_of_city(e, near), "", true, g)
 			"settling":
 				Sign.plate(self, at, e["name"], "Sancak kuruluyor" if near else "", "", true, g)
 			"remote":
@@ -242,6 +247,13 @@ func _draw() -> void:
 				Sign.plate(self, at, "%s %d" % [e["name"], GameState.site_level(e["resource"], island_id)], "", UiTheme.resource_icon(e["resource"]), false, g)
 			"monument":
 				Sign.plate(self, at, e["name"], "Bereket sürüyor" if GameState.abide_active_left(island_id) > 0 else "", str(GameState.abide_level(island_id)), false, g)
+
+func _state_of_city(e: Dictionary, near: bool) -> String:
+	if GameState.holder_of(e["city_index"]) != "":
+		return "işgal altında"
+	if e["fleet"] != "":
+		return "ablukada"
+	return "" if not near else "Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin"
 
 ## A model standing on its clearing.
 func _seat(tex: Texture2D, p: Vector2) -> void:

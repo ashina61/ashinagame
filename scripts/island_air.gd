@@ -4,12 +4,15 @@ extends Node2D
 ## shadows.
 
 const SHIP := preload("res://assets/map/dunya/gemi.webp")
+const WARSHIP := preload("res://assets/map/dunya/gemi_savas.webp")
 const CityAir := preload("res://scripts/city_air.gd")
 const Sancak := preload("res://scripts/sancak.gd")
 const INK := Color("4a3a26")
 
 ## [top of the pole, colour, arma], filled by the island map as it draws the towns.
 var flags: Array = []
+## Towns whose port is shut: [place, sancak of the fleet].
+var _shut: Array = []
 var _hearths: Array[Vector2] = []
 var _fires: Array[Vector2] = []
 var _time := 0.0
@@ -22,8 +25,11 @@ func _ready() -> void:
 func show_over(elements: Array, _island: String) -> void:
 	_hearths.clear()
 	_fires.clear()
+	_shut.clear()
 	for e in elements:
 		var p: Vector2 = e["pos"]
+		if e.get("fleet", "") != "":
+			_shut.append([p, GameState.my_banner() if e["fleet"] == GameState.ME else GameState.banner_of(e["fleet"])])
 		match e["kind"]:
 			"player", "neighbor", "remote":
 				_hearths.append(p + Vector2(-38, -22))
@@ -62,11 +68,28 @@ func _draw() -> void:
 		for i in 5:
 			var t := fposmod(_time * 0.6 + i * 0.2, 1.0)
 			draw_circle(_fires[s] + Vector2(sin(_time * 2.0 + i * 2.6) * 5.0, -36.0 * t), 1.8 * (1.0 - t) + 0.3, Color(1.0, 0.75 - 0.3 * t, 0.3, 1.0 - t), true, -1.0, true)
+	_blockades()
 	for i in flags.size():
 		var top: Vector2 = flags[i][0]
 		draw_line(top + Vector2(0, 44), top, INK, 3.6, true)
 		Sancak.fly(self, top, 44.0, 25.0, _time * 4.0 + i * 1.7, flags[i][1], flags[i][2])
 		draw_circle(top, 3.6, Color("f0c060"), true, -1.0, true)
+
+## Three galleys off the shore nearest to the town, tacking to and fro.
+func _blockades() -> void:
+	for b in _shut:
+		var p: Vector2 = b[0]
+		var out := Vector2(p.x / 780.0, p.y / 1290.0).normalized()
+		var sea := Vector2(out.x * 800.0, out.y * 1330.0)
+		var along := Vector2(-out.y * 800.0, out.x * 1330.0).normalized()
+		for k in 3:
+			var at := sea + along * ((k - 1) * 104.0 + sin(_time * 0.35 + k) * 9.0) + Vector2(0, sin(_time * 1.2 + k) * 2.0)
+			var size := Vector2.ONE * 104.0
+			size.y *= float(WARSHIP.get_height()) / WARSHIP.get_width()
+			draw_set_transform(at, sin(_time * 0.9 + k) * 0.02, Vector2(-1.0 if at.x > 0.0 else 1.0, 1.0))
+			draw_texture_rect(WARSHIP, Rect2(-size * Vector2(0.5, 0.8), size), false)
+			draw_set_transform(Vector2.ZERO)
+			Sancak.fly(self, at + Vector2(0, -74), 32.0, 18.0, _time * 4.0 + k, b[1]["color"], Sancak.arma(b[1]["emblem"]))
 
 ## Merchants sail round the island, clear of its shallows.
 func _boat(i: int) -> void:

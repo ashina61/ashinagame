@@ -14,6 +14,7 @@ const GOODS := ["kereste", "mermer", "kahve", "cini", "guherchile"]
 var d: Control
 var gs: Node
 var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
+var siege: RefCounted = preload("res://scripts/ui/siege_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var _amount := 0          # which step of the market amounts
 var _cost_shown := {}
@@ -51,6 +52,7 @@ func fill(body: VBoxContainer, mode: String) -> bool:
 		"advisor": _advisor(body)
 		"diplomacy": envoy.relations(body)
 		"letter": envoy.desk(body, d._letter_to)
+		"siege": siege.fill(body)
 		_: return false
 	return true
 
@@ -605,7 +607,7 @@ func _trade(res: String, units: int) -> void:
 	if gs.trade(res, units):
 		d.notice.emit("%s %d %s" % ["Alındı:" if units > 0 else "Satıldı:", absi(units), GameData.resource_name(res).to_lower()], false)
 	else:
-		d.notice.emit("Bu alışveriş yapılamıyor", true)
+		d.notice.emit(d.mission_text(gs.Mission.PORT_SHUT) if gs.siege.port_shut() else "Bu alışveriş yapılamıyor", true)
 
 # --- İskele -----------------------------------------------------------------------------
 

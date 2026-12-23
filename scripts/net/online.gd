@@ -179,25 +179,29 @@ func fetch_island(island_id: String, force := false) -> void:
 	var cached: Dictionary = _map.get(island_id, {})
 	if not force and not cached.is_empty() and Time.get_unix_time_from_system() - float(cached["at"]) < MAP_SECONDS:
 		return
-	var r := await _request("GET", "/rest/v1/cities?select=spot,name,level,user_id,held_until,profiles!cities_user_id_fkey(name,flag,emblem),holder:profiles!cities_held_by_fkey(name,flag,emblem)&island_id=eq.%s" % island_id.uri_encode(), null)
+	var r := await _request("GET", "/rest/v1/cities?select=spot,name,level,user_id,held_until,port_until,profiles!cities_user_id_fkey(name,flag,emblem),holder:profiles!cities_held_by_fkey(name,flag,emblem),port:profiles!cities_port_by_fkey(name,flag,emblem)&island_id=eq.%s" % island_id.uri_encode(), null)
 	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
 		return
 	var found := {}
 	for row in r["data"]:
-		var held := _take_banner(row.get("holder"))
-		var until := Time.get_unix_time_from_datetime_string(String(row["held_until"]).left(19)) if row.get("held_until") != null else 0
-		if until <= Time.get_unix_time_from_system():
-			held = ""
+		var until := _time_of(row.get("held_until"))
+		var held := _take_banner(row.get("holder")) if until > Time.get_unix_time_from_system() else ""
+		var port_until := _time_of(row.get("port_until"))
+		var port := _take_banner(row.get("port")) if port_until > Time.get_unix_time_from_system() else ""
 		if String(row.get("user_id", "")) == user_id:
 			var gs := _gs()
 			for i in gs.cities.size():
 				if gs.cities[i]["island"] == island_id and gs.cities[i]["spot"] == row["spot"]:
-					gs.set_holder(i, held, float(until))
+					gs.set_holder(i, held, until)
+					gs.set_port_holder(i, port, port_until)
 			continue
 		found[row["spot"]] = {"name": row.get("name", ""), "level": int(row.get("level", 1)),
-			"owner": _take_banner(row.get("profiles")), "holder": held, "user_id": row.get("user_id", "")}
+			"owner": _take_banner(row.get("profiles")), "holder": held, "port": port, "user_id": row.get("user_id", "")}
 	_map[island_id] = {"at": Time.get_unix_time_from_system(), "cities": found}
 	remote_cities_changed.emit(island_id)
+
+func _time_of(stamp: Variant) -> float:
+	return float(Time.get_unix_time_from_datetime_string(String(stamp).left(19))) if stamp != null else 0.0
 
 ## Another player's city on this spot, as last fetched, or {}.
 func remote_city(island_id: String, spot: String) -> Dictionary:

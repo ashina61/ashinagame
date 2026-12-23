@@ -11,6 +11,8 @@ var _marks_at := 0.0
 var _slots: Dictionary = {}   # plot_id -> slot
 var growth: Node
 var life: Node2D
+## The enemy camp and his blockade.
+var siege: Node2D
 var wall: Node2D
 var air: Node2D
 
@@ -29,6 +31,7 @@ func _ready() -> void:
 		add_child(growth)
 		wall = _layer("CityWall", preload("res://scripts/city_wall.gd"))
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
+		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
 	_spawn_slots()
 	_refresh_ground()

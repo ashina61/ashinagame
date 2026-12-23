@@ -10,6 +10,7 @@ const GILT := Color("f0c060")
 const NO_POLE := ["divan", "surlar"]
 
 static var _dye: ShaderMaterial
+static var _armies: Dictionary = {}
 static var _hung: Dictionary = {}
 static var _armas: Dictionary = {}
 
@@ -24,6 +25,15 @@ static func dye() -> ShaderMaterial:
 		_dye.shader = SHADER
 	_dye.set_shader_parameter("cloth", GameState.city_banner()["color"])
 	return _dye
+
+## The colours of an army: its tents, coats and sails.
+static func army(owner: String) -> ShaderMaterial:
+	if not _armies.has(owner):
+		_armies[owner] = ShaderMaterial.new()
+		_armies[owner].shader = SHADER
+		_armies[owner].set_shader_parameter("all_cloth", 1.0)
+	_armies[owner].set_shader_parameter("cloth", GameState.banner_of(owner)["color"])
+	return _armies[owner]
 
 ## All ten are kept from the start (main.gd): a picture first loaded while drawing
 ## shows as a white box.

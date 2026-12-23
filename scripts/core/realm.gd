@@ -423,6 +423,8 @@ func _sail(r: Dictionary, to: int, t: float) -> String:
 			return "Boşta şayka yoktu"
 		gs.Mission.NO_ACTIONS:
 			return "Hamle kalmamıştı"
+		gs.Mission.PORT_SHUT:
+			return "Liman ablukadaydı"
 	return "Depoda mal yoktu"
 
 # --- İnşaat sırası -----------------------------------------------------------------------
@@ -655,6 +657,8 @@ func check_rest() -> String:
 		return "Zaten inzivadasın."
 	if not gs.incoming_attacks().is_empty():
 		return "Şehrine saldırı geliyor, şimdi olmaz."
+	if range(gs.cities.size()).any(func(i): return gs.siege.occupied(i) or gs.siege.port_shut(i)):
+		return "Önce şehrini ve limanını düşmandan kurtar."
 	if not gs.missions.is_empty():
 		return "Önce bütün gemilerin ve askerlerin dönmeli."
 	for key in ["cruise", "convert", "raid"]:

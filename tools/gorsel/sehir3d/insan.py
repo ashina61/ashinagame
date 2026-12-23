@@ -29,6 +29,7 @@ def man(K,coat,trous=(.5,.42,.32),hat=('sarik',WHITE),beard=BLK,sash=None,h=1.,l
     if k=='takke': L('bez',[(3.35,38),(3.,40.4),(1.6,41.8),(0,42.2)],t)
     if k=='yasmak': L('bez',[(5.4,29),(4.6,32),(3.75,35.5),(3.8,38.4),(2.9,40.6),(0,41.4)],t,-.75); 
     if k=='sac': L('bez',[(3.4,32),(3.7,35),(3.7,38.6),(2.7,40.6),(0,41.2)],t,-.8)
+    if k=='migfer': L('bez',[(3.3,32.5),(4.3,33.5),(4.1,37.6)],(.4,.42,.46),-.8); L('demir',[(3.7,37.6),(3.75,39),(3.,42.2),(1.2,45.4),(.35,47.4),(0,49.6)],(5.4,5.6,6.),0); L('altin',[(3.8,37.6),(3.95,38.4),(3.7,39.2)],(1,1,1))
     if k=='bork':                                                 # the tall white cap of the janissary, its fold falling down the back
         L('bez',[(3.45,38),(3.6,39.2),(3.55,40)],GOLDEN); L('bez',[(3.3,40),(3.2,46),(3.,50),(1.2,51.2),(0,51.4)],WHITE); P('altin',(3.5,0,39.5),(3.4,0,46),.55,(1,1,1),.3)
         Q=[(-1,50.4),(-4.,49),(-5.4,45),(-5.8,38),(-5.6,31)]
@@ -85,10 +86,19 @@ def mallet(K,h,a,r=9.):                                             # held at h,
 def plank(K,z=33.,y=-5.5): [K.box('ahsap',-24,y-2.2+q*2.4,25,y+q*2.4,z+q*.5,z+1.6+q*.5,(1.7,1.25,.75),60) for q in(0,1)]
 def hod(K): K.box('ahsap',-11,-5,-5,5,20,30,(1.3,.95,.6)); [K.box('tas',-11+q*.6,-4.6+q*3.1,-5.6,-1.8+q*3.1,30,33.4,(1.1,1.06,.98)) for q in range(3)]
 def spade(K,a,b): pipe(K,'bez',a,b,.7,LEA,None,6); ball(K,*b,2.6,(.9,.85,.8),.6)
+def asker_(K,step,arms):                                           # a governor's man: pointed helmet, mail over a coat of the governor's colour
+    man(K,R_,(.2,.19,.2),('migfer',0),(.12,.09,.07),(.3,.18,.1),arms=arms,step=step); K.lathe('bez',0,0,[(5.2,20.5),(5.5,25),(5.5,28.3),(4.1,31.4)],16,(.34,.36,.4)); [pipe(K,'demir',(0,s*4.9,29.6),(.3,s*6.6,28.),2.5,(3.4,3.5,3.8),1.8,9) for s in(-1,1)]
+def kalkan_(K,x,y,z): [K.f('bez',[(x+.5*q,y+5.6*math.cos(a),z+5.6*math.sin(a)) for a in [i*math.pi/9*q for i in range(18)]],None,R_) for q in(1,-1)]; pipe(K,'altin',(x,y,z),(x+1.8,y,z),1.7,(1,1,1),.6,9)
+def mizrak(K,a,b): pipe(K,'bez',a,b,.6,LEA,None,6); a,b=Vector(a),Vector(b); d=(b-a).normalized(); pipe(K,'demir',tuple(b),tuple(b+d*5.5),1.15,(8,8,8),.1,6)
+def davul(K): pipe(K,'bez',(8.6,-5.5,17),(8.6,5.5,17),6.4,R_,None,16); [pipe(K,'bez',(8.6,s*5.5,17),(8.6,s*6.1,17),6.8,(1.5,1.35,1.05),None,16) for s in(-1,1)]
+ISGAL=[lambda K:(asker_(K,1.25,('shoulder','swing')),mizrak(K,(7.,-4.6,16),(-7.,-4.4,56))), lambda K:(asker_(K,-1.25,('shoulder','swing')),mizrak(K,(7.,-4.6,16),(-7.,-4.4,56))),
+ lambda K:(asker_(K,.25,('stick','front')),mizrak(K,(7.6,-5.4,0),(7.6,-5.4,57)),kalkan_(K,7.8,4.2,23)), lambda K:(asker_(K,.4,('up','fist')),mizrak(K,(6.4,-7.,24),(-1.2,-6.6,58))),
+ lambda K:(asker_(K,.3,('front','front')),davul(K),pipe(K,'bez',(7,-3,24),(9,-7.4,20),.5,LEA,None,6)), lambda K:(asker_(K,.3,('fist','front')),davul(K),pipe(K,'bez',(5,-5.6,39.4),(10,-6.,43),.5,LEA,None,6)),
+ lambda K:(man(K,R_,hat=('sarik',WHITE),beard=GREY,long=True,sash=GOLDEN,arms=('up','swing'),step=.6),pipe(K,'demir',(2.4,-6.6,41.5),(9.,-7.,57),.9,(8,8,8),.3,7)), lambda K:(asker_(K,.4,('front','front')),stick(K,7.2,0,4,63,LEA,.75))]
 W_=lambda K,arms,step,vest=(.5,.3,.17),t=CLOTH:man(K,t,LEG,CAP,BLK,(.6,.2,.13),vest=vest,arms=arms,step=step)
 WORK=[lambda K:(W_(K,('up','front'),.6),mallet(K,(2.4,-6.6,41.5),2.0)), lambda K:(W_(K,('front','front'),.6),mallet(K,(7.,-3.,24),-.35)),
  lambda K:(W_(K,('shoulder','swing'),1.25,(.2,.34,.5)),plank(K)), lambda K:(W_(K,('shoulder','swing'),-1.25,(.2,.34,.5)),plank(K)),
  lambda K:(W_(K,('front','front'),1.2,(.32,.42,.22)),hod(K)), lambda K:(W_(K,('front','front'),-1.2,(.32,.42,.22)),hod(K)),
  lambda K:(W_(K,('front','stick'),.7,(.6,.2,.12)),spade(K,(3.,4.,31),(13.,4.6,3))), lambda K:(W_(K,('fist','front'),.7,(.6,.2,.12)),spade(K,(2.,4.6,24),(17.,1.,33)))]
-SHEETS=dict(halk=(FOLK,112,128,8,50),eylem=(CROWD,128,150,8,62),asker=(GUARD,112,144,4,54),isci=(WORK,128,144,8,58))
+SHEETS=dict(halk=(FOLK,112,128,8,50),eylem=(CROWD,128,150,8,62),asker=(GUARD,112,144,4,54),isci=(WORK,128,144,8,58),isgalci=(ISGAL,128,168,8,68))
 for n in sys.argv[3:] or SHEETS: sheet(n,*SHEETS[n])
