@@ -49,7 +49,8 @@ func _test() -> void:
 							var at := Vector2(absf(x/k-128), maxf(0.0, y/k-186))
 							var over: bool
 							if slot.straight:
-								over = at.x > 84 or (not harbour and at.y > 44)
+								# Open quay on both sides: the crown of a plane tree may hang over it.
+								over = at.x > 90 or (not harbour and at.y > 44)
 							else:
 								# A tree may reach over the kerb; the palace has the whole square.
 								over = at.x / 100.0 + at.y / 58.0 > (1.28 if id == "divan" else 1.1)
