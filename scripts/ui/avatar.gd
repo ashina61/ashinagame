@@ -9,7 +9,7 @@ var emblem := "hilal":
 		emblem = v
 		_tex = load(UiTheme.art_path("res://assets/ui/emblems/%s.svg" % v)) if ResourceLoader.exists(UiTheme.art_path("res://assets/ui/emblems/%s.svg" % v)) else null
 		queue_redraw()
-var color := Color("a0523a"):
+var color := Color("b3262b"):
 	set(v):
 		color = v
 		queue_redraw()

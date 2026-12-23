@@ -4,6 +4,7 @@ extends Node2D
 ## and slow cloud shadows. Drawn over the whole town.
 
 const CityWall := preload("res://scripts/city_wall.gd")
+const Sancak := preload("res://scripts/sancak.gd")
 
 ## Chimney tops on the 3D models: along the two lanes and up.
 const SMOKY := {"tophane": Vector3(-17, -48, 112), "cinihane": Vector3(52, -48, 84), "hamam": Vector3(74, -45, 97), "vakif_dairesi": Vector3(-3, -53, 90), "kahve_degirmeni": Vector3(-59, -52, 124)}
@@ -14,7 +15,6 @@ const POLE_RISE := {"divan": [1.0, 1.08, 1.16], "surlar": [1.0, 1.23, 1.51]}
 const FORGES := ["tophane", "baruthane"]
 ## A building rises with its tier (levels 1, 6, 13).
 const RISE := [1.0, 1.09, 1.21]
-const RED := Color("b8262b")
 
 ## Where the wall towers stand: data/city_layout.json, life.towers.
 var _towers: Array[Vector2] = []
@@ -33,6 +33,7 @@ func _ready() -> void:
 		_towers.append(Vector2(p[0], p[1]))
 	z_index = 2
 	_blot = blot()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 ## A soft round spot: smoke, glow and cloud shadows are made of it.
 static func blot() -> GradientTexture2D:
@@ -66,7 +67,10 @@ func refresh() -> void:
 			var tier := GameData.tier_for_level(level)
 			for pole in POLES[id]:
 				var foot := Vector2(pole.x, pole.y) if id == "surlar" else Vector2(pole.x - pole.y, pole.x + pole.y) * 0.7071
-				_flags.append([Vector2(p["pos"]) + foot * Vector2(1.0, 0.58) - Vector2(0, pole.z * POLE_RISE[id][tier] * 0.815), 40.0 if id == "divan" else 30.0])
+				_flags.append([Vector2(p["pos"]) + foot * Vector2(1.0, 0.58) - Vector2(0, pole.z * POLE_RISE[id][tier] * 0.815), Vector2(50, 26) if id == "divan" else Vector2(48, 28)])
+				if id == "surlar":
+					# The harbour gate is its twin.
+					_flags.append([_flags[-1][0] - Vector2(p["pos"]) + CityWall.HARBOUR_GATE_FOOT, _flags[-1][1]])
 		if id == "cami" and GameState.level_of(p["id"]) > 0:
 			_domes.append(Vector2(p["pos"]))
 		if SMOKY.has(id) and GameState.level_of(p["id"]) > 0:
@@ -104,34 +108,19 @@ func _draw() -> void:
 			var t := fposmod(_time * 0.55 + i * 0.143, 1.0)
 			var turn := floorf(_time * 0.55 + i * 0.143) + i * 5.0
 			draw_circle(_sparks[s] + Vector2(sin(turn * 12.9) * 20.0 * t + sin(t * 9.0 + i) * 3.0, -58.0 * t), 1.9 * (1.0 - t) + 0.4, Color(1.0, 0.78 - 0.3 * t, 0.3, 1.0 - t), true, -1.0, true)
+	var banner: Dictionary = GameState.city_banner()
+	var color: Color = banner["color"]
+	var emblem := Sancak.arma(banner["emblem"])
 	if _wall >= 2:
 		for i in _towers.size():
-			_pennant(_towers[i] + Vector2(0, 0 if _wall == 3 else CityWall.LOWER_WALK), i * 1.3)
+			var top := Sancak.pole(self, _towers[i] + Vector2(0, 0 if _wall == 3 else CityWall.LOWER_WALK), 50.0, 3.0)
+			Sancak.fly(self, top, 44.0, 23.0, _time * 4.2 + i * 1.3, color, emblem)
 	for i in _flags.size():
-		draw_colored_polygon(cloth(_flags[i][0], _flags[i][1], _flags[i][1] * 0.5, _time * 3.6 + i * 1.7), RED)
+		Sancak.fly(self, _flags[i][0], _flags[i][1].x, _flags[i][1].y, _time * 3.6 + i * 1.7, color, emblem)
 	for i in _domes.size():
 		_pigeons(_domes[i], i)
 	for i in 4:
 		_gull(i)
-
-func _pennant(foot: Vector2, phase: float) -> void:
-	var top := foot + Vector2(0, -46)
-	draw_line(foot, top, Color("4a3a2a"), 3.0, true)
-	draw_colored_polygon(cloth(top, 34.0, 17.0, _time * 4.2 + phase), RED)
-	draw_circle(top, 3.0, Color("e2b456"), true, -1.0, true)
-
-## A pointed flag in the wind: the ripple runs from the pole to the tip.
-static func cloth(top: Vector2, length: float, height: float, phase: float) -> PackedVector2Array:
-	var upper := PackedVector2Array()
-	var lower := PackedVector2Array()
-	for i in 9:
-		var t := i / 8.0
-		var sway := sin(phase - t * 5.2) * height * 0.24 * t
-		upper.append(top + Vector2(t * length, height * 0.5 * t + sway))
-		lower.append(top + Vector2(t * length, height * (1.0 - 0.49 * t) + sway))
-	lower.reverse()
-	upper.append_array(lower)
-	return upper
 
 ## Pigeons that rise from the square of a mosque, circle over its dome and settle.
 func _pigeons(centre: Vector2, which: int) -> void:

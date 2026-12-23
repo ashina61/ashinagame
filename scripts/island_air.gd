@@ -5,9 +5,10 @@ extends Node2D
 
 const SHIP := preload("res://assets/map/dunya/gemi.webp")
 const CityAir := preload("res://scripts/city_air.gd")
+const Sancak := preload("res://scripts/sancak.gd")
 const INK := Color("4a3a26")
 
-## [top of the pole, colour], filled by the island map as it draws the towns.
+## [top of the pole, colour, arma], filled by the island map as it draws the towns.
 var flags: Array = []
 var _hearths: Array[Vector2] = []
 var _fires: Array[Vector2] = []
@@ -64,7 +65,7 @@ func _draw() -> void:
 	for i in flags.size():
 		var top: Vector2 = flags[i][0]
 		draw_line(top + Vector2(0, 44), top, INK, 3.6, true)
-		draw_colored_polygon(CityAir.cloth(top, 44.0, 23.0, _time * 4.0 + i * 1.7), flags[i][1])
+		Sancak.fly(self, top, 44.0, 25.0, _time * 4.0 + i * 1.7, flags[i][1], flags[i][2])
 		draw_circle(top, 3.6, Color("f0c060"), true, -1.0, true)
 
 ## Merchants sail round the island, clear of its shallows.

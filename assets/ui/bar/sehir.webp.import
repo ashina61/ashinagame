@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://btunligqy4qkx"
-path="res://.godot/imported/sehir.svg-58a7e9e98e028359f609234998a0d72f.ctex"
+uid="uid://clcjy1pf08bmx"
+path="res://.godot/imported/sehir.webp-b99818f9a0558f3058e2e03e139b3f53.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/bar/sehir.svg"
-dest_files=["res://.godot/imported/sehir.svg-58a7e9e98e028359f609234998a0d72f.ctex"]
+source_file="res://assets/ui/bar/sehir.webp"
+dest_files=["res://.godot/imported/sehir.webp-b99818f9a0558f3058e2e03e139b3f53.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=2.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

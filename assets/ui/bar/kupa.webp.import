@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwdjxjbr6p4at"
-path="res://.godot/imported/sefer.svg-d60cac32aeb00c9bef9892a272ad4bce.ctex"
+uid="uid://by1fnij13qx5v"
+path="res://.godot/imported/kupa.webp-a19128e43be075bb2d4473c1e02b5117.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/bar/sefer.svg"
-dest_files=["res://.godot/imported/sefer.svg-d60cac32aeb00c9bef9892a272ad4bce.ctex"]
+source_file="res://assets/ui/bar/kupa.webp"
+dest_files=["res://.godot/imported/kupa.webp-a19128e43be075bb2d4473c1e02b5117.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=2.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

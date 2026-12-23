@@ -5,6 +5,7 @@ extends Node2D
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Sign := preload("res://scripts/ui/map_sign.gd")
+const Sancak := preload("res://scripts/sancak.gd")
 const ART := "res://assets/map/dunya/%s.webp"
 const LOOKS := ["a", "b"]
 ## Width of an island's picture; the land itself fills about four fifths of it.
@@ -284,6 +285,7 @@ func _island(id: String) -> void:
 		cloth.append(top)
 		draw_polyline(cloth, Color("ffe7a0"), 1.5 * g, true)
 		draw_circle(top, 4.0 * g, Color("f0c060"), true, -1.0, true)
+		draw_texture_rect(Sancak.arma(), Rect2(top + Vector2(3, 3) * g, Vector2(20, 20) * g), false)
 	var isl := GameData.island_brief(id)
 	var cell := GameData.island_grid(id)
 	var line := ""

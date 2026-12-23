@@ -8,6 +8,8 @@ var errors := 0
 ## Just enough of Supabase's auth and REST API for the client, with the same rules as the SQL.
 class FakeSupabase:
 	var users := {}        # token -> user id
+	var banners := {}
+	var held := {}
 	var profiles := {}     # user id -> name
 	var cities := {}       # "island:spot" -> row
 	var saves := {}        # user id -> data
@@ -70,6 +72,9 @@ class FakeSupabase:
 						cities[key]["name"] = c["name"]
 						cities[key]["level"] = int(c["level"])
 			return {"code": 204, "data": null}
+		if path == "/rest/v1/rpc/set_banner":
+			banners[uid] = [body["p_flag"], body["p_emblem"]]
+			return {"code": 204, "data": null}
 		if path.begins_with("/rest/v1/saves"):
 			if method == "POST":
 				if body["user_id"] != uid:
@@ -83,7 +88,11 @@ class FakeSupabase:
 			for key in cities:
 				var c: Dictionary = cities[key]
 				if c["island_id"] == island:
-					rows.append({"spot": c["spot"], "name": c["name"], "level": c["level"], "user_id": c["user_id"], "profiles": {"name": profiles.get(c["user_id"], "")}})
+					rows.append({"spot": c["spot"], "name": c["name"], "level": c["level"], "user_id": c["user_id"], "profiles": {"name": profiles.get(c["user_id"], ""),
+						"flag": banners.get(c["user_id"], [0])[0], "emblem": banners.get(c["user_id"], [0, "hilal"])[1]}})
+					if held.has(key):
+						rows[-1]["held_until"] = "2099-01-01T00:00:00+00:00"
+						rows[-1]["holder"] = {"name": profiles[held[key]], "flag": banners[held[key]][0], "emblem": banners[held[key]][1]}
 			return {"code": 200, "data": rows}
 		return {"code": 404, "data": {"message": path}}
 
@@ -163,10 +172,19 @@ func _test() -> void:
 	# Names and sizes reach the map.
 	gs_b.cities[0]["name"] = "Bora Kalesi"
 	gs_b.cities[0]["plots"]["slot_01"]["level"] = 5
+	gs_b.set_flag(3)
+	gs_b.set_emblem("lale")
 	await online_b.push_state()
 	await online.fetch_island("zeytinli", true)
 	seen = online.remote_city("zeytinli", gs_b.cities[0]["spot"])
 	check(seen["name"] == "Bora Kalesi" and seen["level"] == 5, "renamed and grown city on the map")
+	server.held["zeytinli:%s" % gs.cities[0]["spot"]] = online_b.user_id
+	await online.fetch_island("zeytinli", true)
+	check(gs.holder_of(0) == seen["owner"] and gs.city_banner() == gs.banner_of(seen["owner"]), "the occupier's sancak flies over a held city")
+	server.held.clear()
+	await online.fetch_island("zeytinli", true)
+	check(gs.holder_of(0) == "" and gs.city_banner() == gs.my_banner(), "my own sancak is back when he leaves")
+	check(gs.banner_of(seen["owner"]) == {"color": Color(gs.FLAG_COLORS[3]), "emblem": "lale"}, "the other player's sancak is seen")
 
 	# Racing for a colony spot.
 	var free := ""

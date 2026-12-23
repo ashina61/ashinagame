@@ -1,5 +1,6 @@
 extends Node2D
 
+const Sancak := preload("res://scripts/sancak.gd")
 const CloudVeil := preload("res://scripts/ui/cloud_veil.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
@@ -86,6 +87,9 @@ func _ready() -> void:
 	world_map.centre_changed.connect(ui_hud.sea_chart.show_centre)
 	ui_hud.focus_plot_requested.connect(focus_plot)
 	GameState.city_changed.connect(_on_city_changed)
+	Sancak.arma()
+	GameState.city_changed.connect(Sancak.dye)
+	GameState.profile_changed.connect(Sancak.dye)   # a new colour dyes every banner
 	# The splash and the Vezir's welcome; tests (run with -s) skip them.
 	if get_tree().get_script() == null:
 		var layer := CanvasLayer.new()

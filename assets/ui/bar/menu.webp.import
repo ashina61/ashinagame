@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://obfskjqjnkjd"
-path="res://.godot/imported/kupa.svg-c44122d1843b1760364a6eed04ab740b.ctex"
+uid="uid://blkel287tvqh"
+path="res://.godot/imported/menu.webp-550caa644dbbd96e67979a6548964437.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/bar/kupa.svg"
-dest_files=["res://.godot/imported/kupa.svg-c44122d1843b1760364a6eed04ab740b.ctex"]
+source_file="res://assets/ui/bar/menu.webp"
+dest_files=["res://.godot/imported/menu.webp-550caa644dbbd96e67979a6548964437.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=2.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

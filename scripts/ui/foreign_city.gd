@@ -10,6 +10,8 @@ signal closed
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
+const Hanging := preload("res://scripts/ui/hanging_sancak.gd")
+const Envoy := preload("res://scripts/ui/envoy_page.gd")
 const WAR := Color("8e2c1c")
 const SEA := Color("1f4f74")
 const PEACE := Color("2b7a48")
@@ -20,7 +22,7 @@ const ORDERS := [
 	["blockade", "Limanı ablukaya al", "gemi", SEA],
 	["spy", "Hafiye gönder", "hafiye", SEA],
 	["gift", "Hediye gönder", "odul", PEACE],
-	["treaty", "Kültür anlaşması", "anlasma", PEACE],
+	["letter", "Mektup yaz", "mektup", PEACE],
 ]
 
 var info := {}
@@ -31,6 +33,7 @@ var guard_label: Label
 var close_btn: Button
 var tiles := {}   # order -> Button
 var _art: TextureRect
+var _cloth: Control
 var _chips: HFlowContainer
 var _grid: GridContainer
 var _more: Button
@@ -64,6 +67,11 @@ func _ready() -> void:
 	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	head.add_child(_art)
+	_cloth = Hanging.make(GameState.my_banner(), Vector2(62, 92))
+	_cloth.name = "Sancak"
+	_art.add_child(_cloth)
+	_cloth.position = Vector2(4, 4)
+	_cloth.size = _cloth.custom_minimum_size
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", 1)
@@ -99,7 +107,7 @@ func _ready() -> void:
 		_grid.add_child(tiles[o[0]])
 	_more = Button.new()
 	_more.name = "More"
-	_more.text = "İlişkiler ve hafiye görevleri"
+	_more.text = "Diplomasi: anlaşma, hafiye, sefer"
 	_more.focus_mode = Control.FOCUS_NONE
 	_more.custom_minimum_size.y = 50
 	_dress(_more, Paper.NAVY)
@@ -185,6 +193,10 @@ func _refresh() -> void:
 	var spot: String = info["id"]
 	var cell := GameData.island_grid(isl)
 	title_label.text = info["name"]
+	# Whoever holds the town flies his sancak over it.
+	var banner: Dictionary = GameState.my_banner() if _held().get("kind", "") == "occupy" else GameState.banner_of(info.get("holder", info["owner"]))
+	_cloth.color = banner["color"]
+	_cloth.emblem = banner["emblem"]
 	meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
 	for c in _chips.get_children():
 		_chips.remove_child(c)
@@ -193,19 +205,21 @@ func _refresh() -> void:
 	_chip("Yol %s" % GameState.format_span(GameState.travel_seconds(GameState.city["island"], isl)), Paper.NAVY)
 	if _is_player():
 		_chip("Oyuncu", SEA)
+		if info.has("holder"):
+			_chip("%s işgalinde" % info["holder"], WAR)
 		guard_label.text = "Başka bir oyuncunun şehri. Emirler, oyuncular arası savaş ve ticaret açılınca verilebilecek."
 	else:
-		var town := GameState.ai_city(isl, spot)
-		var known := not GameState.intel(isl, spot).is_empty()
-		guard_label.text = "Muhafız ~%d asker  ·  Sur %d\n%s" % [CityDialog.round_guess(GameState.Battle.count(town["units"])), town["wall"],
-			"Limanında savaş gemileri var" if GameState.Battle.count(town["fleet"]) > 0 else "Limanı savunmasız"]
+		var seen := GameState.intel(isl, spot)
+		# Nobody sees behind the walls from outside; that is a spy's work.
+		guard_label.text = "Asker, sur ve donanma bilinmiyor.\nÖğrenmek için hafiye gönder." if seen.is_empty() else "Asker: %s  ·  Sur: %s\nDonanma: %s" % [
+			Envoy.count_of(seen, "units"), str(int(seen["wall"])) if seen.has("wall") else Envoy.UNKNOWN, Envoy.count_of(seen, "fleet")]
 		if GameState.has_treaty(info["owner"]):
 			_chip("Anlaşmalı", PEACE)
 		if GameState.grudge_left(info["owner"]) > 0:
 			_chip("Sana kinli · %s" % GameState.format_span(GameState.grudge_left(info["owner"])), WAR)
 		if GameState.spies_at(isl, spot).size() > 0:
 			_chip("Hafiyen içeride", SEA)
-		elif known:
+		elif not seen.is_empty():
 			_chip("Hafiye raporu var", SEA)
 	var held := _held()
 	if not held.is_empty():
@@ -237,8 +251,6 @@ func _held() -> Dictionary:
 func _name_of(o: Array) -> String:
 	if o[0] == _held().get("kind", ""):
 		return "Orduyu geri çağır" if o[0] == "occupy" else "Ablukayı kaldır"
-	if o[0] == "treaty" and GameState.has_treaty(info["owner"]):
-		return "Anlaşmayı boz"
 	return o[1]
 
 ## The short second line of a tile that can be used.
@@ -255,12 +267,14 @@ func _state_of(kind: String) -> String:
 			return "Başarı %%%d" % roundi(GameState.spy_chance(info["island"], info["id"]) * 100.0)
 		"gift":
 			return "Kini yatıştır"
-		"treaty":
-			return "Dostluk biter" if GameState.has_treaty(info["owner"]) else "Memnuniyet artar"
+		"letter":
+			return "Selam, barış, tehdit"
 	return ""
 
 ## Why an order cannot be given now, or "" when it can.
 func _why_not(kind: String) -> String:
+	if kind == "letter":
+		return ""
 	if _is_player():
 		return "Yakında"
 	var held := _held()
@@ -279,10 +293,6 @@ func _why_not(kind: String) -> String:
 			return "Hafiye yok" if GameState.unit_count("hafiye") < 1 else ""
 		"gift":
 			return "Kini yok" if GameState.grudge_left(info["owner"]) <= 0 else ""
-		"treaty":
-			var result := GameState.check_treaty(info["owner"])
-			return "" if result in [GameState.Diplo.OK, GameState.Diplo.ALREADY] else {GameState.Diplo.NO_KERVANSARAY: "Kervansaray gerek",
-				GameState.Diplo.FULL: "Anlaşma yeri dolu", GameState.Diplo.GRUDGE: "Sana kinli"}.get(result, "Olmaz")
 	return ""
 
 func _units(kind: String) -> int:
@@ -301,9 +311,6 @@ func _press(kind: String) -> void:
 			"Savaş gemisi yok": "Abluka için Tersane'de savaş gemisi yap",
 			"Hafiye yok": "Önce Hafiyehane'de hafiye yetiştir",
 			"Kini yok": "Bu valiyle aranız iyi; hediyeye gerek yok",
-			"Kervansaray gerek": "Anlaşma için önce Kervansaray kur",
-			"Anlaşma yeri dolu": "Yeni anlaşma için Kervansaray'ı yükselt",
-			"Sana kinli": "Vali sana kinli: hediye gönder ya da bekle",
 		}.get(why, why), true)
 		return
 	var held := _held()
@@ -315,14 +322,6 @@ func _press(kind: String) -> void:
 		"spy":
 			var result := GameState.send_spy(info["island"], info["id"])
 			notice.emit("Hafiye yola çıktı" if result == GameState.Mission.OK else CityDialog.mission_text(result), result != GameState.Mission.OK)
-			_refresh()
-		"treaty":
-			if GameState.has_treaty(info["owner"]):
-				GameState.cancel_treaty(info["owner"])
-				notice.emit("Anlaşma bozuldu", true)
-			else:
-				var result := GameState.propose_treaty(info["owner"], info["name"])
-				notice.emit("Anlaşma imzalandı" if result == GameState.Diplo.OK else CityDialog.diplo_text(result), result != GameState.Diplo.OK)
 			_refresh()
 		_:
 			_give(kind)

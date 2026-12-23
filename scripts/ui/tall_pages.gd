@@ -13,6 +13,7 @@ const GOODS := ["kereste", "mermer", "kahve", "cini", "guherchile"]
 
 var d: Control
 var gs: Node
+var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var _amount := 0          # which step of the market amounts
 var _cost_shown := {}
@@ -48,6 +49,8 @@ func fill(body: VBoxContainer, mode: String) -> bool:
 				return false
 			_empire(body)
 		"advisor": _advisor(body)
+		"diplomacy": envoy.relations(body)
+		"letter": envoy.desk(body, d._letter_to)
 		_: return false
 	return true
 

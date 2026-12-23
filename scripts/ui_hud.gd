@@ -222,8 +222,8 @@ func _draw_goods() -> void:
 
 ## The menu bar: a plain face with the map button standing in a pointed arch.
 func _draw_shelf() -> void:
-	Bars.surface(nav_bar, nav_bar.size, false)
-	Bars.draw_arch(nav_bar, nav_bar.size.x * 0.5, 58.0, -32.0, nav_bar.size.y)
+	Bars.shelf(nav_bar, nav_bar.size, 5)
+	Bars.draw_arch(nav_bar, nav_bar.size.x * 0.5, 62.0, -48.0, nav_bar.size.y)
 
 ## Landscape: ribbons behind the plaque's words.
 func _draw_ribbons() -> void:
@@ -901,21 +901,21 @@ func _lay_upright(view: Vector2) -> void:
 	var bottom := maxf(view.y - _safe.end.y, 0.0)
 	var top_bar: PanelContainer = $TopBar
 	_seat_plaque()
-	# First line: portrait, town, akçe and tuğra. Second line: the five goods.
+	# First line: portrait, town and people, akçe and tuğra. Second line: the five goods.
 	city_panel.reset_size()
 	city_panel.position = Vector2(8, top)
 	var gold: Control = _chips["akce"]["chip"]
-	tugra_chip.size = Vector2(100, 40)
-	tugra_chip.position = Vector2(view.x - 108.0, top + 2.0)
-	gold.size = Vector2(120, 40)
-	gold.position = Vector2(tugra_chip.position.x - 128.0, top + 2.0)
+	tugra_chip.size = Vector2(108, 42)
+	tugra_chip.position = Vector2(view.x - 116.0, top + 19.0)
+	gold.size = Vector2(124, 42)
+	gold.position = Vector2(tugra_chip.position.x - 132.0, top + 19.0)
 	top_bar.scale = Vector2.ONE
-	top_bar.position = Vector2(110, top + 50.0)
-	top_bar.size = Vector2(view.x - 118.0, 42.0)
+	top_bar.position = Vector2(8, top + 88.0)
+	top_bar.size = Vector2(view.x - 16.0, 44.0)
 	top_bar.queue_redraw()
 	header.show()
 	header.position = Vector2.ZERO
-	header.size = Vector2(view.x, top + 102.0)
+	header.size = Vector2(view.x, top + 140.0)
 	queue_chip.custom_minimum_size = Vector2(196, 42)
 	queue_chip.reset_size()
 	queue_chip.position = Vector2(8, header.size.y + 10.0)
@@ -932,7 +932,7 @@ func _lay_upright(view: Vector2) -> void:
 	for b in nav.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.look = "hero" if b == view_btn else "tab"
-		b.custom_minimum_size = Vector2(view.x / 5.0, 80)
+		b.custom_minimum_size = Vector2(view.x / 5.0, 86)
 	nav.columns = 5
 	_refresh_queue()
 	nav.reset_size()
@@ -959,15 +959,22 @@ func _seat_plaque() -> void:
 		return
 	var info: VBoxContainer = city_panel.get_node("Inside/Info")
 	info.custom_minimum_size.x = 0
-	info.alignment = BoxContainer.ALIGNMENT_BEGIN
-	info.add_theme_constant_override("separation", -3)
+	info.add_theme_constant_override("separation", 3)
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	city_panel.get_node("Inside").add_theme_constant_override("separation", 10)
-	profile_btn.custom_minimum_size = Vector2(92, 92)
-	city_badge.custom_minimum_size = Vector2(206, 30)
-	city_badge.add_theme_font_size_override("font_size", 25)
-	people_btn.custom_minimum_size = Vector2(120, 22)
-	people_btn.add_theme_font_size_override("font_size", 18)
-	people_btn.add_theme_constant_override("icon_max_width", 20)
+	profile_btn.custom_minimum_size = Vector2(82, 82)
+	city_badge.custom_minimum_size = Vector2(232, 34)
+	city_badge.add_theme_font_size_override("font_size", 27)
+	# The people stand in a well of their own, like every other number up here.
+	people_btn.custom_minimum_size = Vector2(0, 34)
+	people_btn.add_theme_font_size_override("font_size", 19)
+	people_btn.add_theme_constant_override("icon_max_width", 26)
+	people_btn.add_theme_constant_override("h_separation", 6)
+	for state in ["normal", "hover", "pressed"]:
+		var well: StyleBoxFlat = Bars.well_box(17).duplicate()
+		well.content_margin_left = 8
+		well.content_margin_right = 14
+		people_btn.add_theme_stylebox_override(state, well)
 	for b in [city_badge, people_btn]:
 		b.add_theme_constant_override("outline_size", 0)
 	var gold: Control = _chips["akce"]["chip"]
@@ -982,7 +989,7 @@ func _seat_plaque() -> void:
 		var pad: StyleBoxFlat = Bars.well_box(20).duplicate()
 		pad.content_margin_left = 6
 		tugra_chip.add_theme_stylebox_override(state, pad)
-	tugra_chip.draw.connect(func(): Bars.plus(tugra_chip, Vector2(tugra_chip.size.x - 16.0, 20.0)))
+	tugra_chip.draw.connect(func(): Bars.plus(tugra_chip, Vector2(tugra_chip.size.x - 18.0, 21.0)))
 	resource_row.add_theme_constant_override("separation", 0)
 	for side in ["left", "right", "top", "bottom"]:
 		$TopBar/Margin.add_theme_constant_override("margin_" + side, 0)
@@ -993,10 +1000,10 @@ func _seat_plaque() -> void:
 		chip.get_node("Margin").add_theme_constant_override("margin_left", 6)
 		chip.get_node("Margin").add_theme_constant_override("margin_right", 2)
 		chip.get_node("Margin/Row").add_theme_constant_override("separation", 5)
-		chip.get_node("Margin/Row/Icon").custom_minimum_size = Vector2(32, 32)
+		chip.get_node("Margin/Row/Icon").custom_minimum_size = Vector2(36, 36)
 		chip.get_node("Margin/Row/Col").custom_minimum_size.x = 48
 		var value: Label = _chips[res]["value"]
-		value.add_theme_font_size_override("font_size", 20)
+		value.add_theme_font_size_override("font_size", 21)
 		value.add_theme_constant_override("outline_size", 0)
 	for l in [_queue_label, _queue_time]:
 		l.add_theme_font_size_override("font_size", 17)
@@ -2057,6 +2064,8 @@ func _on_foreign_order(kind: String, info: Dictionary) -> void:
 			dialog.open_gift(info["island"], info["id"])
 		"relations":
 			dialog.open_diplomacy(info["island"], info["id"])
+		"letter":
+			dialog.open_letter(info)
 
 func _on_manage_pressed() -> void:
 	if not _island_info.is_empty():

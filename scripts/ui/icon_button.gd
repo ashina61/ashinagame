@@ -77,6 +77,7 @@ static func make(node_name: String, icon_id: String, caption: String, tile := Ve
 	return b
 
 func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	focus_mode = Control.FOCUS_NONE
 	flat = true
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "font_focus_color", "font_hover_pressed_color"]:
@@ -157,14 +158,16 @@ func _draw() -> void:
 	elif is_pressed():
 		draw_style_box(UiTheme.box(Color(1, 1, 1, 0.08), Color.TRANSPARENT, 0, 12), Rect2(Vector2(4, 0), size - Vector2(8, 0)))
 	if _icon:
-		var s := d * 0.68
+		var s := d * 0.78
 		if look == "tab":
-			s = 48.0
-			c.y = 32.0
+			s = 62.0
+			c.y = 28.0
 		elif look == "hero":
-			s = 66.0
-			c.y = 20.0
+			s = 92.0
+			c.y = 16.0
 		var tint := Color(1, 1, 1, 0.45) if disabled else Color.WHITE
+		if look != "":   # it stands on the bar, so it throws a shadow
+			Bars.glow(self, c + Vector2(0, s * 0.46), Vector2(s * 0.46, 9), Color(0, 0, 0, 0.55))
 		draw_texture_rect(_icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, tint)
 	var font := UiTheme.bold_font()
 	if show_caption:
@@ -172,13 +175,14 @@ func _draw() -> void:
 		var y := (size.y if look != "" else d + CAPTION_H) - 5.0
 		var col := Color("cdb999") if disabled else Color("fff3df")
 		var words := caption if caption != "" else text
-		if look == "":   # over the map the word needs a rim, on the bar it does not
-			draw_string_outline(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, 6, Color("0a1526"))
+		draw_string_outline(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, 6, Color("0a1526"))
+		if look == "hero":
+			col = Color("ffe39a")
 		draw_string(font, Vector2(-20, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x + 40, fs, col)
 	if badge != "":
 		var bfs := 15
 		var w := maxf(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x + 12.0, 22.0)
-		var at := Vector2(c.x + 12.0, 0.0) if look != "" else Vector2(face.end.x - w * 0.72, -6.0)
+		var at := Vector2(c.x + 16.0, -2.0) if look != "" else Vector2(face.end.x - w * 0.72, -6.0)
 		var fill := Bars.LINE if badge_gold else Color("d23f2c")
 		draw_style_box(UiTheme.box(fill, Bars.NIGHT, 2, 11), Rect2(at, Vector2(w, 22.0)))
 		draw_string(font, at + Vector2(0, 16.5), badge, HORIZONTAL_ALIGNMENT_CENTER, w, bfs, Bars.NIGHT if badge_gold else Color.WHITE)

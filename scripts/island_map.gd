@@ -12,6 +12,7 @@ signal element_selected(info: Dictionary)
 
 const WorldMap := preload("res://scripts/world_map.gd")
 const Air := preload("res://scripts/island_air.gd")
+const Sancak := preload("res://scripts/sancak.gd")
 ## How much of the map the picture of the ground covers.
 const GROUND_WIDTH := 1600.0
 ## Every model stands in a square of this size at (50 %, 70.3 %).
@@ -19,7 +20,6 @@ const MODEL := 256.0
 const MODEL_FOOT := Vector2(0.5, 0.703)
 const HIT_RADIUS := 92.0
 const INK := Color("4a3a26")
-const C_NEIGHBOR := Color("6f7f8c")
 const C_REMOTE := Color("3f7a5a")
 const GOODS := ["mermer", "kahve", "cini", "guherchile"]
 
@@ -147,6 +147,8 @@ func _build_elements() -> void:
 		elif not _remote(spot["id"]).is_empty():
 			var r := _remote(spot["id"])
 			info.merge({"kind": "remote", "name": r["name"], "owner": r["owner"], "level": int(r["level"])})
+			if r.get("holder", "") != "":
+				info["holder"] = r["holder"]
 		elif sailing.has(spot["id"]):
 			info.merge({"kind": "settling", "name": "Yerleşimciler yolda"})
 		else:
@@ -203,11 +205,11 @@ func _draw() -> void:
 			_ring(p + Vector2(0, 4), Vector2(116, 68))
 		match e["kind"]:
 			"player":
-				_town(p, 4 if e["city_index"] == 0 else 3, GameState.flag_color())
+				_town(p, 4 if e["city_index"] == 0 else 3, GameState.city_banner(e["city_index"]))
 			"remote":
-				_town(p, clampi(1 + e["level"] / 2, 1, 4), C_REMOTE)
+				_town(p, clampi(1 + e["level"] / 2, 1, 4), GameState.banner_of(e.get("holder", e["owner"])))
 			"neighbor":
-				_town(p, clampi(1 + e["level"] / 2, 1, 4), GameState.flag_color() if e["held"] != "" else C_NEIGHBOR)
+				_town(p, clampi(1 + e["level"] / 2, 1, 4), GameState.my_banner() if e["held"] == "occupy" else GameState.banner_of(e["owner"]))
 			"settling":
 				_seat(_tents, p)
 			"empty":
@@ -259,6 +261,7 @@ static func flag_top(p: Vector2, size: int) -> Vector2:
 	return p + Vector2(0, [-74.0, -84.0, -104.0, -112.0][clampi(size, 1, 4) - 1])
 
 ## Houses for the town's size; its flag waves in the air layer above.
-func _town(c: Vector2, size: int, flag: Color) -> void:
+## banner: {"color", "emblem"} of whoever holds the town.
+func _town(c: Vector2, size: int, banner: Dictionary) -> void:
 	_seat(_towns[clampi(size, 1, 4) - 1], c)
-	air.flags.append([flag_top(c, size), flag])
+	air.flags.append([flag_top(c, size), banner["color"], Sancak.arma(banner["emblem"])])

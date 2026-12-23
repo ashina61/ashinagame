@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgtrcb1nuovi"
-path="res://.godot/imported/rapor.svg-8f909a5a701b71cba178fd097b3c775f.ctex"
+uid="uid://dsg6idw8ojwqi"
+path="res://.godot/imported/dunya.webp-b958e8d321a4bba11ad64827eb71815c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/bar/rapor.svg"
-dest_files=["res://.godot/imported/rapor.svg-8f909a5a701b71cba178fd097b3c775f.ctex"]
+source_file="res://assets/ui/bar/dunya.webp"
+dest_files=["res://.godot/imported/dunya.webp-b958e8d321a4bba11ad64827eb71815c.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=2.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

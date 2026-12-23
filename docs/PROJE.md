@@ -132,7 +132,11 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Surlu şehir (0.32): şehrin etrafı surla çevrili (köyde ahşap çit → moloz duvar → kuleli taş sur); başta bomboş, Divan'ın her seviyesinde evler, ağaçlar, çeşmeler eklenir, kulübeler konağa döner; bina avlularının kenarı zemine karışır
 - [x] Halk (0.32): boyalı şehirliler, eşekli satıcılar, çocuklar sokaklarda yürür; yolsuzluk artınca ya da huzur kalmayınca halk pankartlarla Divan'ın önünde toplanır ve sebebini söyler. Baca dumanı, martılar, bulut gölgeleri, kule sancakları
 - [x] İsim levhaları (0.32): her binanın önünde seviyesi ve adı yazar; yükseltilebilen binanın seviyesi yeşil yanar
-- [x] Barlar (0.32): portre, şehir, akçe, Tuğra ve beş mal tek düz başlıkta; altta kemerli orta sekmeli, elle çizilmiş simgeli bar (`scripts/ui/bars.gd`, `assets/ui/bar/`)
+- [x] Barlar (0.32): portre, şehir, akçe, Tuğra ve beş mal tek düz başlıkta; altta kemerli orta sekmeli bar (`scripts/ui/bars.gd`, `assets/ui/bar/`)
+- [x] Barlar (0.35): üst bar iki sıra (şehir, nüfus, akçe, Tuğra / beş mal); alt bar oymalı, 3D çizilmiş simgeli (`tools/gorsel/sehir3d/simge.py`)
+- [x] Sancak: oyuncunun rengi ve arması binalarda, surlarda, adada ve dünyada dalgalanır; işgal edilen şehirde işgalcininki (`scripts/sancak.gd`, `GameState.city_banner`)
+- [x] Diplomasi sayfası: iki sancak karşı karşıya, mektup, hediye, anlaşma, hafiye, sefer (`scripts/ui/envoy_page.gd`). Asker, sur ve donanma ancak hafiyeyle görünür
+- [x] Mektup: valiler cevap yazar; oyunculara mektup sunucu açılınca (`Social.mail_send`)
 - [x] Dikey ada ve dünya haritası (0.32): adada 16 şehir yeri kıyı boyunca, ocaklar, abide ve eşkıya ortada; dünyada adalar şehrin çevresinde sıra sıra, her adanın altında yol süresi
 - [x] 3D şehir (0.34): bütün şehir ve 31 bina tek güneş altında 3D kuruldu; ekrana sığmayan geniş ve düzenli şehir, eşit arsalar, düz rıhtım, avlulu saray gibi Divanhane, moloz ve tuğladan surlar, üstünde toplar ve yeniçeri devriyesi. Kır, bağ ve sürülerle başlar, Divan'ın her seviyesinde (24'e kadar) birkaç ev, sokak ve sur parçası eklenir (`tools/gorsel/sehir3d/`)
 - [x] Büyük deniz (0.35): 80×80 koordinatlı dünyada 974 ada, her adada 16 şehir yeri; koordinat düğmesi, bütün denizi gösteren küçük harita, koordinat yazıp gitme, "Şehrime dön"

@@ -191,4 +191,21 @@ end $$;
 -- 10. Internal helpers stay private.
 select pg_temp.fails($$select public._need_feature('mail')$$, 'permission denied for function _need_feature');
 
+-- 11. A won occupation puts the attacker's sancak on the city until he withdraws.
+reset role;
+update public.pvp_attacks set status = 'yolda', kind = 'isgal' where id = (select id from fight);
+set role authenticated;
+select pg_temp.as_user('c2');
+select public.pvp_resolve((select id from fight), '{"won": true}');
+do $$ begin
+	if (select count(*) from public.cities c join public.pvp_attacks a on a.island_id = c.island_id and a.spot = c.spot
+		where c.held_by = a.attacker and c.held_until > now()) <> 1 then raise exception 'occupied city has no holder'; end if;
+end $$;
+select pg_temp.fails($$select public.pvp_withdraw((select island_id from public.pvp_attacks), (select spot from public.pvp_attacks))$$, 'not held by you');
+select pg_temp.as_user('a2');
+select public.pvp_withdraw((select island_id from public.pvp_attacks), (select spot from public.pvp_attacks));
+do $$ begin
+	if exists (select 1 from public.cities where held_by is not null) then raise exception 'withdrawn city still held'; end if;
+end $$;
+
 select 'social ok';

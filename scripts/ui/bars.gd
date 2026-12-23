@@ -15,7 +15,8 @@ static var _boxes := {}
 
 ## A picture of the hand-drawn bar set ("bar:gorev"), or null.
 static func icon(id: String) -> Texture2D:
-	return load(ICONS % id.trim_prefix("bar:")) as Texture2D
+	var painted := "res://assets/ui/bar/%s.webp" % id.trim_prefix("bar:")
+	return load(painted if ResourceLoader.exists(painted) else ICONS % id.trim_prefix("bar:")) as Texture2D
 
 static func _box(id: String, make: Callable) -> StyleBoxFlat:
 	if not _boxes.has(id):
@@ -36,6 +37,42 @@ static func surface(on: CanvasItem, size: Vector2, at_top: bool) -> void:
 	var reach := 9.0 if at_top else -9.0
 	on.draw_polygon(PackedVector2Array([Vector2(0, y), Vector2(size.x, y), Vector2(size.x, y + reach), Vector2(0, y + reach)]), PackedColorArray([fade, fade, off, off]))
 	on.draw_rect(Rect2(0, y - (2.0 if at_top else 0.0), size.x, 2), LINE)
+
+## The menu bar under the thumb: carved lacivert with a gilt moulding along the top,
+## a niche of light behind every picture and a gilt drop between two of them.
+static func shelf(on: CanvasItem, size: Vector2, tabs: int) -> void:
+	surface(on, size, false)
+	var deep := Color(0, 0, 0, 0.0)
+	on.draw_polygon(PackedVector2Array([Vector2(0, 5), Vector2(size.x, 5), Vector2(size.x, 26), Vector2(0, 26)]),
+		PackedColorArray([Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.09), deep, deep]))
+	on.draw_rect(Rect2(0, 0, size.x, 5), Color("7a5420"))
+	on.draw_rect(Rect2(0, 0.5, size.x, 3), Color("f0cb74"))
+	on.draw_rect(Rect2(0, 7, size.x, 1), Color(0, 0, 0, 0.35))
+	var w := size.x / tabs
+	for i in tabs:
+		if i != tabs / 2:
+			glow(on, Vector2(w * (i + 0.5), 32), Vector2(58, 46), Color(0.42, 0.72, 0.95, 0.30))
+	for i in range(1, tabs):
+		var x := w * i
+		if i in [tabs / 2, tabs / 2 + 1]:
+			continue
+		on.draw_line(Vector2(x, 16), Vector2(x, size.y - 12), Color(0, 0, 0, 0.35), 2.0)
+		on.draw_line(Vector2(x + 1.5, 16), Vector2(x + 1.5, size.y - 12), Color(1, 1, 1, 0.08), 1.0)
+		var c := Vector2(x, 44)
+		on.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(5, 0), c + Vector2(0, 8), c + Vector2(-5, 0)]), Color("7a5420"))
+		on.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(3.5, 0), c + Vector2(0, 6), c + Vector2(-3.5, 0)]), Color("f0cb74"))
+
+## Soft light: an ellipse that fades to nothing at its edge.
+static func glow(on: CanvasItem, c: Vector2, half: Vector2, tint: Color) -> void:
+	var pts := PackedVector2Array([c])
+	var cols := PackedColorArray([tint])
+	var idx := PackedInt32Array()
+	for i in 25:
+		pts.append(c + Vector2(cos(i * TAU / 24.0) * half.x, sin(i * TAU / 24.0) * half.y))
+		cols.append(Color(tint, 0.0))
+		if i > 0:
+			idx.append_array([0, i, i + 1])
+	RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), idx, pts, cols)
 
 ## A dark hollow for numbers.
 static func well(on: CanvasItem, rect: Rect2, radius := 12) -> void:
@@ -106,6 +143,9 @@ static func draw_arch(on: CanvasItem, centre: float, half: float, top: float, fo
 	var tint := PackedColorArray()
 	for p in shape:
 		tint.append(Color("2a8b8c").lerp(Color("123f4c"), clampf((p.y - top) / (foot - top), 0.0, 1.0)))
-	on.draw_colored_polygon(arch(centre, half + 5.0, top - 5.0, foot), Color(0, 0, 0, 0.25))
+	on.draw_colored_polygon(arch(centre, half + 8.0, top - 9.0, foot), Color(0, 0, 0, 0.28))
+	on.draw_colored_polygon(arch(centre, half + 5.0, top - 6.0, foot), Color("7a5420"))
+	on.draw_colored_polygon(arch(centre, half + 3.5, top - 4.5, foot), Color("f0cb74"))
 	on.draw_polygon(shape, tint)
-	on.draw_polyline(shape, LINE, 2.5, true)
+	glow(on, Vector2(centre, top + 62.0), Vector2(half - 4.0, 54.0), Color(0.72, 1.0, 0.92, 0.42))
+	on.draw_polyline(arch(centre, half - 5.0, top + 6.0, foot), Color(1.0, 0.9, 0.62, 0.45), 1.5, true)

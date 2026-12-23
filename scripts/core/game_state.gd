@@ -122,7 +122,7 @@ var profile: Dictionary = {}
 var alliance: Dictionary = {}
 ## Orders, charity, standing routes, build plans, black market, rest (scripts/core/realm.gd).
 var realm: Realm = Realm.new(self)
-const FLAG_COLORS := ["a0523a", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
+const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
 ## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
 const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal"]
 const EMBLEM_NAMES := {"hilal": "Ay yıldız", "yildiz": "Sekiz köşeli yıldız", "lale": "Lale", "nar": "Nar",
@@ -1153,6 +1153,8 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	c["graft"] = clampf(float(raw.get("graft", 0.0)), 0.0, float(_graft_rule("cap")))
 	c["audit_at"] = float(raw.get("audit_at", 0.0))
 	c["gift_at"] = float(raw.get("gift_at", 0.0))
+	c["held_by"] = String(raw.get("held_by", ""))
+	c["held_until"] = float(raw.get("held_until", 0.0))
 	for g in raw.get("gifts", []):
 		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL:
 			c["gifts"].append({"plot": String(g["plot"]), "res": String(g["res"]), "amount": maxi(1, int(g.get("amount", 1)))})
@@ -3496,6 +3498,29 @@ func rename_city(index: int, text: String) -> bool:
 	city_renamed.emit(index)
 	return true
 
+## The sancak that flies over the player's city: his own, or the occupier's while
+## another player holds it.
+func city_banner(index := -1) -> Dictionary:
+	var holder := holder_of(current if index < 0 else index)
+	return banner_of(holder) if holder != "" else my_banner()
+
+func my_banner() -> Dictionary:
+	return {"color": flag_color(), "emblem": String(profile.get("emblem", "hilal"))}
+
+## Who occupies this city of the player, or "".
+func holder_of(index: int) -> String:
+	if index < 0 or index >= cities.size() or float(cities[index].get("held_until", 0.0)) <= now():
+		return ""
+	return String(cities[index].get("held_by", ""))
+
+func set_holder(index: int, owner: String, until: float) -> void:
+	if index < 0 or index >= cities.size() or (cities[index].get("held_by", "") == owner and float(cities[index].get("held_until", 0.0)) == until):
+		return
+	cities[index]["held_by"] = owner
+	cities[index]["held_until"] = until if owner != "" else 0.0
+	_dirty = true
+	profile_changed.emit()
+
 func set_flag(index: int) -> void:
 	profile["flag"] = clampi(index, 0, FLAG_COLORS.size() - 1)
 	_dirty = true
@@ -3768,6 +3793,20 @@ func _commit_wallet(old: Dictionary) -> bool:
 func flag_color() -> Color:
 	return Color(FLAG_COLORS[int(profile.get("flag", 0))])
 
+## Someone else's sancak: {"color", "emblem"}. Players pick theirs; every governor
+## has a fixed one of his own, never the colour of this player.
+func banner_of(owner: String) -> Dictionary:
+	var online := get_node_or_null("/root/Online")
+	var set_by_player: Array = online.banner_of(owner) if online else []
+	if not set_by_player.is_empty():
+		return {"color": Color(FLAG_COLORS[clampi(set_by_player[0], 0, FLAG_COLORS.size() - 1)]),
+			"emblem": set_by_player[1] if set_by_player[1] in EMBLEMS else "hilal"}
+	var h := absi(hash(owner))
+	var at := h % FLAG_COLORS.size()
+	if at == int(profile.get("flag", 0)):
+		at = (at + 1) % FLAG_COLORS.size()
+	return {"color": Color(FLAG_COLORS[at]), "emblem": EMBLEMS[(h / 7) % EMBLEMS.size()]}
+
 func set_notify(key: String, on: bool) -> void:
 	if profile.get("notify", {}).has(key):
 		profile["notify"][key] = on
@@ -3816,8 +3855,45 @@ func mark_news_read(advisor: String) -> void:
 		_dirty = true
 		news_changed.emit()
 
-func _letter(sender: String, title: String, text: String) -> void:
-	_add_report(_new_report("letter", now(), {"from": sender, "title": title, "text": text, "won": true}))
+func _letter(sender: String, title: String, text: String, answers := "") -> void:
+	var letter := {"from": sender, "title": title, "text": text, "won": true}
+	if answers != "":
+		letter["answers"] = answers
+	_add_report(_new_report("letter", now(), letter))
+
+const LETTER_MAX := 600
+const LETTER_WAIT := 600.0   # a governor answers one letter in ten minutes
+const HARSH := ["savaş", "yağma", "teslim", "haraç", "yıkar", "yakar", "ordu", "boyun eğ", "kılıç", "saldır"]
+const WARM := ["barış", "dost", "özür", "affet", "anlaşma", "kardeş", "sulh", "hediye"]
+const TRADE := ["mal", "ticaret", "kereste", "mermer", "kahve", "çini", "güherçile", "pazar"]
+
+## Writes to a governor of the game; he answers by his mood and the words used.
+## Returns "" or why it could not be sent. Players get theirs through Social.mail_send.
+func write_letter(owner: String, town: String, text: String) -> String:
+	text = text.strip_edges().left(LETTER_MAX)
+	if text == "":
+		return "Mektup boş; önce iki satır yaz."
+	for r in reports:
+		if r.get("answers", "") != "" and r.get("from", "") == owner and now() - float(r["time"]) < LETTER_WAIT:
+			return "%s önceki mektubuna yeni cevap verdi; biraz bekle." % owner
+	var low := text.to_lower()
+	var said := func(words: Array) -> int: return words.filter(func(w): return low.contains(w)).size()
+	var angry := grudge_left(owner) > 0
+	var answer := "Selamınız baş üstüne. %s kapıları size kapalı değildir; bir ihtiyaç olursa yazınız." % town
+	if said.call(HARSH) > said.call(WARM):
+		answer = "Kılıç gölgesiyle korkan %s'de vali olmaz. Geleceğiniz varsa göreceğiniz de var." % town if not has_treaty(owner) \
+			else "Dost bildiğimiz ağızdan bu sözler yakışmadı. Anlaşmamızın hatırına duymamış sayıyoruz."
+	elif angry:
+		answer = "Sözünüz tatlı, lakin yaramız taze. Bir hediyeniz gönlümüzü mürekkepten çabuk alır."
+	elif has_treaty(owner):
+		answer = "Dostluğunuz bize kale kadar kıymetli. Hattatlarımız size selam eder, soframızda yeriniz hazırdır."
+	elif said.call(WARM) > 0:
+		answer = "Sulh isteyene kapımız açık. Elçiniz kültür anlaşması getirirse mührümüzü basarız."
+	elif said.call(TRADE) > 0:
+		answer = "Tüccarlarımız Bedesten'de sizinkilerle buluşsun; iyi mala iyi akçe veririz."
+	_letter(owner, "Cevap · %s" % town, answer, text)
+	_dirty = true
+	return ""
 
 # --- Neighbours strike back ----------------------------------------------------
 

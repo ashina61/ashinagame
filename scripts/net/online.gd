@@ -35,6 +35,8 @@ var transport: Callable = _http
 var session_path := SESSION_PATH
 ## The game this connection mirrors; tests point a second client at its own GameState.
 var game_state: Node
+var _banners := {}      # player -> [colour index, emblem]
+var _banner_sent := []
 ## island_id -> {"at": unix time, "cities": {spot -> {"name", "level", "owner", "user_id"}}}
 var _map: Dictionary = {}
 var _sync_timer := 0.0
@@ -160,6 +162,9 @@ func push_state() -> bool:
 		var c: Dictionary = gs.cities[i]
 		report.append({"city_id": c["id"], "name": c["name"], "level": maxi(1, gs.building_level("divan", i))})
 	await call_rpc("report_cities", {"p_cities": report})
+	var mine := [int(gs.profile.get("flag", 0)), String(gs.profile.get("emblem", "hilal"))]
+	if mine != _banner_sent and (await call_rpc("set_banner", {"p_flag": mine[0], "p_emblem": mine[1]}))["code"] < 300:
+		_banner_sent = mine
 	return true
 
 ## Asks the server for an empty spot before settlers sail; false if another player holds it.
@@ -174,22 +179,41 @@ func fetch_island(island_id: String, force := false) -> void:
 	var cached: Dictionary = _map.get(island_id, {})
 	if not force and not cached.is_empty() and Time.get_unix_time_from_system() - float(cached["at"]) < MAP_SECONDS:
 		return
-	var r := await _request("GET", "/rest/v1/cities?select=spot,name,level,user_id,profiles(name)&island_id=eq.%s" % island_id.uri_encode(), null)
+	var r := await _request("GET", "/rest/v1/cities?select=spot,name,level,user_id,held_until,profiles!cities_user_id_fkey(name,flag,emblem),holder:profiles!cities_held_by_fkey(name,flag,emblem)&island_id=eq.%s" % island_id.uri_encode(), null)
 	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
 		return
 	var found := {}
 	for row in r["data"]:
+		var held := _take_banner(row.get("holder"))
+		var until := Time.get_unix_time_from_datetime_string(String(row["held_until"]).left(19)) if row.get("held_until") != null else 0
+		if until <= Time.get_unix_time_from_system():
+			held = ""
 		if String(row.get("user_id", "")) == user_id:
+			var gs := _gs()
+			for i in gs.cities.size():
+				if gs.cities[i]["island"] == island_id and gs.cities[i]["spot"] == row["spot"]:
+					gs.set_holder(i, held, float(until))
 			continue
-		var owner: Variant = row.get("profiles", {})
 		found[row["spot"]] = {"name": row.get("name", ""), "level": int(row.get("level", 1)),
-			"owner": owner.get("name", "") if typeof(owner) == TYPE_DICTIONARY else "", "user_id": row.get("user_id", "")}
+			"owner": _take_banner(row.get("profiles")), "holder": held, "user_id": row.get("user_id", "")}
 	_map[island_id] = {"at": Time.get_unix_time_from_system(), "cities": found}
 	remote_cities_changed.emit(island_id)
 
 ## Another player's city on this spot, as last fetched, or {}.
 func remote_city(island_id: String, spot: String) -> Dictionary:
 	return _map.get(island_id, {}).get("cities", {}).get(spot, {})
+
+## Remembers the sancak in a profile row; returns the player's name.
+func _take_banner(who: Variant) -> String:
+	if typeof(who) != TYPE_DICTIONARY:
+		return ""
+	if who.has("emblem"):
+		_banners[who.get("name", "")] = [int(who.get("flag", 0)), String(who["emblem"])]
+	return String(who.get("name", ""))
+
+## [colour index, emblem] of another player, as last fetched, or [].
+func banner_of(player: String) -> Array:
+	return _banners.get(player, [])
 
 func remote_cities(island_id: String) -> Dictionary:
 	return _map.get(island_id, {}).get("cities", {})

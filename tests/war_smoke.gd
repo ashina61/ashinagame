@@ -87,6 +87,8 @@ func _test() -> void:
 	check(hud.dialog.body.get_node("Send_azap").find_child("Count", true, false).value == 30, "all soldiers picked")
 	var go: Button = hud.dialog.body.find_child("Raid", true, false)
 	check(not go.disabled, "raid ready")
+	hud.dialog.scroll.ensure_control_visible(go)
+	await frames()
 	if capture:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama5-Yagma.png")

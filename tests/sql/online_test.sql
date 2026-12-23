@@ -56,5 +56,15 @@ do $$ begin
 	if (select count(*) from public.saves) <> 0 then raise exception 'saw another player''s save'; end if;
 	if (select count(*) from public.cities) <> 3 then raise exception 'map should show every city'; end if;
 end $$;
+-- A sancak changes only for its owner, and only to a known one.
+select public.set_banner(3, 'lale');
+do $$ begin
+	if (select count(*) from public.profiles where flag = 3 and emblem = 'lale') <> 1 then raise exception 'banner not set for one player'; end if;
+	begin
+		perform public.set_banner(9, 'lale');
+		raise exception 'unknown colour accepted';
+	exception when check_violation then null;
+	end;
+end $$;
 reset role;
 select 'ONLINE SQL OK';

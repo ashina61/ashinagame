@@ -1527,11 +1527,13 @@ func _fill_raid() -> void:
 	if not held.is_empty():
 		body.add_child(_label("Bu şehir senin %s altında." % ("işgalin" if held["kind"] == "occupy" else "ablukan"), 18, UiTheme.C_ACCENT))
 	var intel := GameState.intel(_raid["island"], _raid["spot"])
-	if intel.is_empty():
-		body.add_child(_label("Tahmin: yaklaşık %d asker, sur seviyesi %d, %s. Kesin bilgi için hafiye gönder." % [
+	if intel.is_empty() and not camp:
+		body.add_child(_label("Askeri, suru ve donanması bilinmiyor. Körlemesine gitme; önce hafiye gönder.", 19, C_WARN))
+	elif intel.is_empty():
+		body.add_child(_label("Tahmin: yaklaşık %d eşkıya, çit seviyesi %d, %s." % [
 			round_guess(guard), town["wall"], ("%d savaş gemisi" % fleet) if fleet > 0 else "savaş gemisi yok"], UiTheme.SIZE_SMALL, C_MUTED))
 	else:
-		var exact := _label("Hafiye raporu: " + _intel_text(intel), UiTheme.SIZE_SMALL, C_TEXT)
+		var exact := _label("Hafiye raporu: " + _intel_text(intel) + ("" if intel.has("units") else " · asker sayısı bilinmiyor"), UiTheme.SIZE_SMALL, C_TEXT)
 		exact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		exact.custom_minimum_size = Vector2(780, 0)
 		body.add_child(exact)
@@ -1543,8 +1545,8 @@ func _fill_raid() -> void:
 	if not have:
 		body.add_child(_label("Limanda savaş gemisi yok. Tersane'de gemi yap." if kind == "blockade" else "Şehirde asker yok. Kışla'da asker yetiştir.", 21, C_WARN))
 		return
-	if fleet > 0 and held.is_empty() and kind != "blockade":
-		body.add_child(_label("Bu şehrin donanması var: önce deniz savaşı olur, kaybedersen asker karaya çıkamaz.", 16, C_MUTED))
+	if (GameState.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp) and held.is_empty() and kind != "blockade":
+		body.add_child(_label("%s: önce deniz savaşı olur, kaybedersen asker karaya çıkamaz." % ("Bu şehrin donanması var" if intel.has("fleet") else "Şehrin donanması varsa"), 16, C_MUTED))
 	if kind != "blockade":
 		body.add_child(_label("Kuşatma turlarla sürer: her %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % GameState.format_duration(int(GameData.battle_rule("round_seconds", 600))), 16, C_MUTED))
 	var summary := _label("", 21, C_MUTED)
@@ -1778,6 +1780,11 @@ func _fill_letter(r: Dictionary) -> void:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(780, 0)
 	body.add_child(text)
+	if r.get("answers", "") != "":
+		var mine := _label("Senin mektubun: %s" % r["answers"], 18, C_MUTED)
+		mine.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mine.custom_minimum_size = Vector2(780, 0)
+		body.add_child(mine)
 
 func _fill_spy_report(r: Dictionary) -> void:
 	body.add_child(_thumb(preload("res://assets/ui/iznik_07/guvercin.webp"), 56))
@@ -2569,6 +2576,13 @@ func _advisor_go(item: Dictionary) -> void:
 func open_diplomacy(island_id: String, spot: String) -> void:
 	_raid = {"island": island_id, "spot": spot}
 	_open("diplomacy")
+
+## To a governor or a player: {"name", "owner", "island", "id", "kind"}.
+var _letter_to := {}
+
+func open_letter(to: Dictionary) -> void:
+	_letter_to = to
+	_open("letter")
 
 func open_treaties() -> void:
 	_open("treaties")
@@ -4027,6 +4041,8 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
+	elif _mode == "letter":
+		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
 	elif _mode == "abide":
@@ -4409,7 +4425,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "advisor": "divan", "diplomacy": "anlasma", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4597,7 +4613,7 @@ func _hero_id() -> String:
 			return "hafiye"
 		"plan":
 			return "kethuda"
-		"diplomacy", "treaties", "alliance":
+		"diplomacy", "treaties", "alliance", "letter":
 			return "reisulkuttap"
 		"advisor":
 			return _advisor if HEROES.has(_advisor) else "vezir"
@@ -4626,6 +4642,7 @@ const HERO_LINES := {
 	"reports": "Cepheden haberler geldi paşam.",
 	"tophane": "Toplar dökülsün, top arabaları hazırlansın!",
 	"pirate": "Denizler bizim, reis!",
+	"letter": "Kâğıt hazır, kalem sizde paşam.",
 	"diplomacy": "Dostluk kılıçtan ucuzdur paşam.",
 	"treaties": "Anlaşmalar ticaretin yoludur.",
 	"kahvehane": "Bir fincan kahvenin kırk yıl hatırı vardır.",

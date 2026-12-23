@@ -9,6 +9,7 @@ const LOOKS := [[13, 3], [6, 2], [1, 1], [0, 0]]
 
 ## What the harbour gate hides: people who walk here are behind it.
 const HARBOUR_GATE := Rect2(-95, 715, 190, 80)
+const HARBOUR_GATE_FOOT := Vector2(0, 786)
 ## The walk of the battlements lies this much below that of the finished wall.
 const LOWER_WALK := 16.3
 
@@ -26,6 +27,7 @@ static func look_of(level: int) -> int:
 	return 0
 
 func _ready() -> void:
+	material = preload("res://scripts/sancak.gd").dye()
 	z_index = -1
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_plan = JSON.parse_string(FileAccess.get_file_as_string("res://data/city_wall.json"))

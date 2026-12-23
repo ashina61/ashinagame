@@ -1,5 +1,6 @@
 extends Area2D
 
+const Sancak := preload("res://scripts/sancak.gd")
 const Crew := preload("res://scripts/crew.gd")
 const Burst := preload("res://scripts/burst.gd")
 const Sign := preload("res://scripts/ui/map_sign.gd")
@@ -48,6 +49,8 @@ var dress: Node2D
 var scaffold: Node2D
 ## The people who work in front of a workshop.
 var crew: Node2D
+## His flag and arma on the building.
+var sancak: Node2D
 var _staffed := ""
 var gift: Node2D
 var _bounce: Tween
@@ -65,6 +68,11 @@ func _ready() -> void:
 	scaffold.set_script(preload("res://scripts/scaffold.gd"))
 	add_child(scaffold)
 	move_child(scaffold, dress.get_index() + 1)
+	art.material = Sancak.dye()
+	sancak = Sancak.new()
+	sancak.name = "Sancak"
+	add_child(sancak)
+	move_child(sancak, dress.get_index())
 	crew = Crew.new()
 	crew.name = "Crew"
 	add_child(crew)
@@ -219,6 +227,8 @@ func _staff() -> void:
 
 func _update_visual() -> void:
 	_staff()
+	if sancak:
+		sancak.show_on(building_id if art.texture else "", building_level, footprint(), straight)
 	var has_art := art.texture != null
 	box.visible = not has_art and not _is_open_plot()
 	if dress:
