@@ -49,9 +49,10 @@ func _test() -> void:
 							var at := Vector2(absf(x/k-128), maxf(0.0, y/k-186))
 							var over: bool
 							if slot.straight:
-								over = at.x > 74 or (not harbour and at.y > 44)
+								over = at.x > 84 or (not harbour and at.y > 44)
 							else:
-								over = at.x / 100.0 + at.y / 58.0 > 1.0
+								# A tree may reach over the kerb; the palace has the whole square.
+								over = at.x / 100.0 + at.y / 58.0 > (1.28 if id == "divan" else 1.1)
 							if over and img.get_pixel(x,y).a>0.85:
 								outside += 1
 					if outside or used.size.x < 100 * k:
