@@ -35,6 +35,7 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
 5. `oyuna.py plan|zemin|bina <oyun klasörü>` hepsini oyuna yazar: `data/city_layout.json`, `city_ground_0..6`,
    `city_reveal_1..6`, `assets/buildings/` ve `assets/buildings/liman/`.
 
+`sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
 `baca.py` duman çıkan bacaların yerini verir (`scripts/city_air.gd`). Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti.
 
 - `boyaci.py` açık kalan boyacıdır: `q/*.json` işlerini ad sırasıyla yapar, `q/dur` dosyasıyla durur. 16 bit çarpımı olmayan

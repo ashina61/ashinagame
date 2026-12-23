@@ -95,28 +95,8 @@ for h in J['houses']:
     if h['ks']<=n and h['k']%9==0: tree('servi',h['u']+(h['w']/2+4)*(1 if h['side']=='E' else -1 if h['side']=='W' else .8),h['v']+(h['d']/2+4)*(1 if h['side']=='S' else -1 if h['side']=='N' else .8),.75)
 K.lvl=0
 # ---- the town wall
-def citywall(c):
-    st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); HW=(15,36,58)[st]; TW=(9,15,19)[st]; g=[C.unwarp(*C.gnd(*p)) for p in c['p']]; off=0; z=HW; mm='tas' if st>1 else 'moloz'
-    for (a,b),(e,d) in zip(g,g[1:]):
-        L=math.hypot(e-a,d-b)
-        if L<1: continue
-        dx,dy=(e-a)/L,(d-b)/L; nx,ny=-dy*TW/2,dx*TW/2; o=1.2; a-=dx*o;b-=dy*o;e+=dx*o;d+=dy*o; q=[(a+nx,b+ny),(e+nx,d+ny),(e-nx,d-ny),(a-nx,b-ny)]
-        K.wall(mm,q[0],q[1],0,z,(1,.98,.93),70,off/70); K.wall(mm,q[2],q[3],0,z,(1,.98,.93),70,off/70); K.wall(mm,q[1],q[2],0,z,(1,.98,.93),70); K.wall(mm,q[3],q[0],0,z,(1,.98,.93),70); K.f('kayrak' if st else 'moloz',[(*p,z) for p in q],[(p[0]/60,p[1]/60) for p in q],(.95,.93,.88))
-        if st:
-            k=max(1,round(L/13))
-            for i in range(k):
-                for sg in(1,-1):
-                    t=L*(i+.5)/k; cx,cy=a+dx*t+nx*sg*.86,b+dy*t+ny*sg*.86; w=3.4; p=[(cx-dx*w-nx*.14,cy-dy*w-ny*.14),(cx+dx*w-nx*.14,cy+dy*w-ny*.14),(cx+dx*w+nx*.14,cy+dy*w+ny*.14),(cx-dx*w+nx*.14,cy-dy*w+ny*.14)]
-                    for r in range(4): K.wall(mm,p[(r+1)%4],p[r],z,z+7.5,(1.03,1,.95),70)
-                    K.f(mm,[(*r,z+7.5) for r in p],[(0,0),(.1,0),(.1,.05),(0,.05)],(1.05,1.02,.97))
-        off+=L
-    if st:                                                        # a tower at the start of every stretch
-        for x,y in ([c['p'][0]] if abs(c['p'][0][0])>90 or c['p'][0][1]>0 else [])+([c['p'][-1]] if abs(c['p'][-1][0])<120 and c['p'][-1][1]>0 else []):
-            u,v=C.unwarp(*C.gnd(x,y)); r=(0,16,23)[st]; h=HW+(0,12,24)[st]; K.box('tas',u-r,v-r,u+r,v+r,0,h,(1.02,1,.95),84); K.box('tas',u-r-1.5,v-r-1.5,u+r+1.5,v+r+1.5,h-9,h-7,(1.05,1.02,.97))
-            for i in range(-2,3):
-                for a,b in((i*r/2.3,r-1.5),(i*r/2.3,-r+1.5),(r-1.5,i*r/2.3),(-r+1.5,i*r/2.3)): K.box('tas',u+a-2.6,v+b-2.6 if abs(b)<r-2 else v+b-1.5,u+a+2.6,v+b+2.6 if abs(b)<r-2 else v+b+1.5,h,h+7.5,(1.05,1.02,.97),70)
-            K.window((u-2,v+r),(u+2,v+r),h*.55,h*.55+9,.4,frame=None); K.window((u+r,v+2),(u+r,v-2),h*.55,h*.55+9,.4,frame=None)
-for c in J['wall']: citywall(c)
+import sur
+for c in J['wall']: sur.citywall(K,c,n,new,tree)
 K.lvl=0
 # ---- the stores of the harbour, straight along the quay
 def straight(x,y):
@@ -142,20 +122,17 @@ if win[3]>C.E.QUAYY-120:
         for sg in(-1,1):
             P=[(-L_/2+L_*i/8,sg*L_*.15*math.sin(math.pi*min(1,.12+i/8*.95))**.6) for i in range(9)]
             for (xa,ya),(xb,yb) in zip(P,P[1:]):
-                k=[(xa,ya*.5,-10),(xb,yb*.5,-10),(xb,yb,-3+abs(xb)/L_*4),(xa,ya,-3+abs(xa)/L_*4)]; K.f('ahsap',k if sg>0 else k[::-1],[(0,0),(.3,0),(.3,.1),(0,.1)],tuple(1.5*o for o in c)); k=[(p,q*.86,z) for p,q,z in k]; K.f('ahsap',k[::-1] if sg>0 else k,None,(1.3,1.05,.75)); k=[(xa,ya*1.06,k[3][2]+.5),(xb,yb*1.06,k[2][2]+.5),(xb,yb*.84,k[2][2]+.5),(xa,ya*.84,k[3][2]+.5)]; K.f('ahsap',k[::-1] if sg>0 else k,None,(1.9,1.5,1.05))
+                k=[(xa,ya*.5,-10),(xb,yb*.5,-10),(xb,yb,-3+abs(xb)/L_*4),(xa,ya,-3+abs(xa)/L_*4)]; K.f('ahsap',k if sg>0 else k[::-1],[(0,0),(.3,0),(.3,.1),(0,.1)],tuple(2.*o for o in c)); k=[(p,q*.86,z) for p,q,z in k]; K.f('ahsap',k[::-1] if sg>0 else k,None,(1.9,1.5,1.05)); k=[(xa,ya*1.06,k[3][2]+.5),(xb,yb*1.06,k[2][2]+.5),(xb,yb*.84,k[2][2]+.5),(xa,ya*.84,k[3][2]+.5)]; K.f('ahsap',k[::-1] if sg>0 else k,None,(1.9,1.5,1.05))
         for q in(-.2,.05,.28): K.box('ahsap',L_*q-1.2,-L_*.13,L_*q+1.2,L_*.13,-5.5,-4.6,(1.5,1.2,.85))
         K.f('ahsap',[(-L_/2,-L_*.12,-8),(L_/2,-L_*.05,-8),(L_/2,L_*.05,-8),(-L_/2,L_*.12,-8)][::-1],None,(1.2,.95,.7)); end()
     def f0(p,q,a): c,s=math.cos(a),math.sin(a); return p*c-q*s,p*s+q*c
-    boat(-300,Yq+22,34,-math.pi/4+.12); boat(-262,Yq+30,28,-math.pi/4-.2,(1.0,.5,.4)); boat(285,Yq+22,34,-math.pi/4-.1,(.7,.9,.9)); boat(-1090,Yq+80,30,.3); boat(1100,Yq+40,30,1.2)
+    boat(-306,Yq+24,34,-math.pi/4+.12); boat(-250,Yq+30,28,-math.pi/4-.2,(1.0,.5,.4)); boat(285,Yq+22,34,-math.pi/4-.1,(.7,.9,.9)); boat(-1090,Yq+80,30,.3); boat(1100,Yq+40,30,1.2)
     if n>2: boat(330,Yq+34,30,-math.pi/4+.3); boat(-880,Yq+24,32,-math.pi/4); boat(850,Yq+26,30,-math.pi/4+.15,(1.0,.5,.4))
     if 1:                                                       # planes and goods along the quay
-        for x in(-745,-455,-150,150,455,745): tree('cinar',*un(x,836),R.uniform(.75,.95))
-        for i in range(46):
-            x=R.choice((-300,-450,-160,160,300,450,-760,760,-860,860))+R.uniform(-48,48); y=R.uniform(952,990); u,v=un(x,y); q=R.random()
-            if q<.4: B.crate(K,u,v,R.uniform(6,9))
-            elif q<.65: B.barrel(K,u,v)
-            elif q<.85: B.sack(K,u,v,1.1)
-            else: B.jar(K,u,v,1.)
+        import liman; liman.dress(K,n,new,un,tree,straight,J['harbour'])
+        for x,L_ in((-352,74),(508,74),(812,66)):                 # jetties beside the berths of the player's ships
+            w1=K.warp; straight(x,Yq); liman.jetty(K,0,0,L_/C.K); K.warp=w1
+        for x in(-1010,1010): w1=K.warp; straight(x,Yq+52); liman.light(K,0,0,58); K.warp=w1
     for i in range(58):                                               # rocks round the corsairs' island
         a=R.uniform(0,6.283); q=C.E.ISLE*(1+.07*math.sin(3*a+1)+.05*math.sin(7*a))*R.uniform(.96,1.22); x=C.E.PIRATE[0]+q*math.cos(a); y=C.E.PIRATE[1]+q*math.sin(a)*C.K; u,v=un(x,y); r=R.uniform(4,12); K.lathe('moloz',u,v,[(r*R.uniform(.9,1.3),-22),(r,-6),(r*R.uniform(.5,.8),R.uniform(-3,5)),(0,R.uniform(-1,8))],R.randint(5,7),(.72,.68,.62),sc=30)
     for i in range(26): a=R.uniform(0,6.283); q=C.E.ISLE*R.uniform(.8,.9); tree('servi' if i%3 else 'cinar',*un(C.E.PIRATE[0]+q*math.cos(a),C.E.PIRATE[1]+q*math.sin(a)*C.K),R.uniform(.4,.7)) if i<11 else 0

@@ -32,45 +32,76 @@ def steps(K,x0,x1,y,n=5,d=4,h=2):
     for i in range(n): K.box('kayrak',x0-i*2,y,x1+i*2,y+(i+1)*d,0,(n-i)*h,(1.05,1.02,.97))
 def banner(K,x,y,z,h=26,c=(1,.35,.3)):
     K.box('ahsap',x-.6,y-.6,x+.6,y+.6,z,z+h+4,(.6,.5,.4)); K.f('kumas',[(x+.6,y,z+h*.35),(x+11,y,z+h*.35),(x+11,y,z+h),(x+.6,y,z+h)],None,c)
+def alem(K,x,y,z,s=1.):
+    """Gilded finial with a crescent."""
+    K.lathe('altin',x,y,[(1.2*s,z-1),(.7*s,z+2*s),(2*s,z+4.4*s),(.6*s,z+7*s),(1.3*s,z+9*s),(.4*s,z+11*s),(.4*s,z+13*s)],8)
+    P=[(3*math.cos(q),3*math.sin(q)) for q in [math.pi*(-.5)+(k-6)*.40 for k in range(13)]]; c=z+16*s
+    for i,((a,b),(d,e)) in enumerate(zip(P,P[1:])): w=.75*math.sin(math.pi*(i+.7)/12.4)+.12; pipe(K,'altin',(x+a*s*.7071,y-a*s*.7071,c+b*s),(x+d*s*.7071,y-d*s*.7071,c+e*s),w*s,(1,1,1),None,5)
+def spire(K,x,y,z,r,h,n=8):
+    K.lathe('tas',x,y,[(r*1.02,z-3),(r*1.16,z)],n,(1.12,1.09,1.02)); K.lathe('kursun',x,y,[(r*1.3,z),(r*1.3,z+1.4),(r*.86,z+h*.26),(r*.5,z+h*.56),(r*.2,z+h*.86),(0,z+h)],n,LEAD,rep=max(3,round(r/5)),sc=60); alem(K,x,y,z+h,max(.8,r/15))
+def merlons(K,x0,y0,x1,y1,z,mat='tas',k=7.5,s=11):
+    """Battlements round the top of a block."""
+    for a,b,ax in((x0,x1,0),(y0,y1,1)):
+        n=max(2,round((b-a)/s))
+        for i in range(n):
+            t=a+(b-a)*(i+.5)/n
+            for o in((y0+1.8,y1-1.8) if ax==0 else (x0+1.8,x1-1.8)):
+                p=(t,o) if ax==0 else (o,t); w,d=(3.2,1.8) if ax==0 else (1.8,3.2); K.box(mat,p[0]-w,p[1]-d,p[0]+w,p[1]+d,z,z+k,(1.08,1.05,.98),70)
 def divan0(K,tree,l=1):
-    f={1:1.06,6:1.12,13:1.18}[l]; a,b=74*f,58*f; H=54*f; y=-22
-    x0,y0,x1,y1=-a,y-b,a,y+b
-    K.box('tas',x0-7,y0-7,x1+7,y1+30,0,7,(1.08,1.05,.99),84,'kayrak')
-    K.box('tas',x0,y0,x1,y1,7,H,CREAM,84); cornice(K,x0,y0,x1,y1,H+1); lead(K,x0,y0,x1,y1,H+1)
-    K.dome(-6,y-4,H+3,50*f,15*f,1)
-    for sx in(-1,1): K.dome(-6+sx*0,y-4,0,1,0,0) if 0 else None
-    # corner pavilions towards the square
-    for px,py,h_ in((x0+17*f,y1-10*f,H+4),(x1-15*f,y1-12*f,H+15*f),(x1-15*f,y0+14*f,H+4)):
-        r=17*f; K.box('tas',px-r,py-r,px+r,py+r,7,h_,(1.08,1.05,.98),84); cornice(K,px-r,py-r,px+r,py+r,h_); lead(K,px-r,py-r,px+r,py+r,h_,1.4); K.dome(px,py,h_+1.4,r*.86,6*f,1,n=20)
-        windows(K,(px-r,py+r),(px+r,py+r),h_-20*f,h_-8*f,2,5); windows(K,(px+r,py+r),(px+r,py-r),h_-20*f,h_-8*f,2,5)
-        windows(K,(px-r,py+r),(px+r,py+r),14,28,1,7); windows(K,(px+r,py+r),(px+r,py-r),14,28,1,7)
-    # porch with a lead canopy
-    q0,q1=x0+36*f,x1-33*f; arcade(K,(q0,y1+22),(q1,y1+22),7,33*f,5 if l>1 else 4,20,stripe=True); arcade(K,(q1,y1+22),(q1,y1),7,33*f,1,14,stripe=True)
-    N=8; pr=[(y1+26-28*(k/N),33*f+11*f*math.sin(math.pi/2*(k/N))) for k in range(N+1)]
-    for (ya,za),(yb,zb) in zip(pr,pr[1:]): K.f('kursun',[(q0-3,ya,za),(q1+3,ya,za),(q1+3,yb,zb),(q0-3,yb,zb)],[(0,ya/60),((q1-q0)/60*1.6,ya/60),((q1-q0)/60*1.6,yb/60),(0,yb/60)],LEAD)
-    K.f('tas',[(q1+3,y1+26,33*f),(q1+3,y1-2,33*f),(q1+3,y1-2,44*f)],[(0,0),(.5,0),(.5,.2)],CREAM); K.box('tas',q0-3,y1+20,q1+3,y1+26,31*f,33*f,(1.12,1.09,1.02))
-    steps(K,(q0+q1)/2-26,(q0+q1)/2+26,y1+30,4,4,1.75)
-    windows(K,(x1,y1-30*f),(x1,y0+32*f),16,32,3,8); windows(K,(x1,y1-30*f),(x1,y0+32*f),39,H-5,3,6); windows(K,(q0,y1),(q1,y1),45*f,H-3,5,6)
-    banner(K,q0-8,y1+38,0,34); banner(K,q1+8,y1+38,0,34)
-    # the clerks' wing: a low arcade with small domes along the left of the square
-    w=30; X0,X1=-164,x0-9; Y0,Y1=y0+8,y1-6; 
-    K.box('tas',X0,Y0,X1-0,Y1-10,0,26,CREAM,84); arcade(K,(X0,Y1),(X1,Y1),0,26,3,10); K.box('kursun',X0-1,Y0-1,X1+1,Y1+1,26,27.5,LEAD)
-    nx=max(2,round((X1-X0)/30)); ny=3
-    for i in range(nx):
-        for j in range(ny): K.dome(X0+(i+.5)*(X1-X0)/nx,Y0+(j+.5)*(Y1-Y0)/ny,27.5,11.5,2,0,n=16)
-    if l>=6:                                                      # the twin wing on the right
-        X2,X3=x1+9,164; K.box('tas',X2,Y0,X3-9,Y1-10,0,26,CREAM,84); arcade(K,(X2,Y1),(X3,Y1),0,26,3,10); arcade(K,(X3,Y1),(X3,Y0),0,26,4,8); K.box('kursun',X2-1,Y0-1,X3+1,Y1+1,26,27.5,LEAD)
-        for i in range(2):
-            for j in range(3): K.dome(X2+(i+.5)*(X3-X2)/2,Y0+(j+.5)*(Y1-Y0)/3,27.5,11.5,2,0,n=16)
-        for q in(-108,-60,52,100): banner(K,q,y1+44,0,42)
-    if l>=13:                                                     # a gilded belt under the great dome, half domes at its sides, lamps along the court
-        K.lathe('altin',-6,y-4,[(50*f*1.12,H+3+15*f),(50*f*1.12,H+3+15*f+3)],36); [K.dome(-6+sx*40*f,y-2,H+3,20*f,6*f,1,n=22) for sx in(-1,1)] 
-        for q in range(-150,151,50):
-            K.lathe('tas',q,150,[(3.4,0),(2,4),(1.6,22),(2.6,24)],8,(1.1,1.08,1.03)); K.lathe('altin',q,150,[(2.6,24),(3.4,30),(0,36)],8)
-    if l>=1:
-        K.lathe('tas',60,112,[(17,0),(17,5),(14.5,5),(14.5,2)],10,(1.1,1.08,1.03)); K.lathe('su',60,112,[(14.5,3.6),(0,3.6)],10); K.lathe('tas',60,112,[(2.4,0),(1.8,9),(5,11),(5,12),(0,12)],10,(1.1,1.08,1.03))
-    for p in((-150,120),(-120,140),(150,140),(150,-140),(118,-150),(-150,-140)): tree('servi',*p,1.05)
-    tree('cinar',-100,112,1.25); tree('cinar',128,60,1.1)
+    f={1:1.,6:1.08,13:1.16}[l]; STONE=(1.04,1.01,.94)
+    K.box('kayrak',-152,-152,152,94,0,1.6,(1.02,1.,.95)); [K.box('cim',*q,1.6,2.4) for q in((-104,-70,-14,70),(14,-70,118,70))]
+    # the council hall with its three domes and deep eaves
+    h=48*f; K.box('tas',-66,-150,66,-100,0,h,STONE,84); cornice(K,-66,-150,66,-100,h+1); lead(K,-66,-150,66,-100,h+1); K.dome(0,-125,h+3,29*f,9*f,0); alem(K,0,-125,h+3+10.6*f+29*f*.92,1.25)
+    for x in(-46,46): K.dome(x,-125,h+3,19*f,6*f,0); alem(K,x,-125,h+3+7.6*f+19*f*.92,.95)
+    windows(K,(-66,-100),(66,-100),h-15,h-4,9,6); windows(K,(66,-100),(66,-150),h-15,h-4,3,6); arcade(K,(-66,-82),(66,-82),2,29*f,9,18,stripe=True); arcade(K,(66,-82),(66,-100),2,29*f,1,14,stripe=True)
+    K.f('kursun',[(-74,-74,28*f),(74,-74,28*f),(74,-100,36*f),(-74,-100,36*f)],[(0,0),(3.4,0),(3.4,.5),(0,.5)],LEAD); K.box('altin',-74,-74.6,74,-73.6,26.6*f,28*f); K.f('ahsap',[(-74,-74,27*f),(-74,-100,27*f),(74,-100,27*f),(74,-74,27*f)],None,(.8,.62,.45))
+    if 'cini' in K.tex: K.wall('cini',(-66,-99.4),(66,-99.4),36.5*f,h-16.5,(1,1,1),30)
+    # the tower of justice
+    x,y,r=-88,-124,17; T=104*f; K.box('tas',x-r,y-r,x+r,y+r,0,T,STONE,84)
+    for z in(38*f,72*f,T): cornice(K,x-r,y-r,x+r,y+r,z,2.2)
+    for z in(50*f,82*f): windows(K,(x-r,y+r),(x+r,y+r),z,z+15*f,2,7); windows(K,(x+r,y+r),(x+r,y-r),z,z+15*f,2,7)
+    r2=13.6; K.box('cam',x-r2+1.5,y-r2+1.5,x+r2-1.5,y+r2-1.5,T,T+21*f)
+    for i in range(4):
+        for q in((x-r2+i*2*r2/3,y+r2),(x+r2,y-r2+i*2*r2/3),(x-r2,y-r2+i*2*r2/3)): K.lathe('tas',*q,[(1.9,T),(1.5,T+3),(1.4,T+18*f),(2.2,T+21*f)],8,(1.15,1.12,1.05))
+    K.box('tas',x-r2-1.5,y-r2-1.5,x+r2+1.5,y+r2+1.5,T+20*f,T+25*f,(1.1,1.07,1),84); spire(K,x,y,T+25*f,r2*1.22,44*f)
+    # the women's quarter behind it: roofs, small domes and many chimneys
+    z=40*f; K.box('tas',-152,-152,-105,-98,0,z,STONE,84); lead(K,-152,-152,-105,-98,z); cornice(K,-152,-152,-105,-98,z); windows(K,(-152,-98),(-105,-98),14,30*f,3,7)
+    for x,y in((-141,-139),(-141,-113),(-117,-139),(-117,-111)): K.dome(x,y,z+2,10,3,1,n=16)
+    for x,y in((-129,-146),(-129,-126),(-129,-104)): K.box('tas',x-2.6,y-2.6,x+2.6,y+2.6,z,z+17,(.98,.94,.86),60); K.lathe('kursun',x,y,[(4.4,z+17),(0,z+25)],8)
+    # the treasury and its loggia on the right
+    z=36*f; K.box('tas',66,-152,152,-104,0,z,STONE,84); cornice(K,66,-152,152,-104,z+1); lead(K,66,-152,152,-104,z+1); [K.dome(x,-128,z+3,16,5,1,n=20) for x in(90,128)]; arcade(K,(74,-90),(152,-90),2,24*f,5,14,stripe=True); arcade(K,(152,-90),(152,-104),2,24*f,1,10,stripe=True); K.f('kursun',[(72,-86,24*f),(156,-86,24*f),(156,-104,30*f),(72,-104,30*f)],[(0,0),(2,0),(2,.4),(0,.4)],LEAD); windows(K,(152,-104),(152,-152),10,26*f,3,7)
+    # the kitchens on the left: a row of domes, each with its tall chimney
+    z=30*f; K.box('tas',-152,-98,-116,82,0,z,STONE,84); cornice(K,-152,-98,-116,82,z+1); lead(K,-152,-98,-116,82,z+1); arcade(K,(-108,82),(-108,-96),2,22*f,11,10); K.f('kursun',[(-105,84,22*f),(-105,-98,22*f),(-117,-98,27*f),(-117,84,27*f)],[(0,0),(4,0),(4,.3),(0,.3)],LEAD); windows(K,(-152,82),(-116,82),9,22,2,7)
+    for i in range(5):
+        y=-78+i*34; K.dome(-134,y,z+3,13.5,3,0,n=18); K.lathe('tas',-146,y+16,[(5.2,z),(4,z+24*f),(5,z+25*f),(5,z+28*f)],10,(1.02,.98,.9)); K.lathe('kursun',-146,y+16,[(6,z+28*f),(0,z+39*f)],10)
+    # colonnade along the right of the court
+    z=23*f; arcade(K,(152,82),(152,-88),0,z,9,20,stripe=l>=6); K.box('kursun',128,-88,154,84,z,z+1.8,LEAD); 
+    if l>=6: [K.dome(140,-74+i*21.5,z+1.8,9,1.6,0,n=14) for i in range(8)]
+    # the outer wall and the great gate between its two pointed towers
+    z=25*f
+    for x0,x1 in((-152,-36),(36,152)): K.box('tas',x0,84,x1,94,0,z,STONE,84); K.box('tas',x0,83.4,x1,94.6,z-4,z-2,(1.12,1.09,1.02),84); merlons(K,x0,84,x1,94,z)
+    G=52*f; K.box('tas',-32,76,32,100,0,G,(1.08,1.05,.98),84); cornice(K,-32,76,32,100,G-2,1.6); merlons(K,-32,76,32,100,G); N=10; w=13.5; sp=G*.34; top=G*.68
+    cu=[(-w,0),(w,0)]+[(w*math.cos(math.pi*k/N),sp+(top-sp)*math.sqrt(max(0,1-abs(math.cos(math.pi*k/N))**1.7))) for k in range(N+1)]; K.f('altin',[(q*1.16,100.5,p*1.05) for q,p in cu],[(0,0)]*len(cu),(.8,.72,.5)); K.f('cam',[(q,100.9,p) for q,p in cu],[(0,0)]*len(cu)); K.f('ahsap',[(q*.8,101.2,p*.8) for q,p in cu],[(q/40,p/40) for q,p in cu],(.7,.62,.5))
+    K.f('cini' if 'cini' in K.tex else 'boya',[(-17,100.6,G*.78),(17,100.6,G*.78),(17,100.6,G*.92),(-17,100.6,G*.92)],[(0,0),(.8,0),(.8,.2),(0,.2)],(1,1,1) if 'cini' in K.tex else (.35,1.1,.95)); K.box('altin',-18,100.4,18,101,G*.92,G*.945); K.box('altin',-18,100.4,18,101,G*.76,G*.785)
+    for s in(-1,1):
+        x,y=s*42,92; H=78*f; K.lathe('tas',x,y,[(17,0),(16,6),(15.2,H-9),(16.6,H-7),(16.6,H)],8,(1.08,1.05,.98),rep=2,sc=84); spire(K,x,y,H,16.4,42*f)
+        for z in(26*f,50*f):
+            for q in(1,3): t=math.pi*(q)/4 if 0 else math.pi*(2*q-1)/8; r=15.6*math.cos(math.pi/8)+.3; m=(x+r*math.cos(t),y+r*math.sin(t)); e=(-math.sin(t)*2.6,math.cos(t)*2.6); K.window((m[0]+e[0],m[1]+e[1]),(m[0]-e[0],m[1]-e[1]),z,z+11,.4,'cam',(1.0,.96,.88))
+        banner(K,s*70,100,0,40); banner(K,s*96,100,0,40) if l>=6 else 0
+    steps(K,-15,15,101,3,4,1.2)
+    # the court: planes, cypresses, a fountain; at the last a tiled kiosk
+    for p in((-88,40),(-60,-30),(40,-52),(96,44),(100,-30)): tree('servi',*p,.95)
+    tree('cinar',-46,44,1.15); tree('cinar',60,30,1.2)
+    x,y=(0,4) if l<13 else (0,44); K.lathe('tas',x,y,[(13,2),(13,7),(11,7),(11,4)],8,(1.12,1.1,1.05)); K.lathe('su',x,y,[(11,5.6),(0,5.6)],8); K.lathe('tas',x,y,[(1.8,5),(1.4,11),(4,13),(0,13)],8,(1.12,1.1,1.05))
+    if l>=13:
+        x,y=0,-20; K.lathe('kayrak',x,y,[(30,2),(30,6),(0,6)],8); K.lathe('cini' if 'cini' in K.tex else 'siva',x,y,[(17,6),(17,28)],8,(1,1,1) if 'cini' in K.tex else (.5,.85,.9),rep=5,sc=42)
+        for i in range(8): q=2*math.pi*i/8; K.lathe('tas',x+25*math.cos(q),y+25*math.sin(q),[(1.6,6),(1.2,8),(1.1,25),(2,28)],8,(1.15,1.12,1.05)); q+=math.pi/8; r=17*math.cos(math.pi/8)+.4; m=(x+r*math.cos(q),y+r*math.sin(q)); e=(-math.sin(q)*3.4,math.cos(q)*3.4); K.window((m[0]+e[0],m[1]+e[1]),(m[0]-e[0],m[1]-e[1]),10,24,.4,'cam',(1.1,1.06,.98))
+        K.lathe('altin',x,y,[(33,27.4),(33.4,28.8)],8); K.lathe('kursun',x,y,[(33.2,28.8),(20,34),(16,36)],8,rep=6); K.dome(x,y,36,16,3,0,n=24); alem(K,x,y,39+16*.92,.9)
+    # the square before the gate
+    for p in((-130,136),(-96,150),(120,146),(150,120)): tree('servi',*p,1.05)
+    tree('cinar',-60,146,1.1); x,y=78,132; K.lathe('tas',x,y,[(15,0),(15,14),(16.5,15),(16.5,17)],8,(1.12,1.1,1.05),rep=2,sc=60); K.lathe('kursun',x,y,[(22,17),(13,22),(9,24)],8,rep=5); K.dome(x,y,24,9,1.5,0,n=16); alem(K,x,y,25+9*.92,.7)
+    if l>=6:
+        for q in range(-150,151,60): K.lathe('tas',q,162,[(3.4,0),(2,4),(1.6,20),(2.6,22)],8,(1.1,1.08,1.03)); K.lathe('altin',q,162,[(2.6,22),(3.4,28),(0,34)],8)
 def medrese(K,tree,l=1):
     a=70; w=30; z=25
     K.box('kayrak',-a,-a,a,a,0,1.5,(1,.98,.93))
@@ -420,24 +451,26 @@ def turned(K,a):
     def end(): K.warp=w
     return end
 def surlar(K,tree,l=1):
-    e=turned(K,-math.pi/4); H={1:62,6:74,13:86}[l]; BR=(1.0,.62,.5)
-    def band(x0,y0,x1,y1,h):
-        z=0
+    e=turned(K,-math.pi/4); H={1:62,6:74,13:86}[l]; BR=(.86,.52,.42)
+    def band(x0,y0,x1,y1,h):                                      # rubble, brick courses, dressed corners
+        K.box('moloz',x0-2.4,y0-2.4,x1+2.4,y1+2.4,0,9,(.78,.74,.64),46); z=9
         while z<h-1:
-            K.box('tas',x0,y0,x1,y1,z,min(h,z+13),CREAM,84); z+=13
-            if z<h-4: K.box('moloz',x0-.4,y0-.4,x1+.4,y1+.4,z,z+3.4,BR,40); z+=3.4
+            K.box('moloz',x0,y0,x1,y1,z,min(h,z+15),(.94,.88,.77),46); z+=15
+            if z<h-4: K.box('moloz',x0-.5,y0-.5,x1+.5,y1+.5,z,z+3.2,BR,26); z+=3.2
+        for x,y in((x0,y1),(x1,y1),(x1,y0)):
+            for i in range(int((h-9)/6)): w=4.4 if i%2 else 3; K.box('tas',x-w if x==x1 else x-.7,y-(7.4-w) if y==y1 else y-.7,x+.7 if x==x1 else x+w,y+.7 if y==y1 else y+(7.4-w),9+i*6,14.7+i*6,(.92,.87,.77),30)
     def merlon(x0,y0,x1,y1,z,k=7.5):
         for a,b,n,ax in((x0,x1,max(2,round((x1-x0)/12)),0),(y0,y1,max(2,round((y1-y0)/12)),1)):
             for i in range(n):
                 t=a+(b-a)*(i+.5)/n
-                for o in((y0+2,y1-2) if ax==0 else (x0+2,x1-2)): p=(t,o) if ax==0 else (o,t); K.box('tas',p[0]-(3.4 if ax==0 else 2),p[1]-(2 if ax==0 else 3.4),p[0]+(3.4 if ax==0 else 2),p[1]+(2 if ax==0 else 3.4),z,z+k,(1.1,1.07,1),70)
+                for o in((y0+2,y1-2) if ax==0 else (x0+2,x1-2)): p=(t,o) if ax==0 else (o,t); K.lathe('tas',p[0],p[1],[(3,z+k),(0,z+k+2.6)],4,(1.0,.95,.85)); K.box('moloz',p[0]-(3.2 if ax==0 else 2),p[1]-(2 if ax==0 else 3.4),p[0]+(3.4 if ax==0 else 2),p[1]+(2 if ax==0 else 3.4),z,z+k,(.96,.91,.8),46)
     band(-34,-16,34,14,H*.82); K.box('kayrak',-34,-16,34,14,H*.82,H*.82+1); merlon(-34,-16,34,14,H*.82)
     for sx in(-1,1):
-        x=sx*54; band(x-23,-26,x+23,26,H); K.box('tas',x-24.5,-27.5,x+24.5,27.5,H-10,H-7.5,(1.12,1.09,1.02),84); K.box('kayrak',x-23,-26,x+23,26,H,H+1); merlon(x-23,-26,x+23,26,H); windows(K,(x-23,26),(x+23,26),H*.6,H*.6+11,2,4)
+        x=sx*54; band(x-23,-26,x+23,26,H); K.box('tas',x-24.5,-27.5,x+24.5,27.5,H-10,H-7.5,(.98,.92,.82),40); K.box('kayrak',x-23,-26,x+23,26,H,H+1); merlon(x-23,-26,x+23,26,H); windows(K,(x-23,26),(x+23,26),H*.6,H*.6+11,2,4)
         flagpole(K,x-3,20,34,RED,H)
         if l>=13: K.lathe('kursun',x,-2,[(16,H+1),(16,H+8),(13,H+16),(0,H+22)],8,rep=6); K.lathe('altin',x,-2,[(1.4,H+21),(0,H+30)],6)
     # the great arch
-    K.wall('tas',(-19,14.8),(19,14.8),0,H*.72,(1.14,1.11,1.04),84); N=10; w=14.5; sp=H*.3; top=H*.6; cu=[(-w,0),(w,0)]+[(w*math.cos(math.pi*k/N),sp+(top-sp)*math.sqrt(max(0,1-abs(math.cos(math.pi*k/N))**1.7))) for k in range(N+1)]
+    K.wall('tas',(-19,15.2),(19,15.2),0,H*.72,(1.06,1.02,.94),60); N=10; w=14.5; sp=H*.3; top=H*.6; cu=[(-w,0),(w,0)]+[(w*math.cos(math.pi*k/N),sp+(top-sp)*math.sqrt(max(0,1-abs(math.cos(math.pi*k/N))**1.7))) for k in range(N+1)]
     K.f('cam',[(x,15.4,z) for x,z in cu],[(0,0)]*len(cu)); cu2=[(x*.86,z*.93) for x,z in cu]; K.f('ahsap',[(x,15.9,z) for x,z in cu2],[((x+w)/40,z/40) for x,z in cu2],(.95,.66,.45)); K.box('cam',-.4,15.8,.4,16.5,0,top*.9)
     for z in range(3): K.box('demir',-w*.8,15.9,w*.8,16.5,6+z*11,7.6+z*11,(2,2,2))
     if l>=6: K.f('cini' if 'cini' in K.tex else 'siva',[(-15,15.5,H*.63),(15,15.5,H*.63),(15,15.5,H*.71),(-15,15.5,H*.71)],[(0,0),(.7,0),(.7,.15),(0,.15)],(1,1,1) if 'cini' in K.tex else (.45,.65,1.1))

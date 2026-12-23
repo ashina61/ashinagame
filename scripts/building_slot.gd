@@ -41,7 +41,7 @@ var build_progress := -1.0
 @onready var label: Label = $Label
 
 var is_selected: bool = false
-## The name plate (and the banners of the Divan) on top of the art (see building_dress.gd).
+## The name plate on top of the art (see building_dress.gd).
 var dress: Node2D
 var scaffold: Node2D
 var gift: Node2D
@@ -103,7 +103,7 @@ func set_build_progress(progress: float) -> void:
 	if not is_equal_approx(progress, build_progress):
 		build_progress = progress
 		if scaffold:
-			scaffold.set_active(progress >= 0.0, footprint())
+			scaffold.set_active(progress >= 0.0, footprint(), outline(0.84))
 		queue_redraw()
 
 ## Flash on completion without moving the footprint or its touch target.
@@ -198,9 +198,9 @@ func _update_visual() -> void:
 	if dress:
 		dress.visible = has_art
 		dress.title = GameData.short_name(building_id)
-		dress.flags = building_id == "divan"
+		dress.straight = straight
 		dress.afloat = has_art and art.texture.get_height() > art.texture.get_width()
-		dress.setup(tier, building_level, footprint())
+		dress.setup(building_level, footprint())
 	border.visible = box.visible
 	label.visible = box.visible
 	queue_redraw()
