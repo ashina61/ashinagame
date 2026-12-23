@@ -10,6 +10,8 @@ class FakeSupabase:
 	var users := {}        # token -> user id
 	var banners := {}
 	var held := {}
+	var port := {}
+	var armas := {}        # user id -> picture, approved
 	var profiles := {}     # user id -> name
 	var cities := {}       # "island:spot" -> row
 	var saves := {}        # user id -> data
@@ -75,6 +77,15 @@ class FakeSupabase:
 		if path == "/rest/v1/rpc/set_banner":
 			banners[uid] = [body["p_flag"], body["p_emblem"]]
 			return {"code": 204, "data": null}
+		if path == "/rest/v1/rpc/set_own_arma":
+			armas[uid] = body["p_picture"]
+			return {"code": 204, "data": null}
+		if path == "/rest/v1/rpc/own_armas":
+			var found := []
+			for id in armas:
+				if profiles[id] in body["p_names"] and armas[id] != "":
+					found.append({"name": profiles[id], "picture": armas[id]})
+			return {"code": 200, "data": found}
 		if path.begins_with("/rest/v1/saves"):
 			if method == "POST":
 				if body["user_id"] != uid:
@@ -93,6 +104,9 @@ class FakeSupabase:
 					if held.has(key):
 						rows[-1]["held_until"] = "2099-01-01T00:00:00+00:00"
 						rows[-1]["holder"] = {"name": profiles[held[key]], "flag": banners[held[key]][0], "emblem": banners[held[key]][1]}
+					if port.has(key):
+						rows[-1]["port_until"] = "2099-01-01T00:00:00+00:00"
+						rows[-1]["port"] = {"name": profiles[port[key]], "flag": 1, "emblem": "nar"}
 			return {"code": 200, "data": rows}
 		return {"code": 404, "data": {"message": path}}
 
@@ -185,6 +199,33 @@ func _test() -> void:
 	await online.fetch_island("zeytinli", true)
 	check(gs.holder_of(0) == "" and gs.city_banner() == gs.my_banner(), "my own sancak is back when he leaves")
 	check(gs.banner_of(seen["owner"]) == {"color": Color(gs.FLAG_COLORS[3]), "emblem": "lale"}, "the other player's sancak is seen")
+	server.port["zeytinli:%s" % gs.cities[0]["spot"]] = online_b.user_id
+	await online.fetch_island("zeytinli", true)
+	check(gs.siege.port_shut(0) and gs.holder_of(0) == "", "a player's galleys shut the port, not the city")
+	server.port.clear()
+	await online.fetch_island("zeytinli", true)
+	check(not gs.siege.port_shut(0), "and sail away")
+	# Pictures of their own: locked, then sent and seen.
+	gs.profile["berat_until"] = int(gs.now()) + 100000
+	var drawn := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	drawn.fill(Color.BLUE)
+	check(gs.set_own_arma(drawn.save_png_to_buffer()) == "", "a picture on my sancak")
+	await online.push_state()
+	check(server.armas.is_empty(), "it stays on the phone while the feature is locked")
+	var social: Node = root.get_node("Social")
+	social.force_build = true
+	social.server_state["own_arma"] = true
+	await online.push_state()
+	check(server.armas.has("user-1"), "sent once it is open")
+	server.armas[online_b.user_id] = server.armas["user-1"]
+	await online.fetch_island("zeytinli", true)
+	check(gs.banner_of(seen["owner"])["emblem"] == "ozel:" + seen["owner"], "another ruler's own picture is seen")
+	check(load("res://scripts/sancak.gd").arma("ozel:" + seen["owner"]).get_width() == 128, "and drawn")
+	gs.drop_own_arma()
+	await online.push_state()
+	check(server.armas["user-1"] == "", "taken down again")
+	social.force_build = false
+	social.server_state.clear()
 
 	# Racing for a colony spot.
 	var free := ""

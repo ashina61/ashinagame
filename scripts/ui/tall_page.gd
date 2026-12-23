@@ -31,7 +31,7 @@ const PAGES := {
 	"diplomacy": "arz", "treaties": "arz", "vip": "arz", "pirate": "tayfa", "tasks": "sandik", "alliance": "ittifak",
 	"divan": "divan", "state": "divan", "advisor": "divan", "medrese": "medrese", "help": "medrese", "kahvehane": "kahvehane",
 	"cities": "sehirler", "menu": "sehirler",
-	"routes": "deniz", "siege": "kusatma", "blackmarket": "carsi", "drill": "kusatma",
+	"routes": "deniz", "siege": "kusatma", "shield": "arz", "blackmarket": "carsi", "drill": "kusatma",
 }
 ## Scenes with people in front: no second figure stands before them.
 const CROWDED := ["arz", "tayfa", "sandik"]

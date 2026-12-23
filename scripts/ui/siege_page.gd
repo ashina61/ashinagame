@@ -93,5 +93,31 @@ func _side(body: Control, side: String) -> void:
 	p._link(body, "Train_" + side, UiTheme.icon("harp" if side == "held" else "gemi"), "Kışla'da asker yetiştir" if side == "held" else "Tersane'de gemi yap", "Güç toplayıp düşmanı kov",
 		func(): d.open_army("kisla" if side == "held" else "tersane"))
 
+## The Sultan's protection over a young state.
+func shield(body: Control) -> void:
+	p.d.title_label.text = "Sultan'ın himayesi"
+	var on: bool = GameState.shielded()
+	var v: VBoxContainer = p._card(body, "Shield")
+	var h: HBoxContainer = p._line(v, 14)
+	h.add_child(p._pic(load("res://assets/ui/emblems/kalkan.webp"), 110))
+	var c: VBoxContainer = p._column(h, 4)
+	c.add_child(p._text("Himaye altındasın" if on else "Himaye sona erdi", 26, Paper.GREEN if on else Paper.RED, true))
+	c.add_child(p._text("Sultan'ın sancağı şehrinin üstünde. Hiçbir ordu sana saldıramaz; rahat rahat büyü." if on else "Artık kendi kılıcınla ayaktasın. Surunu ve garnizonunu hazır tut.", 20))
+	if not on:
+		return
+	var level: int = GameState.building_level("divan", 0)
+	var row: HBoxContainer = p._line(v, 12)
+	var bar: ProgressBar = p._bar(row, 20)
+	bar.max_value = GameState.shield_divan()
+	bar.value = level
+	row.add_child(UiTheme.label("Divan %d / %d" % [level, GameState.shield_divan()], 21, Paper.INK, UiTheme.bold_font()))
+	p._section(body, "Ne zaman kalkar?")
+	var list: VBoxContainer = p._card(body, "Ends")
+	for r in [["divan", "Divanhane %d. seviyeye ulaşınca" % GameState.shield_divan()], ["sancak", "İkinci şehrini kurunca"], ["saldir", "Sen bir şehre ya da korsan reisine saldırınca"]]:
+		var one: HBoxContainer = p._line(list, 10)
+		one.add_child(p._pic(UiTheme.icon(r[0]), 36))
+		one.add_child(p._text(r[1], 20))
+	p._add(body, p._text("Eşkıya Yatağı'na baskın himayeyi bozmaz. O güne kadar sur çek ve asker yetiştir.", 20, Paper.MUTED))
+
 func forget() -> void:
 	_sure = ""

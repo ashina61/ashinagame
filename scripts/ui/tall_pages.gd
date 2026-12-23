@@ -53,6 +53,7 @@ func fill(body: VBoxContainer, mode: String) -> bool:
 		"diplomacy": envoy.relations(body)
 		"letter": envoy.desk(body, d._letter_to)
 		"siege": siege.fill(body)
+		"shield": siege.shield(body)
 		_: return false
 	return true
 

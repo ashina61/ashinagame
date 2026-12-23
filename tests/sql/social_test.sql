@@ -156,7 +156,17 @@ select public.pact_answer((select id from public.alliance_pacts), true);
 
 -- 8. PvP: newcomers protected, pacts respected, only the defender settles.
 reset role;
-update public.profiles set created_at = now() - interval '10 days';
+do $$ begin
+	if not public._shielded('00000000-0000-0000-0000-0000000000b2') then raise exception 'a young state is not protected'; end if;
+end $$;
+set role authenticated;
+select pg_temp.as_user('a2');
+select pg_temp.fails(format($$select public.pvp_attack(%L, %L, %L, 'yagma', '{"azap": 10}', 60)$$,
+	(select island_id from public.cities where user_id = auth.uid()),
+	(select island_id from public.cities c where c.user_id = '00000000-0000-0000-0000-0000000000c2'),
+	(select spot from public.cities c where c.user_id = '00000000-0000-0000-0000-0000000000c2')), 'newcomer protected');
+reset role;
+update public.cities set level = 5;
 set role authenticated;
 select pg_temp.as_user('a2');
 select pg_temp.fails(format($$select public.pvp_attack(%L, %L, %L, 'yagma', '{"azap": 10}', 60)$$,
@@ -223,5 +233,45 @@ select public.pvp_withdraw((select island_id from public.pvp_attacks), (select s
 do $$ begin
 	if exists (select 1 from public.cities where port_by is not null) then raise exception 'port still shut'; end if;
 end $$;
+
+-- 13. His own picture on the sancak: berat holders only, shown to others after approval.
+reset role;
+update public.features set enabled = false where id = 'own_arma';
+insert into public.wallets (user_id) select id from public.profiles on conflict do nothing;
+update public.wallets set berat_until = now() - interval '1 day';
+set role authenticated;
+select pg_temp.as_user('a2');
+select pg_temp.fails($$select public.set_own_arma('iVBORw0KGgo' || repeat('A', 200))$$, 'feature locked');
+reset role;
+update public.features set enabled = true where id = 'own_arma';
+set role authenticated;
+select pg_temp.as_user('a2');
+select pg_temp.fails($$select public.set_own_arma('iVBORw0KGgo' || repeat('A', 200))$$, 'berat needed');
+reset role;
+update public.wallets set berat_until = now() + interval '1 day' where user_id = auth.uid();
+set role authenticated;
+select pg_temp.as_user('a2');
+select public.set_own_arma('iVBORw0KGgo' || repeat('A', 200));
+do $$ begin
+	if (select count(*) from public.own_armas(array(select name from public.profiles))) <> 0 then raise exception 'picture shown before approval'; end if;
+end $$;
+reset role;
+update public.own_armas set status = 'onayli';
+set role authenticated;
+select pg_temp.as_user('b2');
+do $$ begin
+	if (select count(*) from public.own_armas(array(select name from public.profiles))) <> 1 then raise exception 'approved picture not shown'; end if;
+	if (select count(*) from public.own_armas) <> 0 then raise exception 'the table is open to others'; end if;
+end $$;
+select pg_temp.as_user('a2');
+select public.set_own_arma('iVBORw0KGgo' || repeat('B', 200));
+do $$ begin
+	if (select status from public.own_armas) <> 'bekliyor' then raise exception 'a new picture skips approval'; end if;
+end $$;
+select public.set_own_arma('');
+do $$ begin
+	if exists (select 1 from public.own_armas) then raise exception 'picture not taken down'; end if;
+end $$;
+select public.set_banner(11, 'kurt');
 
 select 'social ok';

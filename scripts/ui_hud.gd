@@ -581,6 +581,8 @@ var quick_bar: VBoxContainer
 var menu_btn: IconButton
 var daily_btn: IconButton
 var festival_btn: IconButton
+var shield_btn: IconButton
+var _was_shielded := false
 var rest_cover: ColorRect
 var _rest_text: Label
 
@@ -599,11 +601,19 @@ func _build_quick() -> void:
 	festival_btn = IconButton.make("FestivalButton", "bar:kupa", "Şenlik", Vector2(64, 84))
 	festival_btn.tone = "dark"
 	festival_btn.pressed.connect(func(): dialog.open_tasks("festival"))
-	for b in [menu_btn, daily_btn, festival_btn]:
+	shield_btn = IconButton.make("ShieldButton", "bar:kalkan", "Himaye", Vector2(64, 84))
+	shield_btn.tone = "dark"
+	shield_btn.pressed.connect(func(): dialog.open_shield())
+	_was_shielded = GameState.shielded()
+	for b in [menu_btn, daily_btn, festival_btn, shield_btn]:
 		quick_bar.add_child(b)
 
 ## Once a second: what waits for the player, and the cover while he rests.
 func _refresh_quick() -> void:
+	shield_btn.visible = GameState.shielded()
+	if _was_shielded and not shield_btn.visible and is_inside_tree():
+		show_toast("Sultan'ın himayesi sona erdi. Şehrini artık kendin koru!", true)
+	_was_shielded = shield_btn.visible
 	var on: bool = _upright and nav.visible and not GameState.realm.resting()
 	quick_bar.visible = on
 	if on:
@@ -1101,7 +1111,7 @@ func _arrange_card() -> void:
 ## Greets the player with the daily reward when the game opens or comes back,
 ## once the first advice of the Vezir is done (no popup over the very first steps).
 func _offer_daily() -> void:
-	if GameState.quest_step >= 1 and GameState.can_claim_daily() and not dialog.visible:
+	if GameState.tutor_step() < 0 and GameState.quest_step >= 1 and GameState.can_claim_daily() and not dialog.visible:
 		dialog.open_daily()
 
 func _notification(what: int) -> void:
@@ -1209,7 +1219,7 @@ func _refresh_profile() -> void:
 		if chip != tugra_chip.text:
 			tugra_chip.text = chip
 			_apply_safe_area.call_deferred()
-	avatar.emblem = String(GameState.profile.get("emblem", "hilal"))
+	avatar.emblem = GameState.my_banner()["emblem"]
 	avatar.color = GameState.flag_color()
 	avatar.level = int(lv["level"])
 	# A new level gets the big cheer (tests, run with -s, skip it).
@@ -1413,9 +1423,19 @@ func _hand_target() -> Rect2:
 	var at := slot.get_global_transform_with_canvas().origin
 	return Rect2(at - Vector2(30, 40), Vector2(60, 40))
 
+# What the first lesson (scripts/ui/tutor.gd) points at.
+func top_bar_rect() -> Rect2:
+	return ($TopBar as Control).get_global_rect()
+
+func shield_rect() -> Rect2:
+	return shield_btn.get_global_rect() if shield_btn.is_visible_in_tree() else Rect2()
+
+func selected_plot() -> String:
+	return _active_slot.slot_id if bottom_panel.visible and is_instance_valid(_active_slot) else ""
+
 func _point_hand() -> void:
 	var target := _hand_target()
-	hand.visible = target.size != Vector2.ZERO and get_viewport_rect().has_point(target.get_center())
+	hand.visible = GameState.tutor_step() < 0 and target.size != Vector2.ZERO and get_viewport_rect().has_point(target.get_center())
 	if hand.visible:
 		var bob := 6.0 * sin(_time * 5.0)
 		hand.size = Vector2(76, 76)

@@ -33,7 +33,7 @@ const ERRORS := {
 	"not in an alliance": "Bir ittifakta değilsin.",
 	"no such pact": "Böyle bir anlaşma yok.",
 	"no such alliance": "Böyle bir ittifak yok.",
-	"newcomer protected": "Bu oyuncu yeni; ilk 3 günü korunuyor.",
+	"newcomer protected": "Bu oyuncu Sultan'ın himayesinde; henüz saldırılamaz.",
 	"same alliance": "Kendi ittifakına saldıramazsın.",
 	"pact protects": "Aranızdaki anlaşma buna izin vermiyor.",
 	"too many attacks": "Aynı anda en çok 10 seferin olabilir.",

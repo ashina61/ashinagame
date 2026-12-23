@@ -155,5 +155,6 @@ oyundaki hâlinin ekran görüntüsünü gösteririm.
 Adalar (`assets/map/ada/*`), deniz haritası (`assets/map/dunya/*`, bulut ve yunus dışında), kasabalar, ocaklar, abideler, inşaat (`assets/map/santiye/*`), surlar (`assets/map/sur/*`), giriş kapağı ve logo (`assets/ui/kapak/*`, `assets/boot.png`) 0.35.0'da aynı 3D sahneden çizildi. Logonun harfleri Cinzel Black yazı tipinden (SIL OFL 1.1) kabartıldı; yazı tipinin kendisi oyunda yoktur.
 Giriş ekranının düğmeleri (`assets/ui/premium/*`), madalyonlar (`assets/ui/frames/medallion*.webp`), kaynak simgeleri ile giriş ekranının kapağı
 (`assets/ui/kapak/acilis.webp`) 0.31.0'da aynı modelle yeniden çizildi. `premium/oynat.svg` kendi çizimimizdir; mağazanın resmî logosu değildir.
-Alt bar ve sol sütun simgeleri (`assets/ui/bar/*.webp`) Blender'da çizilir (0.35.0): `tools/gorsel/sehir3d/simge.py`, sonra `simge_son.py`. Usta simgesi SVG'dir.
+Alt bar ve sol sütun simgeleri (`assets/ui/bar/*.webp`) Blender'da çizilir (0.35.0): `tools/gorsel/sehir3d/simge.py`, sonra `simge_son.py`. Usta, menü, kupa ve himaye simgesi SVG'dir.
+Yeni armalar (`assets/ui/emblems/`: çapadan aslana 18 resim, 0.36.0) Blender'da çizilir: `tools/gorsel/sehir3d/arma.py`, sonra `arma_son.py`. İşgal ordusunun otağı, çadırları, kazanı ve askerleri (`assets/map/kusatma/*`): `ordugah.py` ve `insan.py`.
 Yayınlarken Google Play giriş düğmesi için Google'ın kendi görsel kurallarına bakılmalı.

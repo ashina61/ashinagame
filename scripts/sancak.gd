@@ -35,13 +35,19 @@ static func army(owner: String) -> ShaderMaterial:
 	_armies[owner].set_shader_parameter("cloth", GameState.banner_of(owner)["color"])
 	return _armies[owner]
 
-## All ten are kept from the start (main.gd): a picture first loaded while drawing
+## All of them are kept from the start (main.gd): a picture first loaded while drawing
 ## shows as a white box.
 static func arma(id := "") -> Texture2D:
 	if _armas.is_empty():
 		for e in GameState.EMBLEMS:
 			_armas[e] = load("res://assets/ui/emblems/%s.webp" % e)
-	return _armas.get(id if id != "" else String(GameState.profile.get("emblem", "hilal")), _armas["hilal"])
+	if id == "":
+		id = GameState.my_banner()["emblem"]
+	if id == GameState.OwnArma.ID:
+		return GameState.OwnArma.texture() if GameState.OwnArma.texture() else _armas["hilal"]
+	if id.begins_with(GameState.OwnArma.PREFIX):
+		return Online.arma_of(id.trim_prefix(GameState.OwnArma.PREFIX), _armas["hilal"])
+	return _armas.get(id, _armas["hilal"])
 
 ## A flag in the wind, swallow-tailed; the ripple runs from the pole to the tip.
 static func fly(on: CanvasItem, top: Vector2, length: float, height: float, phase: float, color: Color, emblem: Texture2D = null) -> void:

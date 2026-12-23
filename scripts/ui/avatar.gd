@@ -3,11 +3,12 @@ extends Control
 ## the chosen arma (emblem) on it, and the player level on a tag at the bottom. Used on the profile plaque and the profile page.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Sancak := preload("res://scripts/sancak.gd")
 
 var emblem := "hilal":
 	set(v):
 		emblem = v
-		_tex = load(UiTheme.art_path("res://assets/ui/emblems/%s.svg" % v)) if ResourceLoader.exists(UiTheme.art_path("res://assets/ui/emblems/%s.svg" % v)) else null
+		_tex = Sancak.arma(v)
 		queue_redraw()
 var color := Color("b3262b"):
 	set(v):

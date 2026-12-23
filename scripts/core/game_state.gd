@@ -21,6 +21,8 @@ signal treaties_changed
 signal attack_incoming(mission: Dictionary)
 ## A city or its port was seized, freed, or the holders lost men.
 signal siege_changed
+## The Sultan's protection ended because the player attacked.
+signal shield_changed
 ## Stands for the player himself where a ruler's name is asked for.
 const ME := "*"
 signal pirate_changed
@@ -44,6 +46,7 @@ signal counted(key: String, n: int)
 const SAVE_VERSION := 10
 const Battle := preload("res://scripts/core/battle.gd")
 const Realm := preload("res://scripts/core/realm.gd")
+const OwnArma := preload("res://scripts/own_arma.gd")
 const Siege := preload("res://scripts/core/siege.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
@@ -129,11 +132,14 @@ var alliance: Dictionary = {}
 var realm: Realm = Realm.new(self)
 ## Cities and ports in enemy hands: scripts/core/siege.gd.
 var siege: Siege = Siege.new(self)
-const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a"]
+const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c"]
 ## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
-const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal"]
-const EMBLEM_NAMES := {"hilal": "Ay yıldız", "yildiz": "Sekiz köşeli yıldız", "lale": "Lale", "nar": "Nar",
-	"selvi": "Selvi", "gemi": "Kadırga", "kule": "Kule", "pala": "Pala", "kalkan": "Kalkan", "kartal": "Kartal"}
+const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal",
+	"capa", "gunes", "yay", "tug", "karanfil", "anahtar", "kandil", "migfer", "top", "teber", "kilic", "zeytin", "ruzgar", "kopru", "kavuk", "kitap", "kurt", "aslan"]
+const EMBLEM_NAMES := {"hilal": "Hilal", "yildiz": "Sekiz köşeli yıldız", "lale": "Lale", "nar": "Nar",
+	"selvi": "Selvi", "gemi": "Kadırga", "kule": "Kule", "pala": "Pala", "kalkan": "Kalkan", "kartal": "Kartal",
+	"capa": "Çapa", "gunes": "Güneş", "yay": "Ok ve yay", "tug": "Tuğ", "karanfil": "Karanfil", "anahtar": "Kale anahtarı", "kandil": "Kandil", "migfer": "Miğfer",
+	"top": "Top", "teber": "Teber", "kilic": "Çifte kılıç", "zeytin": "Zeytin dalı", "ruzgar": "Rüzgâr gülü", "kopru": "Köprü", "kavuk": "Kavuk", "kitap": "Kitap", "kurt": "Bozkurt", "aslan": "Aslan", "ozel": "Kendi sancağın"}
 const NAME_MIN := 2
 const NAME_MAX := 20
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
@@ -995,7 +1001,7 @@ func to_dict() -> Dictionary:
 		"ilim": ilim, "researched": researched.duplicate(), "ships": ships,
 		"missions": missions.duplicate(true), "next_id": _next_id,
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
-		"game_id": game_id, "quest_step": quest_step, "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
+		"game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
 		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "realm": realm.to_dict(),
@@ -1055,10 +1061,12 @@ func _load_empire(data: Dictionary) -> void:
 	for r in data.get("reports", []):
 		if typeof(r) == TYPE_DICTIONARY:
 			reports.append(r.duplicate(true))
-	quest_step = clampi(int(data.get("quest_step", 0)), 0, GameData.quests.size())
+	quest_step = _read_quest(data)
 	game_id = String(data.get("game_id", game_id))
 	if typeof(data.get("stats")) == TYPE_DICTIONARY:
 		stats = data["stats"].duplicate()
+		if int(stats.get("raids_won", 0)) > 0:
+			stats["shield_off"] = 1
 	for owner in data.get("treaties", []):
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
@@ -1072,6 +1080,8 @@ func _load_empire(data: Dictionary) -> void:
 		profile["name"] = _clean_name(String(p.get("name", ""))) if _clean_name(String(p.get("name", ""))) != "" else profile["name"]
 		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
 		profile["emblem"] = String(p.get("emblem", "hilal")) if String(p.get("emblem", "")) in EMBLEMS else "hilal"
+		profile["own_arma"] = bool(p.get("own_arma", false))
+		profile["tutor"] = int(p.get("tutor", -1))
 		profile["tugra"] = clampi(int(p.get("tugra", 20)), 0, 1000000)
 		profile["reward_level"] = clampi(int(p.get("reward_level", 1)), 1, 99)
 		profile["ledger_until"] = maxi(0, int(p.get("ledger_until", 0)))
@@ -1800,6 +1810,7 @@ func send_blockade(island_id: String, spot: String, fleet: Dictionary) -> Missio
 	_launch("blockade", island_id, spot, {}, 0, "")
 	missions[-1]["units"] = {}
 	missions[-1]["fleet"] = escort
+	_drop_shield()
 	army_changed.emit()
 	return Mission.OK
 
@@ -1933,6 +1944,8 @@ func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, k
 	_launch(kind, island_id, spot, {}, ships_for_troops(sent), "")
 	missions[-1]["units"] = sent
 	missions[-1]["fleet"] = escort
+	if not neighbor_at(island_id, spot).get("camp", false):
+		_drop_shield()   # bandits have no friends at court
 	army_changed.emit()
 	return Mission.OK
 
@@ -2094,6 +2107,18 @@ func mark_report_read(report_id: String) -> void:
 
 # --- Vezir advice (quest chain) ----------------------------------------------
 
+## Saves made before the order of the advice changed hold only its place in the old order.
+const OLD_QUESTS := ["q_koru", "q_ambar", "q_divan", "q_medrese", "q_alim", "q_arastirma", "q_kahvehane", "q_ikram", "q_kisla",
+	"q_azap", "q_iskele", "q_sayka", "q_yagma", "q_kervansaray", "q_anlasma", "q_saray", "q_sancak"]
+
+func _read_quest(data: Dictionary) -> int:
+	var at := int(data.get("quest_step", 0))
+	var id: String = String(data["quest"]) if data.has("quest") else OLD_QUESTS[at] if at >= 0 and at < OLD_QUESTS.size() else ""
+	for i in GameData.quests.size():
+		if GameData.quests[i]["id"] == id:
+			return i
+	return GameData.quests.size()
+
 ## The quest the Vezir is asking for now, or {} when the chain is finished.
 func current_quest() -> Dictionary:
 	return GameData.quests[quest_step] if quest_step < GameData.quests.size() else {}
@@ -2117,8 +2142,8 @@ func quest_progress(q: Dictionary) -> Array[int]:
 			have = _empire_units(goal.get("kind", "land"))
 		"ships":
 			have = ships
-		"raids_won":
-			have = int(stats.get("raids_won", 0))
+		"raids_won", "gifts", "donated":
+			have = int(stats.get(goal["type"], 0))
 		"treaties":
 			have = treaties.size()
 		"cities":
@@ -3296,6 +3321,7 @@ func send_pirate_raid(captain_id: String) -> Pirate:
 	pirate["raid"] = {"captain": captain_id, "crew": int(pirate["crew"]), "start": t,
 		"arrive": t + float(_pirate_rule("raid").get("seconds", 900))}
 	pirate["crew"] = 0
+	_drop_shield()
 	_pirate_touch()
 	return Pirate.OK
 
@@ -3417,7 +3443,7 @@ func _schedule_pirate_attack(t: float) -> void:
 ## A rival captain comes for the player's points; the crew at home defends them.
 func _resolve_pirate_attack(t: float) -> void:
 	var rule := _pirate_rule("attacks")
-	if float(pirate.get("points", 0.0)) < float(rule.get("min_points", 30)):
+	if shielded() or float(pirate.get("points", 0.0)) < float(rule.get("min_points", 30)):
 		return
 	_settle_convert(t)
 	var foe := captain_state(String(pirate.get("attacker", "")), t)
@@ -3561,7 +3587,69 @@ func city_banner(index := -1) -> Dictionary:
 	return banner_of(holder) if holder != "" else my_banner()
 
 func my_banner() -> Dictionary:
-	return {"color": flag_color(), "emblem": String(profile.get("emblem", "hilal"))}
+	return {"color": flag_color(), "emblem": OwnArma.ID if own_arma() else String(profile.get("emblem", "hilal"))}
+
+## The Hünkâr Beratı lets a ruler fly a picture of his own. Without the berat it
+## is kept, and the painted arma he chose before flies in its place.
+func own_arma() -> bool:
+	return bool(profile.get("own_arma", false)) and berat_active() and OwnArma.texture() != null
+
+## "" when the picture is on the sancak, else why not.
+func set_own_arma(bytes: PackedByteArray) -> String:
+	if not berat_active():
+		return "Kendi sancağını yüklemek için Hünkâr Beratı gerekir"
+	if not OwnArma.keep(bytes):
+		return "Bu resim açılamadı. PNG, JPG ya da WebP seç"
+	profile["own_arma"] = true
+	_dirty = true
+	profile_changed.emit()
+	return ""
+
+func drop_own_arma() -> void:
+	OwnArma.drop()
+	profile["own_arma"] = false
+	_dirty = true
+	profile_changed.emit()
+
+# --- The Vezir's first lesson (scripts/ui/tutor.gd) ----------------------------
+
+const TUTOR_GIFT := {"akce": 250, "kereste": 200, "mermer": 60}
+
+## The step of the lesson, or -1 when there is none to give.
+func tutor_step() -> int:
+	return int(profile.get("tutor", -1))
+
+func set_tutor(step: int) -> void:
+	profile["tutor"] = step
+	_dirty = true
+
+func finish_tutor(gift: bool) -> void:
+	if tutor_step() >= 0 and gift and int(stats.get("tutor", 0)) == 0:
+		stats["tutor"] = 1
+		for res in TUTOR_GIFT:
+			resources[res] = float(resources.get(res, 0.0)) + float(TUTOR_GIFT[res])
+		resources_changed.emit()
+	set_tutor(-1)
+
+# --- The Sultan's protection ---------------------------------------------------
+
+## A young state is under the Sultan's protection: nobody attacks it until its
+## Divan has grown, it founds a second city, or it draws the sword itself.
+func shielded() -> bool:
+	return int(stats.get("shield_off", 0)) == 0 and cities.size() == 1 \
+		and building_level("divan", 0) < shield_divan()
+
+func shield_divan() -> int:
+	return int(GameData.army.get("ai", {}).get("shield_divan", 5))
+
+## He attacked: the protection is gone for good.
+func _drop_shield() -> void:
+	if shielded():
+		stats["shield_off"] = 1
+		_dirty = true
+		shield_changed.emit()
+	else:
+		stats["shield_off"] = 1
 
 ## Who occupies this city of the player, or "".
 func holder_of(index: int) -> String:
@@ -3590,6 +3678,7 @@ func set_flag(index: int) -> void:
 func set_emblem(id: String) -> void:
 	if id in EMBLEMS:
 		profile["emblem"] = id
+		profile["own_arma"] = false
 		_dirty = true
 		profile_changed.emit()
 
@@ -3861,12 +3950,11 @@ func banner_of(owner: String) -> Dictionary:
 	var set_by_player: Array = online.banner_of(owner) if online else []
 	if not set_by_player.is_empty():
 		return {"color": Color(FLAG_COLORS[clampi(set_by_player[0], 0, FLAG_COLORS.size() - 1)]),
-			"emblem": set_by_player[1] if set_by_player[1] in EMBLEMS else "hilal"}
+			"emblem": set_by_player[1] if set_by_player[1] in EMBLEMS or String(set_by_player[1]).begins_with(OwnArma.PREFIX) else "hilal"}
 	var h := absi(hash(owner))
-	var at := h % FLAG_COLORS.size()
-	if at == int(profile.get("flag", 0)):
-		at = (at + 1) % FLAG_COLORS.size()
-	return {"color": Color(FLAG_COLORS[at]), "emblem": EMBLEMS[(h / 7) % EMBLEMS.size()]}
+	# Roof red and brown would be lost over the town; those are for players to choose.
+	var pool := range(FLAG_COLORS.size()).filter(func(i): return i != int(profile.get("flag", 0)) and not i in [8, 11])
+	return {"color": Color(FLAG_COLORS[pool[h % pool.size()]]), "emblem": EMBLEMS[(h / 7) % EMBLEMS.size()]}
 
 func set_notify(key: String, on: bool) -> void:
 	if profile.get("notify", {}).has(key):
@@ -3973,6 +4061,8 @@ func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: 
 	var owner: String = n.get("owner", "")
 	var i := city_index(city_id)
 	if owner == "" or i < 0 or incoming_attacks().any(func(m): return m["owner"] == owner):
+		return 0.0
+	if shielded():
 		return 0.0
 	if not stationed_at(island_id, spot).is_empty():
 		# A blockaded or occupied town cannot send an army out.

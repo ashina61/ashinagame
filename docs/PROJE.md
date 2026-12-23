@@ -146,10 +146,14 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] İnşaat sahnesi (0.35): önce temel, sonra yükselen duvarlar, sonra iskele içindeki yeni bina; çekiç vuran, kalas ve taş taşıyan, kum küreyen işçiler; bitince toz ve altın ışıltı
 - [x] Hendek ve sur (0.35): sur yokken şehrin etrafında kazıklı hendek, Surlar 1. seviyede alçak ama kesintisiz sur, 6'da kuleli, 13'te toplu sur (`scripts/city_wall.gd`)
 - [x] Yeni giriş (0.35): 3D şehirden gün batımı kapağı, altın logo, yaklaşan kamera, dalgalar ve martılar; haritalar arası geçişte açılan bulutlar
+- [x] İşgal ve abluka (0.36): işgal edilen şehirde düşman ordugâhı, devriyeler ve sancağı; ablukada limanı kapatan kadırgalar; Kuşatma sayfasından ayaklanma, donanmayla yarma, fidye (`scripts/core/siege.gd`, `scripts/city_siege.gd`)
+- [x] Öğretici (0.36): vezir 16 kısa adımda ilk işçiyi, ilk ödülü ve ilk binayı yaptırır (`scripts/ui/tutor.gd`); ilk görevlerde saldırı yok, baskın en sonda
+- [x] Sultan'ın himayesi (0.36): Divan 5'e, ikinci şehre ya da ilk saldırıya kadar kimse saldıramaz (`GameState.shielded`)
+- [x] 28 arma, 12 sancak rengi (0.36); Hünkâr Beratı sahibi telefondan kendi resmini yükler (`scripts/own_arma.gd`)
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın
-- [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 10 arma ve bayrak rengi seçimi
+- [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 28 arma ve bayrak rengi seçimi
 - [x] Divan penceresi resimli kutucuklar ve +/- düğmeli işçi satırları; inşa şeridi ekranın üçte birinden az
 - [x] Şehir zemini: kırma çatılı evler, mescitler, çeşmeler, servi bahçeleri
 - [x] Bina kartı sağdan açılır, şehir görünür kalır; büyük pencereler solda konuşan karakterli tam ekran sayfa (Divan sekmeli, Medrese araştırma kartlı)

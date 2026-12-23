@@ -140,5 +140,32 @@ func _init() -> void:
 	check(s.port_shut() and s.from_server("port") and s.check_strike("port") != "" and not s.pay("port"), "a player's blockade waits for the server")
 	gs.set_port_holder(0, "", 0.0)
 	check(not s.port_shut(), "and ends with it")
+
+	# The page and the strip on an upright phone.
+	town["units"] = {"yeniceri": 200}
+	s.seize(0, "held", n["owner"], {"azap": 30}, 6, gs.now())
+	s.seize(0, "port", n["owner"], {"kadirga": 3}, 6, gs.now())
+	root.size = Vector2i(600, 1332)
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	for k in 6:
+		await process_frame
+	var hud: Control = game.get_node("UI/UiHud")
+	hud.dialog.close()
+	hud._process(0.0)
+	check(hud.siege_strip.visible and hud._siege_words.text.contains(n["owner"]), "the strip names the enemy")
+	check(not hud.siege_strip.get_global_rect().intersects(hud.queue_chip.get_global_rect()) and not hud.siege_strip.get_global_rect().intersects(hud.advisor_bar.get_global_rect()), "the strip has its own place")
+	hud.siege_strip.pressed.emit()
+	for k in 3:
+		await process_frame
+	check(hud.dialog.visible and hud.dialog.body.find_child("Holder_port", true, false) != null, "the page shows both sides")
+	var rise: Button = hud.dialog.body.find_child("Strike_held", true, false)
+	check(not rise.disabled, "the men can rise")
+	rise.pressed.emit()
+	for k in 3:
+		await process_frame
+	check(not s.occupied() and s.port_shut(), "the rising from the page frees the city")
+	check(game.get_node("CityMap").siege != null, "the camp and the fleet are part of the city")
+	gs.delete_save()
 	print("occupied_smoke: ", "FAILED" if failed else "ok")
 	quit(1 if failed else 0)

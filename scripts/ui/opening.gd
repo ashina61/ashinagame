@@ -481,6 +481,7 @@ func _advance() -> void:
 			_name_edit.modulate = Color(1, 0.6, 0.5)
 			return
 		GameState.profile["intro"] = true
+		GameState.set_tutor(0)
 		GameState.save_game()
 		_finish()
 		return

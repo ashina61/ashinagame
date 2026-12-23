@@ -61,7 +61,7 @@ select public.set_banner(3, 'lale');
 do $$ begin
 	if (select count(*) from public.profiles where flag = 3 and emblem = 'lale') <> 1 then raise exception 'banner not set for one player'; end if;
 	begin
-		perform public.set_banner(9, 'lale');
+		perform public.set_banner(12, 'lale');
 		raise exception 'unknown colour accepted';
 	exception when check_violation then null;
 	end;

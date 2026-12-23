@@ -1545,6 +1545,11 @@ func _fill_raid() -> void:
 		body.add_child(_label({"raid": "Yağma: kazanırsan ordun şaykaların taşıdığı kadar mal alıp eve döner.",
 			"occupy": "İşgal: kazanırsan askerler şehirde kalır, vali öç alamaz ve saatlik haraç toplanır.",
 			"blockade": "Abluka: savaş gemilerin limanı kapatır; şehir yavaş toparlanır, öç ordusu çıkamaz, yağmada deniz savaşı olmaz."}[kind], 17, C_TEXT))
+	if not camp and GameState.shielded():
+		var warn := _label("Dikkat: bir şehre saldırırsan Sultan'ın himayesi kalkar ve sana da saldırılabilir. Geri dönüşü yok.", 19, C_WARN)
+		warn.name = "ShieldWarning"
+		warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(warn)
 	var have := _fill_unit_sliders(["sea"] if kind == "blockade" else ["land", "sea"])
 	if not have:
 		body.add_child(_label("Limanda savaş gemisi yok. Tersane'de gemi yap." if kind == "blockade" else "Şehirde asker yok. Kışla'da asker yetiştir.", 21, C_WARN))
@@ -2031,13 +2036,14 @@ const EFFECT_NAMES := {
 
 const GUIDE := [
 	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider."],
+	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 5. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
 	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
 	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür."],
 	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],
 	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın. Yeni şehir (sancak) kurmak için Saray ve boş bir şehir yeri gerekir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
-	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut."],
+	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
 	["Diplomasi ve hafiyeler", "Kervansaray anlaşma yerleri açar. Hafiyeler komşu şehre sızar; ambarı, garnizonu, donanmayı ve valinin niyetini öğrenir. Yakalanan hafiye valiyi kızdırır."],
 	["Korsanlık ve abideler", "Korsan Kalesi'nden korsan seferleri ve reislere baskın yapılır; haftalık sezonda puanlar sıralanır. Abideye kereste bağışlanır; Cami'den bereket çağrılınca ada bir süre güçlenir."],
 	["Danışmanlar", "Sağ üstteki dört danışman olan biteni söyler: Kethüda şehirleri, Serasker orduyu, Müderris ilmi, Reisülküttap diplomasiyi. Kırmızı yanıp sönen danışmanı hemen dinle."],
@@ -2587,6 +2593,8 @@ func _advisor_go(item: Dictionary) -> void:
 			open_reports()
 		"treaties":
 			open_treaties()
+		"siege":
+			open_siege()
 		"island":
 			close()
 			view_wanted.emit("island")
@@ -2604,6 +2612,10 @@ var _letter_to := {}
 func open_letter(to: Dictionary) -> void:
 	_letter_to = to
 	_open("letter")
+
+## The Sultan's protection: what it does and when it ends.
+func open_shield() -> void:
+	_open("shield")
 
 ## The city or its port is in enemy hands.
 func open_siege() -> void:
@@ -2962,7 +2974,7 @@ func _fill_settings() -> void:
 	var big := Avatar.new()
 	big.name = "BigAvatar"
 	big.custom_minimum_size = Vector2(130, 130)
-	big.emblem = String(GameState.profile.get("emblem", "hilal"))
+	big.emblem = GameState.my_banner()["emblem"]
 	big.color = GameState.flag_color()
 	big.level = int(lv["level"])
 	top.add_child(big)
@@ -3025,6 +3037,7 @@ func _fill_settings() -> void:
 	preview.add_child(_label("%s  ·  %s" % [GameState.profile["name"], GameState.EMBLEM_NAMES.get(big.emblem, big.emblem)], 23, UiTheme.C_ACCENT))
 	body.add_child(preview)
 	body.add_child(_label("Arma ve sancak rengi seçtiğinde otomatik kaydedilir.", 18, C_MUTED))
+	_own_arma_card()
 	var emblems := HFlowContainer.new()
 	emblems.name = "Emblems"
 	emblems.add_theme_constant_override("h_separation", 8)
@@ -3041,20 +3054,19 @@ func _fill_settings() -> void:
 		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		pic.emblem = id
 		pic.color = GameState.flag_color()
-		pic.chosen = id == GameState.profile.get("emblem", "hilal")
+		pic.chosen = id == big.emblem
 		b.add_child(pic)
 		var chosen_id: String = id
 		b.pressed.connect(func():
 			GameState.set_emblem(chosen_id)
 			_rebuild())
 		emblems.add_child(b)
-	var flags := HBoxContainer.new()
+	body.add_child(_label("Sancak rengi", 20, C_MUTED))
+	var flags := HFlowContainer.new()
 	flags.name = "Flags"
-	flags.add_theme_constant_override("separation", 10)
+	flags.add_theme_constant_override("h_separation", 10)
+	flags.add_theme_constant_override("v_separation", 10)
 	body.add_child(flags)
-	var fl := _label("Sancak rengi", 20, C_MUTED)
-	fl.custom_minimum_size = Vector2(200, 0)
-	flags.add_child(fl)
 	for i in range(GameState.FLAG_COLORS.size()):
 		var b := Button.new()
 		b.name = "Flag_%d" % i
@@ -3147,6 +3159,67 @@ func _coming_soon() -> void:
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(about)
 		list.add_child(row)
+
+## The Hünkâr Beratı: his own picture on the sancak.
+func _own_arma_card() -> void:
+	var row := HBoxContainer.new()
+	row.name = "OwnArma"
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var on := GameState.own_arma()
+	var pic := _thumb(GameState.OwnArma.texture() if on else UiTheme.icon("odul"), 76)
+	row.add_child(pic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(v)
+	v.add_child(UiTheme.label("Kendi sancağın", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+	var why := _label("Hünkâr Beratı sahipleri telefondan kendi resmini sancağına koyar." if not GameState.berat_active() else "Resmin ortası kare kesilir. Uygunsuz resimler kaldırılır.", 18, C_MUTED)
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(why)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	v.add_child(buttons)
+	if not GameState.berat_active():
+		var get_one := _button("Berat'a bak", true)
+		get_one.name = "GetBerat"
+		get_one.custom_minimum_size = Vector2(190, 54)
+		get_one.pressed.connect(func(): open_vip())
+		buttons.add_child(get_one)
+		return
+	var pick := _button("Resmi değiştir" if on else "Resim seç", true)
+	pick.name = "PickArma"
+	pick.custom_minimum_size = Vector2(190, 54)
+	pick.pressed.connect(_pick_arma)
+	buttons.add_child(pick)
+	if on:
+		var drop := _button("Kaldır", false)
+		drop.name = "DropArma"
+		drop.custom_minimum_size = Vector2(120, 54)
+		drop.pressed.connect(func():
+			GameState.drop_own_arma()
+			_rebuild())
+		buttons.add_child(drop)
+
+func _pick_arma() -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+		notice.emit("Bu telefonda resim seçilemiyor", true)
+		return
+	DisplayServer.file_dialog_show("Sancağın için bir resim seç", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE,
+		PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp;Resimler;image/png,image/jpeg,image/webp"]),
+		func(ok: bool, paths: PackedStringArray, _filter: int):
+			if ok and not paths.is_empty():
+				take_arma.call_deferred(paths[0]))
+
+func take_arma(path: String) -> void:
+	var why := GameState.set_own_arma(FileAccess.get_file_as_bytes(path))
+	notice.emit(why if why != "" else "Sancağın artık senin resminle dalgalanıyor!", why != "")
+	if why == "" and visible and _mode == "settings":
+		_rebuild()
+
+## Where the page is closed: the first lesson points there.
+func close_rect() -> Rect2:
+	var b: Control = card.find_child("CloseButton", true, false)
+	return b.get_global_rect() if b and b.is_visible_in_tree() else Rect2()
 
 func _profile_section(first: int, tab: String) -> void:
 	for i in range(first, body.get_child_count()):
@@ -4068,7 +4141,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege"]:
+	elif _mode in ["letter", "siege", "shield"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4452,7 +4525,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4671,6 +4744,7 @@ const HERO_LINES := {
 	"pirate": "Denizler bizim, reis!",
 	"letter": "Kâğıt hazır, kalem sizde paşam.",
 	"siege": "Emret paşam, düşmanı söküp atalım!",
+	"shield": "Sultanımızın gölgesi üstümüzde.",
 	"diplomacy": "Dostluk kılıçtan ucuzdur paşam.",
 	"treaties": "Anlaşmalar ticaretin yoludur.",
 	"kahvehane": "Bir fincan kahvenin kırk yıl hatırı vardır.",

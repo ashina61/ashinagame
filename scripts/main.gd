@@ -72,10 +72,10 @@ func _ready() -> void:
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
-		ui_hud.build_sheet.sheet, ui_hud.city_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.world_btn, ui_hud.header,
+		ui_hud.build_sheet.sheet, ui_hud.city_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.siege_strip, ui_hud.world_btn, ui_hud.header,
 		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel])
 	camera.soft_controls.assign([ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.advisor_bar, ui_hud.online_btn,
-		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.world_btn])
+		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.world_btn])
 	for command in ui_hud.picks.get_children():
 		if command is BaseButton:
 			camera.blocking_controls.append(command)
@@ -100,6 +100,18 @@ func _ready() -> void:
 		camera.set_process_input(false)
 		opening.finished.connect(func(): camera.set_process_input(true))
 		opening.finished.connect(layer.queue_free)
+		opening.finished.connect(start_lesson)
+
+## The Vezir's first lesson, if there is one to give or to go on with.
+func start_lesson() -> void:
+	if GameState.tutor_step() < 0 or ui_hud.has_node("Tutor"):
+		return
+	show_view("city")
+	ui_hud.close_panel()
+	var lesson: Control = load("res://scripts/ui/tutor.gd").new(ui_hud)
+	ui_hud.add_child(lesson)
+	camera.gate = lesson.lets
+	lesson.done.connect(func(): camera.gate = Callable())
 
 ## Phones with a camera notch: draw behind it too, instead of leaving a black
 ## strip on that side (Android 9+; on 15+ edge_to_edge in the export already does).
