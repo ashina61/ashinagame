@@ -23,8 +23,19 @@ if __name__=='__main__':
     for s,x,y,f,w in it: r=w*S*.42; d.ellipse((x-r*.8,y-r*.42,x+r*1.25,y+r*.3),fill=120)
     im.paste((30,42,24),(0,0),sh.filter(ImageFilter.GaussianBlur(5)))
     for s,x,y,f,w in it: im.alpha_composite(s,(x-s.width//2,round(y-s.height+f)))
+    # grass grows up against every wall and trunk
+    import random; Q=random.Random(9); d=ImageDraw.Draw(im); a=np.asarray(im.convert('RGB'))
+    for s,x,y,f,w in it:
+        al=np.asarray(s)[...,3]>120; h=al.shape[0]; cols=[c for c in np.nonzero(al.any(0))[0] if h-1-np.argmax(al[::-1,c])>h*.62]
+        for _ in range(int(w*.16)+2):
+            if not cols: break
+            c=Q.choice(cols); px=x-s.width//2+c; py=round(y-s.height+f)+h-1-int(np.argmax(al[::-1,c]))
+            if not(0<=px<W and 0<=py+9<H): continue
+            g=a[py+9,px].astype(float); g=g if g[1]>g[0]*1.04 and g[1]>70 else np.array([112,146,56.])
+            for _ in range(Q.randint(4,7)):
+                q=Q.uniform(-7,7); k=Q.uniform(.75,1.2); t=Q.uniform(4,10); d.polygon([(px+q-1.3,py+3),(px+q+1.3,py+3),(px+q*1.4+Q.uniform(-2,2),py+3-t)],fill=tuple(int(max(0,min(255,v*k*m))) for v,m in zip(g,(.98,1.04,.78))))
     im=im.convert('RGB'); im.save(f'c/d{n}.png')
-    TOWN={1:"a poor young settlement: light brown trodden dirt footpaths level with the grass, bare earthen yards, straw and mud huts",
+    TOWN={1:"a poor young settlement: light brown trodden dirt footpaths level with the grass, bare earthen yards, small mud huts with golden straw roofs",
      2:"a growing market town: streets of worn beige cobbles, bare earthen yards, whitewashed timber houses with terracotta roofs",
      3:"a prosperous Ottoman town: warm honey-beige cobbled streets, yards of old beige flagstones with grass between the stones, timber houses and painted mansions with terracotta roofs",
      4:"a magnificent Ottoman capital: pale cream limestone streets and yards of pale cream flagstones, colourful painted mansions with terracotta roofs, tulip and rose beds"}[n]
@@ -37,10 +48,15 @@ if __name__=='__main__':
             if r in(0,3) or c in(0,3): more.append("at its edge "+WALL)
             if r==0: more.append("cypresses and olive trees outside the wall")
             if r==3: more.append("a sandy beach with a quay street and a turquoise sea with small waves; every darker patch of sand on the beach is trodden empty ground")
-        return ("Repaint this scene as one finished, cohesive hand-painted background of an isometric mobile city building game: "+", ".join(more)+". Keep the exact layout: everything stays in exactly the same place and size, and every large oval yard stays EMPTY and open. Add nothing: no new walls, no new buildings. "
-         "Everything is painted by the same hand with the same soft brush: things sit naturally in the ground with small soft contact shadows, tufts of grass and flowers grow against walls and trunks, irregular grassy edges between street and lawn, no hard cut-out edges. "
-         "Keep the colours of the picture vivid: fresh green grass, bright orange-red roofs, pink blossom. Flat even neutral daylight over the whole picture: no sunbeams, no glow, no haze, no dark corners. Crisp painterly detail. No people, no ships, no text.")
-    J=[]; t=T_SIZE
-    for k,(x,y) in sorted(TILES.items()):
-      if k<16 or n==1: im.crop((x,y,x+t,y+t)).save(f'c/k{n}_{k}.png'); J.append(dict(out=f's/k{n}_{k}.png',w=t,h=t,seed=4+n,refs=[f'c/k{n}_{k}.png'],prompt=text(k)))
+        return ("Finished hand-painted background of an isometric mobile city building game, seen from above: "+", ".join(more)+". "
+         "Soft cohesive painterly brushwork by one hand, everything sits naturally in the ground with soft contact shadows, tufts of grass and small flowers grow against walls and trunks and along the irregular edges of streets and yards. "
+         "Vivid natural colours, fresh green grass, flat even daylight, crisp painterly detail. No people, no ships, no text.")
+    J=[]; t=T_SIZE; done=[]
+    for k in [*range(16,20),*range(16)]:
+        x,y=TILES[k]; own=n if k<16 else 1
+        if k<16 or n==1:
+            im.crop((x,y,x+t,y+t)).save(f'c/k{n}_{k}.png')
+            lock=[[f,u-x,v-y] for f,u,v in done if abs(u-x)<t and abs(v-y)<t]
+            J.append(dict(out=f's/k{n}_{k}.png',w=t,h=t,seed=4+n,init=f'c/k{n}_{k}.png',steps=[.82,.64,.37],lock=lock,prompt=text(k)))
+        done.append((f's/k{own}_{k}.png',x,y))
     json.dump(J,open(f'kare{n}.json','w')); print(n,len(it),len(J))

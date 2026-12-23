@@ -18,11 +18,25 @@ base=read(f'c/d{n}.png'); land=read(f's/z{n}.png'); out=np.zeros_like(base); t=n
 g=np.minimum(np.arange(N),N-1-np.arange(N)).astype(f32); f1=np.clip((g-6)/76,0,1); f1=f1*f1*(3-2*f1); feather=np.outer(f1,f1)[...,None]+1e-5
 have=0
 for i,(x,y) in TILES.items():
-    p=f's/k{n if i<16 else 1}_{i}.png'
+    p=f's/k{n if i<16 else 1}_{i}.png'; p=p.replace('k1_','m1_') if os.path.exists('s/m1_15.png') else p
     if not os.path.exists(p): continue
     q=read(p); have+=1; b=base[y:y+N,x:x+N]
     q=q+(low(b,60)-low(q,60))*.75                 # the tiles agree on the colour of the whole
     out[y:y+N,x:x+N]+=q*feather; t[y:y+N,x:x+N]+=feather
+def heal(a,at,axis):
+    """A step of tone along one straight line: half of it to either side, fading out."""
+    b=a if axis else a.transpose(1,0,2); w=b.shape[1]
+    if not 20<at<w-20: return a
+    d=np.median(b[:,at-9:at-2],1)-np.median(b[:,at+2:at+9],1); d=np.clip(nd.gaussian_filter1d(nd.median_filter(d,(41,1)),14,axis=0),-60,60); x=np.arange(w)-at
+    f=np.where(x<0,-.5,.5)*np.exp(-np.abs(x)/70); near=np.abs(x)<300; b[:,near]+=d[:,None]*f[near][None,:,None]
+    l,r=b[:,at-5].copy(),b[:,at+4].copy()
+    for i in range(-4,4): m=(i+5)/9; b[:,at+i]=b[:,at+i]*.25+.75*(l*(1-m)+r*m)
+    return a
+if n==1 and not os.path.exists('s/m1_15.png'):
+    out=out/np.maximum(t,1e-6)
+    for v in sorted({x+N for x,_ in TILES.values()}): heal(out,v,1)
+    for v in sorted({y+N for _,y in TILES.values()}): heal(out,v,0)
+    out=out*t
 k=np.clip(t/.25,0,1); full=np.where(t>0,out/np.maximum(t,1e-6),base)*k+base*(1-k)
 Image.fromarray(full.clip(0,255).astype('uint8')).save(f's/tam{n}.png')
 # reveal: every painted thing owns the texels around it; the bare land borrows grass from beside it
@@ -39,9 +53,9 @@ def fill(a,hole,s):
     for k in s:
         q=low(a*w,k)/np.maximum(low(w,k),1e-4); v=np.clip(low(w,k)*6,0,1); o=q if o is None else o*(1-v)+q*v
     return o
-soft=nd.gaussian_filter(hole.astype(f32),3)[...,None]; lb=fill(land,hole,(90,)); fb=fill(full,hole,(90,40,18))
-ll=low(land,30)
-bare=full*(1-soft)+np.clip(land-ll+(ll-lb)*.8+fb,0,255)*soft
+soft=nd.gaussian_filter(hole.astype(f32),3)[...,None]
+# how the painter's colours differ from the draft around the house, carried over into the gap
+bare=full*(1-soft)+(land+fill(full-land,hole,(90,40,18)))*soft
 Image.fromarray(bare.clip(0,255).astype('uint8')).save(f's/bos{n}.png'); 
 if '--yaz' in sys.argv:
     Image.open(f's/tam{n}.png').save(A+f'city_ground_{n}.webp',quality=90,method=4); Image.open(f's/bos{n}.png').save(A+f'city_bare_{n}.webp',quality=86,method=4); Image.fromarray(own).save(A+f'city_reveal_{n}.png')

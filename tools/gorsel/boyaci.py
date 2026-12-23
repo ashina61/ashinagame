@@ -68,6 +68,28 @@ def painter():
     if CAL is not None:
         try: torch.save(pipe.transformer,'k8.pt'); say('kept')
         except Exception as e: say('not kept',e); os.path.exists('k8.pt') and os.remove('k8.pt')
+def over(j):
+    """Paint over a picture: starts from it half dissolved in noise (j['init'], real noise levels j['steps'])."""
+    import numpy as np,math
+    from diffusers.pipelines.flux2.pipeline_flux2_klein import compute_empirical_mu
+    if 'init' not in j: return dict(num_inference_steps=4)
+    im=np.asarray(Image.open(j['init']).convert('RGB')).astype('float32'); known=np.zeros((j['h'],j['w']),bool)
+    for f,dx,dy in j.get('lock',[]):          # neighbours already painted: their edge is kept, and runs softly into the draft
+        if not os.path.exists(f): continue
+        t=np.asarray(Image.open(f).convert('RGB')).astype('float32'); h,w=t.shape[:2]; ramp=lambda n,d:np.clip(((np.arange(n) if d>0 else n-1-np.arange(n))-4)/78,0,1) if d else np.ones(n)
+        al=np.minimum(ramp(h,dy)[:,None],ramp(w,dx)[None]); al=al*al*(3-2*al)
+        y0,y1,x0,x1=max(0,dy),min(j['h'],dy+h),max(0,dx),min(j['w'],dx+w); q=al[y0-dy:y1-dy,x0-dx:x1-dx]; r=(slice(y0,y1),slice(x0,x1))
+        im[r]=im[r]*(1-q[...,None])+t[y0-dy:y1-dy,x0-dx:x1-dx]*q[...,None]; known[r]|=q>.97
+    im=Image.fromarray(im.clip(0,255).astype('uint8'))
+    g=torch.Generator().manual_seed(j.get('seed',1)); x=pipe.image_processor.preprocess(im,height=j['h'],width=j['w'])
+    x=pipe._encode_vae_image(x.float(),g); r=j['steps']; z=torch.randn(x.shape,generator=g); m=math.exp(compute_empirical_mu(image_seq_len=x.shape[2]*x.shape[3],num_steps=len(r)))
+    d=dict(num_inference_steps=len(r),sigmas=np.array([1/(m*(1/v-1)+1) for v in r]),latents=(1-r[0])*x+r[0]*z)
+    if known.any():
+        k=torch.tensor(known.reshape(j['h']//16,16,j['w']//16,16).all((1,3))).reshape(1,-1,1); X,N=pipe._pack_latents(x),pipe._pack_latents(z)
+        def hold(p,i,t,kw):
+            v=float(p.scheduler.sigmas[i+1]); kw['latents']=torch.where(k,(1-v)*X+v*N,kw['latents']); return kw
+        d['callback_on_step_end']=hold
+    return d
 with torch.inference_mode():
     while not os.path.exists('q/dur'):
         fs=sorted(glob.glob('q/*.json'))
@@ -79,7 +101,7 @@ with torch.inference_mode():
         for j in js:
             if os.path.exists(j['out']) and not j.get('again'): continue
             refs=[Image.open(r).convert("RGB") for r in j.get("refs",[])]; t=time.time()
-            im=pipe(prompt_embeds=torch.load(h(j['prompt'])),image=refs or None,width=j["w"],height=j["h"],num_inference_steps=4,guidance_scale=1.0,generator=torch.Generator().manual_seed(j.get("seed",1))).images[0]
+            im=pipe(prompt_embeds=torch.load(h(j['prompt'])),image=refs or None,width=j["w"],height=j["h"],**over(j),guidance_scale=1.0,generator=torch.Generator().manual_seed(j.get("seed",1))).images[0]
             im.save(j["out"])
             if CAL is None:
                 torch.save({n:torch.cat(m.seen) for n,m in pipe.transformer.named_modules() if isinstance(m,Watch)},'calib.pt'); say('calibrated'); raise SystemExit
