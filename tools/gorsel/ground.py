@@ -1,11 +1,11 @@
 # Composes the walled town's ground from painted textures. python ground.py <stage 1-4> -> ../s/z<stage>.png
 import numpy as np,random,sys,os
-os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v32','.']
+os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v33','.']
 from PIL import Image,ImageDraw,ImageFilter
 from scipy import ndimage as nd
 import plan as P
 from cutb import key
-TMP='s/_t%d.png'%os.getpid(); S=1792/P.W; W,H=1792,3968; X=lambda x:(x+P.W/2)*S; Y=lambda y:(y+P.H/2)*S
+TMP='s/_t%d.png'%os.getpid(); S,W,H=P.PX,P.PW,P.PH; X=lambda x:x*S+W/2; Y=lambda y:y*S+H/2
 Z=Image.open('c/zemin_bos.png').convert('RGB')
 def G(a,s): return nd.gaussian_filter(a,(s,s,0) if a.ndim==3 else s)
 def quilt(box,seed,flat=30,size=None):
@@ -66,7 +66,7 @@ def wall(im,pts,stage,sh):
             for s in(-1,1):
                 px,py=x+nx*s,y+ny*s-h; m=4.2; d.rectangle((px-m,py-10,px+m,py),fill=face); d.rectangle((px-m,py-13,px+m,py-8),fill=tuple(min(255,k+12) for k in top))
 def build(st):
-    R=random.Random(11); y=np.mgrid[0:H,0:W][0]/S-P.H/2
+    R=random.Random(11); y=(np.mgrid[0:H,0:W][0]-H/2)/S
     plain=quilt((1830,222,2045,284),1,18); mead=quilt((1503,825,1640,898),2,18); w=np.clip(noise(70,12)*1.5-.3,0,1)[...,None]
     grass=np.array([134,160,66.])+(plain-plain.mean((0,1)))*1.2*(1-w)+(mead-mead.mean((0,1)))*1.2*w
     sand=quilt((330,1070,590,1170),3); water=quilt((1200,1290,1880,1410),4,60); pave=quilt((1070,430,1390,660),5,40,(210,150)); big=quilt((1070,430,1390,660),6,40)
@@ -85,6 +85,9 @@ def build(st):
     # every building stands on the same worn yard, tied to its lane: no rings, no plates
     def yards(d):
         for c in P.LAND.values(): el(d,(c[0],c[1]+4),116,60); stroke(d,[c,(c[0],c[1]+76)],70)
+    # orchards and vegetable beds: dark soil in green rows
+    gm=mask(lambda d:[el(d,g[:2],g[2],g[3]) for g in P.GARDENS],6,.1,2,8); rows=(np.sin((y+(np.mgrid[0:H,0:W][1]-W/2)/S*.5)*.62)*.5+.5)[...,None]
+    a=a*(1-gm)+(earth*np.array([.62,.58,.55])*rows+np.array([92,138,52])*(1-rows))*gm
     a=lay(a,mask(yards,9,ro*1.25,2.5,5),yard,.35)
     k={1:.98,2:.98,3:1,4:1.06}[st]
     def roads(d):
@@ -94,29 +97,27 @@ def build(st):
     a=lay(a,mask(roads,4,ro,{1:5,2:3,3:1.2,4:1.2}[st]),road,{1:.08,2:.2,3:.4,4:.4}[st])
     a=lay(a,mask(lambda d:el(d,P.DIVAN,228,124),8,ro,1.6),yard if st<3 else big*np.array([1,.98,.93]),.35)
     # shore, quay street, sea
-    sh=mask(lambda d:d.rectangle((0,Y(604),W,Y(840)),fill=255),14,.14,1.2,5); a=a*(1-sh)+sand*sh
+    sh=mask(lambda d:d.rectangle((0,Y(606),W,Y(900)),fill=255),14,.14,1.2,5); a=a*(1-sh)+sand*sh
     a=lay(a,mask(lambda d:stroke(d,P.QUAY,54*k),4,ro),road,.35)
-    xs=np.mgrid[0:H,0:W][1]/W; edge=770+16*np.sin(xs*9+1)+9*np.sin(xs*23)+5*noise(60,8)
+    # harbour plots are trodden sand down to the water; the pier of the building does the rest
+    a=lay(a,mask(lambda d:[el(d,(c[0],c[1]-8),112,44) for c in P.COAST.values()],10,.12,4,6),sand*np.array([.86,.8,.72]),.15)
+    xs=np.mgrid[0:H,0:W][1]/W; edge=np.array([P.coast(v) for v in (np.arange(W)-W/2)/S])[None,:]+4*noise(60,8)
     sea=nd.gaussian_filter(np.clip((y-edge)/5,0,1),2)[...,None]; dep=np.clip((y-edge)/420,0,1)[...,None]; wv=water-water.mean((0,1))
     sc=np.array([104,200,200])*(1-dep**.55)+np.array([20,112,160])*dep**.55+wv*(.6+.6*dep)
     wet=np.clip(1-np.abs(y-edge+14)/16,0,1)[...,None]*.22; a=a*(1-wet); a=a*(1-sea)+sc*sea
     for o,s,f in((5,5,.65),(26,4,.28),(52,4,.14)): m=np.exp(-((y-edge-o-7*noise(40,30+o))/s)**2)[...,None]*f; a=a*(1-m)+np.array([238,249,247])*m
-    # a low landing at every harbour plot; the building's own quay covers it
-    if st>1:
-        for c in P.COAST.values():
-            f=lambda o:mask(lambda d:d.rounded_rectangle((X(c[0]-116),Y(c[1]-50+o),X(c[0]+116),Y(c[1]+52+o)),20,fill=255),3,.02)
-            s=f(12); a=a*(1-s*.45); a=lay(a,f(0),road,.3)
     im=Image.fromarray(a.clip(0,255).astype('uint8')).convert('RGBA')
     isl=Z.crop((1925,1055,2470,1385)); q=np.asarray(isl).astype(float); g=(q[...,2]>q[...,0]*1.25)&(q[...,2]>q[...,1]*.92); L,n=nd.label(~nd.binary_opening(g,iterations=2)); m=L==1+np.argmax(np.bincount(L.ravel())[1:]); m=nd.gaussian_filter(nd.binary_fill_holes(m).astype(float),1.5)
     isl=Image.fromarray(np.dstack([q,m*255]).astype('uint8'),'RGBA'); w=round(350*S); isl=isl.resize((w,round(w*isl.height/isl.width)),Image.LANCZOS); im.alpha_composite(isl,(round(X(P.PIRATE[0])-w/2),round(Y(P.PIRATE[1])-isl.height/2-4)))
     sh=Image.new('L',(W,H)); lay2=Image.new('RGBA',(W,H)); T=[]
     trees=json_trees(); su=cells('s/sur.png',2,2)
     def put(s,x,yy,w): T.append((yy,s,x,w))
-    for i in range(190):
-        x0,y0=R.uniform(-655,655),R.uniform(-1455,-985)
-        if abs(x0-20)>70 and y0<-985-0*abs(x0): k=R.choice([0,0,1,2,2,2,3]); put(trees[k],x0,y0,{0:R.uniform(20,28),1:R.uniform(40,50)}.get(k,R.uniform(50,80)))
+    for i in range(330):
+        x0,y0=R.uniform(-985,985),R.uniform(-1545,-985)
+        if min(abs(x0-p[0])+abs(y0-p[1])*.5 for p in P.MAIN[0])>62 and y0<-985-0*abs(x0): k=R.choice([0,0,1,2,2,2,3]); put(trees[k],x0,y0,{0:R.uniform(20,28),1:R.uniform(40,50)}.get(k,R.uniform(50,80)))
     for sg in(-1,1):
-        for i in range(9): put(trees[R.choice([0,2,3])],sg*R.uniform(590,655),R.uniform(-990,-880)-0,R.uniform(30,60))
+        for i in range(14): put(trees[R.choice([0,2,3])],sg*R.uniform(800,980),R.uniform(-990,-850),R.uniform(30,60))
+        for i in range(60): put(trees[R.choice([0,1,2,2,3])],sg*R.uniform(886,985),R.uniform(-980,590),R.uniform(34,64))
     T.sort(key=lambda t:t[0])
     def flush():
         for yy,s,x0,ww in sorted(T,key=lambda t:t[0]):
@@ -130,9 +131,9 @@ def build(st):
     for p in P.WALL_S: wall(lay2,p,st,sh)
     if st>=2:
         t=su[1] if st==2 else su[0]; tw={2:44,3:58,4:66}[st]
-        spots=[p for q in P.WALL_N for p in(q[14],q[27])]+[p for q in P.WALL_E for p in(q[0],q[10],q[20],q[30],q[-1])]+[p for q in P.WALL_S for p in(q[14],q[-1])]
+        spots=[p for q in P.WALL_N+P.WALL_E+P.WALL_S for p in q[10::10]]+[q[0] for q in P.WALL_N]
         if st==2: spots=[p for q in P.WALL_E for p in(q[0],q[-1])]+[q[-1] for q in P.WALL_S]
-        for x0,y0 in spots: put(t,max(-624,min(624,x0)),y0+9,tw)
+        for x0,y0 in spots: put(t,x0,y0+9,tw)
         flush()
     im.paste((34,40,34),(0,0),sh.filter(ImageFilter.GaussianBlur(5))); im.alpha_composite(lay2); return im.convert('RGB')
 def json_trees():

@@ -194,6 +194,7 @@ func _update_visual() -> void:
 		dress.visible = has_art
 		dress.title = GameData.short_name(building_id)
 		dress.flags = building_id == "divan"
+		dress.afloat = has_art and art.texture.get_height() > art.texture.get_width()
 		dress.setup(tier, building_level, footprint())
 	border.visible = box.visible
 	label.visible = box.visible

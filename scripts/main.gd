@@ -3,7 +3,7 @@ extends Node2D
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 const BOUNDS := {
-	"city": Rect2(-660, -1461, 1320, 2922),
+	"city": Rect2(-900, -1461, 1800, 2922),
 	"island": Rect2(-600, -1340, 1200, 2680),
 	"world": Rect2(-430, -720, 860, 1700),
 }

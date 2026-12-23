@@ -11,6 +11,7 @@ const POLE := Color("4a3a2a")
 
 var tier := 0
 var flags := false
+var afloat := false
 var level := 0
 var title := "":
 	set(v):
@@ -40,7 +41,8 @@ func _init() -> void:
 	add_child(_plate)
 
 func _place_plate() -> void:
-	_plate.position = Vector2(0, half.y * 0.86)
+	# Harbour works run down into the sea: their name floats under them.
+	_plate.position = Vector2(0, half.y * (2.1 if afloat else 0.98))
 	_plate.scale = Vector2.ONE * mark
 	_plate.queue_redraw()
 

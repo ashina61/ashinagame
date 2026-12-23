@@ -4,15 +4,18 @@ extends Node2D
 
 const SMOKY := {"tascibasi": Vector2(20, -120), "tophane": Vector2(26, -150), "baruthane": Vector2(-40, -120), "cinihane": Vector2(50, -78),
 	"fisekhane": Vector2(30, -120), "hamam": Vector2(24, -92), "kahve_degirmeni": Vector2(10, -110), "kahvehane": Vector2(20, -96), "neccarhane": Vector2(20, -90)}
-const TOWERS := [Vector2(-622, -800), Vector2(622, -800), Vector2(-624, -430), Vector2(624, -430), Vector2(-624, 430), Vector2(624, 430)]
 const RED := Color("b8262b")
 
+## Where the wall towers stand: data/city_layout.json, life.towers.
+var _towers: Array[Vector2] = []
 var stage := 0
 var _time := 0.0
 var _smoke: Array[Vector2] = []
 var _blot: GradientTexture2D
 
 func _ready() -> void:
+	for p in GameData.city_life.get("towers", []):
+		_towers.append(Vector2(p[0], p[1]))
 	z_index = 2
 	_blot = GradientTexture2D.new()
 	_blot.fill = GradientTexture2D.FILL_RADIAL
@@ -43,7 +46,7 @@ func _puff(at: Vector2, r: float, tint: Color) -> void:
 func _draw() -> void:
 	# Cloud shadows cross the land in a minute or two.
 	for i in 3:
-		var at := Vector2(fposmod(_time * (11.0 + i * 3.0) + i * 740.0, 2200.0) - 1100.0, -760.0 + i * 560.0)
+		var at := Vector2(fposmod(_time * (11.0 + i * 3.0) + i * 740.0, 2800.0) - 1400.0, -760.0 + i * 560.0)
 		for k in 3:
 			var size := Vector2(420.0 - k * 60.0, 190.0 - k * 22.0)
 			draw_texture_rect(_blot, Rect2(at + Vector2(k * 170.0 - 200.0, k % 2 * 46.0) - size * 0.5, size), false, Color(0.02, 0.08, 0.12, 0.13))
@@ -53,8 +56,8 @@ func _draw() -> void:
 			var drift := Vector2(sin(t * 5.0 + s) * 5.0 + t * 26.0, -t * 74.0)
 			_puff(_smoke[s] + drift, 7.0 + t * 17.0, Color(0.93, 0.93, 0.95, 0.5 * sin(t * PI)))
 	if stage >= 2:
-		for i in TOWERS.size():
-			_pennant(TOWERS[i], i * 1.3)
+		for i in _towers.size():
+			_pennant(_towers[i], i * 1.3)
 	for i in 4:
 		_gull(i)
 
@@ -68,7 +71,7 @@ func _pennant(foot: Vector2, phase: float) -> void:
 ## A gull: two curved wings and a small body on a wide loop over the bay.
 func _gull(i: int) -> void:
 	var a := _time * (0.10 + 0.02 * (i % 3)) + i * 1.7
-	var at := Vector2(cos(a) * (330.0 + i * 50.0), 1060.0 + sin(a * 1.7 + i) * 90.0)
+	var at := Vector2(cos(a) * (430.0 + i * 70.0), 1060.0 + sin(a * 1.7 + i) * 90.0)
 	var beat := sin(_time * 6.0 + i * 2.1) * (0.35 + 0.65 * maxf(0.0, sin(_time * 0.8 + i)))
 	draw_set_transform(at, sin(a) * 0.25, Vector2.ONE * (0.8 + 0.1 * (i % 3)))
 	for side in [-1.0, 1.0]:
