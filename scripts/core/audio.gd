@@ -13,6 +13,9 @@ const MIN_GAP := 0.06
 
 var sfx_on := true
 var music_on := true
+## A short shake of the phone when something finishes or an attack comes.
+var buzz_on := true
+const BUZZ := {"build_done": 35, "reward": 25, "coins": 20, "research": 25, "alert": 220}
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -60,6 +63,8 @@ func _ready() -> void:
 
 ## Plays a named effect from assets/audio/sfx/<name>.wav (or .ogg).
 func play(sound: String, volume_db := 0.0) -> void:
+	if buzz_on and BUZZ.has(sound) and OS.has_feature("mobile"):
+		Input.vibrate_handheld(BUZZ[sound])
 	if not sfx_on:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
@@ -79,6 +84,10 @@ func play(sound: String, volume_db := 0.0) -> void:
 
 func set_sfx(on: bool) -> void:
 	sfx_on = on
+	_save_settings()
+
+func set_buzz(on: bool) -> void:
+	buzz_on = on
 	_save_settings()
 
 func set_music(on: bool) -> void:
@@ -141,10 +150,12 @@ func _load_settings() -> void:
 	if cfg.load(SETTINGS) == OK:
 		sfx_on = bool(cfg.get_value("audio", "sfx", true))
 		music_on = bool(cfg.get_value("audio", "music", true))
+		buzz_on = bool(cfg.get_value("audio", "buzz", true))
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)
 	cfg.set_value("audio", "sfx", sfx_on)
 	cfg.set_value("audio", "music", music_on)
+	cfg.set_value("audio", "buzz", buzz_on)
 	cfg.save(SETTINGS)

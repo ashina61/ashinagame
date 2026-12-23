@@ -124,6 +124,10 @@ func sign_in() -> bool:
 		var r := await _request("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": refresh_token}, false)
 		if r["code"] < 300 and _take_session(r["data"]):
 			return true
+		# Only a refused token may lead to a new account. With no network or a
+		# server that is down, the player's own account waits for them.
+		if not int(r["code"]) in [400, 401, 403]:
+			return _fail("Sunucuya ulaşılamadı", r)
 	# Anonymous account: no e-mail needed to start playing ("Allow anonymous sign-ins" in Supabase).
 	var r := await _request("POST", "/auth/v1/signup", {"data": {}}, false)
 	if r["code"] >= 300 or not _take_session(r["data"]):
@@ -227,12 +231,12 @@ func arma_of(player: String, fallback: Texture2D) -> Texture2D:
 
 func _fetch_armas() -> void:
 	var social := get_node_or_null("/root/Social")
-	var names: Array = _banners.keys().filter(func(n): return not _own_armas.has(n))
+	var names: Array = _banners.keys().filter(func(n): return not _own_armas.has(n)).slice(0, 60)
 	if social == null or not social.is_open("own_arma") or names.is_empty():
 		return
 	for n in names:
 		_own_armas[n] = null
-	var r := await call_rpc("own_armas", {"p_names": names.slice(0, 60)})
+	var r := await call_rpc("own_armas", {"p_names": names})
 	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
 		return
 	for row in r["data"]:
@@ -255,9 +259,6 @@ func banner_of(player: String) -> Array:
 	if _own_armas.get(player) != null:
 		return [_banners[player][0], "ozel:" + player]
 	return _banners.get(player, [])
-
-func remote_cities(island_id: String) -> Dictionary:
-	return _map.get(island_id, {}).get("cities", {})
 
 # --- HTTP ------------------------------------------------------------------------
 

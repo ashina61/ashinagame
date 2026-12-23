@@ -18,6 +18,7 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
    - `supabase/migrations/0007_banners.sql` (oyuncuların sancağı; işgal edilen şehirde işgalcinin sancağı)
    - `supabase/migrations/0008_blockades.sql` (kazanılan abluka limanı 8 saat kapatır)
    - `supabase/migrations/0009_shield_and_armas.sql` (Sultan'ın himayesi, yeni armalar ve renkler, Berat sahibinin kendi sancak resmi)
+   - `supabase/migrations/0010_lighthouse_and_swap.sql` (Deniz feneri ve sarraf takasının Tuğra fiyatı)
    - `supabase/seed_world.sql` (dünya değişirse `python3 tools/make_world_seed.py` ile yeniden üret)
 4. Project Settings → API'den **Project URL** ve **anon public** anahtarını `data/online.json`
    dosyasına yaz. Anon anahtar herkese açık olacak şekilde tasarlanmıştır; güvenliği satır

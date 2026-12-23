@@ -10,19 +10,23 @@ const Sancak := preload("res://scripts/sancak.gd")
 const INK := Color("4a3a26")
 
 ## [top of the pole, colour, arma], filled by the island map as it draws the towns.
+const DayLight := preload("res://scripts/day_light.gd")
 var flags: Array = []
 ## Towns whose port is shut: [place, sancak of the fleet].
 var _shut: Array = []
 var _hearths: Array[Vector2] = []
 var _fires: Array[Vector2] = []
 var _time := 0.0
+## The burning lighthouse beside the wonder, if there is one.
+var _tower := Vector2.INF
 var _blot: Texture2D
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_blot = CityAir.blot()
 
-func show_over(elements: Array, _island: String) -> void:
+func show_over(elements: Array, island: String) -> void:
+	_tower = Vector2.INF
 	_hearths.clear()
 	_fires.clear()
 	_shut.clear()
@@ -40,6 +44,9 @@ func show_over(elements: Array, _island: String) -> void:
 					_hearths.append(p + Vector2(46, -58))
 				elif e["resource"] == "kereste":
 					_hearths.append(p + Vector2(4, -42))
+			"monument":
+				if GameState.realm.light_left(island) > 0:
+					_tower = p + Vector2(0, -96)
 			"camp", "settling":
 				_fires.append(p + Vector2(0, 12))
 
@@ -68,12 +75,39 @@ func _draw() -> void:
 		for i in 5:
 			var t := fposmod(_time * 0.6 + i * 0.2, 1.0)
 			draw_circle(_fires[s] + Vector2(sin(_time * 2.0 + i * 2.6) * 5.0, -36.0 * t), 1.8 * (1.0 - t) + 0.3, Color(1.0, 0.75 - 0.3 * t, 0.3, 1.0 - t), true, -1.0, true)
+	_lamps()
+	if _tower != Vector2.INF:
+		_beam()
 	_blockades()
 	for i in flags.size():
 		var top: Vector2 = flags[i][0]
 		draw_line(top + Vector2(0, 44), top, INK, 3.6, true)
 		Sancak.fly(self, top, 44.0, 25.0, _time * 4.0 + i * 1.7, flags[i][1], flags[i][2])
 		draw_circle(top, 3.6, Color("f0c060"), true, -1.0, true)
+
+## The great lamp turns; its two beams sweep over the island, stronger in the dark.
+func _beam() -> void:
+	var glow := 0.24 + 0.40 * DayLight.dusk()
+	for side in 2:
+		var a := _time * 0.7 + side * PI
+		var reach := Vector2(cos(a), sin(a) * 0.55) * 520.0
+		var wide := Vector2(-sin(a), cos(a) * 0.55) * 62.0
+		draw_polygon([_tower, _tower + reach + wide, _tower + reach - wide],
+			[Color(1.0, 0.9, 0.6, glow), Color(1.0, 0.9, 0.6, 0.0), Color(1.0, 0.9, 0.6, 0.0)])
+	_puff(_tower, 34.0 + 3.0 * sin(_time * 6.0), Color(1.0, 0.82, 0.42, 0.75))
+	_puff(_tower, 10.0, Color(1.0, 0.97, 0.85, 1.0))
+
+## Lit windows of the towns after sunset.
+func _lamps() -> void:
+	var dark := DayLight.dusk()
+	if dark <= 0.0:
+		return
+	for i in _hearths.size():
+		for k in 5:
+			var at := _hearths[i] + Vector2(sin(k * 2.4 + i) * 26.0, 14.0 + cos(k * 3.1 + i * 1.7) * 13.0)
+			var flick := 0.85 + 0.15 * sin(_time * 3.0 + k * 1.9 + i)
+			_puff(at, 11.0, Color(1.0, 0.66, 0.28, 0.42 * dark * flick))
+			_puff(at, 3.6, Color(1.7, 1.4, 0.9, dark * flick))
 
 ## Three galleys off the shore nearest to the town, tacking to and fro.
 func _blockades() -> void:

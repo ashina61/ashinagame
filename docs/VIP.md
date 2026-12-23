@@ -21,6 +21,8 @@ Kurallar `scripts/core/game_state.gd` içindeki VIP bölümünde (`SHOP`, `BERAT
 | Hünkâr Beratı | 140 | 30 gün | Aynısı (günü 4,7 Tuğra) |
 | Divan Defteri | 20 | 7 gün | Bütün şehirlerin üretimi ve dolan depolar tek ekranda |
 | Orman / Taşçı / Kervan / Hazine Fermanı | 10 | 7 gün | Kereste / mermer / lüks mallar / vergi +%25 |
+| Deniz Feneri | 40 | 14 gün | Bulunduğun adadaki bütün ocaklarının üretimi +%10 (Abide sayfası) |
+| Sarraf takası | 5 | bir takas | Bir malı başka mala bire bir çevirir, miktar sınırı ambar (Menü > Sarraf) |
 | Hızlandırma | süren her 15 dakikaya 1 | — | İnşaat hemen biter |
 
 Süreli ürünler üst üste eklenir (süre bitmeden alınırsa kalan süreye eklenir).

@@ -18,7 +18,8 @@ func _test() -> void:
 	gs.new_game()
 
 	# The phone and the server sell at the same prices.
-	var sql := FileAccess.get_file_as_string("res://supabase/migrations/0003_wallet.sql")
+	var sql := FileAccess.get_file_as_string("res://supabase/migrations/0003_wallet.sql") \
+		+ FileAccess.get_file_as_string("res://supabase/migrations/0010_lighthouse_and_swap.sql")
 	for item in gs.SHOP:
 		check(sql.contains("('%s', %d, %d)" % [item, gs.SHOP[item]["cost"], gs.SHOP[item]["days"]]), "server price of " + item)
 	for i in range(gs.VIP_RANKS.size()):

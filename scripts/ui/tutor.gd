@@ -20,7 +20,6 @@ var _next: Button
 var _hand: TextureRect
 var _time := 0.0
 var _typing: Tween
-var _high := -1.0
 
 ## Each: {"say", optional "at": () -> Rect2, "until": () -> bool, "free": all of the page can be used}.
 var steps: Array = []

@@ -16,7 +16,8 @@ func _init(state: Node) -> void:
 
 func reset() -> void:
 	data = {"order": "kadim", "order_until": 0.0, "mastery": {}, "charity": {}, "routes": [], "plans": {},
-		"rest_since": 0.0, "lots_day": "", "lots_taken": [], "notes": "", "next_route": 1}
+		"rest_since": 0.0, "lots_day": "", "lots_taken": [], "notes": "", "next_route": 1,
+		"favour": 0, "guilds": {}, "lights": {}, "title": ""}
 
 func to_dict() -> Dictionary:
 	return data.duplicate(true)
@@ -33,6 +34,16 @@ func from_dict(raw: Variant) -> void:
 	data["lots_day"] = String(raw.get("lots_day", ""))
 	for n in _list(raw.get("lots_taken")):
 		data["lots_taken"].append(int(n))
+	data["favour"] = maxi(0, int(raw.get("favour", 0)))
+	data["title"] = String(raw.get("title", ""))
+	var guilds := _dict(raw.get("guilds"))
+	for id in guilds:
+		if not guild_def(id).is_empty() and typeof(guilds[id]) == TYPE_DICTIONARY:
+			data["guilds"][id] = {"gift": maxi(0, int(guilds[id].get("gift", 0))), "until": float(guilds[id].get("until", 0.0))}
+	var lights := _dict(raw.get("lights"))
+	for id in lights:
+		if not GameData.island_data(id).is_empty():
+			data["lights"][id] = float(lights[id])
 	var mastery := _dict(raw.get("mastery"))
 	for branch in mastery:
 		if rules["mastery"]["branches"].has(branch):
@@ -75,6 +86,10 @@ func bonus(key: String) -> float:
 	for id in data["charity"]:
 		if t < float(data["charity"][id]):
 			total += float(charity_def(id).get("effects", {}).get(key, 0.0))
+	for id in data["guilds"]:
+		total += guild_level(id) * float(guild_def(id).get("effects", {}).get(key, 0.0))
+	if key == "site_pct" and t < float(data["lights"].get(gs.city.get("island", ""), 0.0)):
+		total += float(rules["lighthouse"]["site_pct"])
 	if key == "travel_pct":
 		var best := 0
 		for i in range(gs.cities.size()):
@@ -95,6 +110,12 @@ func next_event(t: float) -> float:
 	for id in data["charity"]:
 		if float(data["charity"][id]) > t:
 			next = minf(next, float(data["charity"][id]))
+	for id in data["guilds"]:
+		if int(data["guilds"][id]["gift"]) > 0:
+			next = minf(next, maxf(float(data["guilds"][id]["until"]), t))
+	for id in data["lights"]:
+		if float(data["lights"][id]) > t:
+			next = minf(next, float(data["lights"][id]))
 	for r in data["routes"]:
 		next = minf(next, maxf(float(r["next"]), t))
 	# A waiting plan starts as soon as the goods are there: look often enough.
@@ -110,6 +131,11 @@ func tick(t: float) -> void:
 		if float(data["charity"][id]) <= t:
 			data["charity"].erase(id)
 			gs._dirty = true
+	for id in data["lights"].keys():
+		if float(data["lights"][id]) <= t:
+			data["lights"].erase(id)
+			gs._dirty = true
+	_cool_guilds(t)
 	_run_routes(t)
 	_run_plans(t)
 
@@ -254,6 +280,133 @@ func start_charity(id: String) -> String:
 		return why
 	_pay(charity_cost(id))
 	data["charity"][id] = gs.now() + charity_hours() * 3600.0
+	_changed()
+	return ""
+
+# --- Loncalar: the guilds of the town -----------------------------------------------------
+# Himmet (favour) is earned with daily tasks, festivals and achievements. Given to a
+# guild it raises the bond; a guild that sees no gift for a week cools by one level.
+
+func guild_def(id: String) -> Dictionary:
+	for g in rules["guilds"]["list"]:
+		if g["id"] == id:
+			return g
+	return {}
+
+func favour() -> int:
+	return int(data["favour"])
+
+func earn_favour(kind: String, times := 1) -> int:
+	var n := int(rules["guilds"]["earn"].get(kind, 0)) * times
+	data["favour"] = favour() + n
+	gs._dirty = true
+	return n
+
+func guild_open(id: String) -> bool:
+	return gs.building_level("divan", 0) >= int(guild_def(id).get("divan", 1))
+
+func guild_gift(id: String) -> int:
+	return int(data["guilds"].get(id, {}).get("gift", 0))
+
+func guild_level(id: String) -> int:
+	var have := guild_gift(id)
+	var level := 0
+	for need in rules["guilds"]["levels"]:
+		if have < int(need):
+			break
+		level += 1
+	return level
+
+## Himmet still missing for the next level; 0 at the top.
+func guild_missing(id: String) -> int:
+	var level := guild_level(id)
+	var steps: Array = rules["guilds"]["levels"]
+	return int(steps[level]) - guild_gift(id) if level < steps.size() else 0
+
+## Seconds until the bond cools by one level.
+func guild_calm(id: String) -> int:
+	return maxi(0, ceili(float(data["guilds"].get(id, {}).get("until", 0.0)) - gs.now()))
+
+func check_guild(id: String) -> String:
+	if guild_def(id).is_empty():
+		return "Böyle bir lonca yok."
+	if not guild_open(id):
+		return "Divan %d. seviyede açılır." % int(guild_def(id)["divan"])
+	if favour() < int(rules["guilds"]["gift"]):
+		return "Himmet yetmiyor. Günlük görevleri bitir."
+	return ""
+
+## Gives `n` himmet (at least one gift's worth). At the top level a gift only keeps the bond warm.
+func give_guild(id: String, n: int) -> String:
+	gs.advance()
+	var why := check_guild(id)
+	if why != "":
+		return why
+	var least := int(rules["guilds"]["gift"])
+	n = clampi(n, least, favour())
+	var missing := guild_missing(id)
+	var top := int(rules["guilds"]["levels"][-1])
+	if missing == 0:
+		n = least
+	data["favour"] = favour() - n
+	data["guilds"][id] = {"gift": mini(top, guild_gift(id) + n), "until": gs.now() + int(rules["guilds"]["calm_days"]) * 86400.0}
+	_changed()
+	return ""
+
+func _cool_guilds(t: float) -> void:
+	for id in data["guilds"].keys():
+		var g: Dictionary = data["guilds"][id]
+		while int(g["gift"]) > 0 and float(g["until"]) <= t:
+			var level := guild_level(id)
+			g["gift"] = int(rules["guilds"]["levels"][level - 2]) if level >= 2 else 0
+			g["until"] = float(g["until"]) + int(rules["guilds"]["calm_days"]) * 86400.0
+			gs._dirty = true
+
+# --- Deniz feneri: the whole island's sites work better while it burns ------------------------
+
+func light_left(island: String) -> int:
+	return maxi(0, ceili(float(data["lights"].get(island, 0.0)) - gs.now()))
+
+func light(island: String, seconds: int) -> void:
+	data["lights"][island] = maxf(gs.now(), float(data["lights"].get(island, 0.0))) + seconds
+	_changed()
+
+# --- Sarraf: one good for another, sack for sack ------------------------------------------------
+
+func check_swap(from: String, to: String, n: int) -> String:
+	if from == to or from == "akce" or to == "akce" or not gs.resources.has(from) or not gs.resources.has(to):
+		return "Başka bir mal seç."
+	if n <= 0:
+		return "Miktar seç."
+	if gs.amount(from) < n:
+		return "Depoda bu kadar %s yok." % GameData.resource_name(from).to_lower()
+	if gs.amount(to) + n > gs.storage_cap():
+		return "Ambar bu kadar %s almaz." % GameData.resource_name(to).to_lower()
+	return ""
+
+## The exchange itself, once Vip has taken the fee.
+func swap(from: String, to: String, n: int) -> String:
+	gs.advance()
+	var why := check_swap(from, to, n)
+	if why != "":
+		return why
+	gs.resources[from] -= n
+	gs.resources[to] += n
+	_changed()
+	return ""
+
+# --- Unvan: a title earned with an achievement ----------------------------------------------------
+
+func title() -> String:
+	return String(gs._achievement_def(data["title"]).get("title", "")) if data["title"] in gs.achievements else ""
+
+func titles() -> Array:
+	return gs.ACHIEVEMENTS.filter(func(a): return a.has("title"))
+
+func set_title(id: String) -> String:
+	if id != "" and (not id in gs.achievements or not gs._achievement_def(id).has("title")):
+		return "Bu unvanı henüz kazanmadın."
+	data["title"] = id
 	_changed()
 	return ""
 
@@ -713,7 +866,7 @@ func ranking() -> Array:
 			row["points"] += int(n["level"]) * int(rules["rivals"]["points_per_level"]) + floori(int(n["level"]) * float(rules["rivals"]["points_per_level_day"]) * days)
 			by_owner[n["owner"]] = row
 	var out: Array = by_owner.values()
-	out.append({"name": gs.profile.get("name", "Sen"), "towns": gs.cities.size(), "points": int(gs.score()["total"]), "me": true})
+	out.append({"name": gs.full_name(), "towns": gs.cities.size(), "points": int(gs.score()["total"]), "me": true})
 	out.sort_custom(func(a, b): return a["points"] > b["points"] if a["points"] != b["points"] else a["name"] < b["name"])
 	for i in range(out.size()):
 		out[i]["rank"] = i + 1

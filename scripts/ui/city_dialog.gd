@@ -276,6 +276,8 @@ func close() -> void:
 # --- A building, side by side: its picture left, what the next level brings right ---
 
 func open_building(plot_id: String) -> void:
+	if GameState.building_of(plot_id) == "":
+		return
 	_plot_id = plot_id
 	_open("building")
 
@@ -369,9 +371,12 @@ var _works_armed := ""
 ## Line up the next level, move the building or take a level down.
 func _fill_works(id: String) -> void:
 	var realm: RefCounted = GameState.realm
-	var row := HBoxContainer.new()
+	var row: Container = GridContainer.new() if _tall() else HBoxContainer.new()
 	row.name = "Works"
 	row.add_theme_constant_override("separation", 10)
+	if _tall():
+		row.columns = 2
+		row.set_meta("fitted", true)
 	body.add_child(row)
 	# Upright, the level card itself offers the queue when it has to wait.
 	var offered: bool = _tall() and GameState.check_upgrade(_plot_id) in [GameState.Result.BUSY, GameState.Result.NOT_ENOUGH]
@@ -410,8 +415,16 @@ func _fill_works(id: String) -> void:
 			else:
 				_rebuild())
 		row.add_child(down)
+	if _tall():
+		var more := _button("Ansiklopedi", false)
+		more.name = "Encyclopedia"
+		more.pressed.connect(func(): open_help("buildings", id))
+		row.add_child(more)
+		if row.get_children().filter(func(b): return b.visible).size() == 3:
+			row.columns = 3
 	for b in row.get_children():
 		b.custom_minimum_size = Vector2(170, 56)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _tall() else Control.SIZE_FILL
 
 # --- Divan -----------------------------------------------------------------
 
@@ -1052,27 +1065,34 @@ func _fill_colony() -> void:
 	var go := _button("Yola çıkar", true)
 	go.name = "Found"
 	go.custom_minimum_size = Vector2(240, 64)
-	go.pressed.connect(func():
-		var city_id := ""
-		var online := get_node_or_null("/root/Online")
-		if online and online.is_online() and GameState.check_colony(_colony["island"], _colony["spot"]) == GameState.Mission.OK:
-			# Online the spot must be ours on the server before settlers sail.
-			go.disabled = true
-			city_id = GameState.reserve_city_id()
-			var claimed: bool = await online.claim_spot(_colony["island"], _colony["spot"], city_id, "Yeni Sancak")
-			if not claimed:
-				notice.emit("Bu yeri başka bir oyuncu aldı", true)
-				online.fetch_island(_colony["island"], true)
-				close()
-				return
-		var result := GameState.found_colony(_colony["island"], _colony["spot"], city_id)
-		if result == GameState.Mission.OK:
-			notice.emit("Yerleşimciler yola çıktı", false)
-			close()
-		else:
-			notice.emit(mission_text(result), true))
+	go.pressed.connect(_found_colony)
 	body.add_child(go)
 	_live_labels["found"] = go
+
+var _claiming := false
+
+func _found_colony() -> void:
+	var city_id := ""
+	var online := get_node_or_null("/root/Online")
+	if online and online.is_online() and GameState.check_colony(_colony["island"], _colony["spot"]) == GameState.Mission.OK:
+		# Online the spot must be ours on the server before settlers sail.
+		if _claiming:
+			return
+		_claiming = true
+		city_id = GameState.reserve_city_id()
+		var claimed: bool = await online.claim_spot(_colony["island"], _colony["spot"], city_id, "Yeni Sancak")
+		_claiming = false
+		if not claimed:
+			notice.emit("Bu yeri başka bir oyuncu aldı", true)
+			online.fetch_island(_colony["island"], true)
+			close()
+			return
+	var result := GameState.found_colony(_colony["island"], _colony["spot"], city_id)
+	if result == GameState.Mission.OK:
+		notice.emit("Yerleşimciler yola çıktı", false)
+		close()
+	else:
+		notice.emit(mission_text(result), true)
 
 func _fill_missions() -> void:
 	title_label.text = "Seferler · Hamle %d / %d" % [GameState.actions_free(), GameState.action_points()]
@@ -1965,11 +1985,11 @@ func _refresh_army() -> void:
 				btn.disabled = result != GameState.Army.OK
 				btn.text = "Yetiştir %d" % n if result == GameState.Army.OK else {GameState.Army.BUSY: "Talim sürüyor"}.get(result, "Yetiştir")
 		"raid":
-			if not _live_labels.has("raid"):
-				return
 			for unit_id in _raid_counts:
 				if _live_labels.has("send_" + unit_id):
 					_live_labels["send_" + unit_id].text = "%s: %d / %d" % [GameData.unit_name(unit_id), int(_raid_counts[unit_id]), GameState.unit_count(unit_id)]
+			if not _live_labels.has("raid"):
+				return
 			var land := _raid_army("land")
 			var need := GameState.ships_for_troops(land)
 			_live_labels["raid_summary"].text = "Yolculuk %s" % GameState.format_duration(GameState.march_seconds(_raid["island"])) if _raid["kind"] == "blockade" \
@@ -1980,11 +2000,11 @@ func _refresh_army() -> void:
 				else GameState.check_raid(_raid["island"], _raid["spot"], land, _raid_army("sea"), _raid["kind"])
 			_live_labels["raid"].disabled = ready_to_sail != GameState.Mission.OK
 		"deploy":
-			if not _live_labels.has("raid"):
-				return
 			for unit_id in _raid_counts:
 				if _live_labels.has("send_" + unit_id):
 					_live_labels["send_" + unit_id].text = "%s: %d / %d" % [GameData.unit_name(unit_id), int(_raid_counts[unit_id]), GameState.unit_count(unit_id)]
+			if not _live_labels.has("raid"):
+				return
 			var land := _raid_army("land")
 			_live_labels["raid_summary"].text = "Gereken şayka %d / boşta %d · Yolculuk %s" % [
 				GameState.ships_for_troops(land), GameState.ships_free(),
@@ -2034,6 +2054,7 @@ const EFFECT_NAMES := {
 	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme (dakikada mal)",
 }
 
+const DayLight := preload("res://scripts/day_light.gd")
 const GUIDE := [
 	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider."],
 	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 5. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
@@ -2075,6 +2096,9 @@ func _fill_help() -> void:
 		tabs.add_child(back)
 	match _help_tab:
 		"guide":
+			if _tall():
+				_upright.orderly.guide(body, GUIDE)
+				return
 			for entry in GUIDE:
 				body.add_child(UiTheme.label(entry[0], 22, UiTheme.C_ACCENT, UiTheme.title_font()))
 				var t := _label(entry[1], 18, C_TEXT)
@@ -2595,6 +2619,8 @@ func _advisor_go(item: Dictionary) -> void:
 			open_treaties()
 		"siege":
 			open_siege()
+		"guilds":
+			state.open("guilds")
 		"island":
 			close()
 			view_wanted.emit("island")
@@ -2749,10 +2775,12 @@ func open_tasks(tab := "") -> void:
 	_open("tasks")
 
 static func _medal(id: String) -> Texture2D:
-	if id == "victory":
+	if id.begins_with("victory"):
 		return _art(10, "zafer")
-	if id == "colony":
+	if id == "colony" or id.begins_with("cities"):
 		return _art(8, "nisan_deniz")
+	if id.begins_with("trained"):
+		return _art(9, "migfer")
 	if id.begins_with("research"):
 		return _art(8, "nisan_ilim")
 	if id.begins_with("divan") or id.begins_with("builds"):
@@ -2836,7 +2864,7 @@ func _fill_tasks() -> void:
 		if not got.is_empty():
 			Vip.chest_opened()
 			Audio.play("reward")
-			notice.emit("Sandıktan çıkan: %s, %d Tuğra" % [cost_text(got), GameState.chest_tugra()], false)
+			notice.emit("Sandıktan çıkan: %s, %d Tuğra, %d himmet" % [cost_text(got), GameState.chest_tugra(), int(GameData.realm["guilds"]["earn"]["chest"])], false)
 			_rebuild())
 	h.add_child(open)
 	if not claimed and not GameState.can_claim_tasks():
@@ -2983,7 +3011,7 @@ func _fill_settings() -> void:
 	who.alignment = BoxContainer.ALIGNMENT_CENTER
 	who.add_theme_constant_override("separation", 6)
 	top.add_child(who)
-	var name_label := UiTheme.title(String(GameState.profile["name"]), 30)
+	var name_label := UiTheme.title(GameState.full_name(), 30)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.add_theme_color_override("font_color", Color("f3d58a"))
@@ -3097,6 +3125,8 @@ func _fill_settings() -> void:
 				Audio.set_sfx(not Audio.sfx_on)
 			else:
 				Audio.set_music(not Audio.music_on))
+	_toggle_row("Buzz", "Titreşim", Audio.buzz_on, func(): Audio.set_buzz(not Audio.buzz_on))
+	_toggle_row("DayLight", "Gece, gündüz ve yağmur", DayLight.on, func(): DayLight.set_on(not DayLight.on))
 	# Notifications.
 	body.add_child(UiTheme.label("Bildirimler", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
 	for entry in [["build", "İnşaat ve talim bitince"], ["attack", "Şehrine saldırı gelirken"], ["daily", "Günlük ödül hazır olunca"]]:
@@ -4658,6 +4688,8 @@ func _frame(tall: bool, page: bool) -> void:
 
 ## A short page is a sheet from the bottom edge with the city above it; a long
 ## one fills the screen.
+const SHEET_LOW := 0.42
+
 func _fit_sheet() -> void:
 	var view := get_viewport_rect().size
 	var room := view.y - _top_inset()
@@ -4666,7 +4698,7 @@ func _fit_sheet() -> void:
 		card.custom_minimum_size.y = 0
 		frame = card.get_combined_minimum_size().y
 	var want := frame - scroll.get_combined_minimum_size().y + body.get_combined_minimum_size().y + 24.0
-	var h := clampf(maxf(want, _sheet_h), room * 0.55, room)
+	var h := clampf(maxf(want, _sheet_h), room * SHEET_LOW, room)
 	card.custom_minimum_size.y = h
 	_center.offset_top = view.y - h
 
@@ -4696,7 +4728,7 @@ func _layout_tall(view: Vector2, page: bool) -> void:
 	_hero.hide()
 	_speaker.hide()
 	_dim.color = Color(0.03, 0.06, 0.12, 0.6)
-	card.custom_minimum_size = Vector2(view.x, maxf(_sheet_h, view.y * 0.55)) if page else Vector2(view.x - 28.0, 0)
+	card.custom_minimum_size = Vector2(view.x, maxf(_sheet_h, view.y * SHEET_LOW)) if page else Vector2(view.x - 28.0, 0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL if page else Control.SIZE_FILL
 	if page:
 		_banner.custom_minimum_size.y = clampf(view.y * 0.135, 130.0, 190.0)
@@ -4779,6 +4811,9 @@ const HERO_LINES := {
 	"plan": "Ustalar iş bekler, sırayı siz verin.",
 	"routes": "Siz uyurken gemiler çalışsın efendim.",
 	"blackmarket": "Burada soru sorulmaz efendim...",
+	"guilds": "Esnafı memnun olan şehir hiç dağılmaz.",
+	"swap": "Terazim doğrudur, malına mal veririm.",
+	"titles": "Adın diyar diyar anılsın paşam.",
 	"charity": "Hayır yapan el, dert görmez paşam.",
 	"drill": "Önce harita üstünde savaşalım paşam.",
 }

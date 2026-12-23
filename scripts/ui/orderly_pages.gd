@@ -1,0 +1,468 @@
+extends RefCounted
+## Upright pages where every line has its card: the island monument, a cargo to
+## load, the report of a battle and the guide. Drawn with the parts of tall_pages.gd.
+
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Paper := preload("res://scripts/ui/tall_skin.gd")
+const CARGO_STEP := 50
+## Picture of every chapter of the guide (city_dialog.gd GUIDE, in its order).
+const CHAPTERS := ["kaynaklar", "sancak", "memnuniyet", "ada", "ilim", "gemi", "seferler", "harp", "saldir", "anlasma", "denizcilik", "divan"]
+
+var p: RefCounted   # tall_pages.gd
+## The last tap: what costs Tuğra asks twice.
+var _sure := ""
+## The open chapter of the guide.
+var _chapter := 0
+
+func _init(pages: RefCounted) -> void:
+	p = pages
+
+# --- Abide ------------------------------------------------------------------------------
+
+func abide(body: Control) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var island: String = gs.city.get("island", "")
+	var def := GameData.island_abide(island)
+	var v: VBoxContainer = p._card(body, "Monument")
+	var h: HBoxContainer = p._line(v, 14)
+	h.add_child(p._framed(load("res://assets/map/abide_%s.webp" % def.get("id", "sebil")), Vector2(136, 136)))
+	var c: VBoxContainer = p._column(h, 5)
+	p._head(c, def.get("name", "Abide"), 28)
+	c.add_child(p._text(def.get("text", ""), 20, Paper.MUTED))
+	var power: Label = p._text("", 20, Paper.INK, true)
+	power.name = "AbidePower"
+	d._live_labels["a_power"] = power
+	v.add_child(power)
+
+	var call_: VBoxContainer = p._card(body, "Blessing", false, 10)
+	p._head(call_, "Bereket")
+	var state: Label = p._text("", 21, Paper.INK, true)
+	state.name = "AbideState"
+	d._live_labels["a_state"] = state
+	call_.add_child(state)
+	var go: Button = p._btn("Activate", "Bereketi çağır", true, func():
+		var r: int = gs.activate_abide()
+		d.notice.emit("%s bereketi başladı" % def.get("name", "") if r == gs.Abide.OK else d.abide_text(r), r != gs.Abide.OK))
+	call_.add_child(go)
+	d._live_labels["a_go"] = go
+
+	var gift: VBoxContainer = p._card(body, "Donate", false, 10)
+	p._head(gift, "Kereste bağışla")
+	var need: Label = p._text("", 20, Paper.INK)
+	d._live_labels["a_need"] = need
+	gift.add_child(need)
+	var bar: ProgressBar = p._bar(gift)
+	bar.name = "AbideProgress"
+	d._live_labels["a_bar"] = bar
+	var row: HBoxContainer = p._line(gift, 8)
+	for n in [500, 2000, 5000]:
+		var b: Button = p._btn("AbideDonate%d" % n, "+%s" % gs.format_amount(n), false, func():
+			var given: int = gs.donate_abide(n)
+			if given > 0:
+				d.notice.emit("Abideye %s kereste bağışlandı" % gs.format_amount(given), false))
+		b.icon = UiTheme.resource_icon("kereste")
+		b.add_theme_constant_override("icon_max_width", 30)
+		row.add_child(b)
+		d._live_labels["a_donate%d" % n] = b
+	gift.add_child(p._text("Adadaki komşular da bağış yapar. Abide büyüdükçe bereket güçlenir ve uzar.", 20, Paper.MUTED))
+
+	_lighthouse(body, island)
+	if gs.building_level("cami") > 0:
+		d._worker_row("imam")
+		p._add(body, p._text("Her imam bereketin dinlenme süresini %%%d kısaltır (en çok %%%d). İmamlar vergi ödemez." % [
+			int(GameData.abides.get("imam", {}).get("cooldown_cut_pct", 1)), int(GameData.abides.get("imam", {}).get("max_cut_pct", 50))], 20, Paper.MUTED))
+		p._level_card(body, "cami", gs.plot_with("cami"))
+
+## The lighthouse lifts the sites of the whole island while it burns.
+func _lighthouse(body: Control, island: String) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var pct := int(GameData.realm["lighthouse"]["site_pct"])
+	var item: Dictionary = gs.SHOP["fener"]
+	var v: VBoxContainer = p._card(body, "Lighthouse", false, 10)
+	var h: HBoxContainer = p._line(v, 12)
+	h.add_child(p._pic(load("res://assets/ui/iznik_07/fener.webp"), 64))
+	var c: VBoxContainer = p._column(h, 2)
+	p._head(c, "Deniz feneri", 25)
+	c.add_child(p._text("Yandığı sürece bu adadaki bütün ocakların +%%%d verir. Süreler üst üste eklenir." % pct, 20, Paper.MUTED))
+	var left: Label = p._text("", 20, Paper.GREEN, true)
+	v.add_child(left)
+	var go: Button = p._btn("LightUp", "", true, func():
+		if _sure != "fener":
+			_sure = "fener"
+			return
+		_sure = ""
+		var err: String = await d.get_node("/root/Vip").buy("fener")
+		d.notice.emit(err if err != "" else "Fener yandı, ada aydınlandı", err != "")
+		d._rebuild())
+	v.add_child(go)
+	p._live(func():
+		var n: int = gs.realm.light_left(island)
+		left.visible = n > 0
+		left.text = "Yanıyor · %s kaldı" % gs.format_span(n)
+		go.disabled = gs.tugra() < int(item["cost"])
+		go.text = "Emin misin? %d Tuğra" % item["cost"] if _sure == "fener" else "%d gün yak · %d Tuğra" % [item["days"], item["cost"]])
+
+# --- A cargo to load ----------------------------------------------------------------------
+
+func cargo(body: Control) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var gift: bool = not d._gift.is_empty()
+	var town: String = gs.neighbor_at(d._gift["island"], d._gift["spot"]).get("city", "") if gift else gs.cities[d._target]["name"]
+	d.title_label.text = ("Hediye gönder · %s" if gift else "Kaynak gönder · %s") % town
+	if gift:
+		p._card(body, "Why").add_child(p._text("Vali sana kinli. Gönderdiğin mallar kinini kısaltır; kin bitince seninle yine anlaşma yapar.", 20, Paper.INK))
+	var trip: Array = [
+		[UiTheme.icon("kaynaklar"), "Yükleme", func(): return gs.format_duration(gs.loading_seconds(d._cargo))],
+		[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.travel_seconds(gs.city["island"], gs.cities[d._target]["island"] if not gift else d._gift["island"]))],
+		[UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for(d._cargo), gs.ships_free()]],
+	]
+	if gift:
+		var owner: String = gs.neighbor_at(d._gift["island"], d._gift["spot"]).get("owner", "")
+		trip[0] = [UiTheme.icon("memnuniyet"), "Yük siler", func(): return gs.format_span(gs.gift_worth(d._gift["island"], d._gift["spot"], d._cargo))]
+		trip[1] = [UiTheme.icon("harp"), "Kin sürer", func(): return gs.format_span(gs.grudge_left(owner))]
+	p._stats(body, "Voyage", trip)
+	var load_: VBoxContainer = p._card(body, "Load", false, 4)
+	for res in GameData.econ("resources", []):
+		if res != "akce":
+			_good(load_, res)
+	var send: Button = p._btn("Send", "Gönder", true, func():
+		var what: Dictionary = d._cargo.duplicate()
+		for k in what.keys():
+			if int(what[k]) <= 0:
+				what.erase(k)
+		var result: int = gs.send_gift(d._gift["island"], d._gift["spot"], what) if gift else gs.send_transport(d._target, what)
+		if result == gs.Mission.OK:
+			d.notice.emit("Şayka yola çıktı", false)
+			d.close()
+		else:
+			d.notice.emit(d.mission_text(result), true))
+	p._add(body, send)
+	p._live(func():
+		var need: int = gs.ships_for(d._cargo)
+		send.disabled = need == 0 or need > gs.ships_free()
+		send.text = "Yük seç" if need == 0 else "Şayka yetmiyor" if need > gs.ships_free() else "Gönder")
+
+func _good(to: Control, res: String) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var have: int = maxi(gs.amount(res), 0)
+	var row: HBoxContainer = p._line(to, 10)
+	row.modulate.a = 1.0 if have > 0 else 0.5
+	row.add_child(p._pic(UiTheme.resource_icon(res), 46))
+	var c: VBoxContainer = p._column(row, -2)
+	var top: HBoxContainer = p._line(c, 6)
+	top.add_child(p._text(GameData.resource_name(res), 21, Paper.INK, true))
+	var chosen := UiTheme.label("", 20, Paper.MUTED, UiTheme.bold_font())
+	top.add_child(chosen)
+	var slider := HSlider.new()
+	slider.name = "Cargo_" + res
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(0, 40)
+	slider.max_value = have
+	slider.step = 1
+	slider.editable = have > 0
+	slider.value = int(d._cargo.get(res, 0))
+	slider.value_changed.connect(func(v: float):
+		# Round loads, but the very last sack can be taken too.
+		d._cargo[res] = have if int(v) > have - CARGO_STEP else int(snappedf(v, CARGO_STEP)))
+	c.add_child(slider)
+	var all: Button = p._btn("All_" + res, "Hepsi", false, func(): slider.value = 0 if int(d._cargo.get(res, 0)) >= have else have, 52)
+	all.custom_minimum_size.x = 92
+	all.size_flags_horizontal = Control.SIZE_SHRINK_END
+	all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	all.disabled = have <= 0
+	row.add_child(all)
+	p._live(func(): chosen.text = "%s / %s" % [gs.format_amount(int(d._cargo.get(res, 0))), gs.format_amount(have)])
+
+# --- Setting out: raid, occupation, blockade, march to an own city -------------------------
+
+const RAID_WORDS := {
+	"raid": ["Yağma seferi · %s", "Yağmaya çık", "Raid", "Kazanırsan ordun, şaykaların taşıdığı kadar malı alıp eve döner."],
+	"occupy": ["İşgal seferi · %s", "İşgale çık", "Occupy", "Kazanırsan askerlerin şehirde kalır, vali öç alamaz ve saatlik haraç toplanır."],
+	"blockade": ["Liman ablukası · %s", "Ablukaya çık", "Blockade", "Savaş gemilerin limanı kapatır: şehir yavaş toparlanır, öç ordusu çıkamaz, yağmada deniz savaşı olmaz."],
+}
+
+func raid(body: Control) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var isl: String = d._raid["island"]
+	var spot: String = d._raid["spot"]
+	var kind: String = d._raid["kind"]
+	var words: Array = RAID_WORDS[kind]
+	var n: Dictionary = gs.neighbor_at(isl, spot)
+	var town: Dictionary = gs.ai_city(isl, spot)
+	var camp: bool = n.get("camp", false)
+	var intel: Dictionary = gs.intel(isl, spot)
+	var held: Dictionary = gs.stationed_at(isl, spot)
+	d.title_label.text = ("Eşkıya baskını · %s" if camp else words[0]) % n.get("city", "")
+	# Whom.
+	var v: VBoxContainer = p._card(body, "Target", false, 6)
+	var h: HBoxContainer = p._line(v, 14)
+	if camp:
+		h.add_child(p._framed(load("res://assets/map/eskiya.webp"), Vector2(110, 110)))
+	else:
+		h.add_child(preload("res://scripts/ui/hanging_sancak.gd").make(gs.banner_of(n.get("owner", "")), Vector2(84, 116)))
+	var c: VBoxContainer = p._column(h, 3)
+	p._head(c, "Eşkıyalar" if camp else str(n.get("owner", "")), 26)
+	c.add_child(p._text("Seviye %d · %s" % [town["level"], GameData.island_data(isl).get("name", "")], 20, Paper.INK))
+	c.add_child(p._text("Köylerden çaldıklarını saklarlar; her yenilgiden sonra daha kalabalık ve zengin dönerler." if camp else words[3], 20, Paper.MUTED))
+	if not held.is_empty():
+		v.add_child(p._text("Bu şehir senin %s altında." % ("işgalin" if held["kind"] == "occupy" else "ablukan"), 20, Paper.GREEN, true))
+	# What is known.
+	var know: VBoxContainer = p._card(body, "Intel", false, 6)
+	var line: HBoxContainer = p._line(know, 12)
+	line.add_child(p._pic(UiTheme.icon("hafiye"), 46))
+	if not intel.is_empty():
+		line.add_child(p._text("Hafiye raporu: " + d._intel_text(intel) + ("" if intel.has("units") else " · asker sayısı bilinmiyor"), 20, Paper.INK))
+	elif camp:
+		var fleet: int = gs.Battle.count(town["fleet"])
+		line.add_child(p._text("Tahmin: yaklaşık %d eşkıya, çit seviyesi %d, %s." % [d.round_guess(gs.Battle.count(town["units"])), town["wall"],
+			("%d savaş gemisi" % fleet) if fleet > 0 else "savaş gemisi yok"], 20, Paper.INK))
+	else:
+		line.add_child(p._text("Askeri, suru ve donanması bilinmiyor.", 20, Paper.RED, true))
+		var send: Button = p._btn("AskSpy", "Hafiye", false, func(): d.open_diplomacy(isl, spot), 54)
+		send.custom_minimum_size.x = 130
+		send.size_flags_horizontal = Control.SIZE_SHRINK_END
+		line.add_child(send)
+	if not camp and gs.shielded():
+		var warn: Label = p._text("Bir şehre saldırırsan Sultan'ın himayesi kalkar ve sana da saldırılabilir. Geri dönüşü yok.", 20, Paper.RED, true)
+		warn.name = "ShieldWarning"
+		p._card(body, "Warn", true).add_child(warn)
+	if not d._fill_unit_sliders(["sea"] if kind == "blockade" else ["land", "sea"]):
+		_nobody(body, "tersane" if kind == "blockade" else "kisla", "Limanda savaş gemisi yok" if kind == "blockade" else "Şehirde asker yok")
+		return
+	var sums := [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.march_seconds(isl))]]
+	if kind != "blockade":
+		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]])
+		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_troops(d._raid_army("land")) * gs.ship_capacity())])
+	p._stats(body, "Sums", sums, sums.size())
+	_go(body, words[2], words[1], func(): d._send_raid(kind), func():
+		return gs.check_blockade(isl, spot, d._raid_army("sea")) if kind == "blockade" else gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
+	if kind == "blockade":
+		return
+	var tip := "Kuşatma turlarla sürer: %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % gs.format_duration(int(GameData.battle_rule("round_seconds", 600)))
+	if held.is_empty() and (gs.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp):
+		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
+	p._add(body, p._text(tip, 20, Paper.MUTED))
+
+func march(body: Control) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var index: int = d._raid["to"]
+	var to: Dictionary = gs.cities[index]
+	d.title_label.text = "Konuşlandır · %s" % to["name"]
+	p._card(body, "Why").add_child(p._text("%s → %s. Askerler oranın garnizonuna katılır, savaş gemileri limanına demirler." % [gs.city["name"], to["name"]], 20, Paper.INK))
+	if not d._fill_unit_sliders():
+		_nobody(body, "kisla", "Bu şehirde gönderilecek asker yok")
+		return
+	p._stats(body, "Sums", [
+		[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.travel_seconds(gs.city["island"], to["island"]))],
+		[UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]]], 2)
+	_go(body, "DeployGo", "Yola çıkar", func():
+		var r: int = gs.send_deploy(index, d._raid_army("land"), d._raid_army("sea"))
+		if r == gs.Mission.OK:
+			d.notice.emit("Birlikler yola çıktı", false)
+			d.close()
+		else:
+			d.notice.emit(d.mission_text(r), true),
+		func(): return gs.check_deploy(index, d._raid_army("land"), d._raid_army("sea")))
+
+func _nobody(body: Control, home: String, text: String) -> void:
+	p._link(body, "Recruit", UiTheme.icon("harp" if home == "kisla" else "gemi"), text, "Kışla'da asker yetiştir" if home == "kisla" else "Tersane'de gemi yap",
+		func(): p.d.open_army(home))
+
+## The one big button; while it cannot be pressed it says why.
+func _go(body: Control, node_name: String, text: String, does: Callable, check: Callable) -> void:
+	var b: Button = p._btn(node_name, text, true, does)
+	p._add(body, b)
+	var why: Label = p._text("", 20, Paper.RED, true)
+	p._add(body, why)
+	p._live(func():
+		var r: int = check.call()
+		b.disabled = r != p.gs.Mission.OK
+		why.visible = b.disabled
+		why.text = "" if not b.disabled else "Gönderilecek birlik seç" if r == p.gs.Mission.NO_TROOPS else p.d.mission_text(r))
+
+# --- A new city ------------------------------------------------------------------------------
+
+func colony(body: Control) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var isl: Dictionary = GameData.island_data(d._colony["island"])
+	d.title_label.text = "Sancak kur · %s" % isl.get("name", "")
+	var good: String = isl.get("resource", "")
+	var v: VBoxContainer = p._card(body, "Land")
+	var h: HBoxContainer = p._line(v, 14)
+	if good != "":
+		h.add_child(p._framed(UiTheme.resource_icon(good), Vector2(96, 96)))
+	var c: VBoxContainer = p._column(h, 3)
+	p._head(c, isl.get("name", ""), 26)
+	if good != "":
+		c.add_child(p._text("Ocağında %s çıkar. Yeni şehrin bu malı kendi üretir." % GameData.resource_name(good).to_lower(), 20, Paper.INK))
+	var abide_: Dictionary = GameData.island_abide(d._colony["island"])
+	if not abide_.is_empty():
+		c.add_child(p._text("Abidesi: %s" % abide_.get("name", ""), 20, Paper.MUTED))
+	p._stats(body, "Settlers", [
+		[UiTheme.resource_icon("nufus"), "Yerleşimci", func(): return str(int(GameData.econ("colony", {}).get("population", 40)))],
+		[UiTheme.icon("gemi"), "Boşta şayka", func(): return str(gs.ships_free())],
+		[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.travel_seconds(gs.city["island"], d._colony["island"]))]])
+	var price: VBoxContainer = p._card(body, "Price")
+	var row: HFlowContainer = p._flow(price)
+	p._live(func(): p._price(row, "colony", gs.colony_cost()))
+	_go(body, "Found", "Yola çıkar", d._found_colony, func(): return gs.check_colony(d._colony["island"], d._colony["spot"]))
+
+# --- The report of a battle ----------------------------------------------------------------
+
+## Own attacks and defences. The rest (letters, spies, corsairs) keep their own pages.
+func report(body: Control) -> bool:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var r: Dictionary = {}
+	for x in gs.reports:
+		if x["id"] == d._report_id:
+			r = x
+	if r.is_empty() or r.get("kind", "raid") in ["letter", "spy", "pirate_raid", "pirate_defense"]:
+		return false
+	var defense: bool = r.get("kind") == "defense"
+	d.title_label.text = d.report_title(r)
+	var head: VBoxContainer = p._card(body, "Verdict", r["won"])
+	var h: HBoxContainer = p._line(head, 14)
+	h.add_child(p._framed(UiTheme.icon("kupa" if r["won"] else "harp"), Vector2(92, 92)))
+	var c: VBoxContainer = p._column(h, 2)
+	c.add_child(p._text("Zafer!" if r["won"] else "Yenilgi", 28, Paper.GREEN if r["won"] else Paper.RED, true))
+	if defense:
+		c.add_child(p._text("%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]], 20, Paper.INK))
+	else:
+		var mode: String = {"occupy": "İşgal seferi", "blockade": "Liman ablukası", "revolt": "Ayaklanma", "harbour": "Limanı kurtarma"}.get(r.get("mode", "raid"), "Eşkıya baskını" if r.get("camp", false) else "Yağma seferi")
+		c.add_child(p._text("%s: %s → %s" % [mode, r.get("from", ""), r["target"]], 20, Paper.INK))
+		c.add_child(p._text("%s · seviye %d" % ["Eşkıyalar" if r.get("camp", false) else r.get("owner", ""), int(r.get("level", 1))], 20, Paper.MUTED))
+	for line in _verdicts(r, defense):
+		head.add_child(p._text(line[0], 20, line[1]))
+	if not r["loot"].is_empty():
+		var loot: VBoxContainer = p._card(body, "Loot")
+		p._head(loot, "Kaybedilen mal" if defense else "Ganimet", 24)
+		var goods: Control = p._flow(loot)
+		for res in r["loot"]:
+			var one: HBoxContainer = p._line(goods, 6)
+			one.add_child(p._pic(UiTheme.resource_icon(res), 38))
+			one.add_child(UiTheme.label(gs.format_amount(int(r["loot"][res])), 22, Paper.RED if defense else Paper.INK, UiTheme.bold_font()))
+	if not r.get("sea", {}).is_empty():
+		_fight(body, r["sea"], true, defense)
+	if not r.get("land", {}).is_empty():
+		_fight(body, r["land"], false, defense)
+	p._add(body, p._btn("Back", "Tüm raporlar", false, d.open_reports))
+	return true
+
+func _verdicts(r: Dictionary, defense: bool) -> Array:
+	var gs: Node = p.gs
+	var out := []
+	var mode: String = r.get("mode", "")
+	if defense:
+		if mode == "blockade":
+			if r.get("sea", {}).is_empty():
+				out.append(["Limanda savaş gemisi yoktu; düşman denizden rahatça yanaştı.", Paper.MUTED])
+			out.append(["Gemilerin limanı korudu.", Paper.GREEN] if r["won"] else ["Liman kapandı: gemi girip çıkamıyor. Donanmanla ablukayı yar ya da fidye öde.", Paper.RED])
+		elif r["won"]:
+			out.append(["Askerlerin şehri korudu.", Paper.GREEN])
+		elif mode == "occupy":
+			out.append(["Düşman askeri şehre yerleşti. Ayaklan, fidye öde ya da çekilmelerini bekle.", Paper.RED])
+		elif not r["loot"].is_empty():
+			out.append(["Ambar büyüdükçe yağmadan korunan mal da artar.", Paper.MUTED])
+		return out
+	if r.get("blockade", false):
+		out.append(["Donanman limanı kapattı. Şehir yavaş toparlanacak, vali öç ordusu çıkaramayacak.", Paper.GREEN])
+	elif mode == "blockade" and not r["won"]:
+		out.append(["Abluka kırıldı; gemilerin geri dönüyor.", Paper.RED])
+	if not r.get("landed", true) and mode != "blockade":
+		out.append(["Düşman donanması geçit vermedi; askerler karaya çıkamadan döndü.", Paper.RED])
+	if r["loot"].is_empty() and r["won"] and not mode in ["blockade", "revolt", "harbour"]:
+		out.append(["Şehrin ambarında alınacak mal kalmamıştı.", Paper.MUTED])
+	if r.get("occupied", false):
+		out.append(["Askerlerin şehirde kaldı: haraç topluyorlar. Seferler ekranından geri çağırabilirsin.", Paper.GREEN])
+	if float(r.get("revenge_at", 0.0)) > gs.now():
+		out.append(["%s öç almak için asker topluyor; %s sonra şehrinde. Kışla ve Surlar'ı hazırla." % [
+			r.get("owner", ""), gs.format_duration(int(float(r["revenge_at"]) - gs.now()))], Paper.RED])
+	return out
+
+## One battle: what it was, the film of it, and both armies with what they lost.
+func _fight(body: Control, fight: Dictionary, sea: bool, defense: bool) -> void:
+	var d: Control = p.d
+	var v: VBoxContainer = p._card(body, "Sea" if sea else "Land", false, 10)
+	p._head(v, "%s · %d tur" % ["Deniz savaşı" if sea else "Sur önünde savunma" if defense else "Meydan muharebesi", fight["rounds"].size()], 24)
+	var facts: Array[String] = []
+	if int(fight.get("wall_start", 0)) > 0:
+		facts.append("Sur %d → %d" % [fight["wall_start"], fight["wall_end"]])
+	if not fight["rounds"].is_empty() and fight["rounds"][-1].has("morale"):
+		var morale: Array = fight["rounds"][-1]["morale"]
+		var mine := 1 if defense else 0
+		facts.append("Son moral: senin %d, düşman %d" % [int(morale[mine]), int(morale[1 - mine])])
+	match fight.get("fled", ""):
+		"defender":
+			facts.append("Ordun teslim oldu" if defense else "Düşman teslim oldu")
+		"attacker":
+			facts.append("Düşman geri çekildi" if defense else "Ordun geri çekildi")
+	if not facts.is_empty():
+		v.add_child(p._text(" · ".join(facts), 20, Paper.MUTED))
+	if not fight.get("rounds", []).is_empty():
+		v.add_child(p._btn("SeaReplay" if sea else "LandReplay", "Savaşı izle", true, func():
+			d._clear_replay()
+			d._replay = preload("res://scripts/ui/battle_replay.gd").new()
+			d.add_child(d._replay)
+			d._replay.show_rounds(fight, sea, defense)))
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 12)
+	v.add_child(sides)
+	_army(sides, "Senin", fight["defender" if defense else "attacker"], Paper.NAVY)
+	_army(sides, "Düşman", fight["attacker" if defense else "defender"], Paper.RED)
+	var healed: Dictionary = fight["defender" if defense else "attacker"].get("healed", {})
+	if not healed.is_empty():
+		v.add_child(p._text("Cerrahlar kurtardı: " + d._army_text(healed), 20, Paper.GREEN))
+
+func _army(to: Control, title: String, side: Dictionary, color: Color) -> void:
+	var d: Control = p.d
+	var v: VBoxContainer = p._column(to, 6)
+	v.alignment = BoxContainer.ALIGNMENT_BEGIN
+	v.size_flags_stretch_ratio = 1.0
+	var name_ := UiTheme.label(title, 22, Color.WHITE, UiTheme.bold_font())
+	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_.add_theme_stylebox_override("normal", UiTheme.box(color, color.darkened(0.2), 1, 10))
+	v.add_child(name_)
+	if side["start"].is_empty():
+		v.add_child(p._text("Asker yok", 20, Paper.MUTED))
+	for unit_id in side["start"]:
+		var had := int(side["start"][unit_id])
+		var lost := int(side["lost"].get(unit_id, 0))
+		var row: HBoxContainer = p._line(v, 8)
+		row.add_child(p._pic(d.unit_picture(unit_id), 46))
+		var c: VBoxContainer = p._column(row, -2)
+		var kind := UiTheme.label(GameData.unit_name(unit_id), 20, Paper.INK, UiTheme.bold_font())
+		kind.clip_text = true
+		c.add_child(kind)
+		var line: HBoxContainer = p._line(c, 8)
+		line.add_child(UiTheme.label(str(had), 20, Paper.MUTED))
+		line.add_child(UiTheme.label("−%d" % lost if lost > 0 else "kayıp yok", 20, Paper.RED if lost > 0 else Paper.GREEN, UiTheme.bold_font()))
+		var bar: ProgressBar = p._bar(c, 8)
+		bar.value = float(had - lost) / maxf(had, 1.0)
+
+# --- The guide --------------------------------------------------------------------------------
+
+## Chapters with their pictures; the tapped one opens.
+func guide(body: Control, chapters: Array) -> void:
+	for i in chapters.size():
+		var open := i == _chapter
+		var v: VBoxContainer = p._card(body, "Chapter_%d" % i, open)
+		var h: HBoxContainer = p._line(v, 12)
+		h.add_child(p._pic(UiTheme.icon(CHAPTERS[i] if i < CHAPTERS.size() else "bilgi"), 48))
+		var title: Label = p._head(h, chapters[i][0], 24)
+		title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(UiTheme.label("▴" if open else "▾", 26, Paper.HEAD))
+		if open:
+			v.add_child(p._text(chapters[i][1], 21, Paper.INK))
+		var face: Control = v.get_parent()
+		face.mouse_filter = Control.MOUSE_FILTER_PASS
+		p.tap(face, func():
+			_chapter = -1 if open else i
+			p.d._rebuild())

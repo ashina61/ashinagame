@@ -15,6 +15,7 @@ var d: Control
 var gs: Node
 var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
 var siege: RefCounted = preload("res://scripts/ui/siege_page.gd").new(self)
+var orderly: RefCounted = preload("res://scripts/ui/orderly_pages.gd").new(self)
 var _ticks: Array[Callable] = []
 var _amount := 0          # which step of the market amounts
 var _cost_shown := {}
@@ -23,11 +24,18 @@ func _init(dialog: Control) -> void:
 	d = dialog
 
 func fill(body: VBoxContainer, mode: String) -> bool:
+	var drawn := _draw_page(body, mode)
+	if drawn:
+		for l in body.find_children("*", "Label", true, false):
+			l.add_theme_constant_override("outline_size", 0)   # ink on paper needs no rim
+	return drawn
+
+func _draw_page(body: VBoxContainer, mode: String) -> bool:
 	gs = d.get_node("/root/GameState")
 	_ticks.clear()
 	_cost_shown.clear()
 	var home: String = d._army_building if mode == "army" else HOME.get(mode, "")
-	if home != "" and gs.building_level(home) > 0:
+	if home != "" and mode != "abide" and gs.building_level(home) > 0:
 		_level_card(body, home, gs.plot_with(home))
 	match mode:
 		"building": _building(body)
@@ -53,6 +61,12 @@ func fill(body: VBoxContainer, mode: String) -> bool:
 		"diplomacy": envoy.relations(body)
 		"letter": envoy.desk(body, d._letter_to)
 		"siege": siege.fill(body)
+		"abide": orderly.abide(body)
+		"transport": orderly.cargo(body)
+		"raid": orderly.raid(body)
+		"deploy": orderly.march(body)
+		"colony": orderly.colony(body)
+		"report": return orderly.report(body)
 		"shield": siege.shield(body)
 		_: return false
 	return true
@@ -141,8 +155,31 @@ func _building_pic(id: String, level: int) -> Texture2D:
 		return UiTheme.icon("divan")
 	var crop := AtlasTexture.new()
 	crop.atlas = tex
-	crop.region = Rect2(tex.get_size() * Vector2(0.04, 0.2), tex.get_size() * Vector2(0.92, 0.72))
+	crop.region = _painted(tex)
 	return crop
+
+static var _bounds := {}
+
+## The part of a building picture that holds paint, with a small rim.
+static func _painted(tex: Texture2D) -> Rect2:
+	var key := tex.resource_path
+	if not _bounds.has(key):
+		var img := tex.get_image()
+		if img and img.is_compressed():
+			img.decompress()
+		var r := Rect2(img.get_used_rect()) if img else Rect2()
+		_bounds[key] = (r.grow(6) if r.has_area() else Rect2(Vector2.ZERO, tex.get_size())).intersection(Rect2(Vector2.ZERO, tex.get_size()))
+	return _bounds[key]
+
+## A tap on a card that is not a drag of the page.
+func tap(face: Control, does: Callable) -> void:
+	var from := [Vector2.INF]
+	face.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				from[0] = e.global_position
+			elif from[0].distance_to(e.global_position) < 14.0:
+				does.call())
 
 func _btn(node_name: String, text: String, main: bool, does: Callable, high := 62) -> Button:
 	var b := UiTheme.button(text, main)
@@ -310,8 +347,7 @@ func _building(body: Control) -> void:
 	var level: int = gs.level_of(plot)
 	d.title_label.text = GameData.building_name(id)
 	var v := _card(body, "Sides")
-	var stage := _framed(_building_pic(id, level), Vector2(0, 210), 4)
-	v.add_child(stage)
+	v.add_child(_framed(_building_pic(id, level), Vector2(0, 300), 4))
 	_head(v, "Seviye %d" % level, 28).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var about := _text(GameData.building(id).get("summary", ""), 21, Paper.MUTED)
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -320,12 +356,28 @@ func _building(body: Control) -> void:
 	gains.alignment = FlowContainer.ALIGNMENT_CENTER
 	_gains(gains, id, level)
 	_work(v, id, plot, level)
-	var more := UiTheme.button("Ansiklopedi", false)
-	more.name = "Encyclopedia"
-	more.custom_minimum_size.y = 58
-	more.pressed.connect(func(): d.open_help("buildings", id))
-	body.add_child(more)
+	_looks(body, id, level)
 	d._fill_works(id)
+
+## The five looks of a building, side by side. The coming ones stand in shadow.
+func _looks(body: Control, id: String, level: int) -> void:
+	var steps: Array = GameData.tier_levels
+	if steps.size() < 2:
+		return
+	var v := _card(body, "Looks")
+	var row := _line(v, 6)
+	var now := GameData.tier_for_level(level)
+	for i in steps.size():
+		var c := _column(row, 0)
+		var pic := _pic(_building_pic(id, steps[i]), 84)
+		pic.custom_minimum_size = Vector2(0, 84)
+		pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if i > now:
+			pic.modulate = Color(0.16, 0.11, 0.07, 0.5)
+		c.add_child(pic)
+		var l := UiTheme.label("Şimdi" if i == now else "Sv. %d" % steps[i], 20, Paper.GREEN if i == now else Paper.INK if i < now else Paper.MUTED, UiTheme.bold_font())
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.add_child(l)
 
 # --- Divan ------------------------------------------------------------------------------
 
@@ -670,7 +722,7 @@ func _coffee(body: Control) -> void:
 	d.title_label.text = "Kahvehane"
 	_stats(body, "CoffeeStats", [
 		[UiTheme.icon("memnuniyet"), "Memnuniyet", func(): return "+%d" % roundi(gs.coffee_happiness())],
-		[UiTheme.resource_icon("kahve"), "Harcama / saat", func(): return d._num(gs.coffee_use_per_hour())],
+		[UiTheme.resource_icon("kahve"), "Saatte gider", func(): return d._num(gs.coffee_use_per_hour())],
 		[UiTheme.icon("kaynaklar"), "Depoda", func(): return gs.format_amount(gs.amount("kahve"))],
 	])
 	var v := _card(body, "Serve", false, 10)

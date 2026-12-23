@@ -36,6 +36,7 @@ var _zoom := 1.0
 var _sites := {}
 
 func _ready() -> void:
+	add_to_group("signs")
 	var ocean := ColorRect.new()
 	ocean.name = "Ocean"
 	ocean.color = Color("26707f")
@@ -50,8 +51,8 @@ func _ready() -> void:
 	_ground.show_behind_parent = true
 	add_child(_ground)
 	for size in range(1, 5):
-		_towns.append(load(UiTheme.art_path("res://assets/map/town_%d.svg" % size)))
-	_camp = load(UiTheme.art_path("res://assets/map/eskiya.svg"))
+		_towns.append(load("res://assets/map/town_%d.webp" % size))
+	_camp = load("res://assets/map/eskiya.webp")
 	_tents = load("res://assets/map/cadir.webp")
 	air = Air.new()
 	air.name = "Air"
@@ -109,8 +110,8 @@ func _process(_delta: float) -> void:
 func _monument_texture() -> Texture2D:
 	var id: String = GameData.island_abide(island_id).get("id", "")
 	if not _monuments.has(id):
-		var path := "res://assets/map/abide_%s.svg" % id
-		_monuments[id] = load(UiTheme.art_path(path)) if ResourceLoader.exists(path) else null
+		var path := "res://assets/map/abide_%s.webp" % id
+		_monuments[id] = load(path) if ResourceLoader.exists(path) else null
 	return _monuments[id]
 
 ## Kept in _sites: a texture that only lives inside _draw() is gone before the frame is drawn.

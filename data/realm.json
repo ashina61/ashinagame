@@ -39,6 +39,21 @@
 	},
 	"routes": {"base": 1, "iskele_levels_per_route": 4, "max": 6, "hours": [6, 12, 24]},
 	"plans": {"free": 2, "berat": 5},
+	"guilds": {
+		"calm_days": 7, "gift": 10,
+		"earn": {"chest": 20, "festival": 15, "achievement": 10},
+		"levels": [10, 25, 45, 70, 100, 140, 190, 250, 320, 400],
+		"list": [
+			{"id": "dulger", "name": "Dülgerler", "text": "Marangoz ve taşçılar işi yarım bırakmaz.", "icon": "insa", "divan": 5, "effects": {"build_time_pct": -1}},
+			{"id": "ocakci", "name": "Ocakçılar", "text": "Koruda ve ocakta kazma hiç durmaz.", "icon": "kaynaklar", "divan": 6, "effects": {"site_pct": 1}},
+			{"id": "sarraf", "name": "Sarraflar", "text": "Her akçenin hesabını bilirler.", "icon": "iktisat", "divan": 8, "effects": {"tax_pct": 1}},
+			{"id": "sahaf", "name": "Sahaflar", "text": "Medreseye kitap ve kâğıt taşırlar.", "icon": "ilim", "divan": 10, "effects": {"science_pct": 1}},
+			{"id": "silahci", "name": "Silahçılar", "text": "Kılıcı onarır, askerin masrafını azaltırlar.", "icon": "harp", "divan": 12, "effects": {"upkeep_pct": -1}},
+			{"id": "reis", "name": "Gemi Reisleri", "text": "Rüzgârı koklar, yolu kısaltırlar.", "icon": "gemi", "divan": 14, "effects": {"travel_pct": -1}},
+			{"id": "asci", "name": "Aşçılar", "text": "Bayramda meydana sofra kurarlar.", "icon": "memnuniyet", "divan": 16, "effects": {"happiness": 5}}
+		]
+	},
+	"lighthouse": {"site_pct": 10},
 	"rest": {"min_hours": 48},
 	"demolish_refund": 0.5,
 	"move_akce_per_level": 100,

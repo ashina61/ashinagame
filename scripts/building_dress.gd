@@ -33,6 +33,7 @@ func _init() -> void:
 	_plate.name = "Plate"
 	_plate.z_index = 1   # above the roofs of the row in front
 	_plate.draw.connect(_draw_plate)
+	_plate.add_to_group("signs")
 	add_child(_plate)
 
 func _place_plate() -> void:

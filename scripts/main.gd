@@ -37,6 +37,11 @@ func _fit_bars() -> void:
 	camera._clamp_position()
 
 func _ready() -> void:
+	var sky: CanvasModulate = preload("res://scripts/day_light.gd").new()
+	add_child(sky)
+	sky.relit.connect(func(): get_tree().call_group("signs", "queue_redraw"))
+	if city_map.night:
+		city_map.night.sky = sky
 	add_child(preload("res://scripts/ui/writing_strip.gd").new())
 	add_child(preload("res://scripts/ui/touch_scroll.gd").new())
 	_use_cutout_area()

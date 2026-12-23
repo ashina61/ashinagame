@@ -57,13 +57,21 @@ func _test() -> void:
 	var low: Node2D = city.slot_by_id("slot_02")
 	var mid: Node2D = city.slot_by_id("slot_03")
 	var high: Node2D = city.slot_by_id("slot_05")
-	check(low.tier == 0 and mid.tier == 1 and high.tier == 2, "tiers follow the level")
+	check(low.tier == 0 and mid.tier == 1 and high.tier == 3, "tiers follow the level")
 	check(high.art.scale == low.art.scale, "a grown building keeps its footprint")
 	check(mid.dress.visible and mid.dress.level == 6, "a level 6 building shows its level")
 	check(ground.material.get_shader_parameter("bare").resource_path.ends_with("city_ground_3.webp"), "the town of the stage before lies under it")
 	check(mid.dress.title == "Medrese", "the plate names the building")
 	check(growth.count(growth.level) > few + 100, "the land fills with houses and trees, got %d" % growth.count(growth.level))
 	check(city.wall.look == 3 and city.get_node("CityLife")._guards.size() >= 3, "janissaries walk the finished wall")
+
+	# The clock of the phone lights the town: white at noon, dark with lamps at night.
+	var sky: Script = load("res://scripts/day_light.gd")
+	check(sky.light_at(12.0) == Color.WHITE and sky.dusk(12.0) == 0.0, "noon is clear")
+	check(sky.light_at(23.0).get_luminance() < 0.7 and sky.dusk(23.0) == 1.0, "the night is dark and lit by lamps")
+	check(sky.light_at(23.99).is_equal_approx(sky.light_at(0.0)) or absf(sky.light_at(23.99).r - sky.light_at(0.0).r) < 0.01, "midnight joins")
+	var lamps: int = city.night._lamps.size()
+	check(lamps > 100, "houses and buildings have lamps, got %d" % lamps)
 
 	# Two sancaks and no Saray to watch over them: bribery brings the people out.
 	var warned := []

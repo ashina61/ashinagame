@@ -2,8 +2,10 @@
 	"version": 2,
 	"tier_levels": [
 		1,
-		6,
-		13
+		4,
+		8,
+		13,
+		18
 	],
 	"buildings": {
 		"palace": {
@@ -257,7 +259,7 @@
 			"base_seconds": 40,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/kahvehane_lvl1.svg"
+				"res://assets/buildings/kahvehane_lvl1.png"
 			],
 			"cost": {
 				"kereste": {
@@ -287,7 +289,7 @@
 			"base_seconds": 50,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/hamam_lvl1.svg"
+				"res://assets/buildings/hamam_lvl1.png"
 			],
 			"cost": {
 				"kereste": {
@@ -322,7 +324,7 @@
 			"base_seconds": 45,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/iskele_lvl1.svg"
+				"res://assets/buildings/iskele_lvl1.png"
 			],
 			"cost": {
 				"kereste": {
@@ -351,7 +353,7 @@
 			"base_seconds": 50,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/kervansaray_lvl1.svg"
+				"res://assets/buildings/kervansaray_lvl1.png"
 			],
 			"cost": {
 				"kereste": {
@@ -380,7 +382,7 @@
 			"base_seconds": 50,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/hafiyehane_lvl1.svg"
+				"res://assets/buildings/hafiyehane_lvl1.png"
 			],
 			"requires": "hafiye_teskilati",
 			"cost": {
@@ -410,7 +412,7 @@
 			"base_seconds": 120,
 			"time_growth": 1.3,
 			"art": [
-				"res://assets/buildings/korsan_kalesi_lvl1.svg"
+				"res://assets/buildings/korsan_kalesi_lvl1.png"
 			],
 			"cost": {
 				"kereste": {
@@ -440,7 +442,7 @@
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/baltaci_ocagi_lvl1.svg"
+				"res://assets/buildings/baltaci_ocagi_lvl1.png"
 			],
 			"requires": "lonca_nizami",
 			"boosts": "kereste",
@@ -471,7 +473,7 @@
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/tascibasi_lvl1.svg"
+				"res://assets/buildings/tascibasi_lvl1.png"
 			],
 			"requires": "lonca_nizami",
 			"boosts": "mermer",
@@ -503,7 +505,7 @@
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/kahve_degirmeni_lvl1.svg"
+				"res://assets/buildings/kahve_degirmeni_lvl1.png"
 			],
 			"requires": "kahve_ticareti",
 			"boosts": "kahve",
@@ -534,7 +536,7 @@
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/cinihane_lvl1.svg"
+				"res://assets/buildings/cinihane_lvl1.png"
 			],
 			"requires": "lonca_nizami",
 			"boosts": "cini",
@@ -565,7 +567,7 @@
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/baruthane_lvl1.svg"
+				"res://assets/buildings/baruthane_lvl1.png"
 			],
 			"requires": "barut",
 			"boosts": "guherchile",
@@ -596,7 +598,7 @@
 			"base_seconds": 70,
 			"time_growth": 1.36,
 			"art": [
-				"res://assets/buildings/neccarhane_lvl1.svg"
+				"res://assets/buildings/neccarhane_lvl1.png"
 			],
 			"requires": "hassa_mimarlari",
 			"discounts": "kereste",
@@ -627,7 +629,7 @@
 			"base_seconds": 70,
 			"time_growth": 1.36,
 			"art": [
-				"res://assets/buildings/mimar_odasi_lvl1.svg"
+				"res://assets/buildings/mimar_odasi_lvl1.png"
 			],
 			"requires": "hassa_mimarlari",
 			"discounts": "mermer",
@@ -660,7 +662,7 @@
 			"base_seconds": 80,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/sancakbeyi_konagi_lvl1.svg"
+				"res://assets/buildings/sancakbeyi_konagi_lvl1.png"
 			],
 			"cost": {
 				"kereste": {
@@ -704,7 +706,7 @@
 			"base_seconds": 80,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/cami_lvl1.svg"
+				"res://assets/buildings/cami_lvl1.png"
 			],
 			"requires": "evkaf_nezareti",
 			"cost": {
@@ -747,7 +749,7 @@
 			"base_seconds": 70,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/antrepo_lvl1.svg"
+				"res://assets/buildings/antrepo_lvl1.png"
 			],
 			"needs": {
 				"ambar": 6
@@ -779,7 +781,7 @@
 			"base_seconds": 80,
 			"time_growth": 1.38,
 			"art": [
-				"res://assets/buildings/tophane_lvl1.svg"
+				"res://assets/buildings/tophane_lvl1.png"
 			],
 			"requires": "tophane_i_amire",
 			"cost": {
@@ -809,7 +811,7 @@
 			"base_seconds": 70,
 			"time_growth": 1.36,
 			"art": [
-				"res://assets/buildings/nakkashane_lvl1.svg"
+				"res://assets/buildings/nakkashane_lvl1.png"
 			],
 			"requires": "hassa_mimarlari",
 			"discounts": "cini",
@@ -840,7 +842,7 @@
 			"base_seconds": 70,
 			"time_growth": 1.36,
 			"art": [
-				"res://assets/buildings/fisekhane_lvl1.svg"
+				"res://assets/buildings/fisekhane_lvl1.png"
 			],
 			"requires": "barut",
 			"discounts": "guherchile",
@@ -871,7 +873,7 @@
 			"base_seconds": 70,
 			"time_growth": 1.36,
 			"art": [
-				"res://assets/buildings/kilerhane_lvl1.svg"
+				"res://assets/buildings/kilerhane_lvl1.png"
 			],
 			"requires": "kahve_ticareti",
 			"effects": {

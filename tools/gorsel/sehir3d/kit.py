@@ -7,10 +7,11 @@ class Mesh:
     def face(s,ps,uvs,tint,lvl=0):
         i=len(s.v); s.v+=ps; s.f.append(tuple(range(i,i+len(ps)))); s.uv+=uvs; s.t+=[tint]*len(ps); s.l+=[lvl]*len(ps)
 class Kit:
-    def __init__(s,tex): s.m={}; s.tex=tex; s.mats={}; s.warp=None; s.zs=1.; s.lvl=0
+    def __init__(s,tex): s.m={}; s.tex=tex; s.mats={}; s.warp=None; s.zs=1.; s.lvl=0; s.st=3; s.swap={}; s.zo=0.
     def f(s,mat,ps,uvs=None,tint=(1,1,1)):
+        if mat in s.swap: mat,q=s.swap[mat]; tint=(tint[0]*q[0],tint[1]*q[1],tint[2]*q[2])
         if s.warp: ps=[(*s.warp(p[0],p[1]),p[2]) for p in ps]
-        ps=[(p[0]*SC,-p[1]*SC,p[2]*SC*s.zs) for p in ps][::-1]
+        ps=[(p[0]*SC,-p[1]*SC,(p[2]*s.zs+s.zo)*SC) for p in ps][::-1]
         s.m.setdefault(mat,Mesh()).face(ps,(uvs or [(0,0)]*len(ps))[::-1],tint,s.lvl)
     def wall(s,mat,a,b,z0,z1,tint=(1,1,1),sc=60.,off=0):
         """Upright quad from a to b (seen from the side where b lies to the right)."""
@@ -45,6 +46,13 @@ class Kit:
                 s.f(mat,q,uv,tint)
             L+=dl
     def dome(s,x,y,z,r,drum=0,fin=1,tint=(1,1,1),flat=.92,n=28):
+        if s.st<3:                                                  # no lead yet: a lantern storey with its own small roof
+            if r<17: return
+            q=r*.66; h=drum+r*.42; s.box('tas',x-q,y-q,x+q,y+q,z-4,z+h); s.hip('kursun',x-q,y-q,x+q,y+q,z+h,r*.62,4); w=2.4
+            for a,b in(((x-q*.7,y+q),(x+q*.7,y+q)),((x+q,y+q*.7),(x+q,y-q*.7))):
+                for k in(.18,.82): c=(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k); e=((b[0]-a[0])/(2*q*.7)*w,(b[1]-a[1])/(2*q*.7)*w); s.window((c[0]-e[0],c[1]-e[1]),(c[0]+e[0],c[1]+e[1]),z+h*.3,z+h*.85)
+            if s.st==2 and fin: s.lathe('altin',x,y,[(1.2,z+h+r*.6),(1.8,z+h+r*.6+4),(0,z+h+r*.6+11)],8)
+            return
         if drum:
             s.lathe('tas',x,y,[(r*1.03,z),(r*1.03,z+drum),(r*1.1,z+drum),(r*1.1,z+drum+1.6)],n,(1.02,1,.95),rep=r/9)
             for i in range(8 if r<30 else 14):
@@ -52,8 +60,17 @@ class Kit:
                 s.f('cam',[(cx+tx,cy+ty,z+drum*.2),(cx-tx,cy-ty,z+drum*.2),(cx-tx,cy-ty,z+drum*.8),(cx+tx,cy+ty,z+drum*.8)],None,(1,1,1))
             z+=drum+1.6
         s.lathe('kursun',x,y,[(r*math.cos(t),z+r*flat*math.sin(t)) for t in [k*math.pi/2/9 for k in range(9)]]+[(0,z+r*flat)],n,tint,rep=max(2,round(r/6)),sc=60)
+        if s.st>=4 and r>=11: s.lathe('altin',x,y,[(r*1.035,z-.4),(r*1.035,z+max(1.2,r*.05)),(r*.99,z+max(1.6,r*.07))],n)
+        if s.st>=5 and r>=11:                                       # gilt ribs and a gilt cap
+            g=lambda t,o=1.012:(r*o*math.cos(t),z+r*flat*o*math.sin(t)); s.lathe('altin',x,y,[g(t) for t in(1.16,1.26,1.36,1.46)]+[(0,z+r*flat*1.012)],n); m=8 if r<24 else 12
+            for i in range(m):
+                a=2*math.pi*i/m; w=max(.35,r*.017)
+                for k in range(6):
+                    (r0,z0),(r1,z1)=g(k*.2,1.02),g((k+1)*.2,1.02); s.f('altin',[(x+r0*math.cos(a)+w*math.sin(a),y+r0*math.sin(a)-w*math.cos(a),z0),(x+r0*math.cos(a)-w*math.sin(a),y+r0*math.sin(a)+w*math.cos(a),z0),(x+r1*math.cos(a)-w*math.sin(a),y+r1*math.sin(a)+w*math.cos(a),z1),(x+r1*math.cos(a)+w*math.sin(a),y+r1*math.sin(a)-w*math.cos(a),z1)][::-1])
+            fin=1
         if fin: k=max(.7,r/26); t=z+r*flat; s.lathe('altin',x,y,[(1.3*k,t-1),(.7*k,t+2*k),(1.9*k,t+4*k),(.6*k,t+6*k),(1.3*k,t+8*k),(.3*k,t+10*k),(0,t+15*k)],8)
     def minaret(s,x,y,z,h,r=6):
+        if s.st<3: h*=.56 if s.st==1 else .76; r*=.95
         s.box('tas',x-r*1.7,y-r*1.7,x+r*1.7,y+r*1.7,z,z+h*.16,sc=60)
         b=z+h*.16; g=z+h*.62; s.lathe('tas',x,y,[(r*1.5,b),(r,b+h*.06),(r*.94,g),(r*1.7,g+h*.035),(r*1.7,g+h*.075),(r*1.5,g+h*.075),(r*1.5,g+h*.04),(r*.8,g+h*.04),(r*.76,z+h*.82),(r*.95,z+h*.825)],14,(1.03,1.01,.96),rep=2)
         s.lathe('kursun',x,y,[(r*1.0,z+h*.825),(0,z+h)],14,rep=2); s.lathe('altin',x,y,[(.8,z+h-2),(1.3,z+h+2),(.4,z+h+4),(0,z+h+9)],6)
@@ -70,10 +87,10 @@ class Kit:
         if n in s.mats: return s.mats[n]
         m=bpy.data.materials.new(n); m.use_nodes=True; T=m.node_tree; N=T.nodes; b=N['Principled BSDF']; b.inputs['Roughness'].default_value=.9; b.inputs['Specular IOR Level'].default_value=.2
         at=N.new('ShaderNodeAttribute'); at.attribute_name='tint'; mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; T.links.new(at.outputs['Color'],mx.inputs[7])
-        plain=dict(cam=(.022,.026,.03),altin=(.8,.52,.16),boya=(.25,.3,.24),kumas=(.62,.12,.09),yaprak=(.09,.12,.035),servi=(.035,.06,.022),su=(.05,.2,.22),demir=(.05,.05,.055),bakir=(.5,.2,.09))
+        plain=dict(cam=(.022,.026,.03),altin=(.8,.52,.16),boya=(.25,.3,.24),kumas=(.62,.12,.09),yaprak=(.09,.12,.035),servi=(.035,.06,.022),su=(.05,.2,.22),demir=(.05,.05,.055),bakir=(.5,.2,.09),cicek=(.6,.08,.07))
         if n in s.tex:
             im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(s.tex[n]); im.extension='REPEAT'; T.links.new(im.outputs['Color'],mx.inputs[6])
-            bw=N.new('ShaderNodeRGBToBW'); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=dict(kiremit=.9,moloz=.8,arnavut=.7,tas=.5).get(n,.35); bu.inputs['Distance'].default_value=.22 if n=='kiremit' else .1
+            bw=N.new('ShaderNodeRGBToBW'); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=dict(saz=1.,pedavra=.9,kiremit=.9,moloz=.8,arnavut=.7,tas=.5).get(n,.35); bu.inputs['Distance'].default_value=.22 if n in('kiremit','saz','pedavra') else .1
             T.links.new(im.outputs['Color'],bw.inputs[0]); T.links.new(bw.outputs[0],bu.inputs['Height']); T.links.new(bu.outputs[0],b.inputs['Normal'])
         else: mx.inputs[6].default_value=(*plain.get(n,(.5,.5,.5)),1)
         T.links.new(mx.outputs[2],b.inputs['Base Color'])

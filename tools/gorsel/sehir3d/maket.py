@@ -10,7 +10,7 @@ class M:
     def __init__(s,K,W,u=0,v=0,z=0): s.K,s.W,s.u,s.v,s.z=K,W,u,v,z
     def put(s,u=0,v=0,k=1.,a=0.,z=0): s.K.put(s.u+u,s.v+v,s.z+z,k,a); return s.K
     def tree(s,kd,u,v,k=1.): s.W.add(kd,s.u+u,s.v+v,s.z,k*.42)
-    def b(s,id_,u,v,k,l=1,a=0.):
+    def b(s,id_,u,v,k,l=3,a=0.):
         K=s.put(u,v,k,a); c,n=math.cos(a),math.sin(a); B.BASE[id_](K,lambda kd,x,y,q:s.W.add('servi' if kd=='servi' else 'cinar',s.u+u+(x*c-y*n)*k,s.v+v+(x*n+y*c)*k,s.z,q*k),l)
     def house(s,u,v,R,k=KT,o=0,n=0): farm(s.K,s.u+u,s.v+v,s.z+2-.6,R,k,o,n)
 # ---------------------------------------------------------------- towns

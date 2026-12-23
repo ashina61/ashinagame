@@ -41,6 +41,10 @@ do $$ declare w jsonb; begin
 	if (w->'boosts'->>'kereste')::double precision < extract(epoch from now()) + 13.9 * 86400 then raise exception 'ferman does not stack'; end if;
 end $$;
 select pg_temp.fails($$select public.wallet_buy('berat_7')$$, 'not enough tugra');
+select pg_temp.fails($$select public.wallet_buy('fener')$$, 'not enough tugra');
+do $$ begin
+	if (select cost from public.shop_items where item = 'takas') <> 5 then raise exception 'exchange fee wrong'; end if;
+end $$;
 select pg_temp.fails($$select public.wallet_buy('bedava')$$, 'no such item');
 select pg_temp.fails($$select public.wallet_speedup(0)$$, 'bad amount');
 select pg_temp.fails($$select public.wallet_speedup(5)$$, 'not enough tugra');

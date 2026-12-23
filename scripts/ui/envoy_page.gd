@@ -44,7 +44,7 @@ func _faces(body: Control, owner: String, town: String, level: int) -> void:
 	var v: VBoxContainer = p._card(body, "Faces")
 	var h: HBoxContainer = p._line(v, 8)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	_ruler(h, GameState.my_banner(), String(GameState.profile.get("name", "Sen")), String(GameState.city.get("name", "")))
+	_ruler(h, GameState.my_banner(), GameState.full_name(), String(GameState.city.get("name", "")))
 	var mid: VBoxContainer = p._column(h, 4)
 	var pic := TextureRect.new()
 	pic.custom_minimum_size = Vector2(0, 84)

@@ -25,7 +25,6 @@ const SNAPSHOT := {"wood": "kereste", "marble": "mermer", "gold": "akce"}
 ## The goods on the top bar, left to right: chip name and resource.
 const CHIPS := [["Wood", "kereste"], ["Marble", "mermer"], ["Kahve", "kahve"], ["Cini", "cini"],
 	["Guherchile", "guherchile"], ["Gold", "akce"]]
-const LUXURIES := ["kahve", "cini", "guherchile"]
 const C_COST := Color("f6ecd6")
 const C_WARN := Color(0.88, 0.54, 0.42, 1)
 const C_VALUE := Color("fff3df")
@@ -916,6 +915,7 @@ func _lay_upright(view: Vector2) -> void:
 	city_panel.reset_size()
 	city_panel.position = Vector2(8, top)
 	var gold: Control = _chips["akce"]["chip"]
+	tugra_chip.text = _short(GameState.tugra())
 	tugra_chip.size = Vector2(108, 42)
 	tugra_chip.position = Vector2(view.x - 116.0, top + 19.0)
 	gold.size = Vector2(124, 42)
@@ -1753,15 +1753,15 @@ func _island_picture(info: Dictionary) -> Texture2D:
 	var path := ""
 	match info.get("kind"):
 		"player", "neighbor":
-			path = "res://assets/map/town_3.svg"
+			path = "res://assets/map/town_3.webp"
 		"camp":
-			path = "res://assets/map/eskiya.svg"
+			path = "res://assets/map/eskiya.webp"
 		"site":
 			return UiTheme.resource_icon(info["resource"])
 		"island":
 			return WorldMap.picture(info["id"])
 		"empty":
-			path = "res://assets/map/town_1.svg"
+			path = "res://assets/map/town_1.webp"
 	path = UiTheme.art_path(path) if path != "" else ""
 	return load(path) if path != "" and ResourceLoader.exists(path) else null
 

@@ -4,15 +4,14 @@ import bpy,sys,os,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from kit import *; import kent as C, binalar as B
 l=int(sys.argv[1]); out=sys.argv[2]; os.makedirs(out,exist_ok=True); A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); ids=[a for a in sys.argv[3:] if '=' not in a] or list(B.ALL)
-D=os.getcwd()+'/'+os.environ.get('DOKU','s/doku')+'/'; TEX={k:D+k+'.png' for k in('kiremit','tas','moloz','siva','ahsap','arnavut','kayrak','toprak','kursun','bahce')}; TEX['cim']=D+'cimen.png'
-if os.path.exists(D+'cini.png'): TEX['cini']=D+'cini.png'
+D=os.getcwd()+'/'+os.environ.get('DOKU','s/doku')+'/'; TEX={k:D+k+'.png' for k in('kiremit','tas','moloz','siva','ahsap','arnavut','kayrak','toprak','kursun','bahce','saz','pedavra','cini')}; TEX['mermer']=TEX['tas']; TEX['cim']=D+'cimen.png'
 def one(id_):
     bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; K=Kit(TEX); T=[]; quay='liman' in A and id_ not in B.SEA; c45=.70710678
     if quay: B.turned(K,-math.pi/4)
-    B.ALL[id_](K,lambda k,u,v,s:T.append((k,(u+v)*c45,(v-u)*c45,s) if quay else (k,u,v,s)),l); K.build(); R=random.Random(1); proto={}
-    for kd,u,v,s in T:
+    B.ALL[id_](K,lambda k,u,v,s,z=0:T.append((k,(u+v)*c45,(v-u)*c45,s,z) if quay else (k,u,v,s,z)),l); K.build(); R=random.Random(1); proto={}
+    for kd,u,v,s,z in T:
         if kd not in proto: k=leaves(kd,5); k.mats=K.mats; k.tex=K.tex; c=bpy.data.collections.new(kd); k.build(kd,c); proto[kd]=c
-        e=bpy.data.objects.new('t',None); e.instance_type='COLLECTION'; e.instance_collection=proto[kd]; e.location=(u*SC,-v*SC,0); e.scale=(s,)*3; e.rotation_euler=(0,0,R.uniform(0,6.28)); S.collection.objects.link(e)
+        e=bpy.data.objects.new('t',None); e.instance_type='COLLECTION'; e.instance_collection=proto[kd]; e.location=(u*SC,-v*SC,z*SC); e.scale=(s,)*3; e.rotation_euler=(0,0,R.uniform(0,6.28)); S.collection.objects.link(e)
     tall=id_ in('tersane','iskele'); q=11.4; r2=1/math.sqrt(2); W=lambda s,o,z:((s+o)*r2,(o-s)*r2,z)     # s = towards the viewer; the quay ends at 142, the sea lies .9 lower
     for i,(s0,s1,z) in enumerate(((-60,q,0),(q,70,-.9)) if tall else ((-60,60,0),)):
         m=bpy.data.meshes.new('g'); m.from_pydata([W(s0,-60,z),W(s1,-60,z),W(s1,60,z),W(s0,60,z)],[],[(0,1,2,3)]); g=bpy.data.objects.new('g',m); g.is_shadow_catcher=True; S.collection.objects.link(g)

@@ -59,6 +59,9 @@ static func _kethuda(gs: Node) -> Array:
 		if c > 0.0:
 			out.append(_w("%s: yolsuzluk %%%d. %s." % [name, roundi(c * 100.0), gs.corruption_advice()], c >= 0.25, i, "divan"))
 	gs.current = keep
+	var r: RefCounted = gs.realm
+	if r.favour() >= 50 and gs.realm.rules["guilds"]["list"].any(func(g): return r.guild_open(g["id"]) and r.guild_missing(g["id"]) > 0):
+		out.append(_w("%d himmetin birikti. Bir loncaya verirsen bütün şehirlerine yarar." % r.favour(), false, -1, "guilds"))
 	return out
 
 static func _serasker(gs: Node) -> Array:

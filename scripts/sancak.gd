@@ -82,10 +82,21 @@ static func pole(on: CanvasItem, foot: Vector2, height: float, thick := 2.4) -> 
 	return top
 
 ## Cloths on the walls of a building: [top at the pole, top at the free end, foot].
-static func cloths(building: String, tier: int, straight: bool) -> Array:
+static func cloths(building: String, level: int, straight: bool) -> Array:
+	return _places().get(_place(building, level, straight), [])
+
+## Where the 3D building smokes ("smoke") or carries its roof flags ("poles"),
+## from the middle of its plot.
+static func places(kind: String, building: String, level: int, straight: bool) -> Array:
+	return _places().get(kind, {}).get(_place(building, level, straight), [])
+
+static func _place(building: String, level: int, straight: bool) -> String:
+	return "%s%s_%d" % [building, "_l" if straight else "", GameData.tier_levels[GameData.tier_for_level(level)]]
+
+static func _places() -> Dictionary:
 	if _hung.is_empty():
 		_hung = JSON.parse_string(FileAccess.get_file_as_string("res://data/banners.json"))
-	return _hung.get("%s%s_%d" % [building, "_l" if straight else "", [1, 6, 13][tier]], [])
+	return _hung
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -96,7 +107,7 @@ func show_on(building: String, level: int, footprint: Vector2, straight: bool) -
 	set_process(visible)
 	if not visible:
 		return
-	_cloths = [] if building == "surlar" else cloths(building, GameData.tier_for_level(level), straight)
+	_cloths = [] if building == "surlar" else cloths(building, level, straight)
 	_foot = Vector2.INF if building in NO_POLE else Vector2(-footprint.x * 0.5 * (0.70 if straight else 0.95), footprint.y * 0.5 * 0.55 if straight else 0.0)
 	queue_redraw()
 

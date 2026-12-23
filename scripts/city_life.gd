@@ -46,6 +46,8 @@ var _piers: Array = []
 var _lane := PackedVector2Array()
 var _walkers: Array = []
 var _sailers: Array = []
+## The part of the town on the screen.
+var _seen := Rect2()
 var _time := 0.0
 var _gate := false
 var _guards: Array = []
@@ -143,6 +145,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if Engine.get_process_frames() % 120 == 0:
 		refresh()
+	_seen = (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(120.0)
 	for w in _walkers:
 		_walk(w, delta)
 	for g in _guards:
@@ -152,8 +155,15 @@ func _process(delta: float) -> void:
 	_stir_crowd(delta)
 	queue_redraw()
 
+## Whoever is out of sight takes one long step every tenth frame.
 func _walk(w: Dictionary, delta: float) -> void:
 	var node: Sprite2D = w["node"]
+	if node.position != Vector2.ZERO and not _seen.has_point(node.position):
+		w["owed"] = w.get("owed", 0.0) + delta
+		if (Engine.get_process_frames() + node.get_index()) % 10 != 0:
+			return
+		delta = w["owed"]
+	w["owed"] = 0.0
 	if w["pause"] > 0.0:
 		w["pause"] -= delta
 		node.rotation = 0.0
@@ -321,6 +331,8 @@ func _draw() -> void:
 		_shadow(s.position, 5.5)
 
 func _shadow(at: Vector2, r: float) -> void:
+	if not _seen.has_point(at):
+		return
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2(2, 0), r, Color(0.05, 0.08, 0.03, 0.26))
 	draw_set_transform(Vector2.ZERO)

@@ -136,6 +136,13 @@ func _test() -> void:
 	check(gs.city_sites() == ["kereste", "mermer"], "capital uses its new island")
 	check(server.saves.has("user-1"), "A's save uploaded")
 
+	# The server is down for a while: the account waits, no new one is made.
+	online.access_token = ""
+	online.transport = func(_m, _p, _b, _h): return {"code": 503, "data": null}
+	check(not await online.connect_and_sync(), "no connection while the server is down")
+	online.transport = server.handle
+	check(await online.connect_and_sync() and online.user_id == "user-1" and server.next_user == 2, "A comes back to the same account")
+
 	# Player B: a second phone with its own game.
 	var gs_b: Node = load("res://scripts/core/game_state.gd").new()
 	gs_b.save_path = "user://test_online_b.json"

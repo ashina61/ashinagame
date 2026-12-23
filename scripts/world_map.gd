@@ -32,6 +32,7 @@ var _clouds: Array[Dictionary] = []
 var _low: Node2D
 
 func _ready() -> void:
+	add_to_group("signs")
 	var sea := ColorRect.new()
 	sea.name = "Sea"
 	sea.color = Color("26707f")
