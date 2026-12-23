@@ -17,20 +17,30 @@ def pic(g):
     s=A.crop((p%q*c[0],p//q*c[1],p%q*c[0]+c[0],p//q*c[1]+c[1])); f=w*S/c[0]
     return s.resize((round(c[0]*f),round(c[1]*f)),Image.LANCZOS),round(x*S+W/2),round(y*S+H/2),8*f,w
 _xs=[0,592,1184,1776]; _ys=[700,1240,1780,2320]
-TILES={j*4+i:(x,y) for j,y in enumerate(_ys) for i,x in enumerate(_xs)}
+TILES={16+i:(x,60) for i,x in enumerate(_xs)}|{j*4+i:(x,y) for j,y in enumerate(_ys) for i,x in enumerate(_xs)}
 if __name__=='__main__':
     im=Image.open(f's/z{n}.png').convert('RGBA'); sh=Image.new('L',(W,H)); d=ImageDraw.Draw(sh); it=[pic(g) for g in G if g[3]<=LAST]
     for s,x,y,f,w in it: r=w*S*.42; d.ellipse((x-r*.8,y-r*.42,x+r*1.25,y+r*.3),fill=120)
     im.paste((30,42,24),(0,0),sh.filter(ImageFilter.GaussianBlur(5)))
     for s,x,y,f,w in it: im.alpha_composite(s,(x-s.width//2,round(y-s.height+f)))
     im=im.convert('RGB'); im.save(f'c/d{n}.png')
-    TOWN={1:"a poor young settlement: trodden dirt footpaths level with the grass, bare earthen yards, a few straw and mud huts, a palisade of sharpened logs",
-     2:"a growing market town: streets of worn cobbles, bare earthen yards, whitewashed timber houses, a low fieldstone wall",
-     3:"a prosperous Ottoman town: warm grey cobbled streets, yards of old flagstones with grass between the stones, timber houses and painted mansions, a cream stone city wall with towers",
-     4:"a magnificent Ottoman capital: pale limestone streets, yards of pale flagstones, painted mansions, tulip and rose beds, a mighty cream stone city wall with towers"}[n]
-    PR=("Repaint this scene as one finished, cohesive hand-painted background of an isometric mobile city building game: "+TOWN+". Keep the exact layout: every street, every house, tree, well, stall, wall, the shoreline stay in exactly the same place and size, and every large empty oval yard stays EMPTY and open. "
-     "Everything is painted by the same hand with the same soft brush: houses, trees and wells sit naturally in the ground with soft contact shadows, tufts of grass and flowers growing against their walls, small trodden paths to the doors, irregular grassy edges between street and lawn, no hard cut-out edges. "
-     "Crisp painterly detail, natural colours, even warm daylight from the upper left. No people, no ships, no text, nothing new added.")
+    TOWN={1:"a poor young settlement: light brown trodden dirt footpaths level with the grass, bare earthen yards, straw and mud huts",
+     2:"a growing market town: streets of worn beige cobbles, bare earthen yards, whitewashed timber houses with terracotta roofs",
+     3:"a prosperous Ottoman town: warm honey-beige cobbled streets, yards of old beige flagstones with grass between the stones, timber houses and painted mansions with terracotta roofs",
+     4:"a magnificent Ottoman capital: pale cream limestone streets and yards of pale cream flagstones, colourful painted mansions with terracotta roofs, tulip and rose beds"}[n]
+    WALL={1:"a palisade of sharpened logs",2:"a low fieldstone wall",3:"a cream stone city wall with round towers",4:"a mighty cream stone city wall with round towers"}[n]
+    def text(i):
+        r,c=i//4,i%4; more=[]
+        if i>15: more.append("a hillside forest of cypresses and olive trees with a dirt road")
+        else:
+            more.append(TOWN)
+            if r in(0,3) or c in(0,3): more.append("at its edge "+WALL)
+            if r==0: more.append("cypresses and olive trees outside the wall")
+            if r==3: more.append("a sandy beach with a quay street and a turquoise sea with small waves; every darker patch of sand on the beach is trodden empty ground")
+        return ("Repaint this scene as one finished, cohesive hand-painted background of an isometric mobile city building game: "+", ".join(more)+". Keep the exact layout: everything stays in exactly the same place and size, and every large oval yard stays EMPTY and open. Add nothing: no new walls, no new buildings. "
+         "Everything is painted by the same hand with the same soft brush: things sit naturally in the ground with small soft contact shadows, tufts of grass and flowers grow against walls and trunks, irregular grassy edges between street and lawn, no hard cut-out edges. "
+         "Keep the colours of the picture vivid: fresh green grass, bright orange-red roofs, pink blossom. Flat even neutral daylight over the whole picture: no sunbeams, no glow, no haze, no dark corners. Crisp painterly detail. No people, no ships, no text.")
     J=[]; t=T_SIZE
-    for k,(x,y) in TILES.items(): im.crop((x,y,x+t,y+t)).save(f'c/k{n}_{k}.png'); J.append(dict(out=f's/k{n}_{k}.png',w=t,h=t,seed=4+n,refs=[f'c/k{n}_{k}.png'],prompt=PR))
+    for k,(x,y) in sorted(TILES.items()):
+      if k<16 or n==1: im.crop((x,y,x+t,y+t)).save(f'c/k{n}_{k}.png'); J.append(dict(out=f's/k{n}_{k}.png',w=t,h=t,seed=4+n,refs=[f'c/k{n}_{k}.png'],prompt=text(k)))
     json.dump(J,open(f'kare{n}.json','w')); print(n,len(it),len(J))

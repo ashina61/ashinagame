@@ -47,12 +47,13 @@ def swapn(m,pre,fn):
     for n,c in list(m.named_children()):
         if isinstance(c,nn.Linear): setattr(m,n,fn(c,pre+n))
         else: swapn(c,pre+n+'.',fn)
-def h(p): return 'e/'+hashlib.md5(p.encode()).hexdigest()+'.pt'
+MAXT=240
+def h(p): return 'e/'+hashlib.md5((str(MAXT)+p).encode()).hexdigest()+'.pt'
 def encode(ps):
     ps=[p for p in dict.fromkeys(ps) if not os.path.exists(h(p))]
     if not ps: return
-    p=Flux2KleinPipeline.from_pretrained("k",transformer=None,vae=None,torch_dtype=T); swap(p.text_encoder,Cast); tofloat(p.text_encoder); say('reader')
-    for q in ps: torch.save(p.encode_prompt(prompt=q,device="cpu")[0].float(),h(q))
+    p=Flux2KleinPipeline.from_pretrained("k",transformer=None,vae=None,torch_dtype=T); L=p.text_encoder.model if hasattr(p.text_encoder,'model') else p.text_encoder; L.layers=L.layers[:28]; p.text_encoder.config.num_hidden_layers=28; swap(p.text_encoder,Cast); tofloat(p.text_encoder); say('reader')
+    for q in ps: torch.save(p.encode_prompt(prompt=q,device="cpu",max_sequence_length=MAXT)[0].float(),h(q))
     say('encoded',len(ps)); del p; gc.collect()
 pipe=None
 def painter():

@@ -18,20 +18,23 @@ solid magenta background, no ground plate, no shadow, no text, no people. The ne
 - `harita.json`: dünya ve ada haritasındaki her resmin komutu (`gen.py harita.json`).
 - `cutw.py`: adaları, gemileri, bulutu ve deniz dokusunu keser. `cuty.py`: ada içindeki maden yerleri.
 
-## Şehir (0.32.0'dan beri)
+## Şehir (0.33.0'dan beri)
 
-Sırayla: `plan.py` → `ground.py` → `gen.py sehir_v32.json` → `boya.py`.
+Sırayla: `plan.py <düzen.json>` → `ground.py <1-4>` → `dolu.py <1-4>` → `boyaci.py` → `birlestir.py <1-4> --yaz`.
 
-- `plan.py` şehrin planını (yollar, surlar, arsalar, sahil, ev ve ağaç yerleri) hesaplar ve `data/city_layout.json` dosyasını yazar.
-- `ground.py <1-4>` boyalı parçaları (çim, yol, kum, deniz, ağaç, sur) bu plana göre dizer: `s/z<aşama>.png`. Köyde ahşap çit,
-  kasabada moloz duvar, sonra kuleli taş sur çıkar.
-- `gen.py` bu dizimi baştan boyar (`s/zb<aşama>.png`); `boya.py <1-4>` boyanın biçimini planın ince dokusuyla birleştirip
-  büyütür (`s/zs<aşama>.png`) → `assets/map/city_ground_<aşama>.webp`. Yerleşim planla aynı kalır, arsalar kaymaz.
-- `atlas.py`: halk, eylemciler, evler ve sokak eşyaları tabakalarını keser → `assets/map/halk/`. Bu dört dosyanın `.import`
-  ayarında `mipmaps/generate=true` olmalı.
-- `erit.py`: her binanın taş avlusunun kenarını eritip zeminle birleştirir (asıllar `c/st0/` içinde, tekrar çalıştırılabilir).
-- `asama.json`: her binanın mütevazı (1. seviye) ve görkemli (13. seviye) hâlinin komutları; `stage.py <bina>_<seviye>` keser ve
-  arsaya oturtur, `yerlestir.py` yerine koyar. Örnek resim olarak binanın kendisini değil boş avluyu ver.
+- `plan.py` şehrin planını (kıvrılan cadde, sokaklar, surlar, arsalar, kıyı, bostanlar, sokak boyu evler) hesaplar ve
+  `data/city_layout.json` dosyasını yazar. Resim oyunun gezdiği alandan biraz geniştir (`ART`), kenarda boşluk görünmez.
+- `ground.py` boyalı parçaları bu plana göre dizer: `s/z<aşama>.png`.
+- `dolu.py` o aşamanın bütün ev, ağaç ve sokak eşyalarını üstüne koyar (`halk/evler.webp`, `halk/susler.webp`) ve resmi
+  704'lük karelere bölüp boyama işlerini yazar (`kare<aşama>.json`).
+- `boyaci.py` açık kalan boyacıdır: `q/*.json` işlerini ad sırasıyla yapar, `q/dur` dosyasıyla durur. 16 bit çarpımı olmayan
+  işlemcide 8 bit çalışır. İlk çalıştırma katmanları ölçer (`calib.pt`), ikincisi hazırlanmış modeli saklar (`k8.pt`).
+- `birlestir.py` boyanan kareleri renklerini eşitleyerek diker, sonra evleri silip boş araziyi çıkarır. Üç resim yazar:
+  `city_ground_<n>` (dolu), `city_bare_<n>` (boş), `city_reveal_<n>` (hangi ev hangi Divan seviyesinde açılır).
+  Oyunda `scripts/city_growth.gdshader` evleri seviyesi gelince açar.
+- `koy.py`: her binanın köy hâlinin tarifi; `buyu.py`: aynı binanın 6. ve 13. seviye hâlleri (köy resminden büyür).
+  Tarifte zemin, altlık ve duman yoktur. `otur.py` pembe fonu siler, binayı arsaya oturtur, dibine gölge ve ot koyar.
+- `atlas.py`: halk ve eylemci tabakalarını keser → `assets/map/halk/` (`.import` ayarında `mipmaps/generate=true`).
 - `ada.py`: dikey ada taslağı; `gen.py` boyar, `ada_yaz.py` büyütüp `assets/map/ada/` içine yazar; yerler `data/world.json` içindeki `spot_layout` ile aynıdır.
 
 ## Arayüz

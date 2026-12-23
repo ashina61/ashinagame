@@ -151,7 +151,7 @@ oyundaki hâlinin ekran görüntüsünü gösteririm.
 `assets/ui/kapak/*.webp`, `assets/map/abide_*.webp`, `assets/map/eskiya.webp`,
 `assets/buildings/{haritahane,karaborsa,vakif_dairesi}_lvl1.png`. Model: FLUX.2 klein 4B, Apache 2.0. Araçlar: `tools/gorsel/`.
 `assets/map/dunya/*`, `assets/map/yer_*.webp`, dikey ada zeminleri `assets/map/ada/*` ve halk, eylemciler, evler, sokak eşyaları `assets/map/halk/*` da aynı modelle üretildi.
-Şehrin dört gelişme zemini (`city_ground_1..4.webp`) ve binaların üç hâli (`assets/buildings/*_lvl1`, `_lvl6`, `_lvl13`) aynı modelle çizildi (0.29.0–0.32.0).
+Şehrin dört gelişme zemini (`city_ground_1..4.webp`) ve binaların üç hâli (`assets/buildings/*_lvl1`, `_lvl6`, `_lvl13`) aynı modelle çizildi (0.29.0–0.33.0).
 Giriş ekranının düğmeleri (`assets/ui/premium/*`), madalyonlar (`assets/ui/frames/medallion*.webp`), kaynak simgeleri ile giriş ekranının kapağı
 (`assets/ui/kapak/acilis.webp`) 0.31.0'da aynı modelle yeniden çizildi. `premium/oynat.svg` kendi çizimimizdir; mağazanın resmî logosu değildir.
 Üst ve alt barın simgeleri (`assets/ui/bar/*.svg`) elle çizilmiş SVG'dir (0.32.0).

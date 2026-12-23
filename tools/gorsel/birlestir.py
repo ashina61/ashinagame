@@ -18,7 +18,7 @@ base=read(f'c/d{n}.png'); land=read(f's/z{n}.png'); out=np.zeros_like(base); t=n
 g=np.minimum(np.arange(N),N-1-np.arange(N)).astype(f32); f1=np.clip((g-6)/76,0,1); f1=f1*f1*(3-2*f1); feather=np.outer(f1,f1)[...,None]+1e-5
 have=0
 for i,(x,y) in TILES.items():
-    p=f's/k{n}_{i}.png'
+    p=f's/k{n if i<16 else 1}_{i}.png'
     if not os.path.exists(p): continue
     q=read(p); have+=1; b=base[y:y+N,x:x+N]
     q=q+(low(b,60)-low(q,60))*.75                 # the tiles agree on the colour of the whole
