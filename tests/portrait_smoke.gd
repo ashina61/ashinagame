@@ -67,12 +67,15 @@ func _test() -> void:
 		var slot: Node2D = city.slot_by_id("slot_06")
 		var wide: float = slot.footprint().x * slot.get_global_transform_with_canvas().get_scale().x
 		check(wide > view.x * 0.13, "a plot is big enough for a thumb (%d)" % wide)
-		var hidden := []
+		# The town is wider than the phone: it opens on the Divan and the plots around it.
+		var home: Vector2 = city.slot_by_id("slot_01").get_global_transform_with_canvas().origin
+		check(absf(home.x - view.x * 0.5) < 30.0 and home.y > view.y * 0.3 and home.y < view.y * 0.7, "the Divan is in the middle (%s)" % home)
+		var seen := 0
 		for s in city.get_node("Slots").get_children():
 			var at: Vector2 = s.get_global_transform_with_canvas().origin
-			if at.x < 0 or at.x > view.x or at.y < 100 or at.y > view.y - 100:
-				hidden.append([s.slot_id, at, game.get_node("Camera2D").zoom.x])
-		check(hidden.size() <= (0 if view.y > 1250.0 else 2), "the whole town is on the screen, short phones miss only its two ends (%s)" % [hidden])
+			if at.x > 0 and at.x < view.x and at.y > 100 and at.y < view.y - 100:
+				seen += 1
+		check(seen >= 7, "the plots around the Divan are in reach (%d)" % seen)
 		for part in [hud.get_node("TopBar"), hud.city_panel, hud.queue_chip, hud.nav, hud.nav_bar, hud.advisor_bar]:
 			check(screen.encloses(part.get_global_rect()), "%s stays on screen at %s %s" % [part.name, size, part.get_global_rect()])
 		check(not hud.city_panel.get_global_rect().intersects(hud.queue_chip.get_global_rect()), "plaque and builder do not overlap")

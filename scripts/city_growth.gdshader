@@ -1,7 +1,7 @@
 shader_type canvas_item;
-// The painted town with everything its stage will ever have, over the same
-// ground still empty. "reveal" holds, texel by texel, the Divan level at which
-// the house, tree or well painted there appears (0 = always there).
+// The town at the end of this stage over the town at its beginning. "reveal"
+// holds, texel by texel, the Divan level at which that spot changes (0 = the
+// same in both).
 uniform sampler2D bare : filter_linear_mipmap;
 uniform sampler2D reveal : filter_nearest;
 uniform float level = 1.0;

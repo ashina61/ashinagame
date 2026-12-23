@@ -3,15 +3,15 @@ extends Node2D
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 const BOUNDS := {
-	"city": Rect2(-900, -1461, 1800, 2922),
+	"city": Rect2(-1290, -1420, 2580, 2920),
 	"island": Rect2(-560, -1300, 1120, 2600),
 	"world": Rect2(-430, -720, 860, 1700),
 }
 
-## The town is drawn to fill an upright phone, so it may shrink further than the maps.
-const MIN_ZOOM := {"city": 0.39, "island": 0.4, "world": 0.55}
+## The town is wider than the screen: it shrinks until it fills the height of it.
+const MIN_ZOOM := {"city": 0.40, "island": 0.4, "world": 0.55}
 ## Upright, no closer than the paintings stay crisp.
-const MAX_ZOOM := {"city": 1.2, "island": 1.35, "world": 1.5}
+const MAX_ZOOM := {"city": 1.1, "island": 1.35, "world": 1.5}
 
 @onready var city_map: Node2D = $CityMap
 @onready var island_map: Node2D = $IslandMap
@@ -20,8 +20,9 @@ const MAX_ZOOM := {"city": 1.2, "island": 1.35, "world": 1.5}
 @onready var camera: Camera2D = $Camera2D
 
 var _camera_memory := {"city": Vector2(0, 0), "island": Vector2.ZERO, "world": Vector2.ZERO}
-## The city opens zoomed out: the whole town fits the screen (the camera
-## raises this to the smallest zoom that still fills the view).
+## An upright screen opens on the Divan and the ring of plots around it; the
+## finger finds the rest of the town.
+const HOME_ZOOM := 0.62
 var _zoom_memory := {"city": 0.0, "island": 1.0, "world": 1.0}
 var _pan: Tween
 var _pan_at := Vector2.ZERO
@@ -44,9 +45,8 @@ func _ready() -> void:
 	city_map.life.gathered.connect(ui_hud.warn_unrest)
 	_center_island_camera()
 	if UiTheme.tall(get_viewport_rect().size):
-		# Upright: the whole town, from the gate to the harbour, is on screen.
-		_zoom_memory = {"city": 0.0, "island": 0.0, "world": 0.0}
-	_camera_memory["city"] = Vector2(0, -25)
+		_zoom_memory = {"city": HOME_ZOOM, "island": 0.0, "world": 0.0}
+	_camera_memory["city"] = GameData.plot(GameState.plot_with("divan")).get("pos", Vector2.ZERO)
 	camera.min_zoom = MIN_ZOOM["city"]
 	camera.max_zoom = _max_zoom("city")
 	camera.map_bounds = BOUNDS["city"]
@@ -54,9 +54,9 @@ func _ready() -> void:
 	camera._apply_zoom(_zoom_memory["city"])
 	_fit_bars.call_deferred()
 	if UiTheme.tall(get_viewport_rect().size):
-		# The bars are measured now: step back until the town fills the space between them.
+		# The bars are measured now: the Divan stands in the middle of the space between them.
 		(func():
-			camera._apply_zoom(0.0)
+			camera._apply_zoom(HOME_ZOOM)
 			camera.position.y -= (camera.inset_top - camera.inset_bottom) * 0.5 / camera.zoom.y).call_deferred()
 	city_map.active_slot_changed.connect(ui_hud.show_slot_info)
 	island_map.element_selected.connect(ui_hud.show_island_info)

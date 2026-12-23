@@ -218,7 +218,8 @@ func tier_for_level(level: int) -> int:
 	return tier
 
 ## The art for the level's tier, falling back to the highest tier drawn so far.
-func building_texture(building_id: String, level: int) -> Texture2D:
+## On the harbour plots a building stands straight along the quay (`by_the_sea`).
+func building_texture(building_id: String, level: int, by_the_sea := false) -> Texture2D:
 	var art: Array = building(building_id).get("art", [])
 	if art.is_empty():
 		return null
@@ -238,6 +239,10 @@ func building_texture(building_id: String, level: int) -> Texture2D:
 			if found != "":
 				path = _delivered(found)
 				break
+	if by_the_sea:
+		var straight := path.get_base_dir().path_join("liman").path_join(path.get_file())
+		if ResourceLoader.exists(straight):
+			path = straight
 	if not _textures.has(path):
 		_textures[path] = load(path)
 	return _textures[path]

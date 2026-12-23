@@ -18,7 +18,7 @@ const CROWD_COUNT := 8
 const DONKEY := 11
 const CHILDREN := [6, 10]
 const MIN_WALKERS := 12
-const MAX_WALKERS := 40
+const MAX_WALKERS := 60
 const PEOPLE_PER_WALKER := 8.0
 const WALKER_SCALE := 0.31   # an adult is some 37 units tall: as high as a door
 const MAX_CROWD := 30
@@ -117,7 +117,7 @@ func _new_walker() -> Dictionary:
 	return {
 		"node": _person(FOLK, FOLK_CELL, who, 8, WALKER_SCALE), "donkey": who == DONKEY,
 		"street": s, "d": _rng.randf() * float(_lengths[s]), "dir": 1.0 if _rng.randf() < 0.5 else -1.0,
-		"speed": pace, "side": _rng.randf_range(-9.0, 9.0), "phase": _rng.randf() * TAU, "pause": 0.0,
+		"speed": pace, "side": _rng.randf_range(-5.0, 5.0), "phase": _rng.randf() * TAU, "pause": 0.0,
 	}
 
 func _process(delta: float) -> void:
@@ -194,7 +194,7 @@ func _sync_crowd() -> void:
 		var in_row := mini(10, want - row * 10)
 		var t := ((i % 10) + 0.5) / in_row - 0.5
 		var s := _person(CROWD, CROWD_CELL, (i * 3 + row) % CROWD_COUNT, CROWD_COUNT, WALKER_SCALE)
-		s.position = centre + Vector2(t * (210.0 + row * 50.0) + rng.randf_range(-5, 5), 84.0 + row * 24.0 - absf(t) * 40.0 + rng.randf_range(-4, 4))
+		s.position = centre + Vector2(t * (190.0 + row * 34.0) + rng.randf_range(-5, 5), 128.0 + row * 22.0 - absf(t) * 60.0 + rng.randf_range(-4, 4))
 		s.flip_h = s.position.x > centre.x
 		s.set_meta("home", s.position)
 		s.set_meta("beat", rng.randf_range(0.0, TAU))

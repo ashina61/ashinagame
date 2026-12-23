@@ -15,8 +15,8 @@ func _test() -> void:
 	gs.clock_offset = 0.0
 	gs.new_game()
 	var capture := "--capture" in OS.get_cmdline_user_args()
-	check(gd.ground_stages.size() == 4, "four ground stages")
-	check(gd.ground_stage(1) == 0 and gd.ground_stage(5) == 1 and gd.ground_stage(12) == 2 and gd.ground_stage(30) == 3, "stage by Divan level")
+	check(gd.ground_stages.size() == 6, "six ground stages")
+	check(gd.ground_stage(1) == 0 and gd.ground_stage(5) == 1 and gd.ground_stage(12) == 2 and gd.ground_stage(30) == 5, "stage by Divan level")
 
 	root.size = Vector2i(873, 393)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -28,6 +28,11 @@ func _test() -> void:
 	var growth: Node = city.get_node("CityGrowth")
 	var few: int = growth.count(growth.level)
 	check(few < 12, "bare land around a new Divan, got %d things" % few)
+	var before := few
+	for lv in range(2, 25):
+		var now: int = growth.count(lv)
+		check(now > before and now - before < 110, "level %d adds a little, not a whole town (%d)" % [lv, now - before])
+		before = now
 	var life: Node2D = city.get_node("CityLife")
 	check(life.crowd.is_empty(), "a new town is quiet")
 	if capture:
@@ -49,7 +54,7 @@ func _test() -> void:
 	check(low.tier == 0 and mid.tier == 1 and high.tier == 2, "tiers follow the level")
 	check(high.art.scale == low.art.scale, "a grown building keeps its footprint")
 	check(mid.dress.visible and mid.dress.tier == 1 and mid.dress.level == 6, "a level 6 building shows its level")
-	check(ground.material.get_shader_parameter("bare").resource_path.ends_with("city_bare_4.webp"), "the empty land of the same stage lies under it")
+	check(ground.material.get_shader_parameter("bare").resource_path.ends_with("city_ground_3.webp"), "the town of the stage before lies under it")
 	check(mid.dress.title == "Medrese", "the plate names the building")
 	check(growth.count(growth.level) > few + 100, "the land fills with houses and trees, got %d" % growth.count(growth.level))
 

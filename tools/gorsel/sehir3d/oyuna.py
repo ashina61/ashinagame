@@ -1,0 +1,80 @@
+# Puts the 3D town into the game: city_layout.json, the pictures of the ground and the buildings.
+# v/bin/python v40/oyuna.py plan|zemin|bina <game folder>
+import sys,os,json,math,numpy as np
+os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
+from PIL import Image; from scipy import ndimage as nd; from scipy.optimize import linear_sum_assignment
+import kent as C; what,G=sys.argv[1],sys.argv[2]; J=json.load(open('r/kent.json')); LV={int(k):{int(i):l for i,l in v.items()} for k,v in J['lv'].items()}
+S=lambda u,v:C.scr(*C.warp(u,v))
+def plan():
+    path=G+'/data/city_layout.json'; d=json.load(open(path)); r=lambda q:[round(q[0],1),round(q[1],1)]
+    old=[q for q in d['plots'] if q['kind']=='land' and q['id']!='slot_01']; A=np.array([q['pos'] for q in old],float); A=np.c_[A[:,0]*1.02,(A[:,1]+150)*1.02-150] if abs(A[:,0]).max()<700 else A; Bp=np.array([(q['x'],q['y']) for q in J['parcels']],float)
+    i,j=linear_sum_assignment(((A[:,None]-Bp[None])**2).sum(-1)); pos={old[a]['id']:[int(Bp[b][0]),int(Bp[b][1])] for a,b in zip(i,j)}
+    co=sorted((q['x'],q['y']) for q in J['coast']); pos.update(slot_01=J['divan'],slot_08=[0,round(C.E.GATE[1])],slot_22=list(C.E.PIRATE),slot_23=list(co[0]),slot_24=list(co[1]),slot_04=list(co[2]))
+    for q in d['plots']: q['pos']=pos[q['id']]
+    d['version']=6; d['ground']='res://assets/map/city_ground_1.webp'; d['ground_stages']=[{"level":l,"art":f"res://assets/map/city_ground_{n+1}.webp"} for n,l in enumerate((1,5,9,13,17,21))]; d['size']=[C.E.ART[0],C.E.ART[1]]; d['ground_size']=[round(C.E.ART[0]*C.E.PX),round(C.E.ART[1]*C.E.PX)]
+    # where people walk: along the lanes, close to the house fronts behind them, where no roof hides their feet
+    D=J['square']; st=[]; o=13
+    for i in C.RANGE:
+        x=C.at(i)-C.ST_/2-o
+        for q in(0,1):
+            run=[]
+            for t in np.arange(-2600,2600,41.):
+                u,v=(x,t) if q else (t,x); s=S(u,v); inD=D[0]-30<u<D[2]+30 and D[1]-30<v<D[3]+30
+                if C.depth(*s)>70 and not inD: run.append(r(s))
+                else:
+                    if len(run)>7: st.append(run)
+                    run=[]
+            if len(run)>7: st.append(run)
+    q=C.E.QUAYY; w=[r(S(*p)) for p in((D[0]+30,D[3]-40),(D[2]-40,D[3]-40),(D[2]-40,D[1]+30))]; st+=[w,[[-900,848],[-450,850],[0,848],[450,850],[900,848]],[[-930,q-9],[-440,q-9],[-150,q-9]],[[150,q-9],[440,q-9],[930,q-9]],[r(p) for p in C.E.MAIN[0] if p[1]<C.E.GATE[1]-20][::3],[[0,700],[0,790],[-30,845]]]
+    T=[]; 
+    for c in J['wall']:
+        p=c['p'][0]
+        if abs(p[0])>90 or p[1]>0: T.append([p[0],round(p[1]-66,1),min(c['kb'],5)])
+    d['life']=dict(streets=st,piers=[[-430,q+44],[430,q+44],[735,q+52]],sea_lane=[[-1420,1440],[1420,1440]],towers=T)
+    g=[]
+    for h in J['houses']: x,y=S(h['u'],h['v']); g.append(["ev",round(x),round(y),LV[h['ks']][h['b']] if h['ks'] else 1])
+    for y_ in J['yards']:
+        a,b,c,e=y_['r']; x,y=S((a+c)/2,(b+e)/2); g.append(["mescit" if 'mosque' in y_ else "bahce",round(x),round(y),LV[y_['ks']][y_['b']]])
+    for h in J['harbour']: g.append(["dukkan",h['x'],h['y'],LV[h['ks']][h['id']]])
+    g.sort(key=lambda q:q[3]); d['growth']=g; K=lambda o:json.dumps(o,ensure_ascii=False); o=['{']; ks=list(d)
+    for n,k in enumerate(ks):
+        v=d[k]; e=',' if n<len(ks)-1 else ''
+        if k=='growth': o.append(' %s: [\n  %s\n ]%s'%(K(k),',\n  '.join(', '.join(map(K,v[i:i+8])) for i in range(0,len(v),8)),e))
+        elif k in('plots','ground_stages'): o.append(' %s: [\n  %s\n ]%s'%(K(k),',\n  '.join(map(K,v)),e))
+        elif k=='life': o.append(' "life": {\n  %s\n }%s'%(',\n  '.join('%s: %s'%(K(a),('[\n   '+',\n   '.join(map(K,b))+'\n  ]') if a=='streets' else K(b)) for a,b in v.items()),e))
+        else: o.append(' %s: %s%s'%(K(k),K(v),e))
+    open(path,'w').write('\n'.join(o)+'\n}\n'); print('streets',len(st),'growth',len(g),{q['id']:q['pos'] for q in d['plots']})
+PX=C.E.PX; X0,Y0=-C.E.ART[0]/2,-C.E.ART[1]/2; Wt,Ht=round(C.E.ART[0]*PX),round(C.E.ART[1]*PX)
+STR=[('ust',-1560,-1170),('1',-1190,-420),('2',-440,330),('3',310,1070),('deniz',1050,1560)]
+def whole(kind,n):
+    """The strips of one moment as one picture; neighbours melt into each other over their overlap."""
+    out=np.zeros((Ht,Wt,3),np.float32)
+    for name,a,b in STR:
+        f=f'r/son/{name}.png' if name in('ust','deniz') else f'r/son/{kind}{n}{name}.png'
+        if kind=='sev' and name in('ust','deniz'): continue
+        im=np.asarray(Image.open(f).convert('RGB')).astype(np.float32); y=round((a-Y0)*PX); h=min(im.shape[0],Ht-y); im=im[:h,:Wt]
+        if im.shape[1]<Wt: im=np.pad(im,((0,0),(0,Wt-im.shape[1]),(0,0)),'edge')
+        if kind=='sev' or y==0: out[y:y+h]=im; continue
+        k=round(20*PX)-2; w=np.clip(np.arange(h)/k,0,1)[:,None,None]; out[y:y+h]=out[y:y+h]*(1-w)+im*w
+    return out
+def ground():
+    P=[whole('dolu',n) for n in range(7)] if 0 else None; old=whole('dolu',0); save=lambda a,n:Image.fromarray(a.clip(0,255).astype('uint8')).save(f'{G}/assets/map/city_ground_{n}.webp',quality=88,method=5); save(old,0)
+    for n in range(1,7):
+        new=whole('dolu',n); lv=np.rint(whole('sev',n)[...,0]).astype(np.uint8); a,b=C.SPAN[n]; diff=np.abs(nd.uniform_filter(new,(3,3,1))-nd.uniform_filter(old,(3,3,1))).max(-1)
+        lv[(lv>24)]=0; own=np.where((lv>=a)&(lv<=b),lv,0); need=(diff>10)&(own==0); dark=(new.sum(-1)-old.sum(-1))<-40     # shadows belong to what throws them: look back towards the sun
+        got=np.zeros_like(own)
+        for s in range(3,170,5):
+            dx,dy=round(s*.94),round(s*.30); sh=np.zeros_like(own); sh[:Ht-dy,dx:]=own[dy:,:Wt-dx]; m=need&(got==0)&(sh>0); got[m]=sh[m]
+        i=nd.distance_transform_edt(own==0,return_distances=True,return_indices=True); far,near=i[0],own[i[1][0],i[1][1]]; res=np.where(own>0,own,np.where(need&(got>0),got,np.where(need&(far<60),near,np.where(need,a,0))))
+        res=res[::2,::2]; Image.fromarray(res.astype('uint8')).save(f'{G}/assets/map/city_reveal_{n}.png',optimize=True); save(new,n); print(n,'levels',{int(l):int((res==l).sum()) for l in np.unique(res)},'no owner',int((need&(got==0)&(far>=60)).sum())); old=new
+def buildings():
+    os.makedirs(G+'/assets/buildings/liman',exist_ok=True); n=0
+    for src,dst in(('tek','{}_lvl{}'),('lim','liman/{}_lvl{}')):
+        for l in(1,6,13):
+            for f in sorted(os.listdir(f'r/{src}{l}')):
+                if not f.endswith('.png'): continue
+                a=np.asarray(Image.open(f'r/{src}{l}/{f}').convert('RGBA')).astype(np.float32); h,w=a.shape[:2]; y,x=np.mgrid[0:h,0:w]; e=np.minimum(np.minimum(x,w-1-x),np.minimum(y,h-1-y))/(w*.07); lum=a[...,:3].max(-1)
+                sh=a[...,3]<200; a[...,3]=np.where(sh,a[...,3]*np.clip(e,0,1),a[...,3]); a[...,3]=np.where(a[...,3]<6,0,a[...,3]); a[a[...,3]==0]=0        # a long shadow fades before the edge of its picture
+                Image.fromarray(a.clip(0,255).astype('uint8')).save(f'{G}/assets/buildings/'+dst.format(f[:-4],l)+'.png',optimize=True); n+=1
+    print(n,'pictures')
+dict(plan=plan,zemin=ground,bina=buildings)[what]()

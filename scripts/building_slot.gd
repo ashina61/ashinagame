@@ -2,9 +2,13 @@ extends Area2D
 
 const Sign := preload("res://scripts/ui/map_sign.gd")
 
-const FOOTPRINT := Vector2(172, 86) * 1.176
+## A building site of the town: a square of 187 seen from the corner.
+const FOOTPRINT := Vector2(264, 153)
 ## Larger plots (the Divan in the town square) scale the footprint and the art.
 var size_scale := 1.0
+
+## Harbour and gate plots lie along the quay and the wall, not along the lanes.
+var straight := false
 
 var mark_scale := 1.0
 
@@ -131,8 +135,7 @@ func hit_base(viewport_point: Vector2) -> bool:
 	if _is_open_plot() and local.distance_to(Vector2(0, -30) * mark_scale) <= 16 * mark_scale:
 		return true
 	if art.texture != null or _is_open_plot():
-		var point := local.abs() / (footprint() * 0.5)
-		return point.length_squared() <= 1.0
+		return Geometry2D.is_point_in_polygon(local, outline())
 	var base := $CollisionShape2D.shape as RectangleShape2D
 	return Rect2(-base.size * 0.5, base.size).has_point(local)
 
@@ -145,17 +148,19 @@ func hit_art(viewport_point: Vector2) -> bool:
 func _is_open_plot() -> bool:
 	return show_empty_footprint and building_level == 0 and art_texture == null
 
-func _oval(size: Vector2) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in 48:
-		points.append(Vector2.from_angle(TAU * i / 48.0) * size * 0.5)
-	return points
+## The edge of the site: a diamond between the lanes, a rectangle by the sea.
+func outline(k := 1.0) -> PackedVector2Array:
+	var h := footprint() * 0.5 * k
+	if straight:
+		h *= 0.7071
+		return PackedVector2Array([-h, Vector2(h.x, -h.y), h, Vector2(-h.x, h.y)])
+	return PackedVector2Array([Vector2(0, -h.y), Vector2(h.x, 0), Vector2(0, h.y), Vector2(-h.x, 0)])
 
 func _draw() -> void:
 	if _is_open_plot():
 		# Leave the ground untouched until selection.
 		if is_selected:
-			var rim := _oval(footprint())
+			var rim := outline()
 			draw_colored_polygon(rim, Color("#f3d28a30"))
 			rim.append(rim[0])
 			draw_polyline(rim, Color("#f3d28a"), 3.0, true)
@@ -165,7 +170,7 @@ func _draw() -> void:
 		var t := Time.get_ticks_msec() * 0.004
 		var glow := 0.55 + 0.25 * sin(t)
 		for k in 3:
-			var rim := _oval(footprint() * (1.0 - 0.045 * k))
+			var rim := outline(1.0 - 0.03 * k)
 			rim.append(rim[0])
 			draw_polyline(rim, Color(1.0, 0.86, 0.45, glow / (k + 1.0)), 7.0 - 2.0 * k, true)
 	if build_progress >= 0.0:
