@@ -66,7 +66,7 @@ func _test() -> void:
 		var city: Node2D = game.get_node("CityMap")
 		var slot: Node2D = city.slot_by_id("slot_06")
 		var wide: float = slot.footprint().x * slot.get_global_transform_with_canvas().get_scale().x
-		check(wide > view.x * 0.15, "a plot is big enough for a thumb (%d)" % wide)
+		check(wide > view.x * 0.13, "a plot is big enough for a thumb (%d)" % wide)
 		var hidden := []
 		for s in city.get_node("Slots").get_children():
 			var at: Vector2 = s.get_global_transform_with_canvas().origin

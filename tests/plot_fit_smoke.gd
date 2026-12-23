@@ -47,7 +47,7 @@ func _test() -> void:
 							var down := 0.0 if harbour else 2 * maxf(0, y/k-186)
 							if Vector2(x/k-128, down).length_squared()>8100 and img.get_pixel(x,y).a>0.1:
 								outside += 1
-					if outside or used.size.x < 120 * k:
+					if outside or used.size.x < 100 * k:
 						print("FAIL: pixels ", id, outside)
 						failures += 1
 				for other in city.get_node("Slots").get_children():

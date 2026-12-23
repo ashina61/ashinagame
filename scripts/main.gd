@@ -9,7 +9,7 @@ const BOUNDS := {
 }
 
 ## The town is drawn to fill an upright phone, so it may shrink further than the maps.
-const MIN_ZOOM := {"city": 0.35, "island": 0.4, "world": 0.55}
+const MIN_ZOOM := {"city": 0.39, "island": 0.4, "world": 0.55}
 ## Upright, no closer than the paintings stay crisp.
 const MAX_ZOOM := {"city": 1.2, "island": 1.35, "world": 1.5}
 
@@ -54,7 +54,10 @@ func _ready() -> void:
 	camera._apply_zoom(_zoom_memory["city"])
 	_fit_bars.call_deferred()
 	if UiTheme.tall(get_viewport_rect().size):
-		(func(): camera.position.y -= (camera.inset_top - camera.inset_bottom) * 0.5 / camera.zoom.y).call_deferred()
+		# The bars are measured now: step back until the town fills the space between them.
+		(func():
+			camera._apply_zoom(0.0)
+			camera.position.y -= (camera.inset_top - camera.inset_bottom) * 0.5 / camera.zoom.y).call_deferred()
 	city_map.active_slot_changed.connect(ui_hud.show_slot_info)
 	island_map.element_selected.connect(ui_hud.show_island_info)
 	world_map.island_selected.connect(ui_hud.show_island_info)
