@@ -58,21 +58,35 @@ def ground(c,seed,tufts=True):
     if tufts:
         R=random.Random(seed); d=ImageDraw.Draw(out,'RGBA'); ys,xs=np.nonzero(low); pts=list(zip(xs,ys)); R.shuffle(pts); used=[]
         for x,yy in pts:
-            if len(used)>=11: break
-            if any(abs(x-u)<17 for u,_ in used) or np.hypot((x-256)/168,(yy-372)/84)>1: continue
+            if len(used)>=17: break
+            if any(abs(x-u)<11 for u,_ in used) or np.hypot((x-256)/168,(yy-372)/84)>1: continue
             used.append((x,yy))
             for k in range(R.randint(5,9)):
                 dx=R.uniform(-8,8); hh=R.uniform(5,12); lean=dx*.45+R.uniform(-2,2); g=R.uniform(-16,16)
                 d.polygon([(x+dx-1.4,yy+3),(x+dx+1.4,yy+3),(x+dx+lean,yy+3-hh)],fill=(int(94+g),int(126+g),int(50+g*.5),235))
     return out
+def tone(im):
+    """The light and the paint of the town's ground: warm, no neon, no ink black, no paper white."""
+    a=np.asarray(im).astype(float); c,al=a[...,:3],a[...,3:]; on=al[...,0]>128
+    mx,mn=c.max(2),c.min(2); sat=((mx-mn)/np.maximum(mx,1))[on].mean(); k=np.clip(.40/max(sat,.01),.66,.93)
+    g=(c*[.3,.55,.15]).sum(2,keepdims=True); c=g+(c-g)*k
+    c=26+c*(236-26)/255                                   # lifted blacks, softened whites
+    lum=g/255; c=c*(np.array([1.045,1.0,.90])*lum+np.array([.99,.98,.97])*(1-lum))   # sun on the light side, air in the shade
+    return Image.fromarray(np.dstack([c,al]).clip(0,255).astype('uint8'),'RGBA')
+def root(c,seed):
+    """Feet sink into the yard: the lowest texels thin out unevenly, so no slab keeps a ruler-straight edge."""
+    a=np.asarray(c).astype(float); al=a[...,3]; H,W=al.shape; f=feet(al)*(np.arange(H)[:,None]>300)
+    d=nd.distance_transform_edt(f==0) if f.any() else np.full((H,W),99.); r=np.random.default_rng(seed)
+    n=nd.gaussian_filter(r.standard_normal((H,W)),5); n/=n.std(); m=nd.gaussian_filter(r.standard_normal((H,W)),1.6); m/=m.std()
+    reach=np.clip(8+4*n+1.5*m,2,17); a[...,3]=al*np.clip(.12+.88*d/reach,0,1); return Image.fromarray(a.clip(0,255).astype('uint8'),'RGBA')
 if __name__=='__main__':
     src,l=sys.argv[1:3]; os.makedirs('c/st',exist_ok=True)
     for n in sys.argv[3:]:
-        im=cut(f'{src}/{n}.png',WISP.get(n,()) if l=='1' else ())
+        im=cut(f'{src}/{n}.png',WISP.get(n,()) if l=='1' else ()); im=tone(im)
         if n in('tersane','iskele'):
             w=344; t=im.resize((w,round(im.height*w/im.width)),Image.LANCZOS); c=Image.new('RGBA',(512,664)); c.alpha_composite(t,(256-w//2,max(0,560-t.height)))
         else:
             q=fit(im,WIDE.get(n,336)); 
             if q is None: print('SIGMADI',n); continue
-            t,x,yy=q; c=Image.new('RGBA',(512,512)); c.alpha_composite(t,(x,yy)); c=ground(c,len(n)*7+int(l),n!='surlar')
+            t,x,yy=q; c=Image.new('RGBA',(512,512)); c.alpha_composite(t,(x,yy)); c=ground(root(c,len(n)*7+int(l)),len(n)*7+int(l),n!='surlar')
         c.save(f'c/st/{n}_lvl{l}.png'); print(n,l,t.size)
