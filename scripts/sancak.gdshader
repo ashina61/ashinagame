@@ -7,6 +7,9 @@ uniform vec4 cloth : source_color = vec4(0.70, 0.15, 0.17, 1.0);
 void fragment() {
 	vec3 c = COLOR.rgb;
 	float r = max(c.r, 0.001);
-	float dyed = smoothstep(0.46, 0.41, c.g / r) * smoothstep(0.52, 0.45, c.b / r) * smoothstep(0.22, 0.34, r);
-	COLOR.rgb = mix(c, cloth.rgb * min(r * 1.35, 1.3), dyed);
+	// Lit cloth is a pinkish red; a roof as red as that is always yellower.
+	float lit = (1.0 - smoothstep(0.49, 0.54, c.g / r)) * smoothstep(0.64, 0.74, c.b / max(c.g, 0.001)) * smoothstep(0.26, 0.40, r);
+	float deep = (1.0 - smoothstep(0.36, 0.42, c.g / r)) * smoothstep(0.50, 0.62, r);
+	float dyed = max(lit, deep);
+	COLOR.rgb = mix(c, cloth.rgb * min(r * 1.2, 1.3), dyed);
 }
