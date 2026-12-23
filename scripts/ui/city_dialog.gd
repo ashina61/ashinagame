@@ -3204,11 +3204,28 @@ func _pick_arma() -> void:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		notice.emit("Bu telefonda resim seçilemiyor", true)
 		return
+	if OS.get_name() == "Android":
+		# Godot reads the chosen file by its path, which Android allows only with this.
+		var version = JavaClassWrapper.wrap("android.os.Build$VERSION")
+		var right := "android.permission.READ_MEDIA_IMAGES" if version and int(version.SDK_INT) >= 33 else "android.permission.READ_EXTERNAL_STORAGE"
+		if not right in OS.get_granted_permissions():
+			get_tree().on_request_permissions_result.connect(func(_which: String, granted: bool):
+				if granted:
+					_show_picker()
+				else:
+					notice.emit("Resim seçmek için fotoğraf iznine onay ver", true), CONNECT_ONE_SHOT)
+			OS.request_permission(right)
+			return
+	_show_picker()
+
+func _show_picker() -> void:
 	DisplayServer.file_dialog_show("Sancağın için bir resim seç", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE,
 		PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp;Resimler;image/png,image/jpeg,image/webp"]),
 		func(ok: bool, paths: PackedStringArray, _filter: int):
 			if ok and not paths.is_empty():
-				take_arma.call_deferred(paths[0]))
+				take_arma.call_deferred(paths[0])
+			else:
+				notice.emit.call_deferred("Resim seçilmedi", true))
 
 func take_arma(path: String) -> void:
 	var why := GameState.set_own_arma(FileAccess.get_file_as_bytes(path))

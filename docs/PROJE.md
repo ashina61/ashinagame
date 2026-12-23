@@ -168,6 +168,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
 - [ ] Etkinlikler
+- [ ] Kendi sancağını yükleme: Google Play fotoğraf iznini (READ_MEDIA_IMAGES) seyrek kullanan oyunlara vermez; yayından önce izinsiz çalışan Android fotoğraf seçici eklentisine geçilecek
 - [ ] Gizlilik politikası, yaş sınıflandırması, Play Console kaydı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 
