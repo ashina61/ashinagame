@@ -4,7 +4,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 const BOUNDS := {
 	"city": Rect2(-900, -1461, 1800, 2922),
-	"island": Rect2(-600, -1340, 1200, 2680),
+	"island": Rect2(-560, -1300, 1120, 2600),
 	"world": Rect2(-430, -720, 860, 1700),
 }
 
@@ -140,6 +140,7 @@ func show_view(view: String, keep_island := false) -> void:
 	camera.map_bounds = BOUNDS[view]
 	camera.min_zoom = MIN_ZOOM[view]
 	camera.max_zoom = _max_zoom(view)
+	camera.edge_give = 36.0 if view == "city" else 18.0
 	camera.stop()
 	camera.position = _camera_memory[view]
 	camera._apply_zoom(_zoom_memory[view])

@@ -16,7 +16,7 @@ const GLIDE_MIN := 25.0
 const GLIDE_MAX := 3200.0
 ## Screen pixels the map gives way past its edge before it springs back. The
 ## town's ground is painted a little wider than its bounds, so nothing bare shows.
-const EDGE_GIVE := 36.0
+var edge_give := 36.0
 var blocking_controls: Array[Control] = []
 ## Small round buttons and chips over the map: a touch on them is theirs, but a
 ## slide that starts on them moves the map.
@@ -201,7 +201,7 @@ func _throw() -> void:
 func _give(over: Vector2) -> Vector2:
 	var out := Vector2.ZERO
 	for axis in 2:
-		out[axis] = signf(over[axis]) * EDGE_GIVE * (1.0 - 1.0 / (absf(over[axis]) / EDGE_GIVE * 0.55 + 1.0))
+		out[axis] = signf(over[axis]) * edge_give * (1.0 - 1.0 / (absf(over[axis]) / edge_give * 0.55 + 1.0))
 	return out / zoom
 
 ## Smallest zoom at which the view still stays inside the map art.
