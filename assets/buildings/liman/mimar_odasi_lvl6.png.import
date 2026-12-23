@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dyqjgqq2xpk7e"
-path="res://.godot/imported/susler.webp-42f4971d307df631a2aee6c2c43b0402.ctex"
+uid="uid://bilyue8n41qdt"
+path="res://.godot/imported/mimar_odasi_lvl6.png-18a8e746591ec2a91bcad6ef7d5fbe91.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map/halk/susler.webp"
-dest_files=["res://.godot/imported/susler.webp-42f4971d307df631a2aee6c2c43b0402.ctex"]
+source_file="res://assets/buildings/liman/mimar_odasi_lvl6.png"
+dest_files=["res://.godot/imported/mimar_odasi_lvl6.png-18a8e746591ec2a91bcad6ef7d5fbe91.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

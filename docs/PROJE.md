@@ -134,6 +134,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] İsim levhaları (0.32): her binanın önünde seviyesi ve adı yazar; yükseltilebilen binanın seviyesi yeşil yanar
 - [x] Barlar (0.32): portre, şehir, akçe, Tuğra ve beş mal tek düz başlıkta; altta kemerli orta sekmeli, elle çizilmiş simgeli bar (`scripts/ui/bars.gd`, `assets/ui/bar/`)
 - [x] Dikey ada ve dünya haritası (0.32): adada 16 şehir yeri kıyı boyunca, ocaklar, abide ve eşkıya ortada; dünyada adalar şehrin çevresinde sıra sıra, her adanın altında yol süresi
+- [x] 3D şehir (0.34): bütün şehir ve 31 bina tek güneş altında 3D kuruldu; ekrana sığmayan geniş ve düzenli şehir, eşit arsalar, düz rıhtım, avlulu saray gibi Divanhane, moloz ve tuğladan surlar, üstünde toplar ve yeniçeri devriyesi. Kır, bağ ve sürülerle başlar, Divan'ın her seviyesinde (24'e kadar) birkaç ev, sokak ve sur parçası eklenir (`tools/gorsel/sehir3d/`)
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın

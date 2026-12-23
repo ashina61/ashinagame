@@ -9,7 +9,7 @@ const BUILDING_SLOT_SCENE: PackedScene = preload("res://scenes/building_slot.tsc
 var _current_selected: Node2D = null
 var _marks_at := 0.0
 var _slots: Dictionary = {}   # plot_id -> slot
-var growth: Node2D
+var growth: Node
 var life: Node2D
 var air: Node2D
 
@@ -23,7 +23,9 @@ func _ready() -> void:
 		flat.z_index = -1
 	island_art.scale = Vector2.ONE * GameData.town_size.x / island_art.texture.get_width()
 	if island_art.visible:
-		growth = _layer("CityGrowth", preload("res://scripts/city_growth.gd"))
+		growth = preload("res://scripts/city_growth.gd").new()
+		growth.name = "CityGrowth"
+		add_child(growth)
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
 	_spawn_slots()
@@ -71,6 +73,7 @@ func _spawn_slots() -> void:
 		slot.slot_id = data["id"]
 		slot.position = data["pos"]
 		slot.size_scale = float(data.get("size", 1.0))
+		slot.straight = data["kind"] in ["coast", "wall"]
 		slot.show_empty_footprint = island_art.visible
 		if island_art.visible:
 			slot.position = data.get("art_pos", slot.position)
@@ -79,17 +82,18 @@ func _spawn_slots() -> void:
 		slots_container.add_child(slot)
 	_refresh_progress()
 
-## The town grows with its Divan: the ground in four steps, houses at every level.
+## The town grows with its Divan: some houses, lanes and wall at every level.
 func _refresh_ground() -> void:
 	var level := GameState.building_level("divan")
 	if life:
 		life.stage = GameData.ground_stage(level)
 		air.stage = life.stage
 		air.refresh()
-		growth.set_level(level)
+		growth.set_level(level, island_art)
 	var tex := GameData.ground_texture(level)
 	if tex and island_art.texture != tex:
 		island_art.texture = tex
+		island_art.scale = Vector2.ONE * GameData.town_size.x / tex.get_width()
 
 func slot_by_id(plot_id: String) -> Node2D:
 	return _slots.get(plot_id)
@@ -101,7 +105,7 @@ func _refresh_plot(plot_id: String) -> void:
 	var building := GameState.building_of(plot_id)
 	var level := GameState.level_of(plot_id)
 	var category: String = GameData.building(building).get("category", GameData.plot_kind_name(GameData.plot(plot_id).get("kind", "")))
-	var texture: Texture2D = GameData.building_texture(building, level) if island_art.visible and level > 0 else null
+	var texture: Texture2D = GameData.building_texture(building, level, slot.straight) if island_art.visible and level > 0 else null
 	slot.apply_state(building, level, GameData.building_name(building), category, texture)
 
 func _refresh_progress() -> void:

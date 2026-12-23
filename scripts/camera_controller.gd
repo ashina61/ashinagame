@@ -14,8 +14,9 @@ const DRAG_THRESHOLD := 10.0
 const GLIDE_KEEP := 0.03
 const GLIDE_MIN := 25.0
 const GLIDE_MAX := 3200.0
-## Screen pixels the map gives way past its edge before it springs back.
-const EDGE_GIVE := 90.0
+## Screen pixels the map gives way past its edge before it springs back. The
+## town's ground is painted a little wider than its bounds, so nothing bare shows.
+var edge_give := 36.0
 var blocking_controls: Array[Control] = []
 ## Small round buttons and chips over the map: a touch on them is theirs, but a
 ## slide that starts on them moves the map.
@@ -200,15 +201,15 @@ func _throw() -> void:
 func _give(over: Vector2) -> Vector2:
 	var out := Vector2.ZERO
 	for axis in 2:
-		out[axis] = signf(over[axis]) * EDGE_GIVE * (1.0 - 1.0 / (absf(over[axis]) / EDGE_GIVE * 0.55 + 1.0))
+		out[axis] = signf(over[axis]) * edge_give * (1.0 - 1.0 / (absf(over[axis]) / edge_give * 0.55 + 1.0))
 	return out / zoom
 
-## Smallest zoom at which the view still stays inside the map art.
+## Smallest zoom at which the open part of the view (between the bars) still stays inside the map art.
 func fitting_min_zoom() -> float:
 	var view := get_viewport_rect().size
 	if map_bounds.size.x <= 0.0 or map_bounds.size.y <= 0.0:
 		return min_zoom
-	return maxf(min_zoom, maxf(view.x / map_bounds.size.x, view.y / map_bounds.size.y))
+	return maxf(min_zoom, maxf(view.x / map_bounds.size.x, (view.y - inset_top - inset_bottom) / map_bounds.size.y))
 
 ## Zooms and keeps the ground under `anchor` (a screen point) where it is.
 func _apply_zoom(target_zoom: float, anchor := Vector2.INF) -> void:

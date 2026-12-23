@@ -18,20 +18,29 @@ solid magenta background, no ground plate, no shadow, no text, no people. The ne
 - `harita.json`: dünya ve ada haritasındaki her resmin komutu (`gen.py harita.json`).
 - `cutw.py`: adaları, gemileri, bulutu ve deniz dokusunu keser. `cuty.py`: ada içindeki maden yerleri.
 
-## Şehir (0.32.0'dan beri)
+## Şehir (0.34.0'dan beri: 3D)
 
-Sırayla: `plan.py` → `ground.py` → `gen.py sehir_v32.json` → `boya.py`.
+Şehir, surlar, evler ve bütün binalar `sehir3d/` içinde Blender'la (Python modülü) kurulur; tek güneş, tek kamera.
+Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m venv b3 && b3/bin/pip install bpy`
+(5.3 denendi; ekran kartı istemez), resim işleri için ayrı bir `v` ortamında `numpy scipy pillow`.
 
-- `plan.py` şehrin planını (yollar, surlar, arsalar, sahil, ev ve ağaç yerleri) hesaplar ve `data/city_layout.json` dosyasını yazar.
-- `ground.py <1-4>` boyalı parçaları (çim, yol, kum, deniz, ağaç, sur) bu plana göre dizer: `s/z<aşama>.png`. Köyde ahşap çit,
-  kasabada moloz duvar, sonra kuleli taş sur çıkar.
-- `gen.py` bu dizimi baştan boyar (`s/zb<aşama>.png`); `boya.py <1-4>` boyanın biçimini planın ince dokusuyla birleştirip
-  büyütür (`s/zs<aşama>.png`) → `assets/map/city_ground_<aşama>.webp`. Yerleşim planla aynı kalır, arsalar kaymaz.
-- `atlas.py`: halk, eylemciler, evler ve sokak eşyaları tabakalarını keser → `assets/map/halk/`. Bu dört dosyanın `.import`
-  ayarında `mipmaps/generate=true` olmalı.
-- `erit.py`: her binanın taş avlusunun kenarını eritip zeminle birleştirir (asıllar `c/st0/` içinde, tekrar çalıştırılabilir).
-- `asama.json`: her binanın mütevazı (1. seviye) ve görkemli (13. seviye) hâlinin komutları; `stage.py <bina>_<seviye>` keser ve
-  arsaya oturtur, `yerlestir.py` yerine koyar. Örnek resim olarak binanın kendisini değil boş avluyu ver.
+Çalışma klasörü: `v40/` (bu dosyalar), `s/doku1/` (`sehir3d/doku/` içindekiler, `.png` olarak), `r/` (çıktılar), yanında `../b3`.
+
+1. `kent.py` plan: eşit aralıklı sokak ağı, meydan, 18 eşit arsa, evler, surlar. Her şeyin geldiği Divan seviyesi burada
+   belirlenir. Şehir yedi ana bölünür (`SPAN`); aynı aşamada öndeki bina arkadakinden sonra gelmez, yoksa damı kesilir.
+2. `zeminler.sh` yer resimleri (`zemin.py <0-6>`: çayır, toprak yol, arnavut kaldırımı, döşeme). 7 GB bellek ister, tek tek çalışır.
+3. `uret.sh` şehrin yedi hâlini şerit şerit çizer (`sehir.py`); `pass` hangi noktanın hangi seviyede değiştiğinin listesidir.
+4. `tekler.sh` 31 binanın 1., 6. ve 13. seviyesi (`tek.py`), sonra kara binalarının rıhtıma düz duran hâli (`liman=1`).
+   Tarifler `binalar.py` içindedir: her binanın mesleği tek bakışta belli olmalı, tabelası gerçek boyda durmalı.
+5. `oyuna.py plan|zemin|bina <oyun klasörü>` hepsini oyuna yazar: `data/city_layout.json`, `city_ground_0..6`,
+   `city_reveal_1..6`, `assets/buildings/` ve `assets/buildings/liman/`.
+
+`sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
+`insan.py` halkı, eylemcileri ve sur devriyesindeki yeniçerileri çizer (`assets/map/halk/`).
+`baca.py` duman çıkan bacaların yerini verir (`scripts/city_air.gd`). Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti.
+
+- `boyaci.py` açık kalan boyacıdır: `q/*.json` işlerini ad sırasıyla yapar, `q/dur` dosyasıyla durur. 16 bit çarpımı olmayan
+  işlemcide 8 bit çalışır. İlk çalıştırma katmanları ölçer (`calib.pt`), ikincisi hazırlanmış modeli saklar (`k8.pt`).
 - `ada.py`: dikey ada taslağı; `gen.py` boyar, `ada_yaz.py` büyütüp `assets/map/ada/` içine yazar; yerler `data/world.json` içindeki `spot_layout` ile aynıdır.
 
 ## Arayüz

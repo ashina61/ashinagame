@@ -18,8 +18,9 @@ func _test() -> void:
 		for other in city.get_node("Slots").get_children():
 			if other == slot:
 				continue
-			var delta: Vector2 = (slot.position - other.position).abs()
-			if Vector2(delta.x, 2 * delta.y).length() < (slot.footprint().x + other.footprint().x) / 2:
+			var mine: PackedVector2Array = Transform2D(0, slot.position) * slot.outline()
+			var theirs: PackedVector2Array = Transform2D(0, other.position) * other.outline()
+			if not Geometry2D.intersect_polygons(mine, theirs).is_empty():
 				print("FAIL: overlap ", p.id, other.slot_id)
 				failures += 1
 		for id in gd.buildings:
@@ -27,7 +28,7 @@ func _test() -> void:
 				continue
 			count += 1
 			for level in [1, 6, 13]:
-				var tex = gd.building_texture(id, level)
+				var tex = gd.building_texture(id, level, slot.straight)
 				slot.apply_state(id, level, id, "", tex)
 				if not tex or not tex.resource_path.ends_with(".png") or not slot.art.position.is_equal_approx(-Vector2(128,186)*slot.art.scale*tex.get_width()/256.0) or not is_equal_approx(slot.art.scale.x*180*tex.get_width()/256.0, slot.footprint().x):
 					print("FAIL: anchor ", id, p.id)
@@ -44,10 +45,18 @@ func _test() -> void:
 					var harbour: bool = gd.buildings[id].plot == "coast"   # slipway and jetty run down into the sea
 					for y in range(used.position.y, used.end.y, 2):
 						for x in range(used.position.x, used.end.x, 2):
-							var down := 0.0 if harbour else 2 * maxf(0, y/k-186)
-							if Vector2(x/k-128, down).length_squared()>8100 and img.get_pixel(x,y).a>0.1:
+							# Solid parts stay between the lanes (a soft shadow may fall on them).
+							var at := Vector2(absf(x/k-128), maxf(0.0, y/k-186))
+							var over: bool
+							if slot.straight:
+								# Open quay on both sides: the crown of a plane tree may hang over it.
+								over = at.x > 90 or (not harbour and at.y > 44)
+							else:
+								# A tree may reach over the kerb; the palace has the whole square.
+								over = at.x / 100.0 + at.y / 58.0 > (1.28 if id == "divan" else 1.1)
+							if over and img.get_pixel(x,y).a>0.85:
 								outside += 1
-					if outside or used.size.x < 120 * k:
+					if outside or used.size.x < 100 * k:
 						print("FAIL: pixels ", id, outside)
 						failures += 1
 				for other in city.get_node("Slots").get_children():
@@ -55,4 +64,4 @@ func _test() -> void:
 						print("FAIL: obscured ", id, p.id, other.slot_id)
 						failures += 1
 	print("placements ",count," textures ",checked.size()," failures ",failures)
-	quit(1 if failures or checked.size()!=3*gd.buildings.size() or count!=555 else 0)
+	quit(1 if failures or checked.size()!=3*(2*gd.buildings.size()-5) or count!=555 else 0)

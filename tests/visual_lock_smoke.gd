@@ -30,7 +30,7 @@ func _test() -> void:
 	check(sprite_image.get_pixel(0, 0).a == 0.0, "transparent sprite corner")
 	check(sprite_image.get_pixel(256, 360).a > 0.9, "opaque at palace wall")
 	check((art.position + art.scale * slots[0].art_anchor).length() < 0.01, "foundation anchor equals plot origin")
-	check(absf(art.scale.x * slots[0].art_footprint_width - (172.0 * 1.176) * slots[0].size_scale) < 0.01, "standard on-map width")
+	check(absf(art.scale.x * slots[0].art_footprint_width - 264.0 * slots[0].size_scale) < 0.01, "standard on-map width")
 	check(not slots[0].get_node("Box").visible, "palace replaces cube")
 	var island: Sprite2D = map.get_node("IslandArt")
 	check(island.visible and island.texture.resource_path.begins_with("res://assets/map/city_ground_"), "city ground art below slots")
@@ -45,9 +45,9 @@ func _test() -> void:
 			check(sprite.texture != null and sprite.texture.resource_path == expected, "correct art %d" % i)
 			# Harbour art is taller: its jetty runs out into the sea.
 			var tall := 664 if by_index[i] in ["tersane", "iskele"] else 512
-			check(sprite.texture.get_size() == Vector2(512, tall), "uniform PNG %d" % i)
+			check(sprite.texture.get_size() == (Vector2(1024, 1024) if by_index[i] == "divan" else Vector2(512, tall)), "uniform PNG %d" % i)
 			check(sprite.texture.get_image().get_pixel(0,0).a == 0.0, "transparent PNG %d" % i)
-			check(absf(sprite.scale.x * slot.art_footprint_width - (172.0 * 1.176) * slot.size_scale) < 0.01, "uniform scene footprint %d" % i)
+			check(absf(sprite.scale.x * slot.art_footprint_width - 264.0 * slot.size_scale) < 0.01, "uniform scene footprint %d" % i)
 			check((sprite.position + sprite.scale * slot.art_anchor).length() < 0.01, "uniform anchor %d" % i)
 			check(not box.visible and not label.visible, "no grey box over art %d" % i)
 			for j in range(slots.size()):
@@ -55,10 +55,10 @@ func _test() -> void:
 					var other_center: Vector2 = slots[j].get_global_transform_with_canvas().origin
 					check(not slot.hit_art(other_center), "sprite %d must not cover neighbor %d center" % [i,j])
 		elif slot.building_level == 0:
-			check(sprite.texture == null and not box.visible and not label.visible, "uncluttered empty ellipse %d" % i)
+			check(sprite.texture == null and not box.visible and not label.visible, "uncluttered empty site %d" % i)
 			var at: Transform2D = slot.get_global_transform_with_canvas()
-			check(slot.hit_base(at * Vector2(80,0)), "ellipse edge %d" % i)
-			check(not slot.hit_base(at * Vector2(80,35)), "outside ellipse corner %d" % i)
+			check(slot.hit_base(at * Vector2(80,0)), "inside the kerb %d" % i)
+			check(not slot.hit_base(at * (Vector2(98, 40) if slot.straight else Vector2(80, 35))), "outside the kerb %d" % i)
 		else:
 			check(sprite.texture == null and box.visible, "special plots remain greyboxes %d" % i)
 	check(slots[3].position.x > 0.0 and slots[3].position.y > 0.0, "shipyard is southeast")
@@ -75,7 +75,7 @@ func _test() -> void:
 	camera.position = slots[0].position + Vector2(0,-25)
 	camera.force_update_scroll()
 	await process_frame
-	var roof_position := art.get_global_transform_with_canvas() * Vector2(256,276)
+	var roof_position := art.get_global_transform_with_canvas() * Vector2(256,250)
 	check(not slots[0].hit_base(roof_position) and slots[0].hit_art(roof_position), "roof clickable outside base")
 	click(roof_position, true)
 	check(not panel.visible, "does not select before release")

@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dumn0pps4sxs0"
-path="res://.godot/imported/evler.webp-4888819630b7fb4ae0e076a65ff6c9a5.ctex"
+uid="uid://c1v6bknk8hq1u"
+path="res://.godot/imported/cami_lvl13.png-30ad9d3f127172d1562e54c163784504.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map/halk/evler.webp"
-dest_files=["res://.godot/imported/evler.webp-4888819630b7fb4ae0e076a65ff6c9a5.ctex"]
+source_file="res://assets/buildings/liman/cami_lvl13.png"
+dest_files=["res://.godot/imported/cami_lvl13.png-30ad9d3f127172d1562e54c163784504.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/hamam_lvl13.png-dd2b5a1d08f5bb4ef9d99b607ff81
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
