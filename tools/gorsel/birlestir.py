@@ -38,6 +38,26 @@ if n==1 and not os.path.exists('s/m1_15.png'):
     for v in sorted({y+N for _,y in TILES.values()}): heal(out,v,0)
     out=out*t
 k=np.clip(t/.25,0,1); full=np.where(t>0,out/np.maximum(t,1e-6),base)*k+base*(1-k)
+# what the brush misread comes back from the draft, in the brush's own tone: vegetable rows, small monuments
+import plan as P
+_y,_x=np.ogrid[:H,:W]
+def back(m,s):
+    global full
+    m=nd.gaussian_filter(m.astype(f32),s); ys,xs=np.nonzero(m>.01)
+    if len(ys)==0: return
+    a,b,c,d=max(0,ys.min()-90),ys.max()+90,max(0,xs.min()-90),xs.max()+90; q=full[a:b,c:d]; e=base[a:b,c:d]; full[a:b,c:d]=q*(1-m[a:b,c:d,None])+(e+low(q-e,34)*.6)*m[a:b,c:d,None]
+for cx,cy,rx,ry in P.GARDENS: back(((_x-cx*S-W/2)/(rx*S*1.06))**2+((_y-cy*S-H/2)/(ry*S*1.06))**2<1,5)
+for q in D.G:
+    if q[3]<=D.LAST and q[0]=='sus':
+        s_,x,y,f,w=D.pic(q); m=np.zeros((H,W),bool); al=np.asarray(s_.getchannel('A'))>60; y0,x0=round(y-s_.height+f),x-s_.width//2; yy=slice(max(0,y0),min(H,y0+al.shape[0])); xx=slice(max(0,x0),min(W,x0+al.shape[1])); m[yy,xx]=al[yy.start-y0:yy.stop-y0,xx.start-x0:xx.stop-x0]; back(nd.binary_dilation(m,iterations=2),1.2)
+# all empty plots are whole: lawn that crept into a yard is trodden earth again
+R_=np.random.default_rng(3)
+for cx,cy in P.LAND.values():
+    X0,Y0=cx*S+W/2,(cy+4)*S+H/2; a,b,c,d=int(Y0-80*S),int(Y0+80*S),int(X0-140*S),int(X0+140*S); a,c=max(a,0),max(c,0); d=min(d,W); q=full[a:b,c:d]
+    r=np.sqrt(((_x[:,c:d]-X0)/(116*S))**2+((_y[a:b]-Y0)/(60*S))**2); gr=nd.gaussian_filter((q[...,1]>q[...,0]*1.0).astype(f32),2.2); inn=np.clip((.95-r)/.05,0,1)
+    m=np.clip(nd.gaussian_filter(np.clip(gr*2.2,0,1)*(r<1),3)*1.5,0,1)*inn; w_=((r<.95)&(nd.binary_dilation(gr>.2,iterations=5)==0)).astype(f32)[...,None]
+    if m.max()<.3 or w_.sum()<900: continue
+    e=low(q*w_,24)/np.maximum(low(w_,24),1e-3); v=np.clip(low(w_,24)*8,0,1); e=e*v+(q*w_).sum((0,1))/w_.sum()*(1-v); g_=nd.gaussian_filter(R_.standard_normal(r.shape),1.1); e=e+(g_/g_.std()*4.5)[...,None]; full[a:b,c:d]=q*(1-m[...,None])+e*m[...,None]
 Image.fromarray(full.clip(0,255).astype('uint8')).save(f's/tam{n}.png')
 # reveal: every painted thing owns the texels around it; the bare land borrows grass from beside it
 its=[(D.pic(q),q) for q in D.G if q[3]<=D.LAST]; own=np.zeros((H//8,W//8),'uint8'); hole=np.zeros((H,W),bool)
