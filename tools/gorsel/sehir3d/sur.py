@@ -2,6 +2,12 @@
 import math,random
 import kent as C, binalar as B
 BR=(.86,.52,.42)
+def cannon(K,x,y,z,d,s=1.):
+    """A bronze gun on its truck, looking along d, with a heap of shot beside it."""
+    ux,uy=d; p=lambda a,b,h:(x+(ux*a-uy*b)*s,y+(uy*a+ux*b)*s,z+h*s); pipe=B.pipe; T=(.86,1.3,1.15)
+    pipe(K,'bakir',p(-9,0,6.4),p(4,0,7.6),3.1,T,2.7,12); pipe(K,'bakir',p(4,0,7.6),p(16,0,8.8),2.6,T,2.1,12); pipe(K,'bakir',p(14.6,0,8.6),p(16.4,0,8.8),2.9,T,2.9,12); pipe(K,'cam',p(16.4,0,8.8),p(16.7,0,8.8),1.7); pipe(K,'bakir',p(-11,0,6.2),p(-9,0,6.4),1.2,T,2.6,8)
+    for b in(-3.2,3.2): pipe(K,'ahsap',p(-9,b,3.6),p(5,b,5.2),1.5,(1.2,.75,.5),1.7,6); [pipe(K,'ahsap',p(a,b*1.25,2.3),p(a,b*1.75,2.3),2.4,(.8,.55,.4),None,12) for a in(-6,3)]
+    for a,b,h in((-6,9,1.6),(-9.4,9,1.6),(-7.7,12,1.6),(-7.7,10,4.2)): q=p(a,b,h); K.lathe('demir',q[0],q[1],[(1.8*s*math.sin(k*math.pi/6),q[2]-1.8*s*math.cos(k*math.pi/6)) for k in range(7)],8)
 def citywall(K,c,n,new,tree):
     R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(13,34,54)[st]; TW=(9,17,22)[st]
     g=[]                                                          # the line of the wall, smoothed and cut into short lengths
@@ -48,7 +54,10 @@ def citywall(K,c,n,new,tree):
             for sd,h,th in((1,4.2,3.4),(-1,2.6,2.2)):
                 skin(i,sd*(Lh+.2),sd*(Lh+.2),ha,hb,ha+h,hb+h,'moloz',W,46.); o=sd*(Lh-th); a_,b_=at(i,o),at(i+1,o); k=[(*a_,ha),(*b_,hb),(*b_,hb+h),(*a_,ha+h)]; k=k if (sd>0)!=(s>0) else k[::-1]; K.f('moloz',k,[(0,0),(.5,0),(.5,.1),(0,.1)],W); flat(i,o,sd*(Lh+.2),ha+h,hb+h,'tas',(q,q*.95,q*.85),40.)
             L=math.hypot(g[i+1][0]-g[i][0],g[i+1][1]-g[i][1]); k=max(1,round(L/13))
+            gun=st==2 and i%5==2 and i not in(0,m-2)
+            if gun: a_=at(i,-Lh*.05); b_=at(i+1,-Lh*.05); cannon(K,(a_[0]+b_[0])/2,(a_[1]+b_[1])/2,ha+.3,N[i],1.12)
             for j in range(k):
+                if gun and k>1 and abs((j+.5)/k-.5)<.3: continue      # an opening for the gun
                 if R.random()<(.13 if st==1 else .05): continue    # a tooth lost to the years
                 f=(j+.5)/k; cx,cy=[at(i,Lh-1.5)[e]*(1-f)+at(i+1,Lh-1.5)[e]*f for e in(0,1)]; dx,dy=T[i]; nx,ny=N[i]; w,d=3.1,1.7; h=ha+4.2; e_=R.uniform(5.2,6.6)
                 p=[(cx-dx*w-nx*d,cy-dy*w-ny*d),(cx+dx*w-nx*d,cy+dy*w-ny*d),(cx+dx*w+nx*d,cy+dy*w+ny*d),(cx-dx*w+nx*d,cy-dy*w+ny*d)]
@@ -90,5 +99,6 @@ def tower(K,at,t,nn,s,st,H,R,main,tree):
         for i in range(N):
             a=2*math.pi*(i+.5)/N; u,v=(r*1.07-1.7)*math.cos(a),(r*1.07-1.7)*math.sin(a); K.lathe('moloz',u,v,[(3.6,h),(3.4,h+8),(0,h+10.5)],4,W,sc=46)
         for i in range(8): a=2*math.pi*(i+.5)/8 if kind==1 else 2*math.pi*i/8; e=r*1.07*(math.cos(math.pi/8) if kind==1 else 1); c_=(e*math.cos(a),e*math.sin(a)); d=(math.sin(a)*1.6,-math.cos(a)*1.6); K.window((c_[0]+d[0],c_[1]+d[1]),(c_[0]-d[0],c_[1]-d[1]),h*.55,h*.55+9,.6,'cam',None)
+    if st==2 and main: cannon(K,0,0,h+.6,(0,1) if (-sa*nn[0]+ca*nn[1])>0 else (0,-1),1.25)
     K.warp=w0
     for _ in range(4): a=R.uniform(0,6.28); tree('cinar',x+(r+7)*math.cos(a)*1.2,y+(r+7)*math.sin(a)*1.2,R.uniform(.18,.36))

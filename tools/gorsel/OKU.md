@@ -36,11 +36,11 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
    `city_reveal_1..6`, `assets/buildings/` ve `assets/buildings/liman/`.
 
 `sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
+`insan.py` halkı, eylemcileri ve sur devriyesindeki yeniçerileri çizer (`assets/map/halk/`).
 `baca.py` duman çıkan bacaların yerini verir (`scripts/city_air.gd`). Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti.
 
 - `boyaci.py` açık kalan boyacıdır: `q/*.json` işlerini ad sırasıyla yapar, `q/dur` dosyasıyla durur. 16 bit çarpımı olmayan
   işlemcide 8 bit çalışır. İlk çalıştırma katmanları ölçer (`calib.pt`), ikincisi hazırlanmış modeli saklar (`k8.pt`).
-- `atlas.py`: halk ve eylemci tabakalarını keser → `assets/map/halk/` (`.import` ayarında `mipmaps/generate=true`).
 - `ada.py`: dikey ada taslağı; `gen.py` boyar, `ada_yaz.py` büyütüp `assets/map/ada/` içine yazar; yerler `data/world.json` içindeki `spot_layout` ile aynıdır.
 
 ## Arayüz

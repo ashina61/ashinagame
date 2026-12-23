@@ -5,6 +5,17 @@ os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from PIL import Image; from scipy import ndimage as nd; from scipy.optimize import linear_sum_assignment
 import kent as C; what,G=sys.argv[1],sys.argv[2]; J=json.load(open('r/kent.json')); LV={int(k):{int(i):l for i,l in v.items()} for k,v in J['lv'].items()}
 S=lambda u,v:C.scr(*C.warp(u,v))
+def patrols():
+    """Where the janissaries walk: [from level, feet..] on the finished wall, between the towers; a single point is a sentry on a tower."""
+    o=[]
+    for c in J['wall']:
+        p=[(x*.995,y*.995-54*.8146) for x,y in c['p']]; lv=LV[c['kb']][c['id']]; D_=[0]
+        for a,b in zip(p,p[1:]): D_.append(D_[-1]+math.dist(a,b))
+        def at(d):
+            k=max(i for i in range(len(p)) if D_[i]<=d+1e-6); k=min(k,len(p)-2); f=(d-D_[k])/(D_[k+1]-D_[k]); return [round(p[k][e]+(p[k+1][e]-p[k][e])*f,1) for e in(0,1)]
+        for a,b in((36,D_[-1]/2-24),(D_[-1]/2+24,D_[-1]-36)):
+            if b-a>40: o.append([lv,*[at(a+(b-a)*i/4) for i in range(5)]])
+    return o
 def plan():
     path=G+'/data/city_layout.json'; d=json.load(open(path)); r=lambda q:[round(q[0],1),round(q[1],1)]
     old=[q for q in d['plots'] if q['kind']=='land' and q['id']!='slot_01']; A=np.array([q['pos'] for q in old],float); A=np.c_[A[:,0]*1.02,(A[:,1]+150)*1.02-150] if abs(A[:,0]).max()<700 else A; Bp=np.array([(q['x'],q['y']) for q in J['parcels']],float)
@@ -30,7 +41,7 @@ def plan():
     for c in J['wall']:
         p=c['p'][0]
         if abs(p[0])>90 or p[1]>0: T.append([p[0],round(p[1]-66,1),min(c['kb'],5)])
-    d['life']=dict(streets=st,piers=[[-430,q+44],[430,q+44],[735,q+52]],sea_lane=[[-1420,1440],[1420,1440]],towers=T)
+    d['life']=dict(streets=st,piers=[[-430,q+44],[430,q+44],[735,q+52]],sea_lane=[[-1420,1440],[1420,1440]],towers=T,patrols=patrols())
     g=[]
     for h in J['houses']: x,y=S(h['u'],h['v']); g.append(["ev",round(x),round(y),LV[h['ks']][h['b']] if h['ks'] else 1])
     for y_ in J['yards']:
@@ -45,7 +56,7 @@ def plan():
         else: o.append(' %s: %s%s'%(K(k),K(v),e))
     open(path,'w').write('\n'.join(o)+'\n}\n'); print('streets',len(st),'growth',len(g),{q['id']:q['pos'] for q in d['plots']})
 PX=C.E.PX; X0,Y0=-C.E.ART[0]/2,-C.E.ART[1]/2; Wt,Ht=round(C.E.ART[0]*PX),round(C.E.ART[1]*PX)
-STR=[('ust',-1560,-1170),('1',-1190,-420),('2',-440,330),('3',310,1070),('deniz',1050,1560)]
+STR=[('ust',-1560,-1170),('1',-1270,-420),('2',-440,330),('3',310,1070),('deniz',1050,1560)]
 def whole(kind,n):
     """The strips of one moment as one picture; neighbours melt into each other over their overlap."""
     out=np.zeros((Ht,Wt,3),np.float32)

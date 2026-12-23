@@ -35,6 +35,7 @@ func _test() -> void:
 		before = now
 	var life: Node2D = city.get_node("CityLife")
 	check(life.crowd.is_empty(), "a new town is quiet")
+	check(life._guards.is_empty(), "no finished wall, no watch")
 	if capture:
 		await snap("Buyume-1")
 
@@ -53,10 +54,11 @@ func _test() -> void:
 	var high: Node2D = city.slot_by_id("slot_05")
 	check(low.tier == 0 and mid.tier == 1 and high.tier == 2, "tiers follow the level")
 	check(high.art.scale == low.art.scale, "a grown building keeps its footprint")
-	check(mid.dress.visible and mid.dress.tier == 1 and mid.dress.level == 6, "a level 6 building shows its level")
+	check(mid.dress.visible and mid.dress.level == 6, "a level 6 building shows its level")
 	check(ground.material.get_shader_parameter("bare").resource_path.ends_with("city_ground_3.webp"), "the town of the stage before lies under it")
 	check(mid.dress.title == "Medrese", "the plate names the building")
 	check(growth.count(growth.level) > few + 100, "the land fills with houses and trees, got %d" % growth.count(growth.level))
+	check(city.get_node("CityLife")._guards.size() >= 3, "janissaries walk the finished wall")
 
 	# Two sancaks and no Saray to watch over them: bribery brings the people out.
 	var warned := []

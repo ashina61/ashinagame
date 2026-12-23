@@ -3,7 +3,8 @@ extends Node2D
 ## gather before the Divan when the city is badly ruled, şaykas bob at the
 ## piers and merchant ships sail past. Purely visual; paths come from
 ## data/city_layout.json. The people are children sorted by depth with the
-## buildings; boats and shadows are drawn under them.
+## buildings; boats and shadows are drawn under them. Janissaries walk the
+## finished stretches of the town wall.
 
 ## A quiet town has just risen; `why` is "yolsuzluk" or "huzur".
 signal gathered(why: String)
@@ -11,6 +12,8 @@ signal gathered(why: String)
 const SHIP := preload("res://assets/map/dunya/gemi.webp")
 const FOLK := preload("res://assets/map/halk/halk.webp")
 const CROWD := preload("res://assets/map/halk/eylem.webp")
+const GUARDS := preload("res://assets/map/halk/asker.webp")
+const GUARD_CELL := Vector2(112, 144)
 const FOLK_CELL := Vector2(112, 128)
 const FOLK_COUNT := 15
 const CROWD_CELL := Vector2(128, 150)
@@ -20,7 +23,8 @@ const CHILDREN := [6, 10]
 const MIN_WALKERS := 12
 const MAX_WALKERS := 60
 const PEOPLE_PER_WALKER := 8.0
-const WALKER_SCALE := 0.31   # an adult is some 37 units tall: as high as a door
+const WALKER_SCALE := 0.18   # an adult is some 20 units tall: as high as a door
+const GUARD_SCALE := 0.19
 const MAX_CROWD := 30
 const SHOUTS := {
 	"yolsuzluk": ["Adalet isteriz!", "Rüşvete hayır!", "Kadı nerede?", "Hakkımızı yediler!"],
@@ -38,6 +42,7 @@ var _lane := PackedVector2Array()
 var _walkers: Array = []
 var _sailers: Array = []
 var _time := 0.0
+var _guards: Array = []
 var _next_shout := 2.0
 var _shout: Label
 var _rng := RandomNumberGenerator.new()
@@ -84,6 +89,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	_sync_walkers()
+	_sync_guards()
 	_sync_crowd()
 
 # --- Townsfolk ---------------------------------------------------------------------------
@@ -128,6 +134,8 @@ func _process(delta: float) -> void:
 		refresh()
 	for w in _walkers:
 		_walk(w, delta)
+	for g in _guards:
+		_patrol(g, delta)
 	for s in _sailers:
 		s["t"] = fposmod(s["t"] + s["speed"] * s["dir"] * delta, 1.0)
 	_stir_crowd(delta)
@@ -165,6 +173,43 @@ func _walker_pos(w: Dictionary) -> Vector2:
 	var side: Vector2 = ahead.normalized().orthogonal() * float(w["side"]) if ahead.length() > 0.01 else Vector2.ZERO
 	return p + side * Vector2(1.0, 0.5)
 
+# --- The watch on the wall ---------------------------------------------------------------
+
+## One janissary for every stretch of the wall that stands at its full height.
+func _sync_guards() -> void:
+	var divan := GameState.building_level("divan")
+	var beats: Array = GameData.city_life.get("patrols", []).filter(func(b: Array): return int(b[0]) <= divan)
+	if _guards.size() == beats.size():
+		return
+	for g in _guards:
+		g["node"].queue_free()
+	_guards.clear()
+	for i in beats.size():
+		var line := PackedVector2Array()
+		for p in beats[i].slice(1):
+			line.append(Vector2(p[0], p[1]))
+		_guards.append({"node": _person(GUARDS, GUARD_CELL, 0, 4, GUARD_SCALE), "line": line, "length": _length(line),
+			"d": _length(line) * fposmod(i * 0.37, 1.0), "dir": 1.0 if i % 2 == 0 else -1.0, "pause": 0.0})
+
+## Up and down the walk; at each end he grounds his musket and looks out.
+func _patrol(g: Dictionary, delta: float) -> void:
+	var node: Sprite2D = g["node"]
+	var frame := 2
+	if g["pause"] > 0.0:
+		g["pause"] -= delta
+	else:
+		g["d"] += 9.0 * g["dir"] * delta
+		if g["d"] < 0.0 or g["d"] > g["length"]:
+			g["d"] = clampf(g["d"], 0.0, g["length"])
+			g["dir"] *= -1.0
+			g["pause"] = _rng.randf_range(2.0, 6.0)
+		frame = int(_time * 2.6 + g["length"]) % 2
+	node.region_rect.position.x = frame * GUARD_CELL.x
+	var at := _at(g["line"], g["d"])
+	if frame < 2 and absf(at.x - node.position.x) > 0.001:
+		node.flip_h = at.x < node.position.x
+	node.position = at
+
 # --- The angry crowd ------------------------------------------------------------------------
 
 ## 0..1: how badly the city is ruled. Bribery counts first, then an unhappy people.
@@ -188,14 +233,16 @@ func _sync_crowd() -> void:
 	var centre: Vector2 = plot["pos"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	# Rows in an arc on the square, all facing the door of the Divan.
+	# Rows on the square, along the front of the palace and facing its gate.
 	for i in want:
 		var row := i / 10
 		var in_row := mini(10, want - row * 10)
 		var t := ((i % 10) + 0.5) / in_row - 0.5
 		var s := _person(CROWD, CROWD_CELL, (i * 3 + row) % CROWD_COUNT, CROWD_COUNT, WALKER_SCALE)
-		s.position = centre + Vector2(t * (190.0 + row * 34.0) + rng.randf_range(-5, 5), 128.0 + row * 22.0 - absf(t) * 60.0 + rng.randf_range(-4, 4))
-		s.flip_h = s.position.x > centre.x
+		var gate := centre + Vector2(-94, 14)
+		s.position = gate + Vector2(0.916, 0.401) * t * (170.0 + row * 24.0) + Vector2(-0.86, 0.5) * (30.0 + row * 17.0 + absf(t) * 14.0) \
+			+ Vector2(rng.randf_range(-4, 4), rng.randf_range(-3, 3))
+		s.flip_h = s.position.x > gate.x
 		s.set_meta("home", s.position)
 		s.set_meta("beat", rng.randf_range(0.0, TAU))
 		s.modulate.a = 0.0
@@ -223,7 +270,7 @@ func _stir_crowd(delta: float) -> void:
 			_shout.reset_size()
 			var k := clampf(0.6 / maxf(get_global_transform_with_canvas().get_scale().x, 0.1), 0.45, 1.5)
 			_shout.scale = Vector2.ONE * k
-			_shout.position = who.get_meta("home") + Vector2(-_shout.size.x * 0.5 * k, -66.0 - _shout.size.y * k)
+			_shout.position = who.get_meta("home") + Vector2(-_shout.size.x * 0.5 * k, -36.0 - _shout.size.y * k)
 			_shout.show()
 			_next_shout = 2.6
 
@@ -237,9 +284,11 @@ func _draw() -> void:
 		var pos: Vector2 = _at(_lane, s["t"] * _length(_lane)) + s["offset"]
 		_draw_boat(pos, sin(_time * 1.2 + s["t"] * 20.0) * 2.5, s["dir"], s["sail"], true)
 	for w in _walkers:
-		_shadow(w["node"].position, 15.0 if w["donkey"] else 9.0)
+		_shadow(w["node"].position, 9.0 if w["donkey"] else 5.0)
+	for g in _guards:
+		_shadow(g["node"].position, 5.0)
 	for s in crowd:
-		_shadow(s.position, 10.0)
+		_shadow(s.position, 5.5)
 
 func _shadow(at: Vector2, r: float) -> void:
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
