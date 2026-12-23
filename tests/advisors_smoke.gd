@@ -30,6 +30,7 @@ func _test() -> void:
 	gs._letter("Hasan Bey", "Selam", "Komşuluk hakkı")
 	check(gs.unread_news("reisulkuttap") == 1, "letters go to the Reisülküttap")
 	var n: Dictionary = gd.island_data("zeytinli")["neighbors"][0]
+	gs.stats["shield_off"] = 1
 	gs._schedule_revenge(n, "zeytinli", n["spot"], gs.city["id"], gs.now())
 	check(gs.unread_news("serasker") >= 1, "the Serasker hears of an attack")
 

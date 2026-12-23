@@ -18,6 +18,9 @@ const Advisors := preload("res://scripts/core/advisors.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Bars := preload("res://scripts/ui/bars.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
+const ForeignCity := preload("res://scripts/ui/foreign_city.gd")
+const PaperSkin := preload("res://scripts/ui/tall_skin.gd")
+const SeaChart := preload("res://scripts/ui/sea_chart.gd")
 const SNAPSHOT := {"wood": "kereste", "marble": "mermer", "gold": "akce"}
 ## The goods on the top bar, left to right: chip name and resource.
 const CHIPS := [["Wood", "kereste"], ["Marble", "mermer"], ["Kahve", "kahve"], ["Cini", "cini"],
@@ -34,6 +37,8 @@ const C_INK_TEXT := Color("3b2412")
 
 var dialog: Control
 var build_sheet: Control
+## Someone else's city on the island: who rules it and every order for it.
+var city_sheet: Control
 ## The actions of what is selected: round buttons and the price under them.
 var bottom_panel: PanelContainer
 var _art_box: PanelContainer
@@ -61,6 +66,8 @@ var nav: GridContainer
 var city_badge: Button
 var tugra_chip: Button
 var world_btn: IconButton
+## Coordinates, the way home and the chart of the whole sea (world view).
+var sea_chart: Control
 var missions_btn: IconButton
 var reports_btn: IconButton
 var tasks_btn: IconButton
@@ -123,6 +130,14 @@ func _ready() -> void:
 	build_sheet.name = "BuildSheet"
 	add_child(build_sheet)
 	build_sheet.notice.connect(show_toast)
+	city_sheet = ForeignCity.new()
+	city_sheet.name = "ForeignCity"
+	add_child(city_sheet)
+	city_sheet.notice.connect(show_toast)
+	city_sheet.order.connect(_on_foreign_order)
+	city_sheet.closed.connect(func():
+		if not _switching:
+			_on_close_pressed())
 	# Closing the cards drops the plot; after a build its countdown and İptal show.
 	build_sheet.closed.connect(func():
 		if _switching or not is_instance_valid(_active_slot) or bottom_panel.visible:
@@ -154,7 +169,7 @@ func _ready() -> void:
 	GameState.cruise_finished.connect(func(c: Dictionary):
 		show_toast("%s döndü: +%d korsan puanı" % [c["name"], int(c["points"])]))
 	GameState.attack_incoming.connect(func(m: Dictionary):
-		show_toast("%s öç almak için yola çıktı!" % m.get("owner", ""), true)
+		show_toast({"occupy": "%s şehrini işgale geliyor!", "blockade": "%s limanını kapatmaya geliyor!"}.get(m.get("goal", ""), "%s öç almak için yola çıktı!") % m.get("owner", ""), true)
 		_refresh_nav())
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_refresh_resources()
@@ -207,8 +222,8 @@ func _draw_goods() -> void:
 
 ## The menu bar: a plain face with the map button standing in a pointed arch.
 func _draw_shelf() -> void:
-	Bars.surface(nav_bar, nav_bar.size, false)
-	Bars.draw_arch(nav_bar, nav_bar.size.x * 0.5, 58.0, -32.0, nav_bar.size.y)
+	Bars.shelf(nav_bar, nav_bar.size, 5)
+	Bars.draw_arch(nav_bar, nav_bar.size.x * 0.5, 62.0, -48.0, nav_bar.size.y)
 
 ## Landscape: ribbons behind the plaque's words.
 func _draw_ribbons() -> void:
@@ -373,6 +388,10 @@ func _build_chrome() -> void:
 	world_btn = _nav_button("WorldButton", "Dünya", "bar:dunya")
 	world_btn.pressed.connect(func(): view_requested.emit("world"))
 	world_btn.hide()
+	sea_chart = SeaChart.new()
+	sea_chart.name = "SeaChart"
+	add_child(sea_chart)
+	sea_chart.hide()
 	view_btn = _nav_button("ViewButton", "Ada", "bar:ada")
 	view_btn.tone = "teal"
 	view_btn.pressed.connect(func(): view_requested.emit("island" if _view == "city" else "city"))
@@ -389,6 +408,7 @@ func _build_chrome() -> void:
 		elif e is InputEventMouseButton and not e.pressed:
 			focus_plot_requested.emit(GameState.queue[0]["plot"]))
 	add_child(queue_chip)
+	_build_siege_strip()
 	var qv := VBoxContainer.new()
 	qv.add_theme_constant_override("separation", 3)
 	qv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -561,6 +581,8 @@ var quick_bar: VBoxContainer
 var menu_btn: IconButton
 var daily_btn: IconButton
 var festival_btn: IconButton
+var shield_btn: IconButton
+var _was_shielded := false
 var rest_cover: ColorRect
 var _rest_text: Label
 
@@ -579,11 +601,19 @@ func _build_quick() -> void:
 	festival_btn = IconButton.make("FestivalButton", "bar:kupa", "Şenlik", Vector2(64, 84))
 	festival_btn.tone = "dark"
 	festival_btn.pressed.connect(func(): dialog.open_tasks("festival"))
-	for b in [menu_btn, daily_btn, festival_btn]:
+	shield_btn = IconButton.make("ShieldButton", "bar:kalkan", "Himaye", Vector2(64, 84))
+	shield_btn.tone = "dark"
+	shield_btn.pressed.connect(func(): dialog.open_shield())
+	_was_shielded = GameState.shielded()
+	for b in [menu_btn, daily_btn, festival_btn, shield_btn]:
 		quick_bar.add_child(b)
 
 ## Once a second: what waits for the player, and the cover while he rests.
 func _refresh_quick() -> void:
+	shield_btn.visible = GameState.shielded()
+	if _was_shielded and not shield_btn.visible and is_inside_tree():
+		show_toast("Sultan'ın himayesi sona erdi. Şehrini artık kendin koru!", true)
+	_was_shielded = shield_btn.visible
 	var on: bool = _upright and nav.visible and not GameState.realm.resting()
 	quick_bar.visible = on
 	if on:
@@ -871,6 +901,7 @@ func _apply_safe_area() -> void:
 	advisor_bar.position = Vector2(view.x - right - advisor_bar.size.x, top_bar.position.y + top_bar.size.y * factor + 8)
 	nav.reset_size()
 	nav.position = Vector2(view.x - right - nav.size.x, view.y - bottom - nav.size.y)
+	sea_chart.place(city_panel.get_rect().end.y, nav.position.y, _view == "world")
 	_place_quest()
 	_place_context()
 
@@ -881,26 +912,28 @@ func _lay_upright(view: Vector2) -> void:
 	var bottom := maxf(view.y - _safe.end.y, 0.0)
 	var top_bar: PanelContainer = $TopBar
 	_seat_plaque()
-	# First line: portrait, town, akçe and tuğra. Second line: the five goods.
+	# First line: portrait, town and people, akçe and tuğra. Second line: the five goods.
 	city_panel.reset_size()
 	city_panel.position = Vector2(8, top)
 	var gold: Control = _chips["akce"]["chip"]
-	tugra_chip.size = Vector2(100, 40)
-	tugra_chip.position = Vector2(view.x - 108.0, top + 2.0)
-	gold.size = Vector2(120, 40)
-	gold.position = Vector2(tugra_chip.position.x - 128.0, top + 2.0)
+	tugra_chip.size = Vector2(108, 42)
+	tugra_chip.position = Vector2(view.x - 116.0, top + 19.0)
+	gold.size = Vector2(124, 42)
+	gold.position = Vector2(tugra_chip.position.x - 132.0, top + 19.0)
 	top_bar.scale = Vector2.ONE
-	top_bar.position = Vector2(110, top + 50.0)
-	top_bar.size = Vector2(view.x - 118.0, 42.0)
+	top_bar.position = Vector2(8, top + 88.0)
+	top_bar.size = Vector2(view.x - 16.0, 44.0)
 	top_bar.queue_redraw()
 	header.show()
 	header.position = Vector2.ZERO
-	header.size = Vector2(view.x, top + 102.0)
+	header.size = Vector2(view.x, top + 140.0)
 	queue_chip.custom_minimum_size = Vector2(196, 42)
 	queue_chip.reset_size()
 	queue_chip.position = Vector2(8, header.size.y + 10.0)
 	advisor_bar.reset_size()
 	advisor_bar.position = Vector2(view.x - 10.0 - advisor_bar.size.x, header.size.y + 14.0)
+	siege_strip.position = queue_chip.position + Vector2(queue_chip.size.x + 8.0, 0)
+	siege_strip.size = Vector2(advisor_bar.position.x - siege_strip.position.x - 16.0, 52)
 	nav.add_theme_constant_override("h_separation", 0)
 	# The map button is the raised middle of the bar; the world waits above it.
 	if world_btn.get_parent() == nav:
@@ -912,7 +945,7 @@ func _lay_upright(view: Vector2) -> void:
 	for b in nav.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.look = "hero" if b == view_btn else "tab"
-		b.custom_minimum_size = Vector2(view.x / 5.0, 80)
+		b.custom_minimum_size = Vector2(view.x / 5.0, 86)
 	nav.columns = 5
 	_refresh_queue()
 	nav.reset_size()
@@ -924,6 +957,7 @@ func _lay_upright(view: Vector2) -> void:
 	nav_bar.queue_redraw()
 	world_btn.size = world_btn.custom_minimum_size
 	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 26.0)
+	sea_chart.place(header.size.y, nav_bar.position.y, _view == "world")
 	celebration_top = header.size.y + 8.0
 	quick_bar.position = Vector2(10, queue_chip.get_rect().end.y + 12.0)
 	_refresh_quick()
@@ -938,15 +972,22 @@ func _seat_plaque() -> void:
 		return
 	var info: VBoxContainer = city_panel.get_node("Inside/Info")
 	info.custom_minimum_size.x = 0
-	info.alignment = BoxContainer.ALIGNMENT_BEGIN
-	info.add_theme_constant_override("separation", -3)
+	info.add_theme_constant_override("separation", 3)
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	city_panel.get_node("Inside").add_theme_constant_override("separation", 10)
-	profile_btn.custom_minimum_size = Vector2(92, 92)
-	city_badge.custom_minimum_size = Vector2(206, 30)
-	city_badge.add_theme_font_size_override("font_size", 25)
-	people_btn.custom_minimum_size = Vector2(120, 22)
-	people_btn.add_theme_font_size_override("font_size", 18)
-	people_btn.add_theme_constant_override("icon_max_width", 20)
+	profile_btn.custom_minimum_size = Vector2(82, 82)
+	city_badge.custom_minimum_size = Vector2(232, 34)
+	city_badge.add_theme_font_size_override("font_size", 27)
+	# The people stand in a well of their own, like every other number up here.
+	people_btn.custom_minimum_size = Vector2(0, 34)
+	people_btn.add_theme_font_size_override("font_size", 19)
+	people_btn.add_theme_constant_override("icon_max_width", 26)
+	people_btn.add_theme_constant_override("h_separation", 6)
+	for state in ["normal", "hover", "pressed"]:
+		var well: StyleBoxFlat = Bars.well_box(17).duplicate()
+		well.content_margin_left = 8
+		well.content_margin_right = 14
+		people_btn.add_theme_stylebox_override(state, well)
 	for b in [city_badge, people_btn]:
 		b.add_theme_constant_override("outline_size", 0)
 	var gold: Control = _chips["akce"]["chip"]
@@ -961,7 +1002,7 @@ func _seat_plaque() -> void:
 		var pad: StyleBoxFlat = Bars.well_box(20).duplicate()
 		pad.content_margin_left = 6
 		tugra_chip.add_theme_stylebox_override(state, pad)
-	tugra_chip.draw.connect(func(): Bars.plus(tugra_chip, Vector2(tugra_chip.size.x - 16.0, 20.0)))
+	tugra_chip.draw.connect(func(): Bars.plus(tugra_chip, Vector2(tugra_chip.size.x - 18.0, 21.0)))
 	resource_row.add_theme_constant_override("separation", 0)
 	for side in ["left", "right", "top", "bottom"]:
 		$TopBar/Margin.add_theme_constant_override("margin_" + side, 0)
@@ -972,10 +1013,10 @@ func _seat_plaque() -> void:
 		chip.get_node("Margin").add_theme_constant_override("margin_left", 6)
 		chip.get_node("Margin").add_theme_constant_override("margin_right", 2)
 		chip.get_node("Margin/Row").add_theme_constant_override("separation", 5)
-		chip.get_node("Margin/Row/Icon").custom_minimum_size = Vector2(32, 32)
+		chip.get_node("Margin/Row/Icon").custom_minimum_size = Vector2(36, 36)
 		chip.get_node("Margin/Row/Col").custom_minimum_size.x = 48
 		var value: Label = _chips[res]["value"]
-		value.add_theme_font_size_override("font_size", 20)
+		value.add_theme_font_size_override("font_size", 21)
 		value.add_theme_constant_override("outline_size", 0)
 	for l in [_queue_label, _queue_time]:
 		l.add_theme_font_size_override("font_size", 17)
@@ -998,7 +1039,6 @@ var _card_words: Label
 ## Upright the card wears the look of the pages: navy head, parchment, white
 ## picture ground. The landscape card keeps its carved frame.
 func _paint_card() -> void:
-	const PaperSkin := preload("res://scripts/ui/tall_skin.gd")
 	var face: StyleBox = UiTheme.frame("card")
 	var head: StyleBox = UiTheme.frame("ribbon")
 	var pill: StyleBoxFlat = UiTheme.box(Color("13233f"), Color("c89a4a"), 1, 10)
@@ -1071,7 +1111,7 @@ func _arrange_card() -> void:
 ## Greets the player with the daily reward when the game opens or comes back,
 ## once the first advice of the Vezir is done (no popup over the very first steps).
 func _offer_daily() -> void:
-	if GameState.quest_step >= 1 and GameState.can_claim_daily() and not dialog.visible:
+	if GameState.tutor_step() < 0 and GameState.quest_step >= 1 and GameState.can_claim_daily() and not dialog.visible:
 		dialog.open_daily()
 
 func _notification(what: int) -> void:
@@ -1081,8 +1121,7 @@ func _notification(what: int) -> void:
 ## The people stand before the Divan: why, and what calms them.
 func warn_unrest(why: String) -> void:
 	if why == "yolsuzluk":
-		var seat := "palace" if GameState.current == 0 else "sancakbeyi_konagi"
-		show_toast("Halk Divan önünde: yolsuzluk %%%d. %s yükselt" % [roundi(GameState.corruption() * 100.0), GameData.building_name(seat)], true)
+		show_toast("Halk Divan önünde: yolsuzluk %%%d. %s" % [roundi(GameState.corruption() * 100.0), GameState.corruption_advice()], true)
 	else:
 		show_toast("Halk Divan önünde: huzur kalmadı. Kahve dağıt, vergiyi indir", true)
 
@@ -1099,6 +1138,42 @@ func show_toast(text: String, warn := false) -> void:
 	_toast_tween.tween_interval(2.0)
 	_toast_tween.tween_property(toast, "modulate:a", 0.0, 0.35)
 	_toast_tween.tween_callback(toast.hide)
+
+## Red strip beside the queue while an enemy holds the city or its port; the way
+## to the siege page.
+var siege_strip: Button
+var _siege_words: Label
+
+func _build_siege_strip() -> void:
+	siege_strip = Button.new()
+	siege_strip.name = "SiegeStrip"
+	siege_strip.focus_mode = Control.FOCUS_NONE
+	siege_strip.hide()
+	for state in ["normal", "hover", "pressed"]:
+		var look := UiTheme.box(Color("8f1d1a") if state != "pressed" else Color("6d1412"), Color("f0c060"), 2, 13)
+		siege_strip.add_theme_stylebox_override(state, look)
+	siege_strip.pressed.connect(func(): dialog.open_siege())
+	add_child(siege_strip)
+	_siege_words = UiTheme.label("", 17, Color("fff1d0"), UiTheme.bold_font())
+	_siege_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_siege_words.offset_left = 8
+	_siege_words.offset_right = -8
+	_siege_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_siege_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_siege_words.clip_text = true
+	_siege_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	siege_strip.add_child(_siege_words)
+
+func _refresh_siege() -> void:
+	var g := GameState.siege
+	var town: String = g.holder("held")
+	var port: String = g.holder("port")
+	siege_strip.visible = _upright and nav.visible and (town != "" or port != "")
+	if not siege_strip.visible:
+		return
+	_siege_words.text = "%s\n%s · %s" % ["Şehir işgalde, liman ablukada" if town != "" and port != "" else "Şehir işgal altında" if town != "" else "Liman ablukada",
+		town if town != "" else port, GameState.format_duration(g.seconds_left("held" if town != "" else "port"))]
+	siege_strip.self_modulate = Color.WHITE.lerp(Color(1.35, 1.1, 1.1), 0.5 + 0.5 * sin(_time * 3.4))
 
 func _refresh_queue() -> void:
 	queue_chip.visible = not GameState.queue.is_empty() or _upright
@@ -1144,7 +1219,7 @@ func _refresh_profile() -> void:
 		if chip != tugra_chip.text:
 			tugra_chip.text = chip
 			_apply_safe_area.call_deferred()
-	avatar.emblem = String(GameState.profile.get("emblem", "hilal"))
+	avatar.emblem = GameState.my_banner()["emblem"]
 	avatar.color = GameState.flag_color()
 	avatar.level = int(lv["level"])
 	# A new level gets the big cheer (tests, run with -s, skip it).
@@ -1178,6 +1253,8 @@ func _on_mission_arrived(m: Dictionary) -> void:
 		show_toast("Yeni şehir kuruldu: %s" % GameState.cities[-1]["name"])
 	elif m["kind"] == "transport":
 		show_toast("Yük teslim edildi")
+	elif m["kind"] == "gift":
+		show_toast("Hediyeler teslim edildi")
 	elif m["kind"] == "deploy":
 		var i := GameState.city_index(m["to"])
 		show_toast("Birlikler konuşlandı: %s" % (GameState.cities[i]["name"] if i >= 0 else ""))
@@ -1191,7 +1268,7 @@ func _on_report_added(r: Dictionary) -> void:
 			else:
 				show_toast(("Hafiye yerleşti: %s" if r.get("task", "") == "plant" else "Hafiye raporu geldi: %s") % r["target"])
 		"defense":
-			show_toast("%s savunuldu!" % r["target"] if r["won"] else "%s yağmalandı!" % r["target"], not r["won"])
+			show_toast(GameState._report_news(r), not r["won"])
 		"letter":
 			show_toast("Mektup: %s" % r["title"])
 		"pirate_raid":
@@ -1199,7 +1276,9 @@ func _on_report_added(r: Dictionary) -> void:
 		"pirate_defense":
 			show_toast("Kale savunuldu: %s" % r["target"] if r["won"] else "Kale yağmalandı: -%d puan" % r["stolen"], not r["won"])
 		_:
-			if r.get("mode", "") == "blockade":
+			if r.get("mode", "") in ["revolt", "harbour"]:
+				show_toast(GameState._report_news(r), not r["won"])
+			elif r.get("mode", "") == "blockade":
 				show_toast(("Abluka kuruldu: %s" if r["won"] else "Abluka kırıldı: %s") % r["target"], not r["won"])
 			elif r.get("occupied", false):
 				show_toast("%s işgal edildi!" % r["target"])
@@ -1229,6 +1308,7 @@ func _process(delta: float) -> void:
 		_place_context()
 	if queue_chip.visible:
 		_refresh_queue()
+	_refresh_siege()
 	_refresh_quest()
 	_point_hand()
 
@@ -1271,7 +1351,7 @@ func _dress_action(b: IconButton) -> void:
 ## The Vezir's current advice in the bottom-left corner; glows when the reward is ready.
 func _refresh_quest() -> void:
 	var q := GameState.current_quest()
-	quest_chip.visible = not picks.visible and not q.is_empty() and not dialog.visible and not build_sheet.visible and not (_upright and bottom_panel.visible)
+	quest_chip.visible = not picks.visible and not q.is_empty() and not dialog.visible and not build_sheet.visible and not city_sheet.visible and not (_upright and bottom_panel.visible)
 	if q.is_empty():
 		return
 	var p := GameState.quest_progress(q)
@@ -1302,7 +1382,7 @@ func _place_quest() -> void:
 ## points at that building (or a free plot for it), workers at the Divan.
 func _hand_target() -> Rect2:
 	var q := GameState.current_quest()
-	if q.is_empty() or _view != "city" or dialog.visible or build_sheet.visible:
+	if q.is_empty() or _view != "city" or dialog.visible or build_sheet.visible or city_sheet.visible:
 		return Rect2()
 	var p := GameState.quest_progress(q)
 	if p[0] >= p[1]:
@@ -1343,9 +1423,19 @@ func _hand_target() -> Rect2:
 	var at := slot.get_global_transform_with_canvas().origin
 	return Rect2(at - Vector2(30, 40), Vector2(60, 40))
 
+# What the first lesson (scripts/ui/tutor.gd) points at.
+func top_bar_rect() -> Rect2:
+	return ($TopBar as Control).get_global_rect()
+
+func shield_rect() -> Rect2:
+	return shield_btn.get_global_rect() if shield_btn.is_visible_in_tree() else Rect2()
+
+func selected_plot() -> String:
+	return _active_slot.slot_id if bottom_panel.visible and is_instance_valid(_active_slot) else ""
+
 func _point_hand() -> void:
 	var target := _hand_target()
-	hand.visible = target.size != Vector2.ZERO and get_viewport_rect().has_point(target.get_center())
+	hand.visible = GameState.tutor_step() < 0 and target.size != Vector2.ZERO and get_viewport_rect().has_point(target.get_center())
 	if hand.visible:
 		var bob := 6.0 * sin(_time * 5.0)
 		hand.size = Vector2(76, 76)
@@ -1448,7 +1538,8 @@ func _refresh_resources() -> void:
 		var parts: Dictionary = _chips[res]
 		var amount := float(GameState.amount(res))
 		var r := GameState.rate_per_hour(res)
-		parts["value"].text = _short(amount)
+		if not _rolling.has(res):
+			parts["value"].text = _short(amount)
 		parts["chip"].tooltip_text = "%s · %s" % [GameData.resource_name(res), _rate_text(r)]
 		# Goods at the Ambar limit (or running out) turn amber.
 		var full: bool = res != "akce" and amount >= cap
@@ -1467,21 +1558,41 @@ func _refresh_city_panel() -> void:
 
 var _last_amounts: Dictionary = {}
 var _last_city := -1
+var _rolling: Dictionary = {}
 
 ## A lump of goods (a reward, loot, a sale) flies as coins and logs to its counter.
 func _watch_gains() -> void:
 	if GameState.current != _last_city:
 		_last_city = GameState.current
 		_last_amounts.clear()
+		for tw in _rolling.values():
+			tw.kill()
+		_rolling.clear()
 	for res in _chips:
 		var now := GameState.amount(res)
 		if _last_amounts.has(res):
 			var before: int = _last_amounts[res]
+			if absi(now - before) >= maxi(20, before / 50):
+				_roll(res, before, now)
 			if now - before >= maxi(20, before / 50):
 				var chip: Control = _chips[res]["chip"]
 				if chip.is_visible_in_tree():
 					fly_goods(res, chip)
 		_last_amounts[res] = now
+
+## The counter runs from the old amount to the new one instead of jumping.
+func _roll(res: String, from: int, to: int) -> void:
+	var value: Label = _chips[res]["value"]
+	if not value.is_visible_in_tree():
+		return
+	if _rolling.has(res):
+		_rolling[res].kill()
+	var tw := value.create_tween()
+	_rolling[res] = tw
+	tw.tween_method(func(v: float): value.text = _short(v), float(from), float(to), 0.6)
+	tw.tween_callback(func():
+		_rolling.erase(res)
+		value.text = _short(float(GameState.amount(res))))
 
 ## A gift opened at a screen point: "+N" rises and the goods fly to their chip.
 func show_gift(g: Dictionary, at: Vector2) -> void:
@@ -1544,8 +1655,7 @@ func set_view(view: String) -> void:
 	_view = view
 	view_btn.text = "Ada" if view == "city" else "Şehir"
 	view_btn.set_icon_name("bar:ada" if view == "city" else "bar:sehir")
-	world_btn.visible = view != "city"
-	world_btn.disabled = view == "world"
+	world_btn.visible = view == "island"
 	nav.columns = 6 if world_btn.visible and not _upright else 5
 	view_btn.active = false
 	_apply_safe_area.call_deferred()
@@ -1554,6 +1664,7 @@ func close_panel() -> void:
 	_on_close_pressed()
 	dialog.close()
 	build_sheet.close()
+	city_sheet.close()
 
 ## Name and buttons for something tapped on the island or the world map.
 func show_island_info(info: Dictionary) -> void:
@@ -1564,6 +1675,13 @@ func show_island_info(info: Dictionary) -> void:
 	_switching = false
 	info_btn.visible = false
 	_island_info = info
+	if info.get("kind") in ["neighbor", "remote"]:
+		_close_context()
+		city_sheet.open(info, _island_picture(info))
+		return
+	_switching = true
+	city_sheet.close()
+	_switching = false
 	title_label.text = info.get("name", "")
 	manage_btn.visible = false
 	cancel_btn.visible = false
@@ -1571,7 +1689,8 @@ func show_island_info(info: Dictionary) -> void:
 	upgrade_btn.disabled = false
 	berat_btn.visible = false
 	cost_label.text = ""
-	cost_label.add_theme_color_override("font_color", C_COST)
+	cost_label.add_theme_color_override("font_color", PaperSkin.INK if _upright else C_COST)
+	UiTheme.outline(cost_label, 0 if _upright else 4)
 	var here: bool = info.get("island", "") == GameState.city.get("island", "")
 	match info.get("kind"):
 		"player":
@@ -1584,20 +1703,6 @@ func show_island_info(info: Dictionary) -> void:
 				upgrade_btn.text = "Şehre geç"
 				manage_btn.text = "Kaynak gönder"
 				manage_btn.visible = true
-		"neighbor":
-			meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
-			var town := GameState.ai_city(info["island"], info["id"])
-			cost_label.text = "Muhafız ~%d asker · Sur %d%s" % [
-				CityDialog.round_guess(GameState.Battle.count(town["units"])), town["wall"],
-				" · Donanması var" if GameState.Battle.count(town["fleet"]) > 0 else ""]
-			upgrade_btn.text = "Yağma et"
-			manage_btn.text = "Diplomasi"
-			manage_btn.visible = true
-			if GameState.has_treaty(info["owner"]):
-				cost_label.text += " · Anlaşmalı"
-			var held: Dictionary = GameState.stationed_at(info["island"], info["id"])
-			if not held.is_empty():
-				cost_label.text += " · " + ("Senin işgalinde" if held["kind"] == "occupy" else "Senin ablukanda")
 		"camp":
 			var band := GameState.ai_city(info["island"], info["id"])
 			meta_label.text = "Eşkıyalar  ·  Seviye %d" % band["level"]
@@ -1626,15 +1731,11 @@ func show_island_info(info: Dictionary) -> void:
 			else:
 				cost_label.text += "  ·  Bu adada şehrin yok"
 				upgrade_btn.visible = false
-		"remote":
-			meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
-			cost_label.text = "Başka bir oyuncunun şehri. Oyuncular arası ticaret ve savaş yakında."
-			upgrade_btn.visible = false
 		"settling":
 			meta_label.text = "Yerleşimciler yolda"
 			upgrade_btn.visible = false
 		"island":
-			meta_label.text = "%s adası  ·  %d komşu şehir" % [GameData.resource_name(info["resource"]), info["neighbors"]]
+			meta_label.text = "%s adası  ·  %d:%d  ·  %d vali, %d boş yer" % [GameData.resource_name(info["resource"]), info["cell"].x, info["cell"].y, info["neighbors"], info["free"]]
 			cost_label.text = "Yolculuk %s" % GameState.format_duration(info["distance"])
 			if not info["own"].is_empty():
 				cost_label.text += "  ·  Şehirlerin: " + ", ".join(info["own"])
@@ -1984,7 +2085,7 @@ func _on_upgrade_pressed() -> void:
 				island_requested.emit(_island_info["id"])
 			"empty":
 				dialog.open_colony(_island_info["island"], _island_info["id"])
-			"neighbor", "camp":
+			"camp":
 				dialog.open_raid(_island_info["island"], _island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):
@@ -2017,12 +2118,21 @@ func _report(result: int, building_id: String) -> void:
 		GameState.Result.BUSY:
 			show_toast("Önce süren inşaat bitmeli", true)
 
+func _on_foreign_order(kind: String, info: Dictionary) -> void:
+	match kind:
+		"raid", "occupy", "blockade":
+			dialog.open_raid(info["island"], info["id"], kind)
+		"gift":
+			dialog.open_gift(info["island"], info["id"])
+		"relations":
+			dialog.open_diplomacy(info["island"], info["id"])
+		"letter":
+			dialog.open_letter(info)
+
 func _on_manage_pressed() -> void:
 	if not _island_info.is_empty():
 		if _island_info.get("kind") == "player":
 			dialog.open_transport(_island_info["city_index"])
-		elif _island_info.get("kind") == "neighbor":
-			dialog.open_diplomacy(_island_info["island"], _island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):
 		return

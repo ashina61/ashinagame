@@ -57,12 +57,17 @@ static func _kethuda(gs: Node) -> Array:
 			out.append(_w("%s: kahve bitti, ikram durdu." % name, true, i, "kahvehane"))
 		var c: float = gs.corruption()
 		if c > 0.0:
-			out.append(_w("%s: yolsuzluk %%%d. %s yükselt." % [name, roundi(c * 100.0), "Saray'ı" if i == 0 else "Sancakbeyi Konağı'nı"], c >= 0.25, i, "divan"))
+			out.append(_w("%s: yolsuzluk %%%d. %s." % [name, roundi(c * 100.0), gs.corruption_advice()], c >= 0.25, i, "divan"))
 	gs.current = keep
 	return out
 
 static func _serasker(gs: Node) -> Array:
 	var out := []
+	for i in gs.cities.size():
+		if gs.siege.occupied(i):
+			out.append(_w("%s, %s işgalinde! Asker topla ve ayaklan." % [gs.cities[i]["name"], gs.holder_of(i)], true, i, "siege"))
+		if gs.siege.port_shut(i):
+			out.append(_w("%s limanı ablukada: %s." % [gs.cities[i]["name"], gs.siege.holder("port", i)], true, i, "siege"))
 	for m in gs.incoming_attacks():
 		var i: int = gs.city_index(m["to"])
 		out.append(_w("%s, %s şehrine saldırıyor: %s sonra varacak." % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else "",

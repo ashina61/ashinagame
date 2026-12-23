@@ -423,6 +423,8 @@ func _sail(r: Dictionary, to: int, t: float) -> String:
 			return "Boşta şayka yoktu"
 		gs.Mission.NO_ACTIONS:
 			return "Hamle kalmamıştı"
+		gs.Mission.PORT_SHUT:
+			return "Liman ablukadaydı"
 	return "Depoda mal yoktu"
 
 # --- İnşaat sırası -----------------------------------------------------------------------
@@ -655,6 +657,8 @@ func check_rest() -> String:
 		return "Zaten inzivadasın."
 	if not gs.incoming_attacks().is_empty():
 		return "Şehrine saldırı geliyor, şimdi olmaz."
+	if range(gs.cities.size()).any(func(i): return gs.siege.occupied(i) or gs.siege.port_shut(i)):
+		return "Önce şehrini ve limanını düşmandan kurtar."
 	if not gs.missions.is_empty():
 		return "Önce bütün gemilerin ve askerlerin dönmeli."
 	for key in ["cruise", "convert", "raid"]:
@@ -702,8 +706,8 @@ func end_rest() -> String:
 func ranking() -> Array:
 	var by_owner := {}
 	var days := maxf(0.0, (gs.now() - gs.created_at) / 86400.0)
-	for island_id in GameData.island_ids():
-		for n in GameData.island_data(island_id).get("neighbors", []):
+	for island_id in GameData.first_island_ids():
+		for n in GameData.island_brief(island_id).get("neighbors", []):
 			var row: Dictionary = by_owner.get(n["owner"], {"name": n["owner"], "towns": 0, "points": 0, "me": false})
 			row["towns"] += 1
 			row["points"] += int(n["level"]) * int(rules["rivals"]["points_per_level"]) + floori(int(n["level"]) * float(rules["rivals"]["points_per_level_day"]) * days)

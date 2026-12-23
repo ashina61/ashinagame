@@ -17,7 +17,7 @@ Kurallar `scripts/core/game_state.gd` içindeki VIP bölümünde (`SHOP`, `BERAT
 
 | Ürün | Fiyat | Süre | Ne verir |
 | --- | --- | --- | --- |
-| Hünkâr Beratı | 40 | 7 gün | 2. usta (aynı anda 2 inşaat), inşaat %10 hızlı, ocaklarda +%10, vergide +%10, depo koruması +%25, Divan Defteri, sandıkta 2 kat Tuğra, 5 dk altı inşaat bedava biter |
+| Hünkâr Beratı | 40 | 7 gün | 2. usta (aynı anda 2 inşaat), inşaat %10 hızlı, ocaklarda +%10, vergide +%10, depo koruması +%25, Divan Defteri, sandıkta 2 kat Tuğra, 5 dk altı inşaat bedava biter, sancağa kendi resmini koyma |
 | Hünkâr Beratı | 140 | 30 gün | Aynısı (günü 4,7 Tuğra) |
 | Divan Defteri | 20 | 7 gün | Bütün şehirlerin üretimi ve dolan depolar tek ekranda |
 | Orman / Taşçı / Kervan / Hazine Fermanı | 10 | 7 gün | Kereste / mermer / lüks mallar / vergi +%25 |

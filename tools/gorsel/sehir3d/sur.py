@@ -8,8 +8,32 @@ def cannon(K,x,y,z,d,s=1.):
     pipe(K,'bakir',p(-9,0,6.4),p(4,0,7.6),3.1,T,2.7,12); pipe(K,'bakir',p(4,0,7.6),p(16,0,8.8),2.6,T,2.1,12); pipe(K,'bakir',p(14.6,0,8.6),p(16.4,0,8.8),2.9,T,2.9,12); pipe(K,'cam',p(16.4,0,8.8),p(16.7,0,8.8),1.7); pipe(K,'bakir',p(-11,0,6.2),p(-9,0,6.4),1.2,T,2.6,8)
     for b in(-3.2,3.2): pipe(K,'ahsap',p(-9,b,3.6),p(5,b,5.2),1.5,(1.2,.75,.5),1.7,6); [pipe(K,'ahsap',p(a,b*1.25,2.3),p(a,b*1.75,2.3),2.4,(.8,.55,.4),None,12) for a in(-6,3)]
     for a,b,h in((-6,9,1.6),(-9.4,9,1.6),(-7.7,12,1.6),(-7.7,10,4.2)): q=p(a,b,h); K.lathe('demir',q[0],q[1],[(1.8*s*math.sin(k*math.pi/6),q[2]-1.8*s*math.cos(k*math.pi/6)) for k in range(7)],8)
+def ditch(K,c,tree):
+    """Before there is a wall: a dry moat, its earth thrown up on the town side with a row of stakes."""
+    R=random.Random(c['id']*7); g=[]; P=[C.unwarp(*C.gnd(*p)) for p in c['p']]
+    for (a,b),(e,d) in zip(P,P[1:]):
+        k=max(1,round(math.hypot(e-a,d-b)/15)); g+=[(a+(e-a)*i/k,b+(d-b)*i/k) for i in range(k)]
+    g.append(P[-1]); m=len(g); T=[]
+    for i in range(m):
+        a,b=g[max(0,i-1)],g[min(m-1,i+1)]; L=math.hypot(b[0]-a[0],b[1]-a[1]) or 1; T.append(((b[0]-a[0])/L,(b[1]-a[1])/L))
+    mid,t=g[m//2],T[m//2]; s=1 if -t[1]*mid[0]+t[0]*mid[1]>0 else -1
+    at=lambda i,o:(g[i][0]-T[i][1]*s*o,g[i][1]+T[i][0]*s*o)
+    # across the line, from the fields (+) to the town (-): bank, floor in shadow, rampart
+    sec=[(27,.1,(1.1,1.0,.8)),(20,4.6,(1.05,.95,.76)),(14,3.6,(.78,.68,.52)),(9,.5,(.46,.40,.31)),(-3,.5,(.40,.36,.29)),(-8,6.,(.80,.70,.54)),(-14,12.5,(1.12,1.0,.8)),(-19,12.,(1.12,1.02,.8)),(-31,.1,(1.0,.98,.7))]
+    J=[[(o+R.uniform(-1.6,1.6),max(.1,z+(R.uniform(-1.,1.) if z>1 else 0))) for o,z,_ in sec] for _ in range(m)]
+    J[0]=J[-1]=[(o,z) for o,z,_ in sec]
+    for i in range(m-1):
+        for q in range(len(sec)-1):
+            a,b,e,d=(*at(i,J[i][q][0]),J[i][q][1]),(*at(i+1,J[i+1][q][0]),J[i+1][q][1]),(*at(i+1,J[i+1][q+1][0]),J[i+1][q+1][1]),(*at(i,J[i][q+1][0]),J[i][q+1][1]); k=[a,b,e,d]
+            if sum(k[j][0]*k[(j+1)%4][1]-k[(j+1)%4][0]*k[j][1] for j in range(4))>0: k=k[::-1]
+            w=R.uniform(.92,1.06); K.f('toprak',k,[(p[0]/70,p[1]/70) for p in k],tuple(c_*w*f_ for f_,c_ in zip((.86,.88,.90),sec[q+(sec[q+1][1]<sec[q][1])][2])))
+        for f in(.25,.75):                                        # stakes along the crest
+            if R.random()<.08: continue
+            a,b=at(i,-16.5),at(min(i+1,m-1),-16.5); x,y=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f; h=R.uniform(21,25); K.lathe('ahsap',x,y,[(1.5,9),(1.4,h),(0,h+4)],6,(1.35,1.,.68))
+        a,b=at(i,-15.2),at(i+1,-15.2); B.pipe(K,'ahsap',(*a,18.5),(*b,18.5),.8,(1.2,.88,.58),None,6)
+        if R.random()<.10: tree('cinar',*at(i,R.uniform(26,36)),R.uniform(.14,.28))
 def citywall(K,c,n,new,tree):
-    R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(13,34,54)[st]; TW=(9,17,22)[st]
+    R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(22,34,54)[st]; TW=(11,17,22)[st]
     g=[]                                                          # the line of the wall, smoothed and cut into short lengths
     P=[C.unwarp(*C.gnd(*p)) for p in c['p']]
     for (a,b),(e,d) in zip(P,P[1:]):
@@ -20,7 +44,7 @@ def citywall(K,c,n,new,tree):
     mid=g[m//2]; t=T[m//2]; s=1 if -t[1]*mid[0]+t[0]*mid[1]>0 else -1    # s: which side looks out to the fields
     N=[(-t[1]*s,t[0]*s) for t in T]; at=lambda i,o:(g[i][0]+N[i][0]*o,g[i][1]+N[i][1]*o)
     tone=[R.uniform(.80,.97) for _ in range(m)]; tone=[(tone[max(0,i-1)]+tone[i]+tone[min(m-1,i+1)])/3 for i in range(m)]
-    hs=[H+(R.uniform(-5,4) if st==0 else R.uniform(-.8,.8)) for _ in range(m)]
+    hs=[H+(R.uniform(-2,2) if st==0 else R.uniform(-.8,.8)) for _ in range(m)]
     off=0; Lh=TW/2
     def skin(i,o0,o1,z0a,z0b,z1a,z1b,mat,tint,sc=58.):
         """One length of the face between offsets o0 (below) and o1 (above); the sign of the offset is its side."""

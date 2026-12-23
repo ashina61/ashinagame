@@ -43,7 +43,7 @@ func _test() -> void:
 	var donate: Button = hud.dialog.body.find_child("Donate100", true, false)
 	click(donate.get_global_rect().get_center())
 	await process_frame
-	check(gs.site_progress("kereste") >= 100.0 and gs.amount("kereste") <= 300, "donation from the dialog")
+	check(gs.site_progress("kereste") >= 100.0 and gs.amount("kereste") <= 500, "donation from the dialog")
 	check(view.encloses(hud.dialog.card.get_global_rect()), "site dialog fits")
 	if capture:
 		await RenderingServer.frame_post_draw
@@ -54,9 +54,22 @@ func _test() -> void:
 	await _focus(camera, island, "spot_03")
 	click(island.screen_point("spot_03"))
 	await process_frame
-	check(hud.title_label.text == "Çamlıca" and hud.meta_label.text.contains("Mehmed Ağa"), "neighbour info")
-	check(hud.upgrade_btn.visible and hud.upgrade_btn.text == "Yağma et", "neighbours can be raided")
-	check(hud.cost_label.text.begins_with("Muhafız"), "garrison estimate shown")
+	var foreign: Control = hud.city_sheet
+	check(foreign.visible and foreign.title_label.text == "Çamlıca" and foreign.meta_label.text.contains("Mehmed Ağa"), "neighbour info")
+	check(foreign.tiles.keys() == ["raid", "occupy", "blockade", "spy", "gift", "letter"], "every order for a foreign city")
+	check(foreign.guard_label.text.contains("bilinmiyor") and not foreign.guard_label.text.contains("Sur "), "garrison and wall stay hidden without a spy")
+	var isl: String = gs.city["island"]
+	gs._add_report(gs._new_report("spy", gs.now(), {"island": isl, "spot": "spot_03", "target": "Çamlıca", "won": true, "town": {"wall": 3}}))
+	foreign._refresh()
+	check(foreign.guard_label.text.contains("Sur: 3") and foreign.guard_label.text.contains("Asker: Bilinmiyor"), "a spy shows what he saw, no more")
+	gs.reports.clear()
+	var said: int = gs.reports.size()
+	check(gs.write_letter("Mehmed Ağa", "Çamlıca", "  ") != "", "an empty letter stays home")
+	check(gs.write_letter("Mehmed Ağa", "Çamlıca", "Barış yapalım") == "" and gs.reports.size() == said + 1 and gs.reports[0]["answers"] == "Barış yapalım", "a governor answers a letter")
+	check(gs.write_letter("Mehmed Ağa", "Çamlıca", "Yine ben") != "", "one letter at a time")
+	foreign.close()
+	await process_frame
+	check(hud.nav.visible and island.selected_id == "", "closing the panel frees the map")
 
 	# Own city -> back to the city view.
 	await _focus(camera, island, "spot_06")

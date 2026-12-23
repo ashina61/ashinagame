@@ -5,6 +5,8 @@ const BUILDINGS_PATH := "res://data/buildings.json"
 const LAYOUT_PATH := "res://data/city_layout.json"
 const ECONOMY_PATH := "res://data/economy.json"
 const WORLD_PATH := "res://data/world.json"
+## The rest of the wide sea (tools/make_islands.py).
+const ISLANDS_PATH := "res://data/islands.json"
 const SPECIAL_SITE_IDS := {"mermer": "tas_ocagi", "kahve": "kahve_bahcesi", "cini": "cini_atolyesi", "guherchile": "guherchile_ocagi"}
 const RESEARCH_PATH := "res://data/research.json"
 const UNITS_PATH := "res://data/units.json"
@@ -22,6 +24,10 @@ var economy: Dictionary = {}
 var island: Dictionary = {}
 var world: Dictionary = {}
 var _islands: Dictionary = {}
+## Every island as written in the data, its coordinate, and the way back.
+var _chart: Dictionary = {}
+var _places: Dictionary = {}
+var _cells: Dictionary = {}
 var branches: Array = []
 var research: Array = []
 ## Whole units.json: "units", "roles", "battle", "ai".
@@ -57,8 +63,7 @@ func _init() -> void:
 	island_size = _vec(world.get("island_size", [1200, 2160]))
 	abides = _read_json(ABIDES_PATH)
 	realm = _read_json(REALM_PATH)
-	for raw in world.get("islands", []):
-		_islands[raw["id"]] = _expand_island(raw)
+	_chart_islands()
 	island = island_data(home_island())
 	var tree := _read_json(RESEARCH_PATH)
 	branches = tree.get("branches", [])
@@ -167,17 +172,62 @@ func role_name(role: String) -> String:
 func home_island() -> String:
 	return world.get("home_island", "")
 
+## Every island of the sea; the first ones come first, then outwards from them.
 func island_ids() -> Array:
-	return _islands.keys()
+	return _chart.keys()
 
+## The waters every game starts in: the islands written by hand in world.json.
+func first_island_ids() -> Array:
+	return world.get("islands", []).map(func(raw): return raw["id"])
+
+## The whole island. A thousand of them would be slow to lay out at the start,
+## so each is laid out when someone first asks for it.
 func island_data(island_id: String) -> Dictionary:
-	return _islands.get(island_id, {})
+	if not _islands.has(island_id):
+		if not _chart.has(island_id):
+			return {}
+		_islands[island_id] = _expand_island(_chart[island_id])
+	return _islands[island_id]
+
+## Name, place ("pos"), good, monument and governors, without the places on it.
+func island_brief(island_id: String) -> Dictionary:
+	return _chart.get(island_id, {})
+
+func has_island(island_id: String) -> bool:
+	return _chart.has(island_id)
+
+## Coordinates on the sea, 1..sea_size() both ways.
+func island_grid(island_id: String) -> Vector2i:
+	return _places.get(island_id, Vector2i.ZERO)
+
+## The island at a coordinate, or "" for open water.
+func island_at(cell: Vector2i) -> String:
+	return _cells.get(cell, "")
+
+func sea_size() -> Vector2i:
+	return Vector2i(_vec(world.get("size", [80, 80])))
+
+func _chart_islands() -> void:
+	for raw in world.get("islands", []):
+		_chart[raw["id"]] = raw
+	var wide := _read_json(ISLANDS_PATH)
+	var goods: Array = wide.get("goods", [])
+	var monuments: Array = wide.get("monuments", [])
+	for row in wide.get("rows", []):
+		var neighbors: Array = []
+		for n in row[5]:
+			neighbors.append({"spot": n[0], "city": n[1], "owner": n[2], "level": int(n[3])})
+		var id := "a_%02d_%02d" % [int(row[0]), int(row[1])]
+		_chart[id] = {"id": id, "name": row[4], "pos": [row[0], row[1]], "resource": goods[int(row[2])],
+			"monument": monuments[int(row[3])], "neighbors": neighbors}
+	for id in _chart:
+		var cell := Vector2i(_vec(_chart[id]["pos"]))
+		_places[id] = cell
+		_cells[cell] = id
 
 ## Grid distance between two islands in world tiles.
 func island_distance(a: String, b: String) -> float:
-	var pa: Vector2 = island_data(a).get("grid", Vector2.ZERO)
-	var pb: Vector2 = island_data(b).get("grid", Vector2.ZERO)
-	return pa.distance_to(pb)
+	return Vector2(island_grid(a)).distance_to(Vector2(island_grid(b)))
 
 func site_name(res: String) -> String:
 	return world.get("site_names", {}).get(res, res)

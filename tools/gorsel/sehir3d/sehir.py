@@ -3,52 +3,14 @@ import bpy,sys,os,json,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from kit import *; import kent as C; import binalar as B
 n=int(sys.argv[1]); out=sys.argv[2]; A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); scale=float(A.get('scale',.5)); spp=int(A.get('spp',24)); PASS='pass' in sys.argv
+SUR=int(A['sur']) if 'sur' in A else None      # the wall alone, on a clear ground: 0 the ditch, 1 the first low wall, 2 battlements, 3 full height
+KAP='kapak' in sys.argv                                           # the cover: the whole town seen from the sea
 win=[float(v) for v in A['win'].split(',')] if 'win' in A else [-C.E.ART[0]/2,-C.E.ART[1]/2,C.E.ART[0]/2,C.E.ART[1]/2]
 t0=time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene
 D=os.getcwd()+'/'+os.environ.get('DOKU','s/doku')+'/'; K=Kit({k:D+k+'.png' for k in('kiremit','tas','moloz','siva','ahsap','arnavut','kayrak','toprak','kursun','bahce')}|{'cim':D+'cimen.png'})
 K.warp=C.warp; J=json.load(open('r/kent.json')); LV={int(k):{int(i):l for i,l in v.items()} for k,v in J['lv'].items()}.get(n,{}); new=lambda i,*ks:LV.get(i,0) if n in ks else 0; inside=lambda u,v,m=60:win[0]-m*2<C.scr(u,v)[0]<win[2]+m*2 and win[1]-m<C.scr(u,v)[1]<win[3]+m*4
-ROOF=(.84,.78,.74)
-PLASTER=[(1.02,.98,.9),(1,.93,.8),(.98,.86,.62),(.93,.9,.84),(1.0,.84,.72),(.9,.78,.6),(.84,.86,.8)]
-def house(h):
-    R=random.Random(h['k']); u,v,w,d=h['u'],h['v'],h['w'],h['d']; g=R.uniform(.4,1.6); x0,y0,x1,y1=u-w/2+g,v-d/2+g,u+w/2-g,v+d/2-g; N=h['n'] if n>=h['ku'] else 1; s=h['side']; off=R.random()*7
-    base=15+R.uniform(-2,3); tint=R.choice(PLASTER); m=R.random(); tone=R.uniform(.78,.94); stone=(tone,tone*.98,tone*.93)
-    K.box('moloz' if m<.6 else 'tas',x0,y0,x1,y1,0,base,stone,46 if m<.6 else 70,off=off); z=base
-    up='ahsap' if R.random()<.24 else 'siva' if R.random()<.8 else 'tas'; ut=(R.uniform(.8,1.25),)*3 if up=='ahsap' else tuple(c*tone for c in tint) if up=='siva' else stone
-    j=R.uniform(3,5.5) if N>1 and R.random()<.7 else 0; X0,Y0,X1,Y1=x0,y0,x1,y1
-    if j: X0,Y0,X1,Y1=(x0,y0-j,x1,y1) if s=='N' else (x0,y0,x1,y1+j) if s=='S' else (x0-j,y0,x1,y1) if s=='W' else (x0,y0,x1+j,y1)
-    top=base+(N-1)*R.uniform(14,16)+ (0 if N>1 else 4)
-    if N>1:
-        K.box(up,X0,Y0,X1,Y1,base,top,ut,52,off=off)
-        if j:                                                     # brackets under the jutting storey
-            for q in range(4):
-                t=(q+.5)/4
-                if s=='S': px=x0+(x1-x0)*t; K.box('ahsap',px-.8,y1,px+.8,y1+j,base-3.5,base,(.6,.5,.42))
-                if s=='E': py=y0+(y1-y0)*t; K.box('ahsap',x1,py-.8,x1+j,py+.8,base-3.5,base,(.6,.5,.42))
-        if up=='siva' and R.random()<.8:                          # corner posts and a beam between the storeys
-            for a,b in((X0,Y1),(X1,Y1),(X1,Y0)): K.box('ahsap',a-.9,b-.9,a+.9,b+.9,base,top,(.7,.58,.45))
-            K.box('ahsap',X0-.5,Y0-.5,X1+.5,Y1+.5,base-.4,base+1.5,(.7,.58,.45))
-    else: K.box('siva',x0,y0,x1,y1,base,top,tuple(c*tone for c in tint),52,off=off)
-    sh=R.choice([None,None,(.75,.62,.5),(.7,1.0,.8),(.8,.95,1.25),(1.2,.6,.5)])
-    for a,b,L,st in(((X0,Y1),(X1,Y1),X1-X0,s=='S'),((X1,Y1),(X1,Y0),Y1-Y0,s=='E')):
-        dx,dy=(b[0]-a[0])/L,(b[1]-a[1])/L; pt=lambda t:(a[0]+dx*t,a[1]+dy*t); c=max(1,int(L/(12.5 if st else 17)))
-        for f in range(N-1):
-            zz=base+5+f*17
-            if zz+9>top-1: break
-            for i in range(c):
-                t=L*(i+.5)/c
-                if not st and R.random()<.3: continue
-                K.window(pt(t-2.2),pt(t+2.2),zz,zz+8.5,.35,shutter=sh)
-        aa,bb=((x0,y1),(x1,y1)) if dy==0 else ((x1,y1),(x1,y0)); pl=lambda t:(aa[0]+dx*t,aa[1]+dy*t); L0=math.hypot(bb[0]-aa[0],bb[1]-aa[1]); o=.3
-        if st:
-            t=L0*R.uniform(.3,.7); K.window(pl(t-3),pl(t+3),0,11.5,o,'ahsap',(.5,.38,.28))
-            if N>2 and R.random()<.5 and n>1:                     # a shop: wide opening and an awning
-                q=L0*.5; K.window(pl(q-L0*.36),pl(q+L0*.36),1.5,11,o); ex=9; nx,ny=-dy,dx; e0,e1=pl(q-L0*.4),pl(q+L0*.4); co=R.choice([(.95,.9,.8),(1.0,.45,.35),(.55,.75,.6),(.6,.6,.8)])
-                K.f('siva',[(e0[0]+nx*ex,e0[1]+ny*ex,10.5),(e1[0]+nx*ex,e1[1]+ny*ex,10.5),(e1[0],e1[1],14.5),(e0[0],e0[1],14.5)],[(0,0),(.6,0),(.6,.2),(0,.2)],co)
-        for i in range(max(1,int(L0/19))):
-            t=L0*(i+.5)/max(1,int(L0/19)); 
-            if R.random()<.55 and not(st and N>2): K.window(pl(t-1.6),pl(t+1.6),7,12.5,o)
-    rt=R.uniform(.82,1.16); q=R.uniform(-.06,.08); K.hip('kiremit',X0,Y0,X1,Y1,top,min(X1-X0,Y1-Y0)*R.uniform(.27,.35),R.uniform(3.5,5.5),(rt*(1+q)*ROOF[0],rt*ROOF[1],rt*(1-q)*ROOF[2]),58,off,gable=1 if R.random()<.75 else .45)
-    if R.random()<.7: cx,cy=X0+(X1-X0)*R.uniform(.25,.4),Y0+(Y1-Y0)*R.uniform(.25,.4); K.box('tas',cx-2.2,cy-2.2,cx+2.2,cy+2.2,top,top+min(w,d)*.33+7,(.9,.86,.8)); K.box('kiremit',cx-3,cy-3,cx+3,cy+3,top+min(w,d)*.33+7,top+min(w,d)*.33+8.4,(.8,.8,.8))
+from ev import ROOF,PLASTER; import ev
+house=lambda h:ev.house(K,h,n)
 def gwall(x0,y0,x1,y1,h=9):
     if x1-x0<1 or y1-y0<1: return
     K.box('moloz',x0,y0,x1,y1,0,h,(1,.98,.93),40,'tas',(1.02,1,.94))
@@ -71,10 +33,10 @@ def mosque(y):
     for q in range(4): K.lathe('tas',u1-24+7*math.cos(q*1.57+.7),v1-28+7*math.sin(q*1.57+.7),[(.9,6),(.9,17)],6)
     K.lathe('kursun',u1-24,v1-28,[(11,16.5),(7,20),(0,24)],8)
     tree('servi',u0+14,v1-16,1.1); tree('servi',u0+14,v0+20,1.25); tree('servi',u1-16,v0+16,1.1); tree('cinar',u0+18,(v0+v1)/2+20,.9)
-if 1:
+if SUR is None:
     for h in J['houses']:
         K.lvl=new(h['b'],h['ks'],h['ku'])
-        if h['ks']<=n and inside(h['u'],h['v']): house(h)
+        if h['ks']<=n and inside(h['u'],h['v']) and not C.under_wall(h['u'],h['v']): house(h)
     for y in J['yards']:
         K.lvl=new(y['b'],y['ks'])
         if y['ks']>n or not inside((y['r'][0]+y['r'][2])/2,(y['r'][1]+y['r'][3])/2,140): continue
@@ -86,7 +48,7 @@ if 1:
         for _ in range(max(1,int((u1-u0)*(v1-v0)/1100))): tree(R.choice(['servi','servi','cinar','cinar','cinar']),R.uniform(u0+8,u1-8),R.uniform(v0+8,v1-8),R.uniform(.55,.95))
 # land nobody has built on yet: scattered trees and brush, an orchard, a flock, hay
 K.lvl=0
-for c in J['cells']:
+for c in J['cells'] if SUR is None else []:
     if c['kb']<=n or c['site'] or not inside((c['r'][0]+c['r'][2])/2,(c['r'][1]+c['r'][3])/2,160): continue
     R=random.Random(c['id']*31+5); u0,v0,u1,v1=c['r']; q=c['id']%5; at=lambda e=16:(R.uniform(u0+e,u1-e),R.uniform(v0+e,v1-e)); ok=lambda u,v:C.depth(*C.scr(u,v))>24
     def put(k,u,v,s):
@@ -109,22 +71,35 @@ for c in J['cells']:
         for i in range(3): u,v=u0+40+i*52,v1-26; ok(u,v) and K.lathe('siva',u,v,[(8,0),(9,6),(7,13),(2.4,19),(0,20)],14,(1.1,.88,.5),sc=20)
 # parcels and the square: a low kerb, cypresses at the corners
 K.lvl=0; R=random.Random(2)
-for p in J['parcels']:
+for p in J['parcels'] if SUR is None else []:
     u,v=p['u'],p['v']; a=C.P_/2; K.lvl=0; gwall(u-a-4,v-a-4,u+a+4,v-a,7); gwall(u-a-4,v-a,u-a,v+a+4,7); gwall(u+a,v-a,u+a+4,v+a+4,3.4); gwall(u-a,v+a,u+a,v+a+4,3.4)
     K.lvl=new(p['id'],p['kp'])
     if n>=p['kp']: tree('servi',u-a-9,v-a-9,.8)
-for h in J['houses']:
+for h in J['houses'] if SUR is None else []:
     K.lvl=new(h['b'],h['ks'])
-    if h['ks']<=n and h['k']%9==0: tree('servi',h['u']+(h['w']/2+4)*(1 if h['side']=='E' else -1 if h['side']=='W' else .8),h['v']+(h['d']/2+4)*(1 if h['side']=='S' else -1 if h['side']=='N' else .8),.75)
+    if h['ks']<=n and h['k']%9==0 and not C.under_wall(h['u'],h['v']): tree('servi',h['u']+(h['w']/2+4)*(1 if h['side']=='E' else -1 if h['side']=='W' else .8),h['v']+(h['d']/2+4)*(1 if h['side']=='S' else -1 if h['side']=='N' else .8),.75)
 K.lvl=0
 # ---- the town wall
 import sur
-for c in J['wall']: sur.citywall(K,c,n,new,tree)
+if SUR==0:
+    runs=[]
+    for c in J['wall']:                                          # one unbroken trench from gate to gate
+        for r in runs:
+            if math.dist(r['p'][-1],c['p'][0])<1: r['p']=r['p']+c['p'][1:]; break
+            if math.dist(r['p'][0],c['p'][-1])<1: r['p']=c['p'][:-1]+r['p']; break
+            if math.dist(r['p'][-1],c['p'][-1])<1: r['p']=r['p']+c['p'][::-1][1:]; break
+        else: runs.append(dict(c))
+    print('trenches',len(runs))
+    for c in runs: sur.ditch(K,c,tree)
+elif SUR or KAP:
+    for c in J['wall']: c.update(ka=1 if (SUR or 3)>1 else 9,kb=1 if (SUR or 3)>2 else 9); sur.citywall(K,c,1,lambda *a:0,tree)
+    if SUR and win[3]>700:                                       # the harbour gate closes the ring where the main street comes out
+        w0=K.warp; u,v=C.unwarp(*C.gnd(0,786)); c0=w0(u,v) if w0 else C.warp(u,v); K.warp=lambda x,y,c=c0:(x+c[0],y+c[1]); B.ALL['surlar'](K,lambda k,x,y,s,u=u,v=v:tree(k,x+u,y+v,s),(0,1,6,13)[SUR]); K.warp=w0
 K.lvl=0
 # ---- the stores of the harbour, straight along the quay
 def straight(x,y):
     w=C.warp(*C.unwarp(*C.gnd(x,y))); f=lambda p,q:(p*.70710678+q*.70710678,-p*.70710678+q*.70710678); K.warp=lambda p,q:(lambda a:(a[0]+w[0],a[1]+w[1]))(f(p,q))
-for s in J['harbour']:
+for s in J['harbour'] if SUR is None else []:
     if n<s['ks']: continue
     K.lvl=new(s['id'],s['ks'],s['ku']); w0=K.warp; straight(s['x'],s['y']); R=random.Random(s['k']); N=2 if n>=s['ku'] else 1; x=-84 if abs(s['x'])<500 else -62
     while x<(84 if abs(s['x'])<500 else 62)-10:
@@ -134,7 +109,7 @@ for s in J['harbour']:
     K.warp=w0
 K.lvl=0
 # ---- the quay: ashlar face, coping stones, bollards, steps and small boats
-if win[3]>C.E.QUAYY-120:
+if win[3]>C.E.QUAYY-120 and SUR is None:
     H_=C.E.HARB-6; Yq=C.E.QUAYY; un=lambda x,y:C.unwarp(*C.gnd(x,y)); mt='tas'; X_=list(range(-H_,H_+1,48))
     for i,(a,b) in enumerate(zip(X_,X_[1:])):
         K.wall(mt,un(a,Yq),un(b,Yq),-46,1.5,(.86,.84,.78),70,i*48/70); q=[un(a,Yq),un(b,Yq),un(b,Yq-9),un(a,Yq-9)]; K.f(mt,[(*p,1.5) for p in q],[(a/70,0),(b/70,0),(b/70,.2),(a/70,.2)],(1.04,1.01,.95)); K.wall(mt,q[3],q[2],0,1.5)
@@ -171,10 +146,10 @@ if 'bina' in A:                                                   # stand buildi
 K.build(); print('built',round(time.time()-t0,1),sum(len(m.f) for m in K.m.values()),'faces')
 # ---- trees: a few real ones, stood about many times
 R=random.Random(4)
-for _ in range(560):                                              # the woods outside
+for _ in range(560 if SUR is None else 0):                                              # the woods outside
     x,y=R.uniform(-1400,1400),R.uniform(-1800,C.E.GATE[1]-40)
     if min(abs(x-p[0])+abs(y-p[1])*.6 for p in C.E.MAIN[0])>70: tree(R.choice(['servi','cinar','cinar']),*C.unwarp(*C.gnd(x,y)),R.uniform(.7,1.35))
-for _ in range(170):
+for _ in range(170 if SUR is None else 0):
     x=R.choice((-1,1))*R.uniform(1185,1400); tree(R.choice(['servi','cinar']),*C.unwarp(*C.gnd(x,R.uniform(-1150,960))),R.uniform(.7,1.3))
 proto={}
 for kd in('servi','cinar'):
@@ -201,8 +176,9 @@ def depths(X,Y):
     z=-np.clip((d+4)/9,0,1)*48*qu-np.clip((d+30)/190,0,1)*46*(1-qu)-np.clip((d-60)/500,0,1)*40
     dx,dy=X-C.E.PIRATE[0],(Y-C.E.PIRATE[1])/C.K; an=np.arctan2(dy,dx); il=np.hypot(dx,dy)/(C.E.ISLE*(1+.07*np.sin(3*an+1)+.05*np.sin(7*an))); zi=np.where(il<.9,0,-(il-.9)*95+bump*np.clip((il-.9)*8,0,1)*np.clip((1.6-il)*3,0,1)*.9)
     return np.maximum(z,np.where(il<1.9,zi,-200)),d,il
-x=np.arange(win[0]-330,win[2]+331,6.); y=np.arange(win[1]-260,win[3]+420,3.); X,Y=np.meshgrid(x,y); Z,_,_=depths(X,Y); sheet('zemin',X,Y,Z,m)
-if win[3]>C.E.QUAYY-80:
+x=np.arange(win[0]-330,win[2]+331,6.); y=np.arange(win[1]-260,win[3]+420,3.); X,Y=np.meshgrid(x,y); Z,_,_=depths(X,Y); g_=sheet('zemin',X,Y,Z if SUR is None else Z*0,m)
+if SUR is not None: g_.is_shadow_catcher=True; S.render.film_transparent=True; S.render.image_settings.color_mode='RGBA'
+if win[3]>C.E.QUAYY-80 and SUR is None:
     y=np.arange(max(win[1]-260,C.E.QUAYY-20),win[3]+420,3.); X,Y=np.meshgrid(x,y); Z,d,il=depths(X,Y); D=np.clip((SEA-Z)/58,0,1); deep=np.array([.012,.085,.115]); shal=np.array([.10,.30,.27]); t_=D[...,None]**.55; col=shal*(1-t_)+deep*t_
     q=np.clip(1-D*13,0,1)[...,None]; q=q*(Z<SEA+1.5)[...,None]*(.45+.4*np.sin(X*.11+np.sin(Y*.13)*2))[...,None].clip(0,1); col=col*(1-q)+np.array([.75,.8,.78])*q; al=np.clip(.36+D*1.5,0,1)[...,None]; al=np.maximum(al,q); col=np.concatenate([col,al],-1)
     w=bpy.data.materials.new('deniz'); w.use_nodes=True; N=w.node_tree.nodes; L=w.node_tree.links; b=N['Principled BSDF']; b.inputs['Roughness'].default_value=.22; b.inputs['Specular IOR Level'].default_value=.5; a_=N.new('ShaderNodeAttribute'); a_.attribute_name='su'; L.new(a_.outputs['Color'],b.inputs['Base Color']); L.new(a_.outputs['Alpha'],b.inputs['Alpha'])
@@ -213,7 +189,7 @@ from isik import sahne; sahne(S,float(A.get('exp',.35))); r2=1/math.sqrt(2); vie
 cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera=cam; cam.data.type='ORTHO'; e=math.asin(C.K); d=view*math.cos(e)+Vector((0,0,math.sin(e)))
 cx,cy=(win[0]+win[2])/2,(win[1]+win[3])/2; W,H=win[2]-win[0],win[3]-win[1]; u,v=C.gnd(cx,cy); cam.location=Vector((u*SC,-v*SC,0))+d*400; cam.rotation_euler=d.to_track_quat('Z','Y').to_euler(); cam.data.clip_end=2000; cam.data.ortho_scale=max(W,H)*SC
 S.render.resolution_x,S.render.resolution_y=round(W*C.E.PX*scale),round(H*C.E.PX*scale); S.render.resolution_percentage=100
-S.render.engine='CYCLES'; S.cycles.device='CPU'; S.cycles.samples=spp; S.cycles.use_denoising=True; S.cycles.max_bounces=4; S.cycles.diffuse_bounces=2; S.render.threads_mode='FIXED'; S.render.threads=int(A.get('thr',4)); S.render.filepath=os.path.abspath(out); S.render.image_settings.file_format='PNG'
+S.render.engine='CYCLES'; S.cycles.device='CPU'; S.cycles.samples=spp; S.cycles.use_denoising=True; S.cycles.max_bounces=4; S.cycles.diffuse_bounces=2; S.render.threads_mode='FIXED'; S.render.threads=int(A.get('thr',4)); S.render.filepath=os.path.abspath(out); S.render.image_settings.file_format='PNG'; S.render.image_settings.color_mode='RGBA' if SUR is not None else 'RGB'
 
 if PASS:                                                          # not a picture but a list: which level drew this point
     m=bpy.data.materials.new('sev'); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; N.clear(); o=N.new('ShaderNodeOutputMaterial'); e=N.new('ShaderNodeEmission'); at=N.new('ShaderNodeAttribute'); at.attribute_name='lvl'; ob=N.new('ShaderNodeObjectInfo'); ad=N.new('ShaderNodeVectorMath'); L.new(at.outputs['Color'],ad.inputs[0]); L.new(ob.outputs['Color'],ad.inputs[1]); L.new(ad.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])

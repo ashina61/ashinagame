@@ -36,6 +36,7 @@ func _test() -> void:
 	var life: Node2D = city.get_node("CityLife")
 	check(life.crowd.is_empty(), "a new town is quiet")
 	check(life._guards.is_empty(), "no finished wall, no watch")
+	check(city.wall.look == 0, "a dry moat lies where the wall will stand")
 	if capture:
 		await snap("Buyume-1")
 
@@ -43,6 +44,10 @@ func _test() -> void:
 	var divan_plot: String = gs.plot_with("divan")
 	gs.plots[divan_plot]["level"] = 16
 	var picks := [["slot_02", "kisla", 1], ["slot_03", "medrese", 6], ["slot_05", "ambar", 13], ["slot_04", "tersane", 13], ["slot_07", "bedesten", 6]]
+	gs.plots["slot_08"] = {"building": "surlar", "level": 1}
+	gs.plot_changed.emit("slot_08")
+	check(city.wall.look == 1 and life._guards.is_empty(), "the first Surlar close the ring with a low wall")
+	gs.plots["slot_08"]["level"] = 13
 	for p in picks:
 		gs.plots[p[0]] = {"building": p[1], "level": p[2]}
 		gs.plot_changed.emit(p[0])
@@ -58,7 +63,7 @@ func _test() -> void:
 	check(ground.material.get_shader_parameter("bare").resource_path.ends_with("city_ground_3.webp"), "the town of the stage before lies under it")
 	check(mid.dress.title == "Medrese", "the plate names the building")
 	check(growth.count(growth.level) > few + 100, "the land fills with houses and trees, got %d" % growth.count(growth.level))
-	check(city.get_node("CityLife")._guards.size() >= 3, "janissaries walk the finished wall")
+	check(city.wall.look == 3 and city.get_node("CityLife")._guards.size() >= 3, "janissaries walk the finished wall")
 
 	# Two sancaks and no Saray to watch over them: bribery brings the people out.
 	var warned := []

@@ -1,15 +1,16 @@
 extends Node2D
 
+const Sancak := preload("res://scripts/sancak.gd")
+const CloudVeil := preload("res://scripts/ui/cloud_veil.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 const BOUNDS := {
 	"city": Rect2(-1290, -1420, 2580, 2920),
-	"island": Rect2(-560, -1300, 1120, 2600),
-	"world": Rect2(-430, -720, 860, 1700),
+	"island": Rect2(-780, -1330, 1560, 2660),
 }
 
 ## The town is wider than the screen: it shrinks until it fills the height of it.
-const MIN_ZOOM := {"city": 0.40, "island": 0.4, "world": 0.55}
+const MIN_ZOOM := {"city": 0.40, "island": 0.4, "world": 0.36}
 ## Upright, no closer than the paintings stay crisp.
 const MAX_ZOOM := {"city": 1.1, "island": 1.35, "world": 1.5}
 
@@ -26,6 +27,7 @@ const HOME_ZOOM := 0.62
 var _zoom_memory := {"city": 0.0, "island": 1.0, "world": 1.0}
 var _pan: Tween
 var _pan_at := Vector2.ZERO
+var _veil: Control
 
 ## The town sits between the header and the menu bar, not behind them.
 func _fit_bars() -> void:
@@ -42,10 +44,13 @@ func _ready() -> void:
 	get_window().size_changed.connect(func():
 		UiTheme.apply_phone_scale(get_window())
 		_fit_bars.call_deferred())
+	_veil = CloudVeil.new()
+	ui_hud.get_parent().add_child(_veil)
+	ui_hud.get_parent().move_child(_veil, ui_hud.get_index())
 	city_map.life.gathered.connect(ui_hud.warn_unrest)
 	_center_island_camera()
 	if UiTheme.tall(get_viewport_rect().size):
-		_zoom_memory = {"city": HOME_ZOOM, "island": 0.0, "world": 0.0}
+		_zoom_memory = {"city": HOME_ZOOM, "island": 0.62, "world": 0.85}
 	_camera_memory["city"] = GameData.plot(GameState.plot_with("divan")).get("pos", Vector2.ZERO)
 	camera.min_zoom = MIN_ZOOM["city"]
 	camera.max_zoom = _max_zoom("city")
@@ -60,15 +65,17 @@ func _ready() -> void:
 			camera.position.y -= (camera.inset_top - camera.inset_bottom) * 0.5 / camera.zoom.y).call_deferred()
 	city_map.active_slot_changed.connect(ui_hud.show_slot_info)
 	island_map.element_selected.connect(ui_hud.show_island_info)
+	island_map.element_selected.connect(_show_town)
 	world_map.island_selected.connect(ui_hud.show_island_info)
 	camera.map_tapped.connect(_on_map_tapped)
 	ui_hud.city_map = city_map
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
-		ui_hud.build_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.world_btn, ui_hud.header])
+		ui_hud.build_sheet.sheet, ui_hud.city_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.siege_strip, ui_hud.world_btn, ui_hud.header,
+		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel])
 	camera.soft_controls.assign([ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.advisor_bar, ui_hud.online_btn,
-		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.world_btn])
+		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.world_btn])
 	for command in ui_hud.picks.get_children():
 		if command is BaseButton:
 			camera.blocking_controls.append(command)
@@ -76,8 +83,13 @@ func _ready() -> void:
 	ui_hud.selection_closed.connect(_release_card_room)
 	ui_hud.view_requested.connect(show_view)
 	ui_hud.island_requested.connect(show_island)
+	ui_hud.sea_chart.cell_wanted.connect(go_to_cell)
+	world_map.centre_changed.connect(ui_hud.sea_chart.show_centre)
 	ui_hud.focus_plot_requested.connect(focus_plot)
 	GameState.city_changed.connect(_on_city_changed)
+	Sancak.arma()
+	GameState.city_changed.connect(Sancak.dye)
+	GameState.profile_changed.connect(Sancak.dye)   # a new colour dyes every banner
 	# The splash and the Vezir's welcome; tests (run with -s) skip them.
 	if get_tree().get_script() == null:
 		var layer := CanvasLayer.new()
@@ -88,6 +100,18 @@ func _ready() -> void:
 		camera.set_process_input(false)
 		opening.finished.connect(func(): camera.set_process_input(true))
 		opening.finished.connect(layer.queue_free)
+		opening.finished.connect(start_lesson)
+
+## The Vezir's first lesson, if there is one to give or to go on with.
+func start_lesson() -> void:
+	if GameState.tutor_step() < 0 or ui_hud.has_node("Tutor"):
+		return
+	show_view("city")
+	ui_hud.close_panel()
+	var lesson: Control = load("res://scripts/ui/tutor.gd").new(ui_hud)
+	ui_hud.add_child(lesson)
+	camera.gate = lesson.lets
+	lesson.done.connect(func(): camera.gate = Callable())
 
 ## Phones with a camera notch: draw behind it too, instead of leaving a black
 ## strip on that side (Android 9+; on 15+ edge_to_edge in the export already does).
@@ -140,7 +164,7 @@ func show_view(view: String, keep_island := false) -> void:
 	city_map.visible = view == "city"
 	island_map.visible = view == "island"
 	world_map.visible = view == "world"
-	camera.map_bounds = BOUNDS[view]
+	camera.map_bounds = world_map.bounds() if view == "world" else BOUNDS[view]
 	camera.min_zoom = MIN_ZOOM[view]
 	camera.max_zoom = _max_zoom(view)
 	camera.edge_give = 36.0 if view == "city" else 18.0
@@ -149,6 +173,7 @@ func show_view(view: String, keep_island := false) -> void:
 	camera._apply_zoom(_zoom_memory[view])
 	camera.force_update_scroll()
 	ui_hud.set_view(view)
+	_veil.part()
 
 ## Opens any island, e.g. from the world map.
 func show_island(island_id: String) -> void:
@@ -161,6 +186,22 @@ func show_island(island_id: String) -> void:
 			camera.position = _camera_memory["island"]
 	if current_view() != "island":
 		show_view("island", true)
+
+## Looks at a coordinate of the sea; an island there is chosen too.
+func go_to_cell(cell: Vector2i) -> void:
+	if current_view() != "world":
+		show_view("world")
+	var id := GameData.island_at(cell)
+	camera.stop()
+	camera.position = world_map.island_pos(id) if id != "" else world_map.cell_pos(cell)
+	if camera.zoom.x < 0.7:
+		camera._apply_zoom(0.85)
+	camera._clamp_position()
+	camera.force_update_scroll()
+	if id != "":
+		world_map.select(id)
+	else:
+		ui_hud.close_panel()
 
 func _on_map_tapped(p: Vector2) -> void:
 	match current_view():
@@ -206,6 +247,14 @@ func _bring_into_view(slot: Node2D) -> void:
 	if room.has_point(at):
 		return
 	_glide(camera.position + (at - goal) / camera.zoom)
+
+## A foreign town stays in sight above its tall sheet.
+func _show_town(info: Dictionary) -> void:
+	if not ui_hud.city_sheet.visible or not info.has("pos"):
+		return
+	var view := get_viewport_rect().size
+	camera.pad_bottom = view.y * (0.55 if UiTheme.tall(view) else 0.4)
+	_glide(Vector2(info["pos"]) - (view * Vector2(0.5, 0.36 if UiTheme.tall(view) else 0.3) - view * 0.5) / camera.zoom)
 
 func _glide(target: Vector2) -> void:
 	camera.stop()

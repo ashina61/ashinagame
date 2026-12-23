@@ -39,7 +39,7 @@ def build(n):
     m=mask(track,5,.16,12)*inner; m=m*np.clip(.62+n1*.2,.25,.8)[...,None]; a=a*(1-m)+earth*m
     ring=lambda f:(lambda d:[d.line([P(g(*p)) for p in w['p']],fill=255,width=round(110*k),joint='curve') for w in J['wall'] if f(w)])
     m=mask(ring(lambda w:1),6,.3,6)*inner; a=a*(1-m*.8)+earth*m*.8
-    pave=mask(lambda d:[rect(d,q['r'],1) for q in J['lanes'] if q['kp']<=n]+[0 for _ in ring(lambda w:w['kb']<=n)(d)],3,.12,5)*inner; a=a*(1-pave)+road*pave
+    pave=mask(lambda d:[rect(d,q['r'],1) for q in J['lanes'] if q['kp']<=n],3,.12,5)*inner; a=a*(1-pave)+road*pave
     def out(d):                                                  # the road from the hills, the quay street, the sea gate
         q=[P(g(*p)) for p in C.E.MAIN[0]]; d.line(q,fill=255,width=round(46*k),joint='curve'); q=[P(g(p[0],p[1])) for p in C.E.QUAY]; d.line(q,fill=255,width=round(60*k),joint='curve'); d.line([P(g(0,590+C.E.DROP-40)),P(g(0,690+C.E.DROP))],fill=255,width=round(70*k))
     o=mask(out,4,.14,6); o=o*(1-inner*(sy_gate(k)>0)); a=a*(1-o)+(earth*.6+road*.4)*o
@@ -53,8 +53,6 @@ def build(n):
         if c['kb']==n and not c['site']: rect(d,c['r'],H+14,LV.get(c['id'],0))
     for q in J['lanes']:
         if q['kb']==n: rect(d,q['r'],6,LV.get(q['ib'],0))
-    for w in J['wall']:
-        if w['kb']==n: d.line([P(g(*p)) for p in w['p']],fill=LV[w['id']],width=round(122*k),joint='curve')
     for q in J['yards']:
         if q['ks']==n: rect(d,q['r'],6,LV.get(q['b'],0))
     for q in J['lanes']:

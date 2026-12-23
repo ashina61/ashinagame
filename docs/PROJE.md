@@ -132,13 +132,28 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Surlu şehir (0.32): şehrin etrafı surla çevrili (köyde ahşap çit → moloz duvar → kuleli taş sur); başta bomboş, Divan'ın her seviyesinde evler, ağaçlar, çeşmeler eklenir, kulübeler konağa döner; bina avlularının kenarı zemine karışır
 - [x] Halk (0.32): boyalı şehirliler, eşekli satıcılar, çocuklar sokaklarda yürür; yolsuzluk artınca ya da huzur kalmayınca halk pankartlarla Divan'ın önünde toplanır ve sebebini söyler. Baca dumanı, martılar, bulut gölgeleri, kule sancakları
 - [x] İsim levhaları (0.32): her binanın önünde seviyesi ve adı yazar; yükseltilebilen binanın seviyesi yeşil yanar
-- [x] Barlar (0.32): portre, şehir, akçe, Tuğra ve beş mal tek düz başlıkta; altta kemerli orta sekmeli, elle çizilmiş simgeli bar (`scripts/ui/bars.gd`, `assets/ui/bar/`)
+- [x] Barlar (0.32): portre, şehir, akçe, Tuğra ve beş mal tek düz başlıkta; altta kemerli orta sekmeli bar (`scripts/ui/bars.gd`, `assets/ui/bar/`)
+- [x] Barlar (0.35): üst bar iki sıra (şehir, nüfus, akçe, Tuğra / beş mal); alt bar oymalı, 3D çizilmiş simgeli (`tools/gorsel/sehir3d/simge.py`)
+- [x] Sancak: oyuncunun rengi ve arması binalarda, surlarda, adada ve dünyada dalgalanır; işgal edilen şehirde işgalcininki (`scripts/sancak.gd`, `GameState.city_banner`)
+- [x] Diplomasi sayfası: iki sancak karşı karşıya, mektup, hediye, anlaşma, hafiye, sefer (`scripts/ui/envoy_page.gd`). Asker, sur ve donanma ancak hafiyeyle görünür
+- [x] Mektup: valiler cevap yazar; oyunculara mektup sunucu açılınca (`Social.mail_send`)
 - [x] Dikey ada ve dünya haritası (0.32): adada 16 şehir yeri kıyı boyunca, ocaklar, abide ve eşkıya ortada; dünyada adalar şehrin çevresinde sıra sıra, her adanın altında yol süresi
 - [x] 3D şehir (0.34): bütün şehir ve 31 bina tek güneş altında 3D kuruldu; ekrana sığmayan geniş ve düzenli şehir, eşit arsalar, düz rıhtım, avlulu saray gibi Divanhane, moloz ve tuğladan surlar, üstünde toplar ve yeniçeri devriyesi. Kır, bağ ve sürülerle başlar, Divan'ın her seviyesinde (24'e kadar) birkaç ev, sokak ve sur parçası eklenir (`tools/gorsel/sehir3d/`)
+- [x] Büyük deniz (0.35): 80×80 koordinatlı dünyada 974 ada, her adada 16 şehir yeri; koordinat düğmesi, bütün denizi gösteren küçük harita, koordinat yazıp gitme, "Şehrime dön"
+- [x] 3D ada ve dünya haritası (0.35): dört çeşit ada şehirle aynı güneş ve kamerayla çizildi; dalgalı deniz, bayraklar, ocak dumanı, gemiler, bulut gölgeleri
+- [x] Yabancı şehir paneli (0.35): yağma, işgal, liman ablukası, hafiye, hediye, kültür anlaşması tek sayfada; yapılamayanın sebebi üstünde yazar
+- [x] Rüşvet (0.35): acele inşaat, toplu asker yazma ve büyük harcama yolsuzluğu artırır; zamanla ya da Müfettiş'le azalır (docs/EKONOMI.md)
+- [x] İnşaat sahnesi (0.35): önce temel, sonra yükselen duvarlar, sonra iskele içindeki yeni bina; çekiç vuran, kalas ve taş taşıyan, kum küreyen işçiler; bitince toz ve altın ışıltı
+- [x] Hendek ve sur (0.35): sur yokken şehrin etrafında kazıklı hendek, Surlar 1. seviyede alçak ama kesintisiz sur, 6'da kuleli, 13'te toplu sur (`scripts/city_wall.gd`)
+- [x] Yeni giriş (0.35): 3D şehirden gün batımı kapağı, altın logo, yaklaşan kamera, dalgalar ve martılar; haritalar arası geçişte açılan bulutlar
+- [x] İşgal ve abluka (0.36): işgal edilen şehirde düşman ordugâhı, devriyeler ve sancağı; ablukada limanı kapatan kadırgalar; Kuşatma sayfasından ayaklanma, donanmayla yarma, fidye (`scripts/core/siege.gd`, `scripts/city_siege.gd`)
+- [x] Öğretici (0.36): vezir 16 kısa adımda ilk işçiyi, ilk ödülü ve ilk binayı yaptırır (`scripts/ui/tutor.gd`); ilk görevlerde saldırı yok, baskın en sonda
+- [x] Sultan'ın himayesi (0.36): Divan 5'e, ikinci şehre ya da ilk saldırıya kadar kimse saldıramaz (`GameState.shielded`)
+- [x] 28 arma, 12 sancak rengi (0.36); Hünkâr Beratı sahibi telefondan kendi resmini yükler (`scripts/own_arma.gd`)
 - [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
 
 ### 5. Yayın
-- [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 10 arma ve bayrak rengi seçimi
+- [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 28 arma ve bayrak rengi seçimi
 - [x] Divan penceresi resimli kutucuklar ve +/- düğmeli işçi satırları; inşa şeridi ekranın üçte birinden az
 - [x] Şehir zemini: kırma çatılı evler, mescitler, çeşmeler, servi bahçeleri
 - [x] Bina kartı sağdan açılır, şehir görünür kalır; büyük pencereler solda konuşan karakterli tam ekran sayfa (Divan sekmeli, Medrese araştırma kartlı)
@@ -153,6 +168,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
 - [ ] Etkinlikler
+- [ ] Kendi sancağını yükleme: Google Play fotoğraf iznini (READ_MEDIA_IMAGES) seyrek kullanan oyunlara vermez; yayından önce izinsiz çalışan Android fotoğraf seçici eklentisine geçilecek
 - [ ] Gizlilik politikası, yaş sınıflandırması, Play Console kaydı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 

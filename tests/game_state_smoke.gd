@@ -30,21 +30,21 @@ func _test() -> void:
 	# Economy rates.
 	check(gs.housing_cap() == 60.0, "Divan level 1 houses 60")
 	check(gs.storage_cap() == 1500.0, "base storage without Ambar")
-	check(gs.rate_per_hour("akce") == 60.0, "20 citizens pay 3 akçe each")
-	check(gs.rate_per_hour("kereste") == 40.0, "20 workers cut 2 kereste each")
+	check(gs.rate_per_hour("akce") == 80.0, "20 citizens pay 4 akçe each")
+	check(gs.rate_per_hour("kereste") == 80.0, "20 workers cut 4 kereste each")
 	gs.set_workers("kereste", 999)
 	check(gs.workers["kereste"] == 40, "Koru level 1 takes 40 workers")
 	gs.set_workers("mermer", 999)
 	check(gs.workers["mermer"] == 0, "no free citizens left for the quarry")
 	gs.set_workers("kereste", 20)
 	gs.set_workers("mermer", 5)
-	check(gs.rate_per_hour("mermer") == 5.0 and gs.rate_per_hour("akce") == 45.0, "quarry workers cut marble, pay no tax")
+	check(gs.rate_per_hour("mermer") == 12.5 and gs.rate_per_hour("akce") == 60.0, "quarry workers cut marble, pay no tax")
 	gs.set_workers("mermer", 0)
 
 	# Island sites: donations raise the level and the worker limit.
 	check(gs.site_level("kereste") == 1 and gs.site_worker_cap("kereste") == 40, "Koru starts at level 1")
 	var need: int = gs.site_next_need("kereste")
-	check(gs.donate("kereste", 100) == 100 and gs.amount("kereste") == 300, "donation takes kereste")
+	check(gs.donate("kereste", 100) == 100 and gs.amount("kereste") == 500, "donation takes kereste")
 	check(absf(gs.site_progress("kereste") - 100.0) < 1.0, "donation counts toward the next level")
 	gs.resources["kereste"] = 5000.0
 	gs.donate("kereste", need)
@@ -59,7 +59,7 @@ func _test() -> void:
 	# Time passes: resources and population grow, storage caps goods, not gold.
 	var t0: float = gs.last_tick
 	gs.advance(t0 + 3600.0)
-	check(absf(gs.resources["kereste"] - 440.0) < 1.0, "one hour adds 40 kereste")
+	check(absf(gs.resources["kereste"] - 680.0) < 1.0, "one hour adds 80 kereste")
 	check(gs.population > 40.0 and gs.population <= 60.0, "population grows toward housing")
 	gs.advance(t0 + 3600.0 * 200)
 	check(gs.amount("kereste") == 1500, "kereste stops at the Ambar limit")
@@ -96,13 +96,13 @@ func _test() -> void:
 	gs.plots["slot_02"] = {"building": "medrese", "level": 1}
 	gs.set_workers("ilim", 99)
 	check(gs.workers["ilim"] == 8, "Medrese level 1 seats 8 scholars")
-	check(gs.rate_per_hour("ilim") == 16.0, "8 scholars make 16 ilim an hour")
+	check(gs.rate_per_hour("ilim") == 24.0, "8 scholars make 24 ilim an hour")
 	check(gs.do_research("olcu_tarti") == gs.Research.NOT_ENOUGH, "research needs ilim")
 	gs.advance(gs.last_tick + 3600.0 * 4)
-	check(gs.amount("ilim") == 64, "ilim accumulates over time")
+	check(gs.amount("ilim") == 96, "ilim accumulates over time")
 	var tax_before: float = gs.rate_per_hour("akce")
 	check(gs.do_research("kahve_ticareti") == gs.Research.NEEDS_PREVIOUS, "branch order is enforced")
-	check(gs.do_research("olcu_tarti") == gs.Research.OK and gs.amount("ilim") == 4, "research spends ilim")
+	check(gs.do_research("olcu_tarti") == gs.Research.OK and gs.amount("ilim") == 36, "research spends ilim")
 	check(absf(gs.rate_per_hour("akce") - (tax_before + gs.scholar_pay()) * 1.1 + gs.scholar_pay()) < 0.01, "Ölçü ve Tartı adds 10% tax")
 	check(gs.do_research("olcu_tarti") == gs.Research.DONE, "no double research")
 	var gd_research: Array = root.get_node("GameData").research
@@ -129,7 +129,7 @@ func _test() -> void:
 
 	# World, ships, colonies, transport, market.
 	gs.new_game()
-	check(data.island_ids().size() == 14 and data.home_island() == "zeytinli", "world has 14 islands")
+	check(data.island_ids().size() > 900 and data.first_island_ids().size() == 14 and data.home_island() == "zeytinli", "the sea has room for thousands")
 	check(gs.city["island"] == "zeytinli" and gs.city_sites() == ["kereste", "mermer"], "capital on the marble island")
 	var coffee_island := ""
 	for id in data.island_ids():
@@ -176,15 +176,15 @@ func _test() -> void:
 	gs.set_workers("kahve", 10)
 	# Without a Sancakbeyi Konağı a quarter of the colony's output goes to bribes.
 	check(gs.corruption() == 0.25, "new colony suffers corruption")
-	check(is_equal_approx(gs.rate_per_hour("kahve"), 7.5) and gs.rate_per_hour("mermer") == 0.0, "coffee produced, no marble")
-	check(gs.happiness() < 150.0 + 30.0, "palace cheer stays in the capital")
+	check(is_equal_approx(gs.rate_per_hour("kahve"), 15.0) and gs.rate_per_hour("mermer") == 0.0, "coffee produced, no marble")
+	check(gs.happiness() < 180.0 + 30.0, "palace cheer stays in the capital")
 	gs.switch_city(0)
 	# Market.
 	check(not gs.trade("kahve", 100), "no trade without a Bedesten")
 	gs.plots["slot_06"] = {"building": "bedesten", "level": 1}
 	var gold: int = gs.amount("akce")
 	check(gs.trade("kahve", 100) and gs.amount("kahve") == 100 and absi(gs.amount("akce") - (gold - 600)) <= 1, "buy coffee")
-	check(gs.trade("kahve", -100) and gs.amount("kahve") == 0 and absi(gs.amount("akce") - (gold - 600 + 360)) <= 1, "sell coffee")
+	check(gs.trade("kahve", -100) and gs.amount("kahve") == 0 and absi(gs.amount("akce") - (gold - 600 + 300)) <= 1, "sell coffee")
 	check(not gs.trade("kahve", 300), "trade limited by Bedesten level")
 	# The whole empire survives a save.
 	gs.save_game()
@@ -226,7 +226,7 @@ func _test() -> void:
 
 	# Version 1 saves (no economy) still load.
 	var v1 := {"version": 1, "plots": {"slot_01": {"building": "palace", "level": 3}}, "queue": []}
-	check(gs.from_dict(v1) and gs.level_of("slot_01") == 3 and gs.amount("kereste") == 400, "v1 save migrates")
+	check(gs.from_dict(v1) and gs.level_of("slot_01") == 3 and gs.amount("kereste") == 600, "v1 save migrates")
 
 	# Max level and a broken save.
 	gs.new_game()

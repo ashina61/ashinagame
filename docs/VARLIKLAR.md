@@ -152,7 +152,9 @@ oyundaki hâlinin ekran görüntüsünü gösteririm.
 `assets/buildings/{haritahane,karaborsa,vakif_dairesi}_lvl1.png`. Model: FLUX.2 klein 4B, Apache 2.0. Araçlar: `tools/gorsel/`.
 `assets/map/dunya/*`, `assets/map/yer_*.webp`, dikey ada zeminleri `assets/map/ada/*` ve halk, eylemciler, evler, sokak eşyaları `assets/map/halk/*` da aynı modelle üretildi.
 Şehrin zeminleri (`city_ground_0..6.webp`) ve 31 binanın üç hâli (`assets/buildings/*_lvl1`, `_lvl6`, `_lvl13` ve `liman/`) 0.34.0'da Blender'la 3D kuruldu (kendi tariflerimiz, `tools/gorsel/sehir3d/`); taş, kiremit ve toprak dokularını aynı model boyadı.
+Adalar (`assets/map/ada/*`), deniz haritası (`assets/map/dunya/*`, bulut ve yunus dışında), kasabalar, ocaklar, abideler, inşaat (`assets/map/santiye/*`), surlar (`assets/map/sur/*`), giriş kapağı ve logo (`assets/ui/kapak/*`, `assets/boot.png`) 0.35.0'da aynı 3D sahneden çizildi. Logonun harfleri Cinzel Black yazı tipinden (SIL OFL 1.1) kabartıldı; yazı tipinin kendisi oyunda yoktur.
 Giriş ekranının düğmeleri (`assets/ui/premium/*`), madalyonlar (`assets/ui/frames/medallion*.webp`), kaynak simgeleri ile giriş ekranının kapağı
 (`assets/ui/kapak/acilis.webp`) 0.31.0'da aynı modelle yeniden çizildi. `premium/oynat.svg` kendi çizimimizdir; mağazanın resmî logosu değildir.
-Üst ve alt barın simgeleri (`assets/ui/bar/*.svg`) elle çizilmiş SVG'dir (0.32.0).
+Alt bar ve sol sütun simgeleri (`assets/ui/bar/*.webp`) Blender'da çizilir (0.35.0): `tools/gorsel/sehir3d/simge.py`, sonra `simge_son.py`. Usta, menü, kupa ve himaye simgesi SVG'dir.
+Yeni armalar (`assets/ui/emblems/`: çapadan aslana 18 resim, 0.36.0) Blender'da çizilir: `tools/gorsel/sehir3d/arma.py`, sonra `arma_son.py`. İşgal ordusunun otağı, çadırları, kazanı ve askerleri (`assets/map/kusatma/*`): `ordugah.py` ve `insan.py`.
 Yayınlarken Google Play giriş düğmesi için Google'ın kendi görsel kurallarına bakılmalı.

@@ -54,6 +54,7 @@ func _test() -> void:
 	gs.resources["kahve"] = 40.0
 	hud._refresh_resources()
 	await frames()
+	await create_timer(0.8).timeout   # the counter runs up
 	check(row.get_node("Kahve").visible and row.get_node("Cini").visible and row.get_node("Kahve/Margin/Row/Col/Value").text=="40", "stock changes in place")
 	click(row.get_node("Kahve").get_global_rect().get_center())
 	await frames()

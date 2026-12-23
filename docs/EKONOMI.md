@@ -46,6 +46,24 @@ Vergi yalnız boştaki vatandaştan alınır; işçi ve âlim vergi vermez.
 
 Bu dört kural şimdilik yalnız oyunda çalışır; `server/src/rules.ts` içinde yoktur.
 
+## Hızlandırılan ekonomi (0.35.0)
+
+Oyun üç gün boyunca benzetimle oynatıldı: ilk iki saatte usta zamanın yarısından çoğunda mal bekliyordu.
+Başlangıç malı arttı (akçe 500, kereste 600, mermer 300), vatandaş saatte 4 akçe vergi verir, işçi 4 kereste,
+2,5 mermer ya da 2 lüks mal çıkarır, âlim 3 ilim üretir. Pazarda satış alışın yarısıdır.
+Beklenen gidiş: Divan ilk gün sonunda 6, üçüncü gün 10, bir haftada 15.
+
+## Rüşvet: acelenin bedeli (0.35.0)
+
+Uzaklıktan doğan yolsuzluğun yanına her şehrin kendi rüşvet payı geldi (`economy.json` → `graft`):
+
+- **Acele inşaat:** Tuğra ile atlanan süre uzadıkça artar.
+- **Toplu asker yazma:** nüfusun onda birine kadarı göze batmaz, fazlası artırır.
+- **Büyük harcama:** bir seferde deponun büyük bölümü kadar akçe harcamak artırır.
+- Küçük paylar görünmez, üst sınırı vardır, saatler geçtikçe kendiliğinden azalır.
+- Divan'daki **Müfettiş** akçe karşılığı bir kısmını hemen temizler; art arda çağrılamaz.
+- Artınca halk Divanhane'nin önünde toplanır, danışman sebebini ve çaresini söyler.
+
 ## Depo
 
 Ambar: `1.500 + 1.500 × (seviye − 1)^1,4` (+ taban 1.500, + Antrepo).

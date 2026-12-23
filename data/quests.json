@@ -45,6 +45,19 @@
 			}
 		},
 		{
+			"id": "q_kese",
+			"title": "3 hediye kesesi topla",
+			"goal": {
+				"type": "gifts",
+				"count": 3
+			},
+			"text": "Halk seni sevdikçe binaların üstünde keseler belirir. Üstlerine dokun, içindekiler senin.",
+			"reward": {
+				"akce": 150,
+				"kereste": 100
+			}
+		},
+		{
 			"id": "q_medrese",
 			"title": "Medrese kur",
 			"goal": {
@@ -85,6 +98,19 @@
 			}
 		},
 		{
+			"id": "q_ocak",
+			"title": "Koruya 100 kereste bağışla",
+			"goal": {
+				"type": "donated",
+				"count": 100
+			},
+			"text": "Adaya geç, Koru'ya dokun ve bağış yap. Ocak büyüdükçe adadaki herkes daha çok kereste alır.",
+			"reward": {
+				"kereste": 200,
+				"akce": 150
+			}
+		},
+		{
 			"id": "q_kahvehane",
 			"title": "Kahvehane kur",
 			"goal": {
@@ -109,33 +135,6 @@
 			"reward": {
 				"kahve": 200,
 				"akce": 200
-			}
-		},
-		{
-			"id": "q_kisla",
-			"title": "Kışla kur",
-			"goal": {
-				"type": "building",
-				"building": "kisla",
-				"level": 1
-			},
-			"text": "Komşular her zaman dost kalmaz. Bir Kışla kur, askerlerin talim görsün.",
-			"reward": {
-				"kereste": 200,
-				"akce": 200
-			}
-		},
-		{
-			"id": "q_azap",
-			"title": "10 Azap yetiştir",
-			"goal": {
-				"type": "units",
-				"kind": "land",
-				"count": 10
-			},
-			"text": "Kışla'yı yönet ve 10 Azap yetiştir. Askerin saatlik akçe bakımı olduğunu unutma.",
-			"reward": {
-				"akce": 250
 			}
 		},
 		{
@@ -165,16 +164,59 @@
 			}
 		},
 		{
-			"id": "q_yagma",
-			"title": "Bir komşuyu yağmala",
+			"id": "q_divan4",
+			"title": "Divan'ı 4. seviyeye çıkar",
 			"goal": {
-				"type": "raids_won",
-				"count": 1
+				"type": "building",
+				"building": "divan",
+				"level": 4
 			},
-			"text": "Ada görünümünde zayıf bir komşu şehre dokun ve Yağma et de. Kazanırsan ganimet senindir.",
+			"text": "Büyüyen Divan yeni mahalleler açar, bir sefere daha izin verir.",
 			"reward": {
-				"kereste": 300,
+				"kereste": 400,
+				"mermer": 100,
 				"akce": 300
+			}
+		},
+		{
+			"id": "q_surlar",
+			"title": "Şehrine sur çek",
+			"goal": {
+				"type": "building",
+				"building": "surlar",
+				"level": 1
+			},
+			"text": "Şimdilik Sultan'ın himayesindesin, kimse sana dokunamaz. Himaye bitmeden surların ayakta olsun.",
+			"reward": {
+				"mermer": 150,
+				"kereste": 250
+			}
+		},
+		{
+			"id": "q_kisla",
+			"title": "Kışla kur",
+			"goal": {
+				"type": "building",
+				"building": "kisla",
+				"level": 1
+			},
+			"text": "Kışla kur. Saldırmak için değil: şehrini koruyacak askerin olsun.",
+			"reward": {
+				"kereste": 200,
+				"akce": 200
+			}
+		},
+		{
+			"id": "q_azap",
+			"title": "10 Azap yetiştir",
+			"goal": {
+				"type": "units",
+				"kind": "land",
+				"count": 10
+			},
+			"text": "Kışla'dan 10 Azap yetiştir. Şehirde bekleyen asker, surla birlikte seni savunur.",
+			"reward": {
+				"akce": 250
 			}
 		},
 		{
@@ -204,6 +246,21 @@
 			}
 		},
 		{
+			"id": "q_divan5",
+			"title": "Divan'ı 5. seviyeye çıkar",
+			"goal": {
+				"type": "building",
+				"building": "divan",
+				"level": 5
+			},
+			"text": "Bu seviyede himaye sona erer ve devletin gerçek bir devlet sayılır. Surun ve askerin hazırsa yükselt!",
+			"reward": {
+				"akce": 600,
+				"kereste": 500,
+				"mermer": 200
+			}
+		},
+		{
 			"id": "q_saray",
 			"title": "Payitaht Sarayı kur",
 			"goal": {
@@ -228,6 +285,19 @@
 			"reward": {
 				"kereste": 500,
 				"akce": 500
+			}
+		},
+		{
+			"id": "q_yagma",
+			"title": "Eşkıya Yatağı'nı bas",
+			"goal": {
+				"type": "raids_won",
+				"count": 1
+			},
+			"text": "Artık güçlüsün. Adadaki Eşkıya Yatağı köyleri soyuyor; ordunu gönder, malı geri al. Eşkıyanın öcünü alacak kimsesi yoktur.",
+			"reward": {
+				"kereste": 300,
+				"akce": 300
 			}
 		}
 	]

@@ -20,28 +20,28 @@
 		"ilim": "İlim"
 	},
 	"start": {
-		"akce": 300,
-		"kereste": 400,
-		"mermer": 150,
+		"akce": 500,
+		"kereste": 600,
+		"mermer": 300,
 		"nufus": 40,
 		"workers": {
 			"kereste": 20,
 			"mermer": 0
 		}
 	},
-	"tax_per_citizen_hour": 3.0,
+	"tax_per_citizen_hour": 4.0,
 	"base_storage": 1500,
 	"base_housing": 0,
-	"base_happiness": 150,
+	"base_happiness": 180,
 	"happiness_per_citizen": 1.0,
 	"growth_per_happiness_hour": 0.1,
 	"one_per_city": true,
 	"per_worker_hour": {
-		"kereste": 2.0,
-		"mermer": 1.0,
-		"kahve": 1.0,
-		"cini": 1.0,
-		"guherchile": 1.0
+		"kereste": 4.0,
+		"mermer": 2.5,
+		"kahve": 2.0,
+		"cini": 2.0,
+		"guherchile": 2.0
 	},
 	"site_levels": {
 		"kereste": [
@@ -121,7 +121,7 @@
 		"every_hours": 2,
 		"share": 0.1
 	},
-	"science_per_scholar_hour": 2.0,
+	"science_per_scholar_hour": 3.0,
 	"ships": {
 		"capacity": 500,
 		"base_price": 300,
@@ -150,15 +150,32 @@
 			"cini": 8,
 			"guherchile": 7
 		},
-		"sell_ratio": 0.6,
+		"sell_ratio": 0.5,
 		"units_per_level": 250
 	},
 	"diplomacy": {
 		"treaty_happiness": 12,
-		"grudge_hours": 24
+		"grudge_hours": 24,
+		"gift_per_level_hour": 40
 	},
 	"safe_storage": 100,
 	"corruption_per_missing_level": 0.25,
+	"graft": {
+		"cap": 0.15,
+		"unseen": 0.02,
+		"fades_per_hour": 0.01,
+		"per_hour_skipped": 0.005,
+		"most_per_skip": 0.03,
+		"draft_unseen": 0.1,
+		"per_draft": 0.1,
+		"most_per_draft": 0.04,
+		"per_store_spent": 0.03,
+		"most_per_spend": 0.03,
+		"per_ferman": 0.01,
+		"audit_akce": 150,
+		"audit_clears": 0.05,
+		"audit_hours": 6
+	},
 	"max_discount_pct": 50,
 	"daily": {
 		"scale_per_divan_level": 0.2,

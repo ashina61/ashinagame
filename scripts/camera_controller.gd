@@ -90,8 +90,14 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and _touches.has(event.index):
 		_screen_drag(event)
 
+## The first lesson lets the map be touched only where it points: gate(p) -> bool.
+var gate := Callable()
+
+func _shut(p: Vector2) -> bool:
+	return gate.is_valid() and not gate.call(p)
+
 func _blocked(p: Vector2) -> bool:
-	return _under(blocking_controls, p)
+	return _shut(p) or _under(blocking_controls, p)
 
 func _under(list: Array[Control], p: Vector2) -> bool:
 	for control in list:
@@ -127,7 +133,7 @@ func _screen_touch(event: InputEventScreenTouch) -> void:
 			_touches.clear()
 		stop()
 		var soft := _under(soft_controls, event.position)
-		if _under(blocking_controls.filter(func(c): return not c in soft_controls), event.position) or (_blocked(event.position) and not soft):
+		if _shut(event.position) or _under(blocking_controls.filter(func(c): return not c in soft_controls), event.position) or (_blocked(event.position) and not soft):
 			return
 		if _touches.is_empty():
 			_touch_origin = event.position

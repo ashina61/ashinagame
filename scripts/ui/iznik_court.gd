@@ -423,11 +423,11 @@ func tap(p):
 			if (p.y < 84 and p.x > 920) or (p.x < 500 and p.y > 459):
 				dialog.open_settings()
 				return
-			for i in GameState.EMBLEMS.size():
+			for i in 10:
 				if p.distance_to(Vector2(636 + (i % 5) * 122, 208 + int(i / 5) * 110)) <= 55:
 					GameState.set_emblem(GameState.EMBLEMS[i])
 					return
-			for i in GameState.FLAG_COLORS.size():
+			for i in 6:
 				if p.distance_to(Vector2(619 + i * 104, 503)) < 49:
 					GameState.set_flag(i)
 					return

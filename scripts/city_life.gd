@@ -4,7 +4,8 @@ extends Node2D
 ## piers and merchant ships sail past. Purely visual; paths come from
 ## data/city_layout.json. The people are children sorted by depth with the
 ## buildings; boats and shadows are drawn under them. Janissaries walk the
-## finished stretches of the town wall.
+## finished stretches of the town wall. While the city is occupied most people
+## stay at home and the enemy's men keep the wall (scripts/city_siege.gd).
 
 ## A quiet town has just risen; `why` is "yolsuzluk" or "huzur".
 signal gathered(why: String)
@@ -13,6 +14,9 @@ const SHIP := preload("res://assets/map/dunya/gemi.webp")
 const FOLK := preload("res://assets/map/halk/halk.webp")
 const CROWD := preload("res://assets/map/halk/eylem.webp")
 const GUARDS := preload("res://assets/map/halk/asker.webp")
+const ENEMIES := preload("res://assets/map/kusatma/asker.webp")
+const ENEMY_CELL := Vector2(128, 168)
+const Sancak := preload("res://scripts/sancak.gd")
 const GUARD_CELL := Vector2(112, 144)
 const FOLK_CELL := Vector2(112, 128)
 const FOLK_COUNT := 15
@@ -25,6 +29,7 @@ const MAX_WALKERS := 60
 const PEOPLE_PER_WALKER := 8.0
 const WALKER_SCALE := 0.18   # an adult is some 20 units tall: as high as a door
 const GUARD_SCALE := 0.19
+const CityWall := preload("res://scripts/city_wall.gd")
 const MAX_CROWD := 30
 const SHOUTS := {
 	"yolsuzluk": ["Adalet isteriz!", "Rüşvete hayır!", "Kadı nerede?", "Hakkımızı yediler!"],
@@ -42,7 +47,9 @@ var _lane := PackedVector2Array()
 var _walkers: Array = []
 var _sailers: Array = []
 var _time := 0.0
+var _gate := false
 var _guards: Array = []
+var _enemy := false
 var _next_shout := 2.0
 var _shout: Label
 var _rng := RandomNumberGenerator.new()
@@ -86,6 +93,7 @@ func _ready() -> void:
 	add_child(_shout)
 	GameState.city_changed.connect(refresh)
 	GameState.plot_changed.connect(func(_plot: String): _sync_guards())
+	GameState.siege_changed.connect(refresh)
 	refresh()
 
 func refresh() -> void:
@@ -100,6 +108,8 @@ func _sync_walkers() -> void:
 	if _streets.is_empty():
 		return
 	var want := clampi(int(GameState.population / PEOPLE_PER_WALKER), MIN_WALKERS, MAX_WALKERS)
+	if GameState.siege.occupied():
+		want = maxi(4, want / 3)
 	while _walkers.size() < want:
 		_walkers.append(_new_walker())
 	while _walkers.size() > want:
@@ -165,6 +175,7 @@ func _walk(w: Dictionary, delta: float) -> void:
 	var step: float = _time * w["speed"] * 0.62 + w["phase"]
 	node.rotation = sin(step) * (0.03 if w["donkey"] else 0.075)
 	node.position = at
+	node.visible = not (_gate and CityWall.HARBOUR_GATE.has_point(at))   # under the arch
 	node.offset.y = -node.region_rect.size.y + 4.0 - absf(sin(step)) * (3.0 if w["donkey"] else 7.0)
 
 func _walker_pos(w: Dictionary) -> Vector2:
@@ -176,21 +187,36 @@ func _walker_pos(w: Dictionary) -> Vector2:
 
 # --- The watch on the wall ---------------------------------------------------------------
 
-## One janissary for every stretch of the wall that stands at its full height.
+## One janissary for every stretch of a wall high enough to have a walk; the
+## full height has them all, the battlements before it every second one.
 func _sync_guards() -> void:
-	var divan := GameState.building_level("divan")
-	var beats: Array = GameData.city_life.get("patrols", []).filter(func(b: Array): return int(b[0]) <= divan)
-	if _guards.size() == beats.size():
+	var look: int = CityWall.look_of(GameState.building_level("surlar"))
+	_gate = look > 0
+	var beats: Array = GameData.city_life.get("patrols", []) if look >= 2 else []
+	if look == 2:
+		beats = range(0, beats.size(), 2).map(func(i: int): return beats[i])
+	var lower := Vector2(0, 0.0 if look == 3 else CityWall.LOWER_WALK)
+	var enemy: bool = GameState.siege.occupied()
+	if _guards.size() == beats.size() and enemy == _enemy:
 		return
+	_enemy = enemy
 	for g in _guards:
 		g["node"].queue_free()
 	_guards.clear()
 	for i in beats.size():
 		var line := PackedVector2Array()
 		for p in beats[i].slice(1):
-			line.append(Vector2(p[0], p[1]))
-		_guards.append({"node": _person(GUARDS, GUARD_CELL, 0, 4, GUARD_SCALE), "line": line, "length": _length(line),
+			line.append(Vector2(p[0], p[1]) + lower)
+		_guards.append({"node": _keeper(), "line": line, "length": _length(line),
 			"d": _length(line) * fposmod(i * 0.37, 1.0), "dir": 1.0 if i % 2 == 0 else -1.0, "pause": 0.0})
+
+## Our janissary, or the occupier's spearman in his colours.
+func _keeper() -> Sprite2D:
+	if not _enemy:
+		return _person(GUARDS, GUARD_CELL, 0, 4, GUARD_SCALE)
+	var s := _person(ENEMIES, ENEMY_CELL, 0, 8, GUARD_SCALE * 1.07)
+	s.material = Sancak.army(GameState.siege.holder("held"))
+	return s
 
 ## Up and down the walk; at each end he grounds his musket and looks out.
 func _patrol(g: Dictionary, delta: float) -> void:
@@ -205,7 +231,7 @@ func _patrol(g: Dictionary, delta: float) -> void:
 			g["dir"] *= -1.0
 			g["pause"] = _rng.randf_range(2.0, 6.0)
 		frame = int(_time * 2.6 + g["length"]) % 2
-	node.region_rect.position.x = frame * GUARD_CELL.x
+	node.region_rect.position.x = frame * node.region_rect.size.x
 	var at := _at(g["line"], g["d"])
 	if frame < 2 and absf(at.x - node.position.x) > 0.001:
 		node.flip_h = at.x < node.position.x
@@ -220,7 +246,8 @@ static func unrest() -> float:
 func _sync_crowd() -> void:
 	var bad := unrest()
 	cause = "yolsuzluk" if GameState.corruption() > 0.0 else "huzur"
-	var want := 0 if bad <= 0.0 else clampi(6 + int(bad * 32.0), 8, MAX_CROWD)
+	# Under foreign spears nobody gathers.
+	var want := 0 if bad < 0.04 or GameState.siege.occupied() else clampi(6 + int(bad * 32.0), 8, MAX_CROWD)
 	if crowd.size() == want:
 		return
 	var before := crowd.size()
@@ -282,6 +309,8 @@ func _draw() -> void:
 		if p < mini(GameState.ships_free(), _piers.size()):
 			_draw_boat(_piers[p] + Vector2(16, 10), sin(_time * 1.6 + p) * 2.0, 1.0, Color("e2d6bb"), false)
 	for s in _sailers:
+		if GameState.siege.port_shut():
+			break   # no merchant comes near
 		var pos: Vector2 = _at(_lane, s["t"] * _length(_lane)) + s["offset"]
 		_draw_boat(pos, sin(_time * 1.2 + s["t"] * 20.0) * 2.5, s["dir"], s["sail"], true)
 	for w in _walkers:

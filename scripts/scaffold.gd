@@ -1,49 +1,84 @@
 extends Node2D
-## Wooden scaffolding and rising dust over a plot while its construction runs.
-## Drawn on top of the building art; the slot turns it on and off.
+## A building site at work: the footings are dug, the walls go up, then the new
+## house stands behind its scaffolding; a house that is being raised a level is
+## wrapped in scaffolding at once. Masons hammer, porters bring planks and stone,
+## one man shovels sand. The pictures come from tools/gorsel/sehir3d/santiye.py.
 
-var foot := Vector2(264, 153)
-## The edge of the site, going round it.
-var edge := PackedVector2Array()
+const Crew := preload("res://scripts/crew.gd")
+const Job := Crew.Job
+## From here on the walls stand; from here on the roof is on.
+const WALLS := 0.35
+const ROOFED := 0.75
+## The site in the pictures: 512 wide, the middle of the plot at (256, 372).
+const ART_FOOT := Vector2(256, 372)
+const ART_PLOT := 360.0
+
+var stage := ""
+var _new := true
+var _foot := Vector2(264, 153)
+var _straight := false
 var _time := 0.0
+var _site: Sprite2D
+var _crew: Node2D
 
 func _ready() -> void:
 	visible = false
 	set_process(false)
 
-func set_active(on: bool, footprint: Vector2, outline: PackedVector2Array) -> void:
-	foot = footprint
-	edge = outline
-	if on == visible:
+## progress 0..1 while the work runs, below 0 when nobody builds here.
+func work(progress: float, new_house: bool, footprint: Vector2, straight: bool) -> void:
+	var on := progress >= 0.0
+	if on != visible:
+		visible = on
+		set_process(on)
+	if not on:
+		stage = ""
 		return
-	visible = on
-	set_process(on)
-	queue_redraw()
+	_new = new_house
+	_foot = footprint
+	_straight = straight
+	var now_at := "temel" if new_house and progress < WALLS else "duvar" if new_house and progress < ROOFED else "iskele"
+	if now_at != stage:
+		stage = now_at
+		_raise()
+
+func _raise() -> void:
+	if _site == null:
+		_site = Sprite2D.new()
+		_site.centered = false
+		_site.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_site.show_behind_parent = true
+		add_child(_site)
+	_site.texture = load("res://assets/map/santiye/%s%s.webp" % [stage, "_l" if _straight else ""])
+	var k := _foot.x / ART_PLOT * (1.0 if stage == "iskele" else 1.3)
+	_site.scale = Vector2.ONE * k
+	_site.position = -ART_FOOT * k
+	if _crew == null:
+		_crew = Crew.new()
+		add_child(_crew)
+	_crew.clear()
+	_crew.add(Job.PLANK, _edge(0.04), _edge(0.46), 0.0)
+	_crew.add(Job.STONE, _edge(0.96), _edge(0.56), 0.6)
+	_crew.add(Job.HAMMER, _edge(0.30, 0.76), _edge(0.30, 0.76), 0.2)
+	if stage == "temel":
+		_crew.add(Job.SHOVEL, _edge(0.68, 0.76), _edge(0.68, 0.76), 0.4)
+		_crew.add(Job.HAMMER, Vector2(0, -_foot.y * 0.10), Vector2(0, -_foot.y * 0.10), 0.7)
+		return
+	var up := Vector2(0, _foot.x * (0.155 if stage == "iskele" else 0.105))   # the planks of the scaffolding
+	_crew.add(Job.SHOVEL, _edge(0.02, 0.8), _edge(0.02, 0.8), 0.4)
+	_crew.add(Job.HAMMER, _edge(0.74, 0.68) - up, _edge(0.74, 0.68) - up, 0.55)
+	_crew.add(Job.PLANK, _edge(0.12, 0.68) - up, _edge(0.42, 0.68) - up, 0.35)
+
+func _edge(t: float, k := 0.88) -> Vector2:
+	return Crew.edge(_foot, _straight, t, k)
 
 func _process(delta: float) -> void:
 	_time += delta
 	queue_redraw()
 
 func _draw() -> void:
-	var hw := foot.x * 0.42
-	var hh := foot.y * 0.42
-	var height := foot.x * 0.5
-	var wood := Color("8a5a3a")
-	var dark := Color("5e3b22")
-	# poles on every corner, planks along the sides that face the viewer
-	for c in edge:
-		draw_line(c, c + Vector2(0, -height), dark, 4.0, true)
-	for i in edge.size():
-		var a := edge[i]
-		var b := edge[(i + 1) % edge.size()]
-		if a.x <= b.x or is_equal_approx(a.x, b.x):
-			continue   # a far side
-		for z in [height * 0.4, height * 0.82]:
-			draw_line(a + Vector2(0, -z), b + Vector2(0, -z), wood, 5.0, true)
-		draw_line(a, b + Vector2(0, -height * 0.82), Color(wood, 0.85), 3.0, true)
-	# dust puffs rise from the foot and fade
-	for k in 5:
-		var t := fmod(_time * 0.45 + k / 5.0, 1.0)
-		var x := (float(k) - 2.0) / 2.0 * hw * 0.8 + sin(_time + k) * 6.0
-		var p := Vector2(x, hh * 0.3 - t * height * 0.5)
-		draw_circle(p, 8.0 + 14.0 * t, Color(0.91, 0.86, 0.77, 0.55 * (1.0 - t)), true, -1.0, true)
+	# Sand dust round the foot of the site.
+	for k in 4:
+		var t := fmod(_time * 0.22 + k / 4.0, 1.0)
+		var p := _edge(0.12 + 0.25 * k, 0.9) + Vector2(sin(_time * 0.7 + k) * 5.0 + t * 12.0, -t * _foot.y * 0.22)
+		draw_circle(p, 5.0 + 13.0 * t, Color(0.86, 0.80, 0.68, 0.20 * sin(t * PI)), true, -1.0, true)

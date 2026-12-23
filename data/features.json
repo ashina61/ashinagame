@@ -10,6 +10,7 @@
 		"push": {"enabled": false, "name": "Bildirimler", "about": "İnşaat bitti, saldırı geliyor, mektup geldi bildirimleri."},
 		"billing": {"enabled": false, "name": "Tuğra mağazası", "about": "Google Play'den Tuğra kesesi satın alma."},
 		"accounts": {"enabled": false, "name": "Hesap bağlama", "about": "Oyununu e-postana bağla, başka telefonda devam et."},
-		"pvp": {"enabled": false, "name": "Oyunculara sefer", "about": "Gerçek oyuncuları yağmala, kuşat, limanlarını abluka et."}
+		"pvp": {"enabled": false, "name": "Oyunculara sefer", "about": "Gerçek oyuncuları yağmala, kuşat, limanlarını abluka et."},
+		"own_arma": {"enabled": false, "name": "Kendi sancağın", "about": "Berat sahibinin yüklediği resmi, onaydan sonra diğer oyuncular da görür."}
 	}
 }

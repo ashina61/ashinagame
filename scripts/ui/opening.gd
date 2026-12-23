@@ -1,14 +1,17 @@
 extends Control
-## The first thing on screen: the cover painting, the title and a loading bar
-## with its percentage, then the big OYNA button and the store sign-in; on a new game the Vezir then greets the player, tells the story in three
-## lines and asks for a name. Art: assets/ui/acilis.png (else the SVG) and
-## assets/ui/characters/vezir_boy.png (else the round portrait).
+## The first thing on screen: the grown town in the evening sun, seen from the
+## sea (tools/gorsel/sehir3d/kapak_yap.py). The eye glides in, the golden name
+## falls into place, the bar fills; then the big OYNA button and the store
+## sign-in. On a new game the Vezir greets the player, tells the story in three
+## lines and asks for a name.
 
 signal finished
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const COVER := "res://assets/ui/kapak/acilis.webp"
+const NAME := "res://assets/ui/kapak/payitaht.webp"
+const CityAir := preload("res://scripts/city_air.gd")
 const TIPS := [
 	"Kaynaklar sen yokken de birikir.",
 	"Divan büyüdükçe şehrin nüfusu artar.",
@@ -40,6 +43,9 @@ var _typing: Tween
 var _entry: Control
 var _drift: Tween
 var _on_cover := false
+var _birds: Control
+var _tagline: Control
+var _time := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -52,10 +58,23 @@ func _ready() -> void:
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
-	# The painting breathes: a slow push in and out.
-	_drift = _bg.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-	_drift.tween_property(_bg, "scale", Vector2.ONE * 1.05, 9.0)
-	_drift.tween_property(_bg, "scale", Vector2.ONE, 9.0)
+	if _on_cover:
+		var alive := ShaderMaterial.new()
+		alive.shader = preload("res://scripts/ui/kapak.gdshader")
+		_bg.material = alive
+	# The eye glides back from the town, then the picture breathes.
+	_bg.scale = Vector2.ONE * 1.22
+	_drift = _bg.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_drift.tween_property(_bg, "scale", Vector2.ONE, 3.4)
+	_drift.finished.connect(func():
+		_drift = _bg.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		_drift.tween_property(_bg, "scale", Vector2.ONE * 1.045, 10.0)
+		_drift.tween_property(_bg, "scale", Vector2.ONE, 10.0))
+	_birds = Control.new()
+	_birds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_birds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_birds.draw.connect(_draw_birds)
+	add_child(_birds)
 	add_child(_dust())
 	_shade = ColorRect.new()
 	_shade.color = Color(0.04, 0.06, 0.12, 0.0)
@@ -66,26 +85,28 @@ func _ready() -> void:
 	_foot = TextureRect.new()
 	var ramp := GradientTexture2D.new()
 	ramp.gradient = Gradient.new()
-	ramp.gradient.colors = PackedColorArray([Color("071a3000"), Color("071a30d8"), Color("071a30")])
-	ramp.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	ramp.gradient.colors = PackedColorArray([Color("06182a00"), Color("06182a96"), Color("06182af0")])
+	ramp.gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
 	ramp.fill_to = Vector2(0, 1)
 	_foot.texture = ramp
 	_foot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_foot)
 	_title = TextureRect.new()
-	_title.texture = preload("res://assets/ui/iznik_08/payitaht.webp")
+	_title.texture = load(NAME)
 	_title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_title)
+	_tagline = _make_tagline()
+	add_child(_tagline)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
-	var rail := UiTheme.box(Color("0a2038"), Color("e2b869"), 2, 15)
-	var fill := UiTheme.box(Color("e9a93a"), Color("ffe3a0"), 0, 12)
-	fill.border_width_top = 3
-	fill.set_expand_margin_all(-4)
+	var rail := UiTheme.box(Color("06142488"), Color("e2b869"), 1, 11)
+	var fill := UiTheme.box(Color("f0b440"), Color("fff0c4"), 0, 8)
+	fill.border_width_top = 2
+	fill.set_expand_margin_all(-3)
 	_bar.add_theme_stylebox_override("background", rail)
 	_bar.add_theme_stylebox_override("fill", fill)
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -94,7 +115,8 @@ func _ready() -> void:
 	UiTheme.outline(_count, 6)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_count.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_count.position.y = -36.0
 	_bar.add_child(_count)
 	_bar.value_changed.connect(func(v: float): _count.text = "Şehir hazırlanıyor  %%%d" % roundi(v * 100.0))
 	_tip = UiTheme.label(TIPS[randi() % TIPS.size()], 22, Color("f6ecd6"), UiTheme.bold_font())
@@ -106,12 +128,51 @@ func _ready() -> void:
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 	_title.modulate.a = 0.0
-	_title.scale = Vector2.ONE * 0.8
+	_title.scale = Vector2.ONE * 1.7
+	_tagline.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_property(_title, "modulate:a", 1.0, 0.5)
-	tw.parallel().tween_property(_title, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_title, "modulate:a", 1.0, 0.35)
+	tw.parallel().tween_property(_title, "scale", Vector2.ONE, 0.75).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_tagline, "modulate:a", 1.0, 0.5).set_delay(0.7)
 	tw.parallel().tween_property(_bar, "value", 1.0, 2.0).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(_after_loading)
+
+## Thin gold rules on both sides of the line under the name.
+func _make_tagline() -> Control:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	for i in 3:
+		if i == 1:
+			var words := UiTheme.label("KUR  ·  YÖNET  ·  FETHET", 23, Color("fff1cf"), UiTheme.title_font())
+			UiTheme.outline(words, 5, Color("2a1408"))
+			row.add_child(words)
+			continue
+		var rule := TextureRect.new()
+		var fade := GradientTexture2D.new()
+		fade.gradient = Gradient.new()
+		fade.gradient.colors = PackedColorArray([Color("ffd98a00"), Color("ffd98a")] if i == 0 else [Color("ffd98a"), Color("ffd98a00")])
+		fade.width = 90
+		fade.height = 3
+		rule.texture = fade
+		rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(rule)
+	return row
+
+func _process(delta: float) -> void:
+	_time += delta
+	_birds.queue_redraw()
+
+## Gulls that cross the evening sky and the harbour.
+func _draw_birds() -> void:
+	var view := _birds.size
+	for i in 6:
+		var a := _time * (0.05 + 0.012 * (i % 3)) + i * 1.9
+		var high := i < 3
+		var at := Vector2(view.x * (0.5 + 0.62 * cos(a)), view.y * ((0.27 if high else 0.70) + 0.035 * sin(a * 2.3 + i)))
+		var beat := sin(_time * 6.0 + i * 2.1) * (0.35 + 0.65 * maxf(0.0, sin(_time * 0.8 + i)))
+		CityAir.gull(_birds, at, sin(a) * 0.2, 0.55 if high else 1.05, beat)
 
 static func _load_first(paths: Array) -> Texture2D:
 	for p in paths:
@@ -151,10 +212,12 @@ func _layout() -> void:
 	_foot.size = Vector2(view.x, view.y * 0.36)
 	_foot.position = Vector2(0, view.y * 0.64)
 	_place_entry()
-	_bar.size = Vector2(minf(view.x * 0.5, 640.0), 32)
+	_bar.size = Vector2(minf(view.x * 0.5, 640.0), 22)
+	_tagline.size = Vector2(view.x, 36)
+	_tagline.position = Vector2(0, _title.position.y + _title.size.y - 2.0)
 	_bar.position = Vector2((view.x - _bar.size.x) * 0.5, view.y * 0.8)
 	_tip.size = Vector2(view.x, 40)
-	_tip.position = Vector2(0, _bar.position.y + 40)
+	_tip.position = Vector2(0, _bar.position.y + 34)
 	if _story and UiTheme.tall(view):
 		_layout_tall(view)
 	elif _story:
@@ -170,14 +233,15 @@ func _layout() -> void:
 
 ## Upright: the Vezir stands large at the bottom, his words above the button.
 func _layout_tall(view: Vector2) -> void:
-	_title.size = Vector2(view.x * 0.94, view.y * 0.17)
-	_title.position = Vector2(view.x * 0.03, view.y * 0.035)
+	_title.size = Vector2(view.x * 0.94, view.x * 0.94 * _title.texture.get_height() / _title.texture.get_width())
+	_title.position = Vector2(view.x * 0.03, view.y * 0.075)
+	_tagline.position.y = _title.position.y + _title.size.y + 2.0
 	_title.pivot_offset = _title.size * 0.5
-	_bar.size.x = view.x * 0.8
-	_bar.position = Vector2(view.x * 0.1, view.y * 0.8)
-	_foot.size.y = view.y * 0.46
-	_foot.position.y = view.y * 0.54
-	_tip.position.y = _bar.position.y + 42.0
+	_bar.size.x = view.x * 0.72
+	_bar.position = Vector2(view.x * 0.14, view.y * 0.885)
+	_foot.size.y = view.y * 0.30
+	_foot.position.y = view.y * 0.70
+	_tip.position.y = _bar.position.y + 32.0
 	_tip.position.x = view.x * 0.06
 	_tip.size.x = view.x * 0.88
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -322,7 +386,7 @@ func _place_entry() -> void:
 		return
 	var view := get_viewport_rect().size
 	_entry.reset_size()
-	var centre := 0.8 if UiTheme.tall(view) else 0.68
+	var centre := 0.86 if UiTheme.tall(view) else 0.68
 	_entry.position = Vector2((view.x - _entry.size.x) * 0.5, minf(view.y * centre - _entry.size.y * 0.5, view.y - _entry.size.y - 20.0))
 
 ## Painted button face (assets/ui/premium), or the plain key while it is missing.
@@ -397,10 +461,9 @@ func _begin_game() -> void:
 	var tw := create_tween().set_parallel()
 	# A new game: the Vezir tells why we are here.
 	tw.tween_property(_title, "modulate:a", 0.0, 0.3)
-	tw.tween_property(_shade, "color:a", 0.08 if _on_cover else 0.45, 0.4)
+	tw.tween_property(_tagline, "modulate:a", 0.0, 0.3)
+	tw.tween_property(_shade, "color:a", 0.38, 0.4)
 	tw.chain().tween_callback(func():
-		# On the cover the Vezir already stands there; else he walks in.
-		_hero.visible = not _on_cover
 		_story.show()
 		_hero.position.x -= 400.0
 		var slide := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -418,6 +481,7 @@ func _advance() -> void:
 			_name_edit.modulate = Color(1, 0.6, 0.5)
 			return
 		GameState.profile["intro"] = true
+		GameState.set_tutor(0)
 		GameState.save_game()
 		_finish()
 		return

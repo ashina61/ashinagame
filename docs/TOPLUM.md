@@ -14,7 +14,8 @@ Oyunda yalnız Profil → Ayarlar → **Yakında** listesinde görünürler.
 | `push` | Telefon bildirimleri | `push_devices`; `push_register` (oyuncu başına 5 cihaz), `push_unregister` | `push_register` |
 | `billing` | Google Play'den Tuğra | `purchases` + `grant_purchase` (0003) | `Vip.PACKS` |
 | `accounts` | E-posta ile hesap bağlama | Supabase Auth | `link_email` |
-| `pvp` | Gerçek oyunculara yağma, işgal, abluka | `pvp_attacks`; `pvp_attack` (yeni oyuncu 3 gün korunur, aynı ittifak ve dostluk/saldırmazlık anlaşması engeller), `pvp_resolve` (yalnız savunan, varıştan sonra), `pvp_recall` | `pvp_attack`, `pvp_waiting`, `pvp_resolve`, `pvp_recall` |
+| `pvp` | Gerçek oyunculara yağma, işgal, abluka | `pvp_attacks`; `pvp_attack` (himayedeki oyuncu korunur: tek şehir, Divan 5'in altında, hiç saldırmamış; aynı ittifak ve dostluk/saldırmazlık anlaşması engeller), `pvp_resolve` (yalnız savunan, varıştan sonra), `pvp_recall` | `pvp_attack`, `pvp_waiting`, `pvp_resolve`, `pvp_recall` |
+| `own_arma` | Berat sahibinin kendi sancak resmi | `own_armas`; resim önce **bekliyor** durur, Supabase'de `status` = `onayli` yapılmadan başka oyuncuya görünmez | `set_own_arma`, `own_armas` |
 
 ## Kilit nasıl çalışır
 

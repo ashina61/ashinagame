@@ -105,6 +105,7 @@ func _berat(body: VBoxContainer) -> void:
 		[UiTheme.resource_icon("akce"), "Vergi geliri", "Normal", "+%%%d" % int(b["tax_pct"])],
 		[UiTheme.icon("kilit"), "Yağmadan korunan mal", "Normal", "+%%%d" % int(b["safe_pct"])],
 		[UiTheme.icon("odul"), "Günün sandığı", "%d Tuğra" % gs().CHEST_TUGRA, "%d Tuğra" % (gs().CHEST_TUGRA * 2)],
+		[UiTheme.icon("sancak"), "Kendi sancak resmin", "Yok", "Var"],
 	]:
 		lines.add_child(_versus(l[0], l[1], l[2], l[3]))
 	# Two lengths, one button each.
