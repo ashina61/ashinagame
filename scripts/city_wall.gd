@@ -7,6 +7,8 @@ extends Node2D
 ## [level of the Surlar, look]
 const LOOKS := [[13, 3], [6, 2], [1, 1], [0, 0]]
 
+## What the harbour gate hides: people who walk here are behind it.
+const HARBOUR_GATE := Rect2(-95, 715, 190, 80)
 ## The walk of the battlements lies this much below that of the finished wall.
 const LOWER_WALK := 16.3
 

@@ -43,6 +43,7 @@ var _lane := PackedVector2Array()
 var _walkers: Array = []
 var _sailers: Array = []
 var _time := 0.0
+var _gate := false
 var _guards: Array = []
 var _next_shout := 2.0
 var _shout: Label
@@ -166,6 +167,7 @@ func _walk(w: Dictionary, delta: float) -> void:
 	var step: float = _time * w["speed"] * 0.62 + w["phase"]
 	node.rotation = sin(step) * (0.03 if w["donkey"] else 0.075)
 	node.position = at
+	node.visible = not (_gate and CityWall.HARBOUR_GATE.has_point(at))   # under the arch
 	node.offset.y = -node.region_rect.size.y + 4.0 - absf(sin(step)) * (3.0 if w["donkey"] else 7.0)
 
 func _walker_pos(w: Dictionary) -> Vector2:
@@ -181,6 +183,7 @@ func _walker_pos(w: Dictionary) -> Vector2:
 ## full height has them all, the battlements before it every second one.
 func _sync_guards() -> void:
 	var look: int = CityWall.look_of(GameState.building_level("surlar"))
+	_gate = look > 0
 	var beats: Array = GameData.city_life.get("patrols", []) if look >= 2 else []
 	if look == 2:
 		beats = range(0, beats.size(), 2).map(func(i: int): return beats[i])

@@ -1,5 +1,6 @@
 extends Area2D
 
+const Crew := preload("res://scripts/crew.gd")
 const Burst := preload("res://scripts/burst.gd")
 const Sign := preload("res://scripts/ui/map_sign.gd")
 
@@ -45,6 +46,9 @@ var is_selected: bool = false
 ## The name plate on top of the art (see building_dress.gd).
 var dress: Node2D
 var scaffold: Node2D
+## The people who work in front of a workshop.
+var crew: Node2D
+var _staffed := ""
 var gift: Node2D
 var _bounce: Tween
 var tier := 0
@@ -61,6 +65,10 @@ func _ready() -> void:
 	scaffold.set_script(preload("res://scripts/scaffold.gd"))
 	add_child(scaffold)
 	move_child(scaffold, dress.get_index() + 1)
+	crew = Crew.new()
+	crew.name = "Crew"
+	add_child(crew)
+	move_child(crew, dress.get_index())
 	gift = Node2D.new()
 	gift.name = "Gift"
 	gift.set_script(preload("res://scripts/gift_bubble.gd"))
@@ -103,6 +111,7 @@ func set_ready_up(on: bool) -> void:
 func set_build_progress(progress: float) -> void:
 	if not is_equal_approx(progress, build_progress):
 		build_progress = progress
+		_staff()
 		if scaffold:
 			scaffold.work(progress, building_level == 0, footprint(), straight)
 			if building_level == 0 and progress >= scaffold.ROOFED and art_texture == null:
@@ -199,7 +208,17 @@ func set_selected(selected: bool) -> void:
 func _process(_delta: float) -> void:
 	queue_redraw()
 
+## Workshops have their people at work; while the masons are there they step aside.
+func _staff() -> void:
+	if crew == null:
+		return
+	var who := building_id if building_level > 0 and build_progress < 0.0 else ""
+	if who != _staffed:
+		_staffed = who
+		crew.staff(who, footprint(), straight)
+
 func _update_visual() -> void:
+	_staff()
 	var has_art := art.texture != null
 	box.visible = not has_art and not _is_open_plot()
 	if dress:

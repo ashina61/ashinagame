@@ -7,6 +7,9 @@ const CityWall := preload("res://scripts/city_wall.gd")
 
 ## Chimney tops on the 3D models: along the two lanes and up.
 const SMOKY := {"tophane": Vector3(-17, -48, 112), "cinihane": Vector3(52, -48, 84), "hamam": Vector3(74, -45, 97), "vakif_dairesi": Vector3(-3, -53, 90), "kahve_degirmeni": Vector3(-59, -52, 124)}
+## Flag poles of the 3D models, ground place and height, and how they rise with the tier.
+const POLES := {"divan": [Vector3(-114, -161, 238)], "surlar": [Vector3(-71, 25, 126), Vector3(63, 25, 126)]}
+const POLE_RISE := {"divan": [1.0, 1.08, 1.16], "surlar": [1.0, 1.23, 1.51]}
 ## Fire burns before these.
 const FORGES := ["tophane", "baruthane"]
 ## A building rises with its tier (levels 1, 6, 13).
@@ -21,6 +24,8 @@ var _time := 0.0
 var _smoke: Array[Vector2] = []
 var _sparks: Array[Vector2] = []
 var _domes: Array[Vector2] = []
+## Flag poles on the roofs: the top of the pole and the length of the cloth.
+var _flags: Array = []
 var _blot: GradientTexture2D
 
 func _ready() -> void:
@@ -47,6 +52,7 @@ func refresh() -> void:
 	_smoke.clear()
 	_sparks.clear()
 	_domes.clear()
+	_flags.clear()
 	_wall = CityWall.look_of(GameState.building_level("surlar"))
 	for g in GameData.growth:
 		if g[0] == "mescit" and int(g[3]) <= GameState.building_level("divan"):
@@ -55,6 +61,12 @@ func refresh() -> void:
 		var id := GameState.building_of(p["id"])
 		if id in FORGES and GameState.level_of(p["id"]) > 0:
 			_sparks.append(Vector2(p["pos"]) + Vector2(0, -18))
+		var level := GameState.level_of(p["id"])
+		if level > 0 and POLES.has(id):
+			var tier := GameData.tier_for_level(level)
+			for pole in POLES[id]:
+				var foot := Vector2(pole.x, pole.y) if id == "surlar" else Vector2(pole.x - pole.y, pole.x + pole.y) * 0.7071
+				_flags.append([Vector2(p["pos"]) + foot * Vector2(1.0, 0.58) - Vector2(0, pole.z * POLE_RISE[id][tier] * 0.815), 40.0 if id == "divan" else 30.0])
 		if id == "cami" and GameState.level_of(p["id"]) > 0:
 			_domes.append(Vector2(p["pos"]))
 		if SMOKY.has(id) and GameState.level_of(p["id"]) > 0:
@@ -95,6 +107,8 @@ func _draw() -> void:
 	if _wall >= 2:
 		for i in _towers.size():
 			_pennant(_towers[i] + Vector2(0, 0 if _wall == 3 else CityWall.LOWER_WALK), i * 1.3)
+	for i in _flags.size():
+		draw_colored_polygon(cloth(_flags[i][0], _flags[i][1], _flags[i][1] * 0.5, _time * 3.6 + i * 1.7), RED)
 	for i in _domes.size():
 		_pigeons(_domes[i], i)
 	for i in 4:

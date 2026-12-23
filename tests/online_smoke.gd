@@ -151,7 +151,7 @@ func _test() -> void:
 	camera.force_update_scroll()
 	await process_frame
 	hud.show_island_info(island.element(gs_b.cities[0]["spot"]))
-	check(hud.meta_label.text.begins_with(online_b.player_name), "remote city card")
+	check(hud.city_sheet.visible and hud.city_sheet.meta_label.text.begins_with(online_b.player_name), "remote city card")
 	check(hud.online_btn.visible and hud.online_btn.text.contains("Çevrimiçi"), "online badge")
 	if "--capture" in OS.get_cmdline_user_args():
 		for i in 3:

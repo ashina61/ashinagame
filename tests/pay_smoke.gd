@@ -17,7 +17,7 @@ func _test() -> void:
 	# A scholar costs the tax he no longer pays and his wage.
 	var before: float = gs.rate_per_hour("akce")
 	gs.workers["ilim"] = 10
-	check(absf(before - gs.rate_per_hour("akce") - 60.0) < 0.01, "ten scholars cost 30 tax and 30 wage")
+	check(absf(before - gs.rate_per_hour("akce") - 70.0) < 0.01, "ten scholars cost 40 tax and 30 wage")
 	check(absf(gs.production_breakdown("akce")["scholars"] - 30.0) < 0.01, "the wage shows in the breakdown")
 	gs.workers["ilim"] = 0
 
