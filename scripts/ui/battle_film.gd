@@ -67,6 +67,7 @@ var sea := false
 var siege := false
 var defending := false
 var live := false
+var quiet := false       # no losses in numbers (the prologue)
 var phase := "intro"
 var turn := 0
 var clock := 0.0
@@ -483,7 +484,7 @@ func _play_round(delta: float) -> void:
 		_topple()
 	if not sea and int(_time * 5.0) != int((_time - delta) * 5.0) and _men.any(func(a): return a.fight and not a.moving and a.side == 0) and randf() < 0.55:
 		Audio.play("kilic", randf_range(-16.0, -10.0))
-	if u > 0.88 and _words.is_empty():
+	if u > 0.88 and _words.is_empty() and not quiet:
 		for side in 2:
 			var lost := GameState.Battle.count(_report["rounds"][turn].get(("attacker" if side == 0 else "defender") + "_lost", {}))
 			if lost > 0:

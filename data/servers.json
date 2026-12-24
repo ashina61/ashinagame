@@ -1,0 +1,6 @@
+{
+	"_note": "Giriş ekranındaki sunucu listesi. İlk sunucunun adresi data/online.json içindedir; açık mı kapalı mı olduğunu oyun kendisi sorar.",
+	"servers": [
+		{"id": "s1", "no": 1, "name": "Dersaadet", "about": "İlk dünya · bütün oyuncular aynı denizde"}
+	]
+}

@@ -40,7 +40,7 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
 7. `santiye.py` inşaatın üç hâli, `santiyeler.py` oyuna yazar (`assets/map/santiye/`, `assets/map/halk/isci.webp`).
 8. `arazi.py` ada arazisi, `ada.py` / `ada_son.sh` adalar, `maket.py` ada ve deniz haritasındaki küçük şehirler, ocaklar,
    abideler ve gemiler, `deniz_doku.py` deniz dokusu; `haritaya.py <oyun klasörü> ada|dunya|maket` oyuna yazar.
-9. `kapak_yap.py` giriş ekranının resmi, `kapak_boya.py` göğü ve pusu, `yazi.py` + `yazi_son.py` logo (Cinzel Black, SIL OFL 1.1).
+9. `kapak_yap.py` şehir manzarası (`assets/ui/kapak/sehir.webp`), `kapak_boya.py` göğü ve pusu, `yazi.py` + `yazi_son.py` logo (Cinzel Black, SIL OFL 1.1).
 
 10. `savas.py <çıktı> <örnek> <sayfa adları>` savaş figürlerini (asker, top, gemi; kırmızı biz, mavi düşman), `alan.py` savaş yerlerini çizer;
    `savas_oyuna.py <çıktı> assets/map/savas 325,320,235,262` oyuna yazar. Son dört sayı gediğin yeridir (`battle_film.gd` içindeki `GEDIK`).
@@ -53,6 +53,11 @@ Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti; saz, pedavra ve çin
 - `boyaci.py` açık kalan boyacıdır: `q/*.json` işlerini ad sırasıyla yapar, `q/dur` dosyasıyla durur. 16 bit çarpımı olmayan
   işlemcide 8 bit çalışır. İlk çalıştırma katmanları ölçer (`calib.pt`), ikincisi hazırlanmış modeli saklar (`k8.pt`).
 - `ada.py`: dikey ada taslağı; `gen.py` boyar, `ada_yaz.py` büyütüp `assets/map/ada/` içine yazar; yerler `data/world.json` içindeki `spot_layout` ile aynıdır.
+
+## Giriş kapağı
+
+`kapak_temiz.py <afiş> <gök> <klasör> <iş.json>` boyacının çizdiği afişten uydurma yazıları siler, göğü uzatır, büyütüp parçalara böler; `boyaci.py` parçaların
+inceliğini boyar, `kapak_temiz.py birlestir <klasör> <acilis.webp>` birleştirir. `kapak_maske.py` bayrak, su ve derinlik haritasını çıkarır (`scripts/ui/kapak.gdshader`).
 
 ## Arayüz
 

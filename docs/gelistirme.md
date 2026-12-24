@@ -172,6 +172,14 @@ ayıklama imzalı APK'yı `Payitaht-apk` adıyla yükler.
 - Bina taşıma `ui_hud.gd` → `start_move`. Test: `tests/realm_smoke.gd`, pencereler `tests/portrait_smoke.gd`.
 - Ada köyleri, abideler ve üç yeni bina geçici çizimlerdir; `tools/art/ada_birlestir.py` eldeki bina resimlerinden üretir.
 
+## Giriş (0.45)
+
+- Oyun `scenes/boot.tscn` ile açılır: önce kapak görünür, `scenes/main.tscn` arkada iş parçacığında yüklenir (`scripts/boot.gd`). Çubuk gerçek yüklemeyi gösterir.
+- Kapak `scripts/ui/opening.gd`: sunucu satırı `Online` durumunu olduğu gibi söyler (adres yoksa "Hazırlanıyor"). Sunucuya 12 saniyede ulaşılamazsa oyuncuya sorulur, bağlantısız devam edilebilir.
+- Duyurular `data/news.json` (yeni olan üste, her sürümde bir tane), sunucu adları `data/servers.json`. Adres yalnız `data/online.json` içindedir.
+- Yeni oyuncu `scripts/ui/prologue.gd` ile başlar: kuşatma filmi, Vezir, ad ve sancak. Test: `tests/opening_smoke.gd`.
+- Yeni oyuna dönmek için sahne `boot.tscn`'ye çevrilir; `main.tscn` tek başına da açılır (testler böyle kullanır).
+
 ## Resim belleği (0.41)
 
 - Büyük resimler (`city_ground_*`, `map/ada/*`, `world_sea`, `map/sur/*`) "VRAM Compressed" içe alınır (`compress/mode=2`): telefonda sekizde bir yer tutar, APK'da biraz daha büyüktür. Yenisi eklenince aynı ayar verilir.
