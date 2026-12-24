@@ -33,8 +33,11 @@ func _test() -> void:
 	check(gd.buildings.size() >= 24, "at least 24 buildings (%d)" % gd.buildings.size())
 
 	# Workshops only show where the island has their site.
-	gs.researched.append_array(["olcu_tarti", "lonca_nizami", "kahve_ticareti", "mimarbasi", "hassa_mimarlari", "vakif_usulu", "evkaf_nezareti"])
+	gs.researched.append_array(["olcu_tarti", "lonca_nizami", "kahve_ticareti", "mimarbasi", "hassa_mimarlari", "vakif_usulu", "evkaf_nezareti", "sancak_nizami"])
 	var opts: Array = gs.buildable_on("slot_02")
+	gs.researched.erase("sancak_nizami")
+	check(gs.check_upgrade("slot_02", "palace") == gs.Result.NO_BUILDING and not gs.buildable_on("slot_02").has("palace"), "the palace waits for Sancak Nizamı")
+	gs.researched.append("sancak_nizami")
 	check(opts.has("baltaci_ocagi") and opts.has("tascibasi"), "wood and marble workshops on Zeytinli")
 	check(not opts.has("kahve_degirmeni") and not opts.has("cinihane"), "no coffee or tile workshop without the site")
 	check(not opts.has("sancakbeyi_konagi"), "no governor's house in the capital")

@@ -100,11 +100,16 @@ func _start() -> bool:
 			gs.save_game()
 	if player_name == "":
 		player_name = "Paşa %s" % user_id.substr(0, 4).to_upper()
+	# The map must know a moved capital before the server names the home spot.
+	await _keep_cities()
 	var home := await call_rpc("join_world", {"player_name": player_name})
 	if home["code"] >= 300 or typeof(home["data"]) != TYPE_ARRAY or home["data"].is_empty():
 		return _fail("Dünyaya katılınamadı", home)
 	var spot: Dictionary = home["data"][0]
-	gs.relocate_capital(String(spot["island_id"]), String(spot["spot"]))
+	# Another city of ours there: the server still has to learn of the new capital.
+	var there: int = gs.city_index(String(gs.city_at(String(spot["island_id"]), String(spot["spot"])).get("id", "")))
+	if there <= 0:
+		gs.relocate_capital(String(spot["island_id"]), String(spot["spot"]))
 	_save_session()
 	await push_state()
 	await fetch_island(gs.city.get("island", ""))
@@ -165,6 +170,7 @@ func push_state() -> bool:
 	for i in range(gs.cities.size()):
 		var c: Dictionary = gs.cities[i]
 		report.append({"city_id": c["id"], "name": c["name"], "level": maxi(1, gs.building_level("divan", i))})
+	await _keep_cities()
 	await call_rpc("report_cities", {"p_cities": report})
 	var mine := [int(gs.profile.get("flag", 0)), String(gs.profile.get("emblem", "hilal"))]
 	if mine != _banner_sent and (await call_rpc("set_banner", {"p_flag": mine[0], "p_emblem": mine[1]}))["code"] < 300:
@@ -189,10 +195,32 @@ func delete_account() -> bool:
 	_set_status(Status.OFFLINE)
 	return true
 
+## Tells the shared map which cities are ours and which one is the capital: the ones
+## standing, the ones settlers sail to, and a spot that is being claimed right now.
+func _keep_cities() -> void:
+	var gs := _gs()
+	var list: Array = gs.cities.map(func(c): return {"city_id": c["id"], "island": c["island"], "spot": c["spot"], "name": c["name"]})
+	for m in gs.missions:
+		if m["kind"] == "colonize" and m["phase"] == "out":
+			list.append({"city_id": String(m.get("city_id", "")), "island": m["island"], "spot": m["spot"], "name": String(m.get("name", ""))})
+	if not _claim.is_empty():
+		list.append(_claim)
+	await call_rpc("keep_cities", {"p_capital": gs.cities[0]["id"], "p_cities": list})
+
+var _claim := {}
+
+## The settlers have left, or stayed at home: the claim no longer stands by itself.
+func claim_done() -> void:
+	_claim = {}
+
 ## Asks the server for an empty spot before settlers sail; false if another player holds it.
 func claim_spot(island_id: String, spot: String, city_id: String, city_name: String) -> bool:
+	_claim = {"city_id": city_id, "island": island_id, "spot": spot, "name": city_name}
 	var r := await call_rpc("claim_spot", {"p_island": island_id, "p_spot": spot, "p_city_id": city_id, "p_name": city_name})
-	return r["code"] < 300 and r["data"] == true
+	if r["code"] >= 300 or r["data"] != true:
+		_claim = {}
+		return false
+	return true
 
 ## Other players' cities on an island, refreshed at most every MAP_SECONDS.
 func fetch_island(island_id: String, force := false) -> void:

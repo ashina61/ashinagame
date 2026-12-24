@@ -15,7 +15,7 @@ func _test() -> void:
 
 	# Quest data: every goal type is understood and every building exists.
 	check(gd.quests.size() >= 12, "a long quest chain")
-	var known := ["building", "workers", "research_count", "units", "ships", "raids_won", "treaties", "cities", "coffee", "gifts", "donated"]
+	var known := ["building", "workers", "research_count", "research", "units", "ships", "raids_won", "treaties", "cities", "coffee", "gifts", "donated"]
 	for q in gd.quests:
 		check(q["goal"]["type"] in known, "known goal: " + q["id"])
 		if q["goal"]["type"] == "building":

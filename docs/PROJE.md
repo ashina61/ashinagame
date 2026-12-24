@@ -155,6 +155,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Deniz feneri, sarraf takası ve başarıyla kazanılan unvanlar (0.37)
 - [x] Gece ve gündüz (0.37): ışık telefonun saatine göre değişir, akşam pencereler ve kandiller yanar, arada yağmur yağar; Ayarlar'dan kapatılır. Divan yükselince havai fişek atılır, deniz feneri yanınca adada ışığı döner, bina yeni hâline geçerken eski görüntü erir, önemli anlarda telefon titrer (`scripts/day_light.gd`, `scripts/city_night.gd`)
 - [x] Toplanan sayfalar (0.37): bina, abide, yük, sefer, konuşlandırma, sancak kurma, savaş raporu, kuşatma ve rehber sayfaları tek kart düzeninde (`scripts/ui/orderly_pages.gd`)
+- [x] Sancak kurma (0.40): Sancak Nizamı araştırması, yer seçme sayfası, eksikleri gösteren hazırlık sayfası, yanlarına mal verme, ad koyma, adada çadırlar ve varış süresi, kuruluş kutlaması, başkent taşıma (`scripts/core/settle.gd`, `scripts/ui/settle_page.gd`)
 - [x] Sesler ve üç beste (0.38): kanun, ud, ney ve kudüm `tools/audio` ile hesaplanır, telifi oyunundur (docs/SESLER.md)
 
 ### 5. Yayın

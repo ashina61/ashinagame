@@ -60,7 +60,14 @@ betiğin yanındaki `.uid` dosyaları 4.4+ gereğidir, depoda kalır). Android'd
 - Şayka İskele'den alınır (`economy.json` `ships`); her şayka 500 birim taşır, fiyatı her alımda artar.
 - Seferler: kaynak gönderme ve sancak kurma. Süre aynı adada `same_island`, başka adaya
   `base + per_tile × uzaklık` saniye; Pusula araştırması süreyi kısaltır. Şaykalar dönüşte serbest kalır.
-- Sancak sayısı başkentteki Saray seviyesiyle sınırlıdır (1 + seviye). Yeni sancak 40 nüfusla başlar.
+- Sancak kurma kuralları `scripts/core/settle.gd`, sayfaları `scripts/ui/settle_page.gd`, sayıları `economy.json` `colony`:
+  - **Sancak Nizamı** (Denizcilik) araştırılınca Payitaht Sarayı ve Sancakbeyi Konağı açılır. Sancak sayısı Saray seviyesi kadardır.
+  - 50 işsiz halk, 2 şayka, 1.000 kereste ve 3.000 akçe gider; kerestenin 300'ü yeni şehrin ambarına konur.
+  - Yanlarına mal verilebilir: her 500 mala bir şayka daha gerekir, yeni ambarın sınırı aşılamaz, yükleme süresi eklenir.
+  - Yer, yükleme başlarken ayrılır. Varışta doluysa halk, bedel ve yük geri döner.
+  - **Başkent taşıma:** Konağı sancak sayısı kadar yüksek olan şehir 10.000 akçeyle başkent olur; Konak Saray'a döner,
+    eski Saray yıkılır, eski başkent sancak kalır. Başkent her zaman `cities[0]`'dır.
+  - Başkent dışındaki şehir terk edilebilir (`Realm.abandon`); yolda seferi, içeride hafiyesi ya da düşmanı varken edilemez.
 - Bedesten: kaynak alım ve satımı; satış fiyatı alışın `sell_ratio` katı, işlem sınırı seviyeye bağlı.
 - Kayıt sürümü 5: birden çok şehir, gemiler ve seferler. Eski kayıtlar (v1–4) tek şehir olarak taşınır.
 

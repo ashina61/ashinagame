@@ -135,12 +135,18 @@
 		"per_tile_seconds": 420
 	},
 	"colony": {
-		"population": 40,
+		"population": 50,
 		"cost": {
-			"kereste": 600,
-			"akce": 1500
+			"kereste": 1000,
+			"akce": 3000
 		},
-		"ships": 1
+		"ships": 2,
+		"stock": {
+			"kereste": 300
+		},
+		"capital_cost": {
+			"akce": 10000
+		}
 	},
 	"market": {
 		"buy_price": {

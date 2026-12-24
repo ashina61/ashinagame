@@ -396,6 +396,11 @@ func _fill_works(id: String) -> void:
 		close()
 		move_wanted.emit(from))
 	row.add_child(move)
+	if id == "palace":
+		var fresh := _button("Yeni sancak kur", false)
+		fresh.name = "NewCity"
+		fresh.pressed.connect(open_places)
+		row.add_child(fresh)
 	if id != "divan":
 		var armed := _works_armed == _plot_id
 		var down := _button("Emin misin?" if armed else "Bir seviye yık", armed)
@@ -921,8 +926,14 @@ func open_gift(island_id: String, spot: String) -> void:
 	_open("transport")
 
 func open_colony(island_id: String, spot: String) -> void:
-	_colony = {"island": island_id, "spot": spot}
+	_colony = {"island": island_id, "spot": spot, "name": GameState.settle.default_name(island_id)}
+	_cargo.clear()
+	_upright.settle.fresh()
 	_open("colony")
+
+## Islands with room for a new sancak.
+func open_places() -> void:
+	_open("places")
 
 func _open(mode: String) -> void:
 	if not visible:
@@ -1043,47 +1054,27 @@ func _fill_transport() -> void:
 	body.add_child(send)
 	_live_labels["send"] = send
 
-func _fill_colony() -> void:
-	var isl := GameData.island_data(_colony["island"])
-	title_label.text = "Sancak kur · %s" % isl.get("name", "")
-	var cost := GameState.colony_cost()
-	body.add_child(_label("Bu boş yere yeni bir şehir kurulur. Yerleşimciler şayka ile yola çıkar.", 21, C_TEXT))
-	body.add_child(UiTheme.cost_row(cost))
-	var voyage := HBoxContainer.new()
-	voyage.add_child(_thumb(_art(9, "heybe"), 44))
-	voyage.add_child(_label("%d yerleşimci  " % int(GameData.econ("colony", {}).get("population", 40)), 21, C_TEXT))
-	voyage.add_child(_thumb(_art(9, "capa"), 44))
-	voyage.add_child(_label("1 şayka · %s" % GameState.format_duration(GameState.travel_seconds(GameState.city["island"], _colony["island"])), 21, C_TEXT))
-	body.add_child(voyage)
-	var state := _label("", 21, C_WARN)
-	_live_labels["colony_state"] = state
-	body.add_child(state)
-	var go := _button("Yola çıkar", true)
-	go.name = "Found"
-	go.custom_minimum_size = Vector2(240, 64)
-	go.pressed.connect(_found_colony)
-	body.add_child(go)
-	_live_labels["found"] = go
-
 var _claiming := false
 
 func _found_colony() -> void:
 	var city_id := ""
 	var online := get_node_or_null("/root/Online")
-	if online and online.is_online() and GameState.check_colony(_colony["island"], _colony["spot"]) == GameState.Mission.OK:
+	if online and online.is_online() and GameState.check_colony(_colony["island"], _colony["spot"], _upright.settle._load()) == GameState.Mission.OK:
 		# Online the spot must be ours on the server before settlers sail.
 		if _claiming:
 			return
 		_claiming = true
 		city_id = GameState.reserve_city_id()
-		var claimed: bool = await online.claim_spot(_colony["island"], _colony["spot"], city_id, "Yeni Sancak")
+		var claimed: bool = await online.claim_spot(_colony["island"], _colony["spot"], city_id, _colony["name"])
 		_claiming = false
 		if not claimed:
 			notice.emit("Bu yeri başka bir oyuncu aldı", true)
 			online.fetch_island(_colony["island"], true)
 			close()
 			return
-	var result := GameState.found_colony(_colony["island"], _colony["spot"], city_id)
+	var result := GameState.found_colony(_colony["island"], _colony["spot"], city_id, _upright.settle._load(), _colony["name"])
+	if city_id != "":
+		online.claim_done()
 	if result == GameState.Mission.OK:
 		notice.emit("Yerleşimciler yola çıktı", false)
 		close()
@@ -1193,6 +1184,11 @@ func _fill_cities() -> void:
 			GameState.switch_city(index)
 			close())
 		row.add_child(go)
+	var fresh := _button("Yeni sancak kur", true)
+	fresh.name = "NewCity"
+	fresh.custom_minimum_size = Vector2(420, 64)
+	fresh.pressed.connect(open_places)
+	body.add_child(fresh)
 	var overview := _button("Genel bakış: kaynaklar, binalar, ordu", false)
 	overview.name = "Overview"
 	overview.custom_minimum_size = Vector2(420, 56)
@@ -1221,6 +1217,7 @@ func _fill_cities() -> void:
 			notice.emit("Ad %d ile %d harf arasında olmalı ve başka şehrinle aynı olmamalı" % [GameState.NAME_MIN, GameState.NAME_MAX], true))
 	rename_row.add_child(save)
 	if not GameState.is_capital():
+		_upright.settle.seat_button(body)
 		var at := GameState.current
 		var town: String = GameState.city["name"]
 		var leave: Button = state._sure("Abandon", "%s şehrini terk et" % town, func():
@@ -1232,10 +1229,6 @@ func _fill_cities() -> void:
 		body.add_child(leave)
 		if state._armed == "Abandon":
 			body.add_child(_label("Binaları, malları ve askerleriyle birlikte gider; geri alınamaz.", UiTheme.SIZE_SMALL, C_WARN))
-	if GameState.cities.size() < GameState.max_cities():
-		body.add_child(_label("Yeni şehir için adada boş bir yere dokun ve \"Sancak kur\" de.", UiTheme.SIZE_SMALL, C_MUTED))
-	else:
-		body.add_child(_label("Daha çok şehir için Payitaht Sarayı'nı yükselt.", UiTheme.SIZE_SMALL, C_MUTED))
 
 func _fill_deploy() -> void:
 	var to: Dictionary = GameState.cities[_raid["to"]]
@@ -1292,11 +1285,6 @@ func _refresh_sea() -> void:
 					if _live_labels.has("cargo_" + res):
 						_live_labels["cargo_" + res].text = "%s: %s" % [GameData.resource_name(res), GameState.format_amount(int(_cargo.get(res, 0)))]
 				_live_labels["send"].disabled = need == 0 or need > GameState.ships_free()
-		"colony":
-			if _live_labels.has("found"):
-				var result := GameState.check_colony(_colony["island"], _colony["spot"])
-				_live_labels["colony_state"].text = "" if result == GameState.Mission.OK else mission_text(result)
-				_live_labels["found"].disabled = result != GameState.Mission.OK
 		"missions":
 			for m in GameState.missions:
 				var key: String = "mission_" + m["id"]
@@ -1320,7 +1308,8 @@ static func mission_text(result: int) -> String:
 		GameState.Mission.SPOT_TAKEN: "Bu yer dolu",
 		GameState.Mission.NO_PALACE: "Önce başkentte Payitaht Sarayı kur",
 		GameState.Mission.MAX_CITIES: "Daha çok şehir için Payitaht Sarayı'nı yükselt",
-		GameState.Mission.NO_POPULATION: "Yeterli boşta nüfus yok (40 gerekir)",
+		GameState.Mission.NO_POPULATION: "Yeterli işsiz halk yok (%d kişi gerekir)" % GameState.settle.people(),
+		GameState.Mission.TOO_MUCH: "Yeni şehrin ambarı bu kadar mal almaz",
 		GameState.Mission.NO_TROOPS: "Savaşacak asker seç",
 		GameState.Mission.NO_ACTIONS: "Hamle kalmadı: bir seferin dönmesini bekle ya da Divan'ı yükselt",
 		GameState.Mission.OCCUPIED: "Şehir işgal altında: asker kapılardan çıkamaz",
@@ -2060,7 +2049,8 @@ const GUIDE := [
 	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
 	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür."],
 	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],
-	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın. Yeni şehir (sancak) kurmak için Saray ve boş bir şehir yeri gerekir."],
+	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın."],
+	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Saray'ın her seviyesi bir sancak daha tutar. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Saray ve Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
 	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
@@ -4134,8 +4124,6 @@ func _rebuild() -> void:
 		_fill_market()
 	elif _mode == "transport":
 		_fill_transport()
-	elif _mode == "colony":
-		_fill_colony()
 	elif _mode == "missions":
 		_fill_missions()
 	elif _mode == "cities":
@@ -4164,7 +4152,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4550,7 +4538,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4760,6 +4748,7 @@ const HERO_LINES := {
 	"iskele": "Şaykalar yük bekliyor efendim.",
 	"transport": "Yük hazır, gemiler bekliyor.",
 	"colony": "Yeni bir sancak, yeni bir bereket!",
+	"places": "Hangi adaya sancak dikelim paşam?",
 	"missions": "Gemiler ve askerler yolda paşam.",
 	"cities": "Sancaklarımız günden güne büyüyor.",
 	"army": "Ordu hazır olmalı paşam.",

@@ -1258,7 +1258,14 @@ func _on_city_changed() -> void:
 
 func _on_mission_arrived(m: Dictionary) -> void:
 	if m["kind"] == "colonize":
-		show_toast("Yeni şehir kuruldu: %s" % GameState.cities[-1]["name"])
+		var i := GameState.city_index(String(m.get("city_id", "")))
+		if m.get("turned", false):
+			show_toast("Yerleşim yeri doluydu, yerleşimciler dönüyor", true)
+		elif i >= 0:
+			celebration.founded(GameState.cities[i]["name"], GameData.island_data(m["island"]).get("name", ""), func():
+				dialog.close()
+				GameState.switch_city(GameState.city_index(m["city_id"]))
+				view_requested.emit("city"))
 	elif m["kind"] == "transport":
 		show_toast("Yük teslim edildi")
 	elif m["kind"] == "gift":
@@ -1338,7 +1345,7 @@ const ACTION_ICONS := {
 	"Yükselt": ["yukselt", "Yükselt"], "İnşa ediliyor": ["sure", ""], "İnşa": ["insa", "İnşa Et"],
 	"Kurulacak": ["insa", "Kur"], "Yönet": ["yonet", "Yönet"], "Diplomasi": ["anlasma", "Diplomasi"],
 	"Adaya git": ["git", "Adaya git"], "Şehre git": ["sehir", "Şehre git"], "Şehre geç": ["sehir", "Şehre geç"],
-	"Kaynak gönder": ["git", "Gönder"], "Sancak kur": ["sancak", "Sancak kur"],
+	"Kaynak gönder": ["git", "Gönder"], "Sancak kur": ["sancak", "Sancak kur"], "Seferler": ["seferler", "Seferler"],
 	"Saldır": ["saldir", "Saldır"], "Yağma et": ["saldir", "Yağma et"], "İptal": ["iptal", "İptal"],
 	"İnşaat sırası dolu": ["sure", "Sıra dolu"], "En üst seviye": ["onay", "En üst"], "Yükseltilemez": ["kilit", "Kapalı"],
 }
@@ -1423,9 +1430,10 @@ func _hand_target() -> Rect2:
 					if want in GameState.buildable_on(plot_id):
 						plot = plot_id
 						break
-		"workers":
+		"workers", "research":
+			var where := "divan" if goal["type"] == "workers" else "medrese"
 			for plot_id in GameState.plots:
-				if GameState.building_of(plot_id) == "divan":
+				if GameState.building_of(plot_id) == where:
 					plot = plot_id
 					press = manage_btn
 					break
@@ -1760,8 +1768,10 @@ func show_island_info(info: Dictionary) -> void:
 				cost_label.text += "  ·  Bu adada şehrin yok"
 				upgrade_btn.visible = false
 		"settling":
-			meta_label.text = "Yerleşimciler yolda"
-			upgrade_btn.visible = false
+			var sailing: Dictionary = GameState.missions.filter(func(m): return m["kind"] == "colonize" and m["phase"] == "out" and m["island"] == info["island"] and m["spot"] == info["id"]).pop_back()
+			meta_label.text = "Yerleşimciler yolda · varış %s" % GameState.format_duration(maxi(0, ceili(float(sailing["arrive"]) - GameState.now())))
+			cost_label.text = "Çadırlar kuruluyor; gemi varınca şehir doğar."
+			upgrade_btn.text = "Seferler"
 		"island":
 			meta_label.text = "%s adası  ·  %d:%d  ·  %d vali, %d boş yer" % [GameData.resource_name(info["resource"]), info["cell"].x, info["cell"].y, info["neighbors"], info["free"]]
 			cost_label.text = "Yolculuk %s" % GameState.format_duration(info["distance"])
@@ -2111,6 +2121,8 @@ func _on_upgrade_pressed() -> void:
 				dialog.open_abide()
 			"island":
 				island_requested.emit(_island_info["id"])
+			"settling":
+				dialog.open_missions()
 			"empty":
 				dialog.open_colony(_island_info["island"], _island_info["id"])
 			"camp":

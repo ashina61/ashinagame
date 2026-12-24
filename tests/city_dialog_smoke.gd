@@ -105,7 +105,7 @@ func _test() -> void:
 	click(dialog.body.find_child("Branch_denizcilik", true, false).get_global_rect().get_center())
 	await process_frame
 	await process_frame
-	check(dialog.body.find_child("Research_pusula", true, false) != null, "branch tab shows its research")
+	check(dialog.body.find_child("Research_sancak_nizami", true, false) != null, "branch tab shows its research")
 	dialog.close()
 	gs.delete_save()
 	print("Dialogs ", root.size, ": ", errors, " failures")
