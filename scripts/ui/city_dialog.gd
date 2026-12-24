@@ -1565,7 +1565,7 @@ func _fill_raid() -> void:
 	if (GameState.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp) and held.is_empty() and kind != "blockade":
 		body.add_child(_label("%s: önce deniz savaşı olur, kaybedersen asker karaya çıkamaz." % ("Bu şehrin donanması var" if intel.has("fleet") else "Şehrin donanması varsa"), 16, C_MUTED))
 	if kind != "blockade":
-		body.add_child(_label("Kuşatma turlarla sürer: her %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % GameState.format_duration(int(GameData.battle_rule("round_seconds", 600))), 16, C_MUTED))
+		body.add_child(_label("Kuşatma turlarla sürer: her %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % GameState.format_duration(GameState.round_seconds(_raid["spot"])), 16, C_MUTED))
 	var summary := _label("", 21, C_MUTED)
 	_live_labels["raid_summary"] = summary
 	body.add_child(summary)
@@ -1980,9 +1980,9 @@ func _refresh_army() -> void:
 				return
 			var land := _raid_army("land")
 			var need := GameState.ships_for_troops(land)
-			_live_labels["raid_summary"].text = "Yolculuk %s" % GameState.format_duration(GameState.march_seconds(_raid["island"])) if _raid["kind"] == "blockade" \
+			_live_labels["raid_summary"].text = "Yolculuk %s" % GameState.format_duration(GameState.march_seconds(_raid["island"], _raid["spot"])) if _raid["kind"] == "blockade" \
 				else "Gereken şayka %d / boşta %d · Yolculuk %s · Ganimet yeri %s" % [
-				need, GameState.ships_free(), GameState.format_duration(GameState.march_seconds(_raid["island"])),
+				need, GameState.ships_free(), GameState.format_duration(GameState.march_seconds(_raid["island"], _raid["spot"])),
 				GameState.format_amount(need * GameState.ship_capacity())]
 			var ready_to_sail := GameState.check_blockade(_raid["island"], _raid["spot"], _raid_army("sea")) if _raid["kind"] == "blockade" \
 				else GameState.check_raid(_raid["island"], _raid["spot"], land, _raid_army("sea"), _raid["kind"])
@@ -2052,7 +2052,7 @@ const GUIDE := [
 	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın."],
 	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Saray'ın her seviyesi bir sancak daha tutar. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Saray ve Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
-	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
+	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Eşkıyalarla çarpışma birkaç dakikada biter. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
 	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
 	["Diplomasi ve hafiyeler", "Kervansaray anlaşma yerleri açar. Hafiyeler komşu şehre sızar; ambarı, garnizonu, donanmayı ve valinin niyetini öğrenir. Yakalanan hafiye valiyi kızdırır."],
 	["Korsanlık ve abideler", "Korsan Kalesi'nden korsan seferleri ve reislere baskın yapılır; haftalık sezonda puanlar sıralanır. Abideye kereste bağışlanır; Cami'den bereket çağrılınca ada bir süre güçlenir."],

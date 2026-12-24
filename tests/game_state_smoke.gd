@@ -216,6 +216,19 @@ func _test() -> void:
 	check(gs.level_of("slot_01") == 2 and gs.queue.is_empty(), "offline time finishes the job")
 	check(gs.housing_cap() == 90.0, "new level counts after the job")
 	check(gs.resources["kereste"] > wood_at_save + 70.0, "offline time produces kereste")
+	# Coming back to the app: pictures may only be loaded once a frame is drawn again,
+	# or Android leaves them black. Nothing may finish inside the notification itself.
+	gs.resources["kereste"] = 5000.0
+	gs.resources["mermer"] = 5000.0
+	check(gs.start_upgrade("slot_01") == gs.Result.OK, "another upgrade")
+	gs.clock_offset += 90000.0
+	for what in [Node.NOTIFICATION_APPLICATION_RESUMED, Node.NOTIFICATION_APPLICATION_FOCUS_IN]:
+		gs.notification(what)
+	check(gs.queue.size() == 1, "waking up finishes nothing by itself")
+	gs.advance()
+	check(gs.queue.is_empty(), "the next frame does")
+	gs.clock_offset -= 90000.0
+	gs.new_game()
 
 	# Save and load keep a job that is still running and the economy.
 	gs.clock_offset = 0.0

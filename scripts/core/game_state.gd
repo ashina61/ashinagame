@@ -198,8 +198,8 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			save_game()
-		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
-			advance()
+		# Coming back needs nothing here: the next frame catches up (_process). Android sends
+		# the news before the screen is ready again, and a picture loaded then stays black.
 
 func now() -> float:
 	return Time.get_unix_time_from_system() + clock_offset
@@ -1113,6 +1113,7 @@ func from_dict(data: Dictionary) -> bool:
 		if typeof(data.get("cities")) != TYPE_ARRAY or data["cities"].is_empty():
 			return false
 		_load_empire(data)
+		_hurry_skirmishes()
 	else:
 		if typeof(data.get("plots")) != TYPE_DICTIONARY:
 			return false
@@ -1379,11 +1380,50 @@ func travel_seconds(from_island: String, to_island: String) -> int:
 
 ## The way of an army from the current city: a town held on that island is a
 ## bridgehead, the men gather there and strike sooner.
-func march_seconds(to_island: String) -> int:
-	var t := travel_seconds(city["island"], to_island)
+func march_seconds(to_island: String, spot := "") -> int:
+	var t := _to_camp(city["island"], to_island, spot, travel_seconds(city["island"], to_island))
 	if missions.any(func(m): return m["phase"] == "station" and m["island"] == to_island):
 		t = maxi(30, roundi(t * (1.0 - siege.rule("bridgehead_pct", 40) / 100.0)))
 	return t
+
+## The bandits of the own island are a short walk away, a little longer as they grow stronger.
+func _to_camp(from_island: String, to_island: String, spot: String, way: int) -> int:
+	if not is_camp(spot) or from_island != to_island:
+		return way
+	var rule := _camp_rule()
+	return mini(way, int(rule.get("march_seconds", way)) + int(rule.get("march_per_level", 0)) * camp_level(to_island))
+
+## Saves from when a fight with bandits took hours: armies on that road get today's times.
+func _hurry_skirmishes() -> void:
+	for m in missions:
+		if not is_camp(String(m.get("spot", ""))) or m["phase"] == "station":
+			continue
+		var way := _home_trip(m)
+		if m["phase"] == "out":
+			m["arrive"] = minf(float(m["arrive"]), last_tick + way)
+		elif m["phase"] == "siege":
+			m["next_round"] = minf(float(m["next_round"]), last_tick + round_seconds(m["spot"]))
+		else:
+			m["back"] = minf(float(m["back"]), last_tick + way)
+
+## Between two rounds of a siege: bandits fight a quick skirmish.
+func round_seconds(spot := "") -> int:
+	var usual := int(GameData.battle_rule("round_seconds", 600))
+	return int(_camp_rule().get("round_seconds", usual)) if is_camp(spot) else usual
+
+## The army of this empire that marches to a place, fights there or comes home from it, or {}.
+func army_under_way(island_id := "", spot := "") -> Dictionary:
+	for m in missions:
+		if m["kind"] in ["raid", "occupy", "blockade"] and m["phase"] != "station" and (spot == "" or m["island"] == island_id and m["spot"] == spot):
+			return m
+	return {}
+
+## "Ordu yolda 0:45", "Savaşta · tur 3" or "Ordu dönüyor 1:10".
+func army_word(m: Dictionary) -> String:
+	if m["phase"] == "siege":
+		return "Savaşta · tur %d" % m["battle"]["rounds"].size()
+	var out: bool = m["phase"] == "out"
+	return ("Ordu yolda " if out else "Ordu dönüyor ") + format_duration(maxi(0, ceili(float(m["arrive"] if out else m["back"]) - now())))
 
 ## Time the harbour of the current city needs to load a cargo; each İskele level
 ## brings more porters.
@@ -1494,7 +1534,7 @@ func found_colony(island_id: String, spot: String, city_id := "", cargo := {}, c
 
 func _launch(kind: String, island_id: String, spot: String, cargo: Dictionary, ship_count: int, to_city: String, at := -1.0) -> void:
 	var t := now() if at < 0.0 else at
-	var one_way := march_seconds(island_id) if kind in ["raid", "occupy", "blockade"] else travel_seconds(city["island"], island_id)
+	var one_way := march_seconds(island_id, spot) if kind in ["raid", "occupy", "blockade"] else travel_seconds(city["island"], island_id)
 	var load := loading_seconds(cargo)
 	missions.append({
 		"id": "m_%d" % _next_id, "kind": kind, "from": city["id"], "to": to_city, "island": island_id, "spot": spot,
@@ -1934,7 +1974,8 @@ func retreat_battle(mission_id: String) -> bool:
 
 func _home_trip(m: Dictionary) -> int:
 	var i := city_index(m["from"])
-	return travel_seconds(cities[i]["island"] if i >= 0 else m["island"], m["island"])
+	var from: String = cities[i]["island"] if i >= 0 else m["island"]
+	return _to_camp(from, m["island"], m["spot"], travel_seconds(from, m["island"]))
 
 ## Takes units out of the current city's garrison; returns what was taken.
 func _take_home(army: Dictionary) -> Dictionary:
@@ -2046,7 +2087,7 @@ func _siege_round(m: Dictionary, t: float) -> void:
 	if m["battle"]["over"]:
 		_finish_raid(m, t)
 	else:
-		m["next_round"] = t + float(GameData.battle_rule("round_seconds", 600))
+		m["next_round"] = t + round_seconds(m["spot"])
 	_dirty = true
 
 ## Report, plunder and the trip home (or the start of an occupation).

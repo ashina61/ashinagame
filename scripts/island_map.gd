@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 		return
 	# The time left over the settlers' tents.
 	var second := int(GameState.now())
-	if second != _second and elements.any(func(e): return e["kind"] == "settling"):
+	if second != _second and (elements.any(func(e): return e["kind"] == "settling") or not GameState.army_under_way().is_empty()):
 		_second = second
 		queue_redraw()
 	var z := get_global_transform_with_canvas().get_scale().x
@@ -250,13 +250,18 @@ func _draw() -> void:
 				Sign.plate(self, at, e["name"], "%s · Oyuncu" % e["owner"] if near else "", str(e["level"]), false, g, C_REMOTE)
 			"neighbor":
 				var held: String = {"occupy": "işgalde", "blockade": "ablukada"}.get(e["held"], "")
-				Sign.plate(self, at, e["name"], (e["owner"] + (" · " + held if held != "" else "")) if near else held, str(e["level"]), held != "", g)
+				Sign.plate(self, at, e["name"], _army_at(e, (e["owner"] + (" · " + held if held != "" else "")) if near else held), str(e["level"]), held != "", g)
 			"camp":
-				Sign.plate(self, at, e["name"], "Eşkıyalar" if near else "", str(e["level"]), false, g, Color("b23a2a"))
+				Sign.plate(self, at, e["name"], _army_at(e, "Eşkıyalar" if near else ""), str(e["level"]), false, g, Color("b23a2a"))
 			"site":
 				Sign.plate(self, at, "%s %d" % [e["name"], GameState.site_level(e["resource"], island_id)], "", UiTheme.resource_icon(e["resource"]), false, g)
 			"monument":
 				Sign.plate(self, at, e["name"], "Bereket sürüyor" if GameState.abide_active_left(island_id) > 0 else "", str(GameState.abide_level(island_id)), false, g)
+
+## Our own army on its way there says so on the plate.
+func _army_at(e: Dictionary, otherwise: String) -> String:
+	var m: Dictionary = GameState.army_under_way(island_id, e["id"])
+	return otherwise if m.is_empty() else GameState.army_word(m)
 
 func _state_of_city(e: Dictionary, near: bool) -> String:
 	if GameState.holder_of(e["city_index"]) != "":

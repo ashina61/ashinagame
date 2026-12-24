@@ -236,7 +236,7 @@ func raid(body: Control) -> void:
 	if not d._fill_unit_sliders(["sea"] if kind == "blockade" else ["land", "sea"]):
 		_nobody(body, "tersane" if kind == "blockade" else "kisla", "Limanda savaş gemisi yok" if kind == "blockade" else "Şehirde asker yok")
 		return
-	var sums := [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.march_seconds(isl))]]
+	var sums := [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.march_seconds(isl, spot))]]
 	if kind != "blockade":
 		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]])
 		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_troops(d._raid_army("land")) * gs.ship_capacity())])
@@ -245,7 +245,7 @@ func raid(body: Control) -> void:
 		return gs.check_blockade(isl, spot, d._raid_army("sea")) if kind == "blockade" else gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
 	if kind == "blockade":
 		return
-	var tip := "Kuşatma turlarla sürer: %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % gs.format_duration(int(GameData.battle_rule("round_seconds", 600)))
+	var tip := "Kuşatma turlarla sürer: %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % gs.format_duration(gs.round_seconds(spot))
 	if held.is_empty() and (gs.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp):
 		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
 	p._add(body, p._text(tip, 20, Paper.MUTED))

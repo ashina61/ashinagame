@@ -1120,6 +1120,8 @@ func _offer_daily() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		# Pictures loaded before the first frame back would stay black (see GameState).
+		await get_tree().process_frame
 		_offer_daily()
 
 ## The people stand before the Divan: why, and what calms them.
@@ -1196,10 +1198,28 @@ func _refresh_queue() -> void:
 		_queue_time.text = GameState.format_duration(GameState.seconds_left(job))
 		_queue_bar.value = GameState.job_progress(job)
 
+## Under "Seferler": when the next army or ship of the empire gets somewhere.
+func _tell_army() -> void:
+	var next := INF
+	var word := "Seferler"
+	for m in GameState.missions:
+		if m["kind"] == "attack_in" or m["phase"] == "station":
+			continue
+		if m["phase"] == "siege":
+			word = "Savaşta"
+			next = 0.0
+			break
+		next = minf(next, float(m["arrive"] if m["phase"] == "out" else m["back"]) - GameState.now())
+	if next > 0.0 and next < INF:
+		word = "Sefer " + GameState.format_duration(ceili(next))
+	if missions_btn.caption != word:
+		missions_btn.caption = word
+
 func _refresh_nav() -> void:
 	# Hamle: missions this city has under way / how many it may have.
 	missions_btn.badge = "%d/%d" % [GameState.actions_used(), GameState.action_points()]
 	missions_btn.badge_gold = true
+	_tell_army()
 	missions_btn.attention = not GameState.incoming_attacks().is_empty()
 	var unread := GameState.unread_reports()
 	reports_btn.badge = str(unread) if unread > 0 else ""
@@ -1333,6 +1353,7 @@ func _process(delta: float) -> void:
 	if bottom_panel.visible:
 		_refresh_actions()
 		_place_context()
+	_tell_army()
 	if queue_chip.visible:
 		_refresh_queue()
 	_refresh_siege()
@@ -1385,6 +1406,10 @@ func _refresh_quest() -> void:
 	var ready := p[0] >= p[1]
 	_quest_title.text = q["title"]
 	_quest_state.text = "Vezir · Ödül hazır! Dokun" if ready else "Vezir · %d / %d" % [p[0], p[1]]
+	if not ready and q["goal"].get("type", "") == "raids_won":
+		var army: Dictionary = GameState.army_under_way()
+		if not army.is_empty():
+			_quest_state.text = GameState.army_word(army)
 	# A ready reward makes the scroll glow gently.
 	quest_chip.self_modulate = Color(1.0, 1.0, 1.0) if not ready else Color(1.0, 0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.006), 0.75)
 	_place_quest()

@@ -88,7 +88,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Hafiye görevleri: hafiye şehre sızıp orada kalır; ambar, garnizon, donanma ve valinin niyeti görevleri, yakalanma riski, geri çağırma
 - [x] Konuşlandırma: kendi şehirlerin arasında asker (şaykayla) ve savaş gemisi gönderme
 - [x] Derin savaş: şehir büyüklüğüne göre savaş alanı genişliği (3–7 saf), saflara sığmayanlar yedekte bekler; okçu, humbaracı ve topçuda cephane (bitince yakın dövüş); moral (kayıp ve sur düşüşüyle düşer, sıfırda kaçış ya da teslim)
-- [x] Kuşatma turlarla sürer: karaya çıkınca ilk tur, sonra her 10 dakikada bir tur (en çok 12); Seferler ekranında tur, moral ve "Geri çekil"
+- [x] Kuşatma turlarla sürer: karaya çıkınca ilk tur, sonra her 10 dakikada bir tur (en çok 12); eşkıyalarla tur 15 saniye, yol kendi adanda 1 dakikadır (0.40); Seferler ekranında tur, moral ve "Geri çekil"
 - [x] Eşkıya Yatağı: her adada bir tane, uzak adalarda daha güçlü; her yenilgide bir seviye büyür, öç almaz, malının hepsi yağmalanabilir
 - [x] İşgal: kazanınca askerler şehirde kalır, vali öç alamaz, şehir toparlanamaz, saatlik haraç toplanır; "Geri çağır" ile haraçla döner
 - [x] Liman ablukası: savaş gemileri limanı kapatır; şehir yarı hızla toparlanır, yeni donanma kuramaz, öç ordusu çıkaramaz, yağmada deniz savaşı olmaz
