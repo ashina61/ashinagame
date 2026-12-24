@@ -2797,6 +2797,7 @@ func _fill_tasks() -> void:
 			_tasks_tab = id
 			_rebuild()))
 	if _tasks_tab == "festival":
+		_season_card()
 		var event := GameState.festival()
 		var header := _band("Festival")
 		header.add_child(_thumb(UiTheme.icon(event.icon), 68))
@@ -2828,6 +2829,14 @@ func _fill_tasks() -> void:
 						notice.emit("Başarı ödülü: " + cost_text(got), false)
 						_rebuild()))
 		return
+	if GameState.chest_left() >= 0.0:
+		var coming := _band("WelcomeChest")
+		coming.add_child(_thumb(preload("res://assets/ui/iznik_07/sandik.webp"), 60))
+		var about := _label("", 21, UiTheme.C_ACCENT)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		coming.add_child(about)
+		_live_labels["welcome_chest"] = about
 	for t in GameState.day_tasks():
 		var tex: Texture2D = UiTheme.resource_icon(t["icon"]) if t["icon"] in ["akce", "kereste", "mermer"] else UiTheme.icon(t["icon"])
 		body.add_child(_goal_row("Task_" + t["id"], tex, t["text"], t["have"], t["need"], {}, "done" if t["done"] else "open", Callable()))
@@ -2871,6 +2880,40 @@ func _fill_tasks() -> void:
 		pic.pivot_offset = Vector2(42, 42)
 		pulse.tween_property(pic, "rotation", 0.08, 0.5)
 		pulse.tween_property(pic, "rotation", -0.08, 0.5)
+
+## The feast of the year: what it brings, today's present and the prize for coming often.
+func _season_card() -> void:
+	var s := GameState.season()
+	if s.is_empty():
+		var next: Array = GameState.Season.next(GameState.now())
+		if not next.is_empty():
+			var soon := _band("NextSeason")
+			soon.add_child(_thumb(UiTheme.icon("takvim"), 52))
+			soon.add_child(_label("Sıradaki dönem: %s · %d gün sonra" % [next[0]["name"], ceili((next[1] - GameState.now()) / 86400.0)], 20, C_MUTED))
+		return
+	var state := GameState.season_state()
+	var head := _band("Season")
+	head.add_child(_thumb(UiTheme.icon("takvim"), 68))
+	var effects := []
+	for key in s["effects"]:
+		effects.append("%s %s%d" % [state_names().get(key, key), "%" if String(key).ends_with("_pct") else "", absi(int(s["effects"][key]))] + (" az" if int(s["effects"][key]) < 0 else " çok"))
+	var about := _label("%s  ·  %s kaldı\n%s\n%s" % [s["name"], GameState.format_span(ceili(s["ends"] - GameState.now())), s["text"], ", ".join(effects)], 21, UiTheme.C_ACCENT)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(about)
+	body.add_child(_goal_row("SeasonGift", preload("res://assets/ui/iznik_07/sandik.webp"), "%s: her gün bir tane" % s["gift"], 1 if state["taken"] else 0, 1,
+		GameState.season_gift(), "claimed" if state["taken"] else "ready", func(): _take_season(GameState.claim_season(), s["gift"])))
+	body.add_child(_goal_row("SeasonPrize", preload("res://assets/ui/iznik_07/hazine.webp"), "%d gün uğra  ·  +%d Tuğra" % [int(s["days"]), int(s["tugra"])], mini(state["days"], int(s["days"])), int(s["days"]),
+		GameState.season_prize(), "claimed" if state["prize"] else ("ready" if GameState.can_claim_season_prize() else "open"), func(): _take_season(GameState.claim_season_prize(), s["name"])))
+
+func _take_season(got: Dictionary, what: String) -> void:
+	if not got.is_empty():
+		Audio.play("reward")
+		notice.emit("%s: %s" % [what, cost_text(got)], false)
+	_rebuild()
+
+static func state_names() -> Dictionary:
+	return load("res://scripts/ui/state_page.gd").EFFECTS
 
 ## One goal: picture, what to do, a bar with have/need, its reward and its state
 ## (open, done, ready to claim with a button, or claimed).
@@ -3125,6 +3168,7 @@ func _fill_settings() -> void:
 			else:
 				Audio.set_music(not Audio.music_on))
 	_toggle_row("Buzz", "Titreşim", Audio.buzz_on, func(): Audio.set_buzz(not Audio.buzz_on))
+	_toggle_row("Saver", "Pil tasarrufu (daha az kare)", DayLight.saver, func(): DayLight.set_saver(not DayLight.saver))
 	_toggle_row("DayLight", "Gece, gündüz ve yağmur", DayLight.on, func(): DayLight.set_on(not DayLight.on))
 	# Notifications.
 	body.add_child(UiTheme.label("Bildirimler", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
@@ -4161,6 +4205,10 @@ func _refresh_live() -> void:
 			_rebuild()
 			return
 		_live_labels.festival.text = GameState.format_span(event.left) + " kaldı"
+	if _live_labels.has("welcome_chest"):
+		var left := GameState.chest_left()
+		_live_labels.welcome_chest.text = "Hoş geldin sandığı geldi! Divanhane'nin üstünde bekliyor." if left <= 0.0 \
+			else "Yeni hoş geldin sandığı %s sonra Divanhane'nin üstünde." % GameState.format_span(ceili(left))
 	if _mode in ["settings", "vip"] and _live_labels.has("ledger_time"):
 		_refresh_ledger()
 	if _mode == "empire" and _empire_tab == "inventory":
@@ -4732,6 +4780,8 @@ func _hero_text() -> String:
 				return "Kahve bitti paşam, halk huysuzlanıyor!"
 			if GameState.happiness() < 0.0:
 				return "Halk huzursuz paşam, memnuniyeti artıralım."
+			if GameState.mood_low():
+				return "Halkın keyfi kaçıyor paşam, bir hayır işi lazım."
 			if GameState.amount("nufus") >= int(GameState.housing_cap()):
 				return "Şehir doldu paşam, Divan'ı büyütelim."
 			return "Halk memnun paşam, işler yolunda."

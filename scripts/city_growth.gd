@@ -12,6 +12,10 @@ var _tween: Tween
 func _init() -> void:
 	_look.shader = preload("res://scripts/city_growth.gdshader")
 
+## Winter: 0 bare, 1 white.
+func set_snow(much: float) -> void:
+	_look.set_shader_parameter("snow", much)
+
 ## How many houses, gardens, mosques and stores stand at this level.
 static func count(divan: int) -> int:
 	return GameData.growth.filter(func(g: Array): return int(g[3]) <= divan).size()

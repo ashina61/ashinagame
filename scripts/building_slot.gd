@@ -111,7 +111,9 @@ func set_gift(res: String) -> void:
 	var top := -footprint().y * 0.5
 	if art.texture != null:
 		# The art's top edge sits a little above the roof (transparent margin).
-		top = art.position.y + art.texture.get_size().y * art.scale.y * 0.18
+		# The young Divanhane is low in its tall picture.
+		var margin := 0.34 if building_id == "divan" and building_level < 7 else 0.18
+		top = art.position.y + art.texture.get_size().y * art.scale.y * margin
 	gift.position = Vector2(0, top - 34.0)
 	gift.show_gift(res)
 

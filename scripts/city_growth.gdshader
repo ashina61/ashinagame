@@ -7,6 +7,7 @@ uniform sampler2D reveal : filter_nearest;
 uniform float level = 1.0;
 // Size of the picture on the map: wind and waves are measured in it.
 uniform vec2 extent = vec2(2760.0, 3120.0);
+#include "res://scripts/snow.gdshaderinc"
 
 float built(vec2 uv) {
 	return clamp(level - texture(reveal, uv).r * 255.0 + 1.0, 0.0, 1.0);
@@ -39,6 +40,9 @@ void fragment() {
 	vec2 wind = vec2(sin(TIME * 1.6 + p.x * 0.013 + p.y * 0.021) + 0.5 * sin(TIME * 3.7 + p.x * 0.31), 0.0) * 0.75 * leaf;
 	vec2 moved = UV + (wave + wind) / extent;
 	COLOR = mix(texture(bare, moved), texture(TEXTURE, moved), there);
+	if (snow > 0.0) {
+		COLOR.rgb = snowed(COLOR.rgb, p, 0.62, sea);
+	}
 	// Sunlight glinting on the water.
 	COLOR.rgb += vec3(1.0, 0.95, 0.82) * (glitter(p, vec2(46.0, 22.0), TIME) + glitter(p + 17.0, vec2(71.0, 31.0), TIME * 0.8)) * 0.42 * sea;
 }

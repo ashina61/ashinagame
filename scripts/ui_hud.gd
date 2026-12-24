@@ -15,6 +15,7 @@ const BuildSheet := preload("res://scripts/ui/build_sheet.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
+const StatePage := preload("res://scripts/ui/state_page.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Bars := preload("res://scripts/ui/bars.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
@@ -155,6 +156,7 @@ func _ready() -> void:
 	GameState.plot_changed.connect(_on_plot_changed)
 	GameState.resources_changed.connect(_refresh_resources)
 	GameState.job_finished.connect(_on_job_finished)
+	GameState.mood_fell.connect(_on_mood_fell)
 	GameState.research_changed.connect(func(): _refresh_nav())
 	GameState.queue_changed.connect(_refresh_queue)
 	GameState.city_changed.connect(_on_city_changed)
@@ -620,6 +622,8 @@ func _refresh_quick() -> void:
 		daily_btn.attention = daily_btn.visible
 		daily_btn.badge = "!"
 		festival_btn.caption = "%d gün" % maxi(1, ceili(GameState.week_left() / 86400.0))
+		festival_btn.attention = not GameState.season().is_empty() and not GameState.season_state()["taken"]
+		festival_btn.badge = "!" if festival_btn.attention else ""
 		quick_bar.reset_size()
 	if GameState.realm.resting():
 		if rest_cover == null:
@@ -1123,7 +1127,11 @@ func warn_unrest(why: String) -> void:
 	if why == "yolsuzluk":
 		show_toast("Halk Divan önünde: yolsuzluk %%%d. %s" % [roundi(GameState.corruption() * 100.0), GameState.corruption_advice()], true)
 	else:
-		show_toast("Halk Divan önünde: huzur kalmadı. Kahve dağıt, vergiyi indir", true)
+		show_toast("Halk Divan önünde: huzur kalmadı. %s" % GameState.mood_advice(), true)
+
+func _on_mood_fell(index: int) -> void:
+	if index == GameState.current:
+		show_toast("Halkın keyfi kaçıyor. %s" % GameState.mood_advice(), true)
 
 func show_toast(text: String, warn := false) -> void:
 	_toast_label.text = text
@@ -1292,8 +1300,13 @@ func _on_job_finished(job: Dictionary) -> void:
 	var name := GameData.building_name(job["building"])
 	var level := int(job["target_level"])
 	if int(job.get("city_index", GameState.current)) == GameState.current:
+		var sub := "Kethüda: inşaat bitti paşam." if level == 1 else "Kethüda: yükseltme bitti paşam."
+		if job["building"] == "divan" and GameState.current == 0:
+			var opened: Array = StatePage.opened_at(level)
+			if not opened.is_empty():
+				sub = "Menüde yeni: " + ", ".join(opened)
 		celebration.banner("%s tamamlandı!" % name if level == 1 else "%s · Seviye %d" % [name, level],
-			GameData.building_texture(job["building"], level), "Kethüda: inşaat bitti paşam." if level == 1 else "Kethüda: yükseltme bitti paşam.")
+			GameData.building_texture(job["building"], level), sub)
 	else:
 		show_toast("%s: %s seviye %d oldu" % [job.get("city", ""), name, level])
 	_refresh_nav()
@@ -1599,6 +1612,14 @@ func show_gift(g: Dictionary, at: Vector2) -> void:
 	if g.is_empty():
 		return
 	var res := String(g["res"])
+	if g.has("goods"):
+		Audio.play("reward")
+		celebration.banner("Hoş geldin sandığı", preload("res://assets/ui/iznik_07/hazine.webp"), dialog.cost_text(g["goods"]))
+		for good in g["goods"]:
+			var to: Control = _chips[good]["chip"] if _chips.has(good) else null
+			if to and to.is_visible_in_tree():
+				fly_goods(good, to, at)
+		return
 	Audio.play("coins")
 	var tag := UiTheme.label("+%d" % int(g["amount"]), 34, Color("ffe08a"), UiTheme.title_font())
 	UiTheme.outline(tag, 8, Color("2a1206"))

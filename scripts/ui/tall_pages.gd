@@ -413,6 +413,8 @@ func _people(body: Control) -> void:
 		[UiTheme.icon("yolsuzluk"), "Yolsuzluk", func(): return "Yok" if gs.corruption() <= 0.0 else "%%%d" % roundi(gs.corruption() * 100.0)],
 		[UiTheme.icon("seferler"), "Boşta hamle", func(): return "%d / %d" % [gs.actions_free(), gs.action_points()]],
 	], 2)
+	if gs.mood_low():
+		_add(body, _text("Halkın keyfi azaldı. %s." % gs.mood_advice(), 20, Paper.RED))
 	if gs.corruption() > 0.0:
 		_add(body, _text("Yolsuzluk vergiyi ve üretimi düşürür. %s." % gs.corruption_advice(), 20, Paper.RED))
 	if gs.graft() > 0.0:

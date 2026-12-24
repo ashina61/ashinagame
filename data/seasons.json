@@ -1,0 +1,179 @@
+{
+	"version": 1,
+	"note": "Dönemler gerçek takvime göre açılır. 'every' her yıl aynı günler (AA-GG), 'dates' yalnız o yılın günleri. Bayram günleri Diyanet takviminden; her yıl yenisi eklenir.",
+	"list": [
+		{
+			"id": "ramazan",
+			"name": "Ramazan Bayramı",
+			"dates": [
+				[
+					"2027-03-08",
+					"2027-03-11"
+				]
+			],
+			"decor": "senlik",
+			"text": "Çocuklar kapı kapı geziyor, şehirde top atılıyor. Her gün bayram harçlığını al.",
+			"gift": "Bayram harçlığı",
+			"daily": {
+				"akce": 600,
+				"kahve": 60
+			},
+			"days": 3,
+			"prize": {
+				"akce": 2500,
+				"kahve": 200
+			},
+			"tugra": 5,
+			"effects": {
+				"happiness": 30
+			}
+		},
+		{
+			"id": "kurban",
+			"name": "Kurban Bayramı",
+			"dates": [
+				[
+					"2027-05-15",
+					"2027-05-19"
+				]
+			],
+			"decor": "senlik",
+			"text": "Sofralar kuruldu, kimse aç kalmıyor. Halkın yüzü gülüyor.",
+			"gift": "Bayram payı",
+			"daily": {
+				"akce": 500,
+				"kereste": 400
+			},
+			"days": 3,
+			"prize": {
+				"akce": 2500,
+				"kereste": 2000
+			},
+			"tugra": 5,
+			"effects": {
+				"happiness": 30
+			}
+		},
+		{
+			"id": "nevruz",
+			"name": "Nevruz",
+			"every": [
+				"03-18",
+				"03-25"
+			],
+			"decor": "cicek",
+			"text": "Bahar geldi, tarlalar sürülüyor. Nüfus daha hızlı artar.",
+			"gift": "Nevruziye",
+			"daily": {
+				"kereste": 400,
+				"akce": 300
+			},
+			"days": 4,
+			"prize": {
+				"kereste": 3000,
+				"mermer": 600
+			},
+			"tugra": 4,
+			"effects": {
+				"growth_pct": 15,
+				"happiness": 10
+			}
+		},
+		{
+			"id": "hidirellez",
+			"name": "Hıdırellez",
+			"every": [
+				"05-03",
+				"05-08"
+			],
+			"decor": "cicek",
+			"text": "Dilekler gül ağacına asılır, ocaklar bereketlenir.",
+			"gift": "Hıdırellez bereketi",
+			"daily": {
+				"kereste": 500,
+				"mermer": 100
+			},
+			"days": 3,
+			"prize": {
+				"kereste": 3000,
+				"cini": 200
+			},
+			"tugra": 4,
+			"effects": {
+				"site_pct": 8
+			}
+		},
+		{
+			"id": "deniz",
+			"name": "Deniz Şenliği",
+			"every": [
+				"07-01",
+				"07-09"
+			],
+			"decor": "fener",
+			"text": "Kayıklar yarışıyor, limanlar donandı. Gemiler daha hızlı.",
+			"gift": "Reisin payı",
+			"daily": {
+				"akce": 400,
+				"guherchile": 40
+			},
+			"days": 5,
+			"prize": {
+				"akce": 3000,
+				"guherchile": 200
+			},
+			"tugra": 4,
+			"effects": {
+				"travel_pct": -10
+			}
+		},
+		{
+			"id": "bagbozumu",
+			"name": "Bağ Bozumu",
+			"every": [
+				"09-20",
+				"09-30"
+			],
+			"decor": "yaprak",
+			"text": "Üzümler toplandı, ambarlar doldu. Vergi biraz daha bol gelir.",
+			"gift": "Hasat sepeti",
+			"daily": {
+				"akce": 500,
+				"kereste": 300
+			},
+			"days": 5,
+			"prize": {
+				"akce": 3000,
+				"kereste": 2000
+			},
+			"tugra": 4,
+			"effects": {
+				"tax_pct": 6
+			}
+		},
+		{
+			"id": "kis",
+			"name": "Kış Panayırı",
+			"every": [
+				"12-20",
+				"01-10"
+			],
+			"decor": "kar",
+			"text": "Şehre kar yağdı, meydanda kestane ve salep var. Ustalar sıcak çorbayla daha hızlı çalışır.",
+			"gift": "Panayır hediyesi",
+			"daily": {
+				"kereste": 400,
+				"kahve": 50
+			},
+			"days": 7,
+			"prize": {
+				"kereste": 3000,
+				"akce": 2500
+			},
+			"tugra": 6,
+			"effects": {
+				"build_time_pct": -6
+			}
+		}
+	]
+}

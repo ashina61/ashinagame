@@ -167,8 +167,18 @@ func _city_name(id: String) -> String:
 
 # --- Menü ----------------------------------------------------------------------------
 
+## The Divanhane level that opens each entry of the menu; those not named are open
+## from the first day. A new ruler is not met by twenty doors at once.
+const OPENS := {"Sıralama": 2, "Raporlar": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Şehirlerim": 3, "Unvanlar": 3,
+	"Nizam": 4, "Anlaşmalar": 4, "Abide": 5, "Loncalar": 5, "Savaş provası": 6, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Kemal": 8}
+
+## What the menu gains when the Divanhane reaches this level.
+static func opened_at(level: int) -> Array:
+	return OPENS.keys().filter(func(k): return OPENS[k] == level)
+
 func _menu(body: VBoxContainer) -> void:
 	var g := gs()
+	var divan: int = maxi(g.building_level("divan", 0), 5 if g.cities.size() > 1 else 0)
 	var groups := [
 		["Devlet işleri", [
 			["Nizam", "divan", func(): open("state", "nizam")], ["Sıralama", "kupa", func(): open("state", "sira")],
@@ -188,7 +198,14 @@ func _menu(body: VBoxContainer) -> void:
 			["Ayarlar", "ayarlar", func(): d.open_settings("options")], ["İnziva", "sure", func(): open("state", "inziva")],
 		]],
 	]
+	var coming := {}
 	for group in groups:
+		var items: Array = group[1].filter(func(item): return divan >= int(OPENS.get(item[0], 0)))
+		for item in group[1]:
+			if not item in items:
+				coming.get_or_add(int(OPENS[item[0]]), []).append(item[0])
+		if items.is_empty():
+			continue
 		body.add_child(_head(group[0]))
 		var grid := GridContainer.new()
 		grid.set_meta("fitted", true)
@@ -196,7 +213,7 @@ func _menu(body: VBoxContainer) -> void:
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
 		body.add_child(grid)
-		for item in group[1]:
+		for item in items:
 			var b := Button.new()
 			b.name = "Menu_" + String(item[0]).replace(" ", "_")
 			b.focus_mode = Control.FOCUS_NONE
@@ -220,6 +237,11 @@ func _menu(body: VBoxContainer) -> void:
 			b.set_meta("fitted", true)
 			b.pressed.connect(item[2])
 			grid.add_child(b)
+	if not coming.is_empty():
+		var next: int = coming.keys().min()
+		var note := _note("Divanhane %d. seviyede açılır: %s." % [next, ", ".join(coming[next])])
+		note.name = "NextDoors"
+		body.add_child(note)
 	if g.incoming_attacks().size() > 0:
 		body.add_child(_note("Şehrine saldırı geliyor!", C_BAD))
 

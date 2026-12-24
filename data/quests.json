@@ -179,6 +179,34 @@
 			}
 		},
 		{
+			"id": "q_medrese3",
+			"title": "Medrese'yi 3. seviyeye çıkar",
+			"goal": {
+				"type": "building",
+				"building": "medrese",
+				"level": 3
+			},
+			"text": "İlim geride kalırsa devlet de kalır. Medrese yükseldikçe daha çok âlim çalışır; yeni âlimleri göreve vermeyi unutma.",
+			"reward": {
+				"kereste": 350,
+				"akce": 250
+			}
+		},
+		{
+			"id": "q_bedesten",
+			"title": "Bedesten kur",
+			"goal": {
+				"type": "building",
+				"building": "bedesten",
+				"level": 1
+			},
+			"text": "Adanda çıkmayan malı Bedesten'den alırsın. Medrese 4. seviyeden sonra çini ister, onu da burada bulursun.",
+			"reward": {
+				"akce": 400,
+				"cini": 150
+			}
+		},
+		{
 			"id": "q_surlar",
 			"title": "Şehrine sur çek",
 			"goal": {
@@ -246,6 +274,20 @@
 			}
 		},
 		{
+			"id": "q_hamam",
+			"title": "Hamam kur",
+			"goal": {
+				"type": "building",
+				"building": "hamam",
+				"level": 1
+			},
+			"text": "Şehir kalabalıklaştıkça halkın keyfi kaçar. Medrese'de Vakıf Usulü'nü araştır, sonra bir Hamam kur.",
+			"reward": {
+				"kereste": 400,
+				"mermer": 120
+			}
+		},
+		{
 			"id": "q_divan5",
 			"title": "Divan'ı 5. seviyeye çıkar",
 			"goal": {
@@ -258,6 +300,34 @@
 				"akce": 600,
 				"kereste": 500,
 				"mermer": 200
+			}
+		},
+		{
+			"id": "q_medrese6",
+			"title": "Medrese'yi 6. seviyeye çıkar",
+			"goal": {
+				"type": "building",
+				"building": "medrese",
+				"level": 6
+			},
+			"text": "Büyük fikirler büyük medreselerden çıkar. Çinin biterse Bedesten'den al; yer açıldıkça âlim sayısını da artır.",
+			"reward": {
+				"akce": 700,
+				"mermer": 200
+			}
+		},
+		{
+			"id": "q_cami",
+			"title": "Cami kur",
+			"goal": {
+				"type": "building",
+				"building": "cami",
+				"level": 1
+			},
+			"text": "Halk huzur ister. Evkaf Nezareti'ni araştır ve bir Cami kur: hem keyif artar hem nüfus daha hızlı büyür.",
+			"reward": {
+				"kereste": 600,
+				"akce": 400
 			}
 		},
 		{

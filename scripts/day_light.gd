@@ -17,6 +17,8 @@ const SETTINGS := "user://settings.cfg"
 static var fixed_hour := -1.0
 static var fixed_rain := -1.0
 static var on := true
+## Half as many pictures a second: the phone stays cooler and lasts longer.
+static var saver := false
 ## What undoes most of the darkness, for writing on the maps (in steps, so that styles repeat).
 static var lamp := Color.WHITE
 static var _read := false
@@ -33,12 +35,27 @@ static func read() -> void:
 	var file := ConfigFile.new()
 	if file.load(SETTINGS) == OK:
 		on = bool(file.get_value("view", "day_and_night", true))
+		saver = bool(file.get_value("view", "saver", false))
+	_pace()
+
+## A town does not need the 120 pictures a second some phones would draw.
+static func _pace() -> void:
+	if OS.has_feature("mobile"):
+		Engine.max_fps = 30 if saver else 60
+
+static func set_saver(yes: bool) -> void:
+	saver = yes
+	_store("saver", yes)
+	_pace()
 
 static func set_on(yes: bool) -> void:
 	on = yes
+	_store("day_and_night", yes)
+
+static func _store(key: String, value: Variant) -> void:
 	var file := ConfigFile.new()
 	file.load(SETTINGS)
-	file.set_value("view", "day_and_night", yes)
+	file.set_value("view", key, value)
 	file.save(SETTINGS)
 
 static func hour() -> float:

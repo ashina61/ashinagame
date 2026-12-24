@@ -37,6 +37,8 @@ signal quest_claimed
 signal daily_claimed(reward: Dictionary)
 signal news_changed
 signal gifts_changed
+## The people of a city are losing heart: once each time their mood falls low.
+signal mood_fell(index: int)
 signal tasks_changed
 signal city_renamed(index: int)
 signal realm_changed
@@ -47,6 +49,7 @@ const SAVE_VERSION := 10
 const Battle := preload("res://scripts/core/battle.gd")
 const Realm := preload("res://scripts/core/realm.gd")
 const OwnArma := preload("res://scripts/own_arma.gd")
+const Season := preload("res://scripts/core/season.gd")
 const Siege := preload("res://scripts/core/siege.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
@@ -398,6 +401,51 @@ func happiness() -> float:
 		total += GameData.effect("palace", "happiness", building_level("palace"))
 	return total - population * float(GameData.econ("happiness_per_citizen", 1.0))
 
+## Below this the people start to grumble; the Kethüda speaks up long before they leave.
+const MOOD_LOW := 40.0
+const MOOD_MENDED := 60.0
+const MOOD_HOUSES := ["kahvehane", "hamam", "cami"]
+
+func mood_low() -> bool:
+	return happiness() < MOOD_LOW
+
+## The one thing that would please the people of this city most easily now.
+func mood_advice() -> String:
+	if coffee_step() > 0 and not coffee_serving():
+		return "Kahve bitti; kahve al ya da ikramı azalt"
+	if coffee_step() < coffee_max() and amount("kahve") > 0:
+		return "Kahvehane'den daha çok kahve ikram et"
+	var least := ""
+	for id in MOOD_HOUSES:
+		var level := building_level(id)
+		if level <= 0:
+			if _built_or_queued(id):
+				continue
+			var need: String = GameData.building(id).get("requires", "")
+			if need == "" or has_research(need):
+				return "%s kur" % GameData.building_name(id)
+			return "%s kurmak için Medrese'de %s araştırmasını bitir" % [GameData.building_name(id), GameData.research_def(need).get("name", "")]
+		if least == "" or level < building_level(least):
+			least = id
+	return "%s seviyesini yükselt" % GameData.building_name(least) if least != "" else "Komşularla kültür anlaşması yap"
+
+## Tells of a mood that has just sunk, once, and again only after it was mended.
+func _watch_mood(t: float) -> void:
+	var keep := current
+	var fell := []
+	for i in range(cities.size()):
+		current = i
+		var joy := happiness()
+		if joy < MOOD_LOW and not city.get("mood_low", false):
+			city["mood_low"] = true
+			add_news("kethuda", "%s: halkın keyfi kaçıyor (%+d). %s." % [city["name"], roundi(joy), mood_advice()], t, i)
+			fell.append(i)
+		elif joy > MOOD_MENDED and city.get("mood_low", false):
+			city["mood_low"] = false
+	current = keep
+	for i in fell:
+		mood_fell.emit(i)
+
 ## Citizens per hour; negative when the city is unhappy.
 func growth_per_hour() -> float:
 	var g := happiness() * float(GameData.econ("growth_per_happiness_hour", 0.1))
@@ -584,7 +632,7 @@ func bonus(key: String) -> float:
 	return _memo[memo]
 
 func _bonus_now(key: String) -> float:
-	return _research_bonus(key) + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key)
+	return _research_bonus(key) + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key) + float(season().get("effects", {}).get(key, 0.0))
 
 func _research_bonus(key: String) -> float:
 	var known := researched.hash()
@@ -806,6 +854,7 @@ func _handle_events(t: float) -> void:
 	_finish_forge(t)
 	_process_spies(t)
 	realm.tick(t)
+	_watch_mood(t)
 	if _grow_gifts(t):
 		gifts_changed.emit()
 
@@ -1030,10 +1079,33 @@ func to_dict() -> Dictionary:
 		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "realm": realm.to_dict(),
 	}
 
+## A phone whose clock ran ahead and was put right again would leave the town
+## standing still until that far day. Every time in the save moves back with it.
+const CLOCK_SLACK := 300.0
+
+func _mend_clock(data: Dictionary) -> Dictionary:
+	var last := float(data.get("last_tick", data.get("saved_at", 0.0)))
+	var ahead := last - now()
+	return data if ahead < CLOCK_SLACK else _moved_back(data, ahead, last)
+
+func _moved_back(v: Variant, by: float, last: float) -> Variant:
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[k] = _moved_back(v[k], by, last)
+		return out
+	if v is Array:
+		return v.map(func(x): return _moved_back(x, by, last))
+	# Only what is plainly a moment near this game's own time, never an amount.
+	if (v is float or v is int) and last > 1.0e9 and absf(float(v) - last) < 400.0 * 86400.0:
+		return v - by if v is float else v - int(by)
+	return v
+
 func from_dict(data: Dictionary) -> bool:
 	var version := int(data.get("version", 0))
 	if version < 1 or version > SAVE_VERSION:
 		return false
+	data = _mend_clock(data)
 	if version >= 5:
 		if typeof(data.get("cities")) != TYPE_ARRAY or data["cities"].is_empty():
 			return false
@@ -1104,6 +1176,9 @@ func _load_empire(data: Dictionary) -> void:
 		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
 		profile["emblem"] = String(p.get("emblem", "hilal")) if String(p.get("emblem", "")) in EMBLEMS else "hilal"
 		profile["own_arma"] = bool(p.get("own_arma", false))
+		if typeof(p.get("season")) == TYPE_DICTIONARY:
+			profile["season"] = {"key": String(p["season"].get("key", "")), "days": clampi(int(p["season"].get("days", 0)), 0, 60),
+				"last": String(p["season"].get("last", "")), "prize": bool(p["season"].get("prize", false))}
 		profile["tutor"] = int(p.get("tutor", -1))
 		profile["tugra"] = clampi(int(p.get("tugra", 20)), 0, 1000000)
 		profile["reward_level"] = clampi(int(p.get("reward_level", 1)), 1, 99)
@@ -1197,8 +1272,8 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	c["gift_at"] = float(raw.get("gift_at", 0.0))
 	Siege.read(c, raw)
 	for g in raw.get("gifts", []):
-		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL:
-			c["gifts"].append({"plot": String(g["plot"]), "res": String(g["res"]), "amount": maxi(1, int(g.get("amount", 1)))})
+		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL + [CHEST]:
+			c["gifts"].append({"plot": String(g["plot"]), "res": String(g["res"]), "amount": maxi(0 if g["res"] == CHEST else 1, int(g.get("amount", 1)))})
 	for res in c["workers"]:
 		c["workers"][res] = int(raw.get("workers", {}).get(res, 0))
 	for unit_id in raw.get("units", {}):
@@ -2265,6 +2340,17 @@ const GIFT_EVERY := 1200.0
 const GIFT_MAX := 3
 ## The first bag of a new (or older) save comes quickly, so the player learns it.
 const GIFT_FIRST := 45.0
+## Chests for a new ruler: [hours after the first day began, what is inside]. Each
+## waits over the Divanhane until it is opened; the next comes only after it.
+const CHEST := "sandik"
+const CHESTS := [
+	[0.75, {"kereste": 450, "akce": 150}],
+	[2.0, {"kereste": 700, "akce": 300, "mermer": 100}],
+	[4.0, {"kereste": 900, "akce": 450, "mermer": 150}],
+	[8.0, {"kereste": 1200, "akce": 700, "mermer": 250}],
+	[24.0, {"kereste": 2500, "akce": 1500, "mermer": 500}],
+	[48.0, {"kereste": 4000, "akce": 2500, "kahve": 400}],
+]
 const GIFT_RES_ALL := ["akce", "kereste", "mermer", "kahve", "cini", "guherchile", "ilim"]
 ## What a building's bag holds; others give gold or timber.
 const GIFT_RES := {
@@ -2293,10 +2379,35 @@ func gift_on(plot_id: String) -> Dictionary:
 			return g
 	return {}
 
+## The next chest on its way: seconds left, 0 when one waits, -1 when all are opened.
+func chest_left() -> float:
+	if cities.is_empty():
+		return -1.0
+	if gifts(0).any(func(g): return g["res"] == CHEST):
+		return 0.0
+	var n := int(stats.get("chests", 0))
+	return maxf(1.0, created_at + CHESTS[n][0] * 3600.0 - now()) if n < CHESTS.size() else -1.0
+
+func _bring_chest(t: float) -> bool:
+	var n := int(stats.get("chests", 0))
+	if n >= CHESTS.size() or t < created_at + CHESTS[n][0] * 3600.0 or gifts(0).any(func(g): return g["res"] == CHEST):
+		return false
+	for plot_id in cities[0]["plots"]:
+		if cities[0]["plots"][plot_id]["building"] == "divan":
+			# An ordinary bag there makes room.
+			cities[0]["gifts"] = gifts(0).filter(func(g): return g["plot"] != plot_id)
+			gifts(0).append({"plot": plot_id, "res": CHEST, "amount": n})
+			stats["chests"] = n + 1
+			return true
+	return false
+
+func _bags(list: Array) -> int:
+	return list.filter(func(g): return g["res"] != CHEST).size()
+
 func _grow_gifts(t: float) -> bool:
 	if realm.resting():
 		return false
-	var grew := false
+	var grew := _bring_chest(t)
 	for i in range(cities.size()):
 		var c: Dictionary = cities[i]
 		var list := gifts(i)
@@ -2307,7 +2418,7 @@ func _grow_gifts(t: float) -> bool:
 		# Long absences fill the bags, they do not loop through every missed one.
 		at = maxf(at, t - GIFT_EVERY * gift_max())
 		while at <= t:
-			if list.size() < gift_max():
+			if _bags(list) < gift_max():
 				var g := _make_gift(i, at)
 				if not g.is_empty():
 					list.append(g)
@@ -2351,7 +2462,11 @@ func collect_gift(plot_id: String) -> Dictionary:
 	if g.is_empty():
 		return {}
 	gifts().erase(g)
-	if g["res"] == "ilim":
+	if g["res"] == CHEST:
+		g = g.duplicate()
+		g["goods"] = CHESTS[clampi(int(g["amount"]), 0, CHESTS.size() - 1)][1]
+		_pay(g["goods"])
+	elif g["res"] == "ilim":
 		ilim += float(g["amount"])
 		research_changed.emit()
 	else:
@@ -2365,6 +2480,60 @@ func collect_gift(plot_id: String) -> Dictionary:
 # --- Günlük görevler ve başarılar ---------------------------------------------
 
 ## Counters for tasks and achievements (kept in stats, saved with the game).
+## The feast of these days, or {} (scripts/core/season.gd).
+func season() -> Dictionary:
+	return Season.at(last_tick if _in_simulation else now())
+
+## {"days": presents taken, "taken": today's is taken, "prize": the last one is taken}
+func season_state() -> Dictionary:
+	var kept: Dictionary = profile.get("season", {})
+	if season().is_empty() or kept.get("key", "") != season()["key"]:
+		return {"days": 0, "taken": false, "prize": false}
+	return {"days": int(kept.get("days", 0)), "taken": kept.get("last", "") == day_key(now()), "prize": bool(kept.get("prize", false))}
+
+func _season_scale() -> float:
+	return 1.0 + maxi(0, building_level("divan", 0) - 1) * 0.2
+
+func season_gift() -> Dictionary:
+	var out := {}
+	for res in season().get("daily", {}):
+		out[res] = roundi(float(season()["daily"][res]) * _season_scale())
+	return out
+
+func season_prize() -> Dictionary:
+	var out := {}
+	for res in season().get("prize", {}):
+		out[res] = roundi(float(season()["prize"][res]) * _season_scale())
+	return out
+
+## Today's present of the feast; {} when there is none or it is taken.
+func claim_season() -> Dictionary:
+	advance()
+	var s := season()
+	var state := season_state()
+	if s.is_empty() or state["taken"]:
+		return {}
+	var gift := season_gift()
+	_pay(gift)
+	profile["season"] = {"key": s["key"], "days": state["days"] + 1, "last": day_key(now()), "prize": state["prize"]}
+	_dirty = true
+	tasks_changed.emit()
+	return gift
+
+func can_claim_season_prize() -> bool:
+	return not season().is_empty() and season_state()["days"] >= int(season()["days"]) and not season_state()["prize"]
+
+## The present for coming on enough days of the feast.
+func claim_season_prize() -> Dictionary:
+	if not can_claim_season_prize():
+		return {}
+	var prize := season_prize()
+	_pay(prize)
+	profile["season"]["prize"] = true
+	_earn(int(season()["tugra"]), season()["name"])
+	tasks_changed.emit()
+	return prize
+
 # Monday 00.00 in Türkiye. A different city festival every week.
 const FESTIVALS := [
 	["Lale Şenliği", "gifts", "Hediye kesesi topla", "odul", 1],
@@ -2579,6 +2748,8 @@ func claim_achievement(id: String) -> Dictionary:
 ## Rewards waiting: the day's chest and finished achievements.
 func rewards_waiting() -> int:
 	var n := 1 if can_claim_tasks() else 0
+	if not season().is_empty() and (not season_state()["taken"] or can_claim_season_prize()):
+		n += 1
 	for a in ACHIEVEMENTS:
 		if not a["id"] in achievements and achievement_value(a["kind"]) >= int(a["need"]):
 			n += 1
