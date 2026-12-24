@@ -4,7 +4,7 @@ extends Node
 ## A missing file is skipped quietly, so real sounds can be dropped in by name.
 
 const SFX_DIR := "res://assets/audio/sfx/"
-const AMBIENT := "res://assets/audio/ambient/liman.wav"
+const AMBIENT := "res://assets/audio/ambient/liman.ogg"
 const MUSIC_DIR := "res://assets/audio/music/"
 const SETTINGS := "user://settings.cfg"
 const VOICES := 8
@@ -23,6 +23,7 @@ var _last: Dictionary = {}
 var _ambient: AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _tracks: Array[String] = []
+var _queue: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -32,13 +33,11 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	_ambient = AudioStreamPlayer.new()
-	_ambient.volume_db = -14.0
+	_ambient.volume_db = -15.0
 	add_child(_ambient)
 	var amb := _stream(AMBIENT)
-	if amb is AudioStreamWAV:
-		amb.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		amb.loop_begin = 0
-		amb.loop_end = int(amb.get_length() * amb.mix_rate)
+	if amb is AudioStreamOggVorbis:
+		amb.loop = true
 	_ambient.stream = amb
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = -10.0
@@ -108,7 +107,13 @@ func _apply_music() -> void:
 func _next_track() -> void:
 	if not music_on or _tracks.is_empty():
 		return
-	_music.stream = _stream(_tracks[randi() % _tracks.size()])
+	# Each piece once before any comes again, and never the same one twice in a row.
+	if _queue.is_empty():
+		_queue = _tracks.duplicate()
+		_queue.shuffle()
+		if _queue.size() > 1 and _music.stream == _stream(_queue[-1]):
+			_queue.push_front(_queue.pop_back())
+	_music.stream = _stream(_queue.pop_back())
 	_music.play()
 
 func _music_files() -> Array[String]:
