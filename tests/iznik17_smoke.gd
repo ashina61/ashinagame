@@ -24,9 +24,9 @@ func _test() -> void:
 	gs.resources["kereste"] = 4000
 	gs.resources["akce"] = 4000
 	audio.set_music(true)
-	check(audio._music.playing and audio._music.stream is AudioStreamOggVorbis and audio._music.stream.loop, "music loop")
+	check(audio._music.playing and audio._music.stream is AudioStreamOggVorbis and audio._tracks.size() > 1, "music plays")
 	for effect in ["study", "muster", "court"]:
-		check(audio._stream(audio.SFX_DIR + effect + ".ogg") != null, effect)
+		check(audio._stream(audio.SFX_DIR + effect + ".wav") != null, effect)
 	root.size = Vector2i(740, 340)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)

@@ -172,6 +172,23 @@ func push_state() -> bool:
 	await _send_arma(gs)
 	return true
 
+## Deletes the account and everything of it on the server. True when nothing is left there.
+func delete_account() -> bool:
+	if not enabled():
+		return true
+	if refresh_token == "":
+		_load_session()
+		if refresh_token == "":
+			return true    # never signed in on this phone
+	if access_token == "" and not await sign_in():
+		return false
+	var r := await call_rpc("delete_account", {})
+	if r["code"] >= 300 or r["code"] == 0:
+		return _fail("Hesap silinemedi", r)
+	forget_session()
+	_set_status(Status.OFFLINE)
+	return true
+
 ## Asks the server for an empty spot before settlers sail; false if another player holds it.
 func claim_spot(island_id: String, spot: String, city_id: String, city_name: String) -> bool:
 	var r := await call_rpc("claim_spot", {"p_island": island_id, "p_spot": spot, "p_city_id": city_id, "p_name": city_name})

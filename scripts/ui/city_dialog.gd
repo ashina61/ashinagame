@@ -2080,7 +2080,7 @@ func _fill_help() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	body.add_child(tabs)
-	for pair in [["guide", "Rehber"], ["buildings", "Binalar"], ["units", "Birlikler"]]:
+	for pair in [["guide", "Rehber"], ["buildings", "Binalar"], ["units", "Birlikler"]] if _help_tab != "gizlilik" else [["gizlilik", "Gizlilik politikası"]]:
 		var b := _button(pair[1], pair[0] == _help_tab)
 		b.name = "Help_" + pair[0]
 		b.custom_minimum_size = Vector2(180, 54)
@@ -2094,6 +2094,15 @@ func _fill_help() -> void:
 		back.pressed.connect(func(): open_help(_help_tab))
 		tabs.add_child(back)
 	match _help_tab:
+		"gizlilik":
+			title_label.text = "Gizlilik"
+			var policy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/privacy.json"))
+			for section in policy["sections"]:
+				body.add_child(UiTheme.label(section[0], 23, UiTheme.C_ACCENT, UiTheme.title_font()))
+				var words := _label(section[1], 19, C_TEXT)
+				words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				body.add_child(words)
 		"guide":
 			if _tall():
 				_upright.orderly.guide(body, GUIDE)
@@ -3181,19 +3190,32 @@ func _fill_settings() -> void:
 	body.add_child(UiTheme.label("Hakkında", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
 	var played := int(GameState.now() - GameState.created_at)
 	body.add_child(_label("Payitaht · sürüm %s · %s önce kuruldun" % [ProjectSettings.get_setting("application/config/version", "0.1"), GameState.format_duration(maxi(0, played))], 18, C_TEXT))
-	var privacy := _label("Çevrimdışı oyun bu cihazda saklanır. Uygulama verilerini silersen yerel ilerlemeni kaybedersin.", 17, C_MUTED)
+	var policy := _button("Gizlilik politikası", false)
+	policy.name = "Policy"
+	policy.custom_minimum_size = Vector2(260, 58)
+	policy.pressed.connect(func(): open_help("gizlilik"))
+	body.add_child(policy)
+	var net := get_node_or_null("/root/Online")
+	var has_account: bool = net != null and net.enabled()
+	var privacy := _label("Oyunu sıfırlarsan hesabın ve sunucudaki her şeyin de silinir. Geri alınamaz." if has_account else "Oyunun kaydı bu telefonda durur. Uygulamayı ya da verilerini silersen ilerlemen de gider.", 17, C_MUTED)
 	privacy.name = "Privacy"
 	privacy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	privacy.custom_minimum_size = Vector2(760, 0)
 	body.add_child(privacy)
-	var reset := _button("Oyunu sıfırla", false)
+	var ask := "Hesabımı ve oyunumu sil" if has_account else "Oyunu sıfırla"
+	var reset := _button(ask, false)
 	reset.name = "Reset"
 	reset.custom_minimum_size = Vector2(260, 58)
 	reset.pressed.connect(func():
-		if reset.text == "Oyunu sıfırla":
+		if reset.text == ask:
 			reset.text = "Emin misin? Her şey silinir"
 			reset.add_theme_color_override("font_color", C_WARN)
 		else:
+			reset.disabled = true
+			if net and not await net.delete_account():
+				reset.disabled = false
+				notice.emit("Sunucuya ulaşılamadı, hesabın duruyor. Biraz sonra yine dene.", true)
+				return
 			GameState.new_game()
 			GameState.save_game()
 			close()
@@ -4328,7 +4350,7 @@ const BUTTON_ICONS := [
 	["Anlaşma", "anlasma"], ["Boz", "anlasma"], ["Diplomasi", "anlasma"],
 	["Ödülü al", "odul"], ["Bereketi", "odul"], ["Tecrübe", "medrese"],
 	["Kaydet", "onay"], ["Düzenle", "kalem"], ["Açık", "onay"], ["Kapalı", "iptal"],
-	["Oyunu sıfırla", "iptal"], ["Emin misin", "iptal"], ["Durdur", "iptal"], ["İptal", "iptal"],
+	["Oyunu sıfırla", "iptal"], ["Hesabımı ve", "iptal"], ["Gizlilik", "bilgi"], ["Emin misin", "iptal"], ["Durdur", "iptal"], ["İptal", "iptal"],
 	["Yardım", "bilgi"], ["Genel bakış", "kaynaklar"], ["Oku", "raporlar"], ["Tüm raporlar", "raporlar"],
 	["Savaş raporları", "raporlar"], ["+", "kaynaklar"],
 ]

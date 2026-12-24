@@ -155,7 +155,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Deniz feneri, sarraf takası ve başarıyla kazanılan unvanlar (0.37)
 - [x] Gece ve gündüz (0.37): ışık telefonun saatine göre değişir, akşam pencereler ve kandiller yanar, arada yağmur yağar; Ayarlar'dan kapatılır. Divan yükselince havai fişek atılır, deniz feneri yanınca adada ışığı döner, bina yeni hâline geçerken eski görüntü erir, önemli anlarda telefon titrer (`scripts/day_light.gd`, `scripts/city_night.gd`)
 - [x] Toplanan sayfalar (0.37): bina, abide, yük, sefer, konuşlandırma, sancak kurma, savaş raporu, kuşatma ve rehber sayfaları tek kart düzeninde (`scripts/ui/orderly_pages.gd`)
-- [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
+- [x] Sesler ve üç beste (0.38): kanun, ud, ney ve kudüm `tools/audio` ile hesaplanır, telifi oyunundur (docs/SESLER.md)
 
 ### 5. Yayın
 - [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 28 arma ve bayrak rengi seçimi
@@ -172,8 +172,11 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Mağazadan gerçek para ile Tuğra satın alma (Play Billing), reklamsız
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
-- [ ] Etkinlikler
-- [ ] Gizlilik politikası, yaş sınıflandırması, Play Console kaydı
+- [x] Dönemlik şenlikler (0.38): bayramlar, Nevruz, Hıdırellez, Deniz Şenliği, Bağ Bozumu ve Kış Panayırı gerçek takvimle gelir; her gün bir hediye, yeterince gelene ödül, küçük bir fayda ve şehirde kar, çiçek, yaprak, fener ya da havai fişek (`data/seasons.json`, `scripts/core/season.gd`). Bayram günleri yalnız 2027 için yazılı; her yıl Diyanet takviminden eklenir
+- [x] İlk hafta (0.38): iki gün boyunca altı hoş geldin sandığı, huzur düşmeden uyarı, Medrese, Bedesten, Hamam ve Cami görevleri, Divan'la açılan menü
+- [x] Pil tasarrufu ayarı, fotoğraf izni olmadan resim seçme, telefon saati geri alınınca donmayan kayıt, Google yedeği (0.38)
+- [x] Mağaza evrakı (0.38): gizlilik politikası (oyunda da okunur), tanıtım, veri güvenliği, yaş cevapları, simge ve görseller (docs/magaza)
+- [ ] Play Console kaydı, imza anahtarı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 
 ## Senden istediklerim

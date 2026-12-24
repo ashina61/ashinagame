@@ -120,6 +120,9 @@ godot --headless --path . -s tests/vezir_smoke.gd
 godot --headless --path . -s tests/online_smoke.gd
 ```
 
+Dönemlik şenlikler `-s` ile çalışan testlerde kapalıdır; bir dönemi açmak için
+`load("res://scripts/core/season.gd").fixed = "kis"` (ya da `data/seasons.json` içindeki başka bir ad).
+
 Testler `user://test_*.json` kullanır, oyuncunun kaydına dokunmaz. Ekran görüntüsü
 (`-- --capture`) için `--headless` olmadan, gerçek bir görüntü sürücüsüyle çalıştır.
 

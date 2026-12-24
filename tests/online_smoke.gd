@@ -254,6 +254,19 @@ func _test() -> void:
 	check(gs.cities[0]["spot"] == home_a[1], "same home after restore")
 	check(server.cities.values().filter(func(c): return c["user_id"] == "user-1" and c["is_capital"]).size() == 1, "no second capital")
 
+	# Deleting the account: only when the server really did it.
+	online.transport = func(_m, _p, _b, _h): return {"code": 503, "data": null}
+	check(not await online.delete_account() and online.refresh_token != "", "no server: the account stays")
+	var asked := []
+	online.transport = func(m, p, b, h):
+		if p.ends_with("/delete_account"):
+			asked.append(h)
+			return {"code": 204, "data": null}
+		return server.handle(m, p, b, h)
+	check(await online.delete_account() and asked.size() == 1, "the account goes")
+	check(online.refresh_token == "" and not FileAccess.file_exists(online.session_path), "the phone forgets it")
+	check(online.status == online.Status.OFFLINE, "and is offline")
+
 	# Bad session falls back to a fresh sign-in error, not a crash.
 	var dead := func(_m, _p, _b, _h): return {"code": 0, "data": null}
 	online.transport = dead

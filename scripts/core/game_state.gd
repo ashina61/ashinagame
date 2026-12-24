@@ -2479,7 +2479,6 @@ func collect_gift(plot_id: String) -> Dictionary:
 
 # --- Günlük görevler ve başarılar ---------------------------------------------
 
-## Counters for tasks and achievements (kept in stats, saved with the game).
 ## The feast of these days, or {} (scripts/core/season.gd).
 func season() -> Dictionary:
 	return Season.at(last_tick if _in_simulation else now())
@@ -2534,6 +2533,7 @@ func claim_season_prize() -> Dictionary:
 	tasks_changed.emit()
 	return prize
 
+## Counters for tasks and achievements (kept in stats, saved with the game).
 # Monday 00.00 in Türkiye. A different city festival every week.
 const FESTIVALS := [
 	["Lale Şenliği", "gifts", "Hediye kesesi topla", "odul", 1],
