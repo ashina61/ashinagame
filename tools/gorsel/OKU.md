@@ -42,6 +42,9 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
    abideler ve gemiler, `deniz_doku.py` deniz dokusu; `haritaya.py <oyun klasörü> ada|dunya|maket` oyuna yazar.
 9. `kapak_yap.py` giriş ekranının resmi, `kapak_boya.py` göğü ve pusu, `yazi.py` + `yazi_son.py` logo (Cinzel Black, SIL OFL 1.1).
 
+10. `savas.py <çıktı> <örnek> <sayfa adları>` savaş figürlerini (asker, top, gemi; kırmızı biz, mavi düşman), `alan.py` savaş yerlerini çizer;
+   `savas_oyuna.py <çıktı> assets/map/savas 325,320,235,262` oyuna yazar. Son dört sayı gediğin yeridir (`battle_film.gd` içindeki `GEDIK`).
+
 `sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
 `insan.py` halkı, eylemcileri ve sur devriyesindeki yeniçerileri çizer (`assets/map/halk/`).
 `sancaklar.py <oyun klasörü>` her hâlin sancak bezlerini, bayrak direklerini ve bacalarını `data/banners.json` içine yazar.

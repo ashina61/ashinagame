@@ -1153,6 +1153,12 @@ func _fill_missions() -> void:
 		if action:
 			action.custom_minimum_size = Vector2(170, 56)
 			row.add_child(action)
+		if m["phase"] == "siege" and not m["battle"]["rounds"].is_empty():
+			var see := _button("Savaşı izle", true)
+			see.name = "Watch"
+			see.custom_minimum_size.y = 62
+			see.pressed.connect(watch_siege.bind(m["id"]))
+			body.add_child(see)
 
 func _fill_cities() -> void:
 	title_label.text = "Şehirlerim (%d / %d)" % [GameState.cities.size(), GameState.max_cities()]
@@ -1720,7 +1726,7 @@ func _fill_report() -> void:
 		body.add_child(_label("Abluka kırıldı; gemilerin geri dönüyor.", 20, C_WARN))
 	if not r["sea"].is_empty():
 		body.add_child(UiTheme.label("Deniz savaşı · %d tur" % r["sea"]["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
-		_add_replay(r["sea"], true)
+		_add_replay(r["sea"], true, false, r.get("owner", ""))
 		body.add_child(_battle_table(r["sea"]))
 		if not r["landed"]:
 			body.add_child(_label("Düşman donanması geçit vermedi; askerler karaya çıkamadan döndü.", 20, C_WARN))
@@ -1738,7 +1744,7 @@ func _fill_report() -> void:
 			"attacker":
 				how = " · Ordun geri çekildi"
 		body.add_child(_label("Savaş alanı %d saf genişliğinde · Son moral: senin %d, düşman %d%s" % [int(land.get("width", 3)), int(morale[0]), int(morale[1]), how], 18, C_MUTED))
-		_add_replay(land)
+		_add_replay(land, false, false, "" if r.get("camp", false) else r.get("owner", ""))
 		body.add_child(_battle_table(land))
 		var healed: Dictionary = land["attacker"].get("healed", {})
 		if not healed.is_empty():
@@ -1851,7 +1857,7 @@ func _fill_defense_report(r: Dictionary) -> void:
 			body.add_child(_label("Limanda savaş gemisi yoktu; düşman denizden rahatça yanaştı.", 20, C_MUTED))
 		else:
 			body.add_child(UiTheme.label("Liman ağzında deniz savaşı · %d tur" % r["sea"]["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
-			_add_replay(r["sea"], true, true)
+			_add_replay(r["sea"], true, true, r.get("owner", ""))
 			body.add_child(_battle_table(r["sea"], ["Düşman", "Senin"]))
 		body.add_child(_label("Gemilerin limanı korudu." if r["won"] else "Liman kapandı: gemi girip çıkamıyor. Donanmanla ablukayı yar ya da fidye öde.", 20, UiTheme.C_ACCENT if r["won"] else C_WARN))
 		return
@@ -1859,7 +1865,7 @@ func _fill_defense_report(r: Dictionary) -> void:
 	body.add_child(UiTheme.label("Sur önünde savunma · %d tur" % land["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
 	if int(land["wall_start"]) > 0:
 		body.add_child(_label("Sur dayanıklılığı: %d → %d" % [land["wall_start"], land["wall_end"]], 18, C_MUTED))
-	_add_replay(land, false, true)
+	_add_replay(land, false, true, r.get("owner", ""))
 	body.add_child(_battle_table(land, ["Düşman", "Senin"]))
 	if not r["loot"].is_empty():
 		body.add_child(_label("Kaybedilen mal: " + cost_text(r["loot"]), 21, C_WARN))
@@ -1877,17 +1883,43 @@ func _clear_replay() -> void:
 		_replay.queue_free()
 	_replay = null
 
-func _add_replay(fight: Dictionary, sea := false, defense := false) -> void:
+func _add_replay(fight: Dictionary, sea := false, defense := false, owner := "") -> void:
 	if fight.get("rounds", []).is_empty():
 		return
 	var button := _button("Deniz savaşını izle" if sea else "Kara savaşını izle", true)
 	button.name = "SeaReplay" if sea else "LandReplay"
-	button.pressed.connect(func():
-		_clear_replay()
-		_replay = preload("res://scripts/ui/battle_replay.gd").new()
-		add_child(_replay)
-		_replay.show_rounds(fight, sea, defense))
+	button.pressed.connect(func(): watch(fight, sea, defense, owner))
 	body.add_child(button)
+
+## Shows the film of a battle over everything. owner: the enemy, for his sancak
+## ("" is a bandit chief). follow: gives the newest state of a siege that still goes on.
+func watch(fight: Dictionary, sea := false, defense := false, owner := "", follow := Callable()) -> void:
+	_clear_replay()
+	var foe: Dictionary = GameState.banner_of(owner) if owner != "" else {"color": Color("3b3430"), "emblem": "pala"}
+	_replay = preload("res://scripts/ui/battle_replay.gd").new()
+	add_child(_replay)
+	_replay.show_rounds(fight, sea, defense, foe, follow)
+
+## A siege under way, or its end once the army has fought it out.
+func siege_now(mission_id: String) -> Dictionary:
+	for m in GameState.missions:
+		if m["id"] != mission_id:
+			continue
+		if m.has("battle"):
+			return {"fight": GameState.Battle.result(m["battle"].duplicate(true)), "running": true, "next": float(m["next_round"])}
+		for one in GameState.reports:
+			if one["id"] == m.get("report", ""):
+				return {"fight": one["land"], "running": false}
+	return {}
+
+func watch_siege(mission_id: String) -> void:
+	var now := siege_now(mission_id)
+	if now.is_empty() or now["fight"]["rounds"].is_empty():
+		return
+	for m in GameState.missions:
+		if m["id"] == mission_id:
+			var n := GameState.neighbor_at(m["island"], m["spot"])
+			watch(now["fight"], false, false, "" if n.get("camp", false) else String(n.get("owner", "")), siege_now.bind(mission_id))
 
 func _battle_table(fight: Dictionary, names := ["Senin", "Düşman"]) -> Control:
 	var grid := GridContainer.new()
