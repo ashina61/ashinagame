@@ -4102,6 +4102,9 @@ func _rebuild() -> void:
 	_clear_replay()
 	if _mode == "":
 		return
+	if _aim_lost():
+		close()
+		return
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
@@ -4208,7 +4211,15 @@ func _fit_scroll() -> void:
 		return
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - (170.0 if _phone() else 222.0))
 
+## The page is about a city that is gone (abandoned, or the game was started anew).
+func _aim_lost() -> bool:
+	var to := _target if _mode == "transport" and _gift.is_empty() else int(_raid.get("to", 0)) if _mode == "deploy" else 0
+	return to >= GameState.cities.size()
+
 func _refresh_live() -> void:
+	if _aim_lost():
+		close()
+		return
 	if _mode == "tasks" and _live_labels.has("festival"):
 		var event := GameState.festival()
 		if event.week != _live_labels.event_week or event.points != _live_labels.event_points:

@@ -94,6 +94,19 @@ func _test() -> void:
 	check(dialog.body.find_child("Recall", true, false).disabled, "busy spy cannot be recalled")
 	check(dialog.body.find_child("Task_ambar", true, false).disabled, "one task at a time")
 
+	# A page about a sancak closes when that sancak is gone.
+	for mode in ["transport", "deploy"]:
+		if gs.cities.size() < 2:
+			gs.cities.append(gs._make_city("Kayıp Sancak", gs.cities[0]["island"], "spot_09"))
+		gs.current = 0
+		var last_city: int = gs.cities.size() - 1
+		hud.dialog.call("open_" + mode, last_city)
+		await process_frame
+		check(hud.dialog.visible, mode + " page opens")
+		gs.cities.pop_back()
+		await process_frame
+		await process_frame
+		check(not hud.dialog.visible, mode + " page closes with its city")
 	gs.delete_save()
 	print("Deploy: %d failures" % errors)
 	quit(1 if errors > 0 else 0)
