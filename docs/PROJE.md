@@ -181,6 +181,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Mağaza paketi (0.42): `Google Play` dışa aktarma ayarı, `tools/magaza/aab.sh`, GitHub'da imzalı AAB (`docs/APK.md`)
 - [x] Geliştirici incelemesi (0.43): ilk saat akışı, birlik dengesi, büyük şehirler, Serasker tahmini, parmak boyu düğmeler (`docs/EKONOMI.md`)
 - [x] Hareketli savaşlar (0.44): meydan, kuşatma ve deniz savaşı raporla birebir oynar (`scripts/ui/battle_film.gd`); süren kuşatma Seferler sayfasından izlenir
+- [x] Sunuculu oyun gibi giriş (0.45): kahramanlı canlı kapak, gerçek yükleme çubuğu, sunucu seçimi, duyurular, hesap; yeni oyuncu kuşatma filmiyle karşılanır, adını ve sancağını seçer (`scripts/boot.gd`, `scripts/ui/opening.gd`, `scripts/ui/prologue.gd`, `data/servers.json`, `data/news.json`)
 - [ ] Play Console kaydı, imza anahtarı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 

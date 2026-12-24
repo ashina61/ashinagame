@@ -28,7 +28,7 @@ func _init(ui: Control) -> void:
 	hud = ui
 	name = "Tutor"
 	steps = [
-		{"say": "Hoş geldin %s! Ben vezirin. Gel, şehrini birlikte ayağa kaldıralım; iki dakika sürmez." % GameState.profile["name"]},
+		{"say": "Geldik %s! Burası senin şehrin. Gel, birlikte ayağa kaldıralım; iki dakika sürmez." % GameState.profile["name"]},
 		{"say": "Burası hazinen: akçe, kereste, mermer ve öbür mallar. Hepsi sen yokken de birikir.", "at": func(): return hud.top_bar_rect()},
 		{"say": "Önce kereste lazım. Şehrin kalbi olan Divanhane'ye dokun.", "at": func(): return _slot(_plot_of("divan")),
 			"until": func(): return hud.dialog.visible or hud.selected_plot() == _plot_of("divan")},

@@ -37,6 +37,7 @@ func _fit_bars() -> void:
 	camera._clamp_position()
 
 var _leave_at := 0
+var opening: Control      # the cover (scripts/boot.gd), while it is on screen
 
 ## Android's back button (and Esc at the desk). It never shuts the game by surprise.
 func _notification(what: int) -> void:
@@ -50,14 +51,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## Page, then map, then home; from the town itself the second press within two seconds leaves.
 func go_back() -> void:
-	var opening := has_node("Opening")
-	if not opening and not ui_hud.has_node("Tutor"):
+	if is_instance_valid(opening):
+		return    # the cover has its own back (scripts/boot.gd)
+	if not ui_hud.has_node("Tutor"):
 		if ui_hud.go_back():
 			return
 		if current_view() != "city":
 			show_view("city")
 			return
-	if opening or Time.get_ticks_msec() < _leave_at:
+	if Time.get_ticks_msec() < _leave_at:
 		leave()
 		return
 	_leave_at = Time.get_ticks_msec() + 2000
@@ -127,18 +129,15 @@ func _ready() -> void:
 	Sancak.arma()
 	GameState.city_changed.connect(Sancak.dye)
 	GameState.profile_changed.connect(Sancak.dye)   # a new colour dyes every banner
-	# The splash and the Vezir's welcome; tests (run with -s) skip them.
-	if get_tree().get_script() == null:
-		var layer := CanvasLayer.new()
-		layer.name = "Opening"
-		layer.layer = 50
-		add_child(layer)
-		var opening: Control = load("res://scripts/ui/opening.gd").new()
-		layer.add_child(opening)
-		camera.set_process_input(false)
-		opening.finished.connect(func(): camera.set_process_input(true))
-		opening.finished.connect(layer.queue_free)
-		opening.finished.connect(start_lesson)
+
+## The cover opens on the town from high up; the eye comes down to the Divan.
+func arrive() -> void:
+	_fit_bars()
+	if current_view() != "city" or not UiTheme.tall(get_viewport_rect().size):
+		return
+	var from := maxf(camera.min_zoom, HOME_ZOOM * 0.68)
+	camera._apply_zoom(from)
+	create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_method(camera._apply_zoom, from, HOME_ZOOM, 1.5)
 
 ## The Vezir's first lesson, if there is one to give or to go on with.
 func start_lesson() -> void:

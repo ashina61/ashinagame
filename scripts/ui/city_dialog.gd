@@ -3241,7 +3241,7 @@ func _fill_settings() -> void:
 			GameState.new_game()
 			GameState.save_game()
 			close()
-			get_tree().reload_current_scene())
+			get_tree().change_scene_to_file("res://scenes/boot.tscn"))
 	body.add_child(reset)
 	_coming_soon()
 	_profile_section(start, "options")

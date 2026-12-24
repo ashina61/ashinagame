@@ -1,0 +1,11 @@
+{
+	"_note": "Giriş ekranındaki duyurular, en yenisi başta.",
+	"news": [
+		{"id": "0.45", "date": "24 Aralık", "tag": "Yenilik", "title": "Yeni giriş",
+			"text": "Girişte artık sunucunu, hesabını ve duyuruları görürsün. Yeni başlayanlar bir kuşatmayla karşılanır, adını ve sancağını şehre varmadan seçer."},
+		{"id": "0.44", "date": "24 Aralık", "tag": "Savaş", "title": "Savaşlar hareketlendi",
+			"text": "Meydan, kuşatma ve deniz savaşlarını film gibi izle. Raporlardaki “Savaşı izle” düğmesine bas; süren kuşatmayı Seferler sayfasından takip et."},
+		{"id": "0.43", "date": "24 Aralık", "tag": "Denge", "title": "Daha rahat bir başlangıç",
+			"text": "İlk saatin akışı hızlandı, birliklerin gücü dengelendi. Serasker artık sefere çıkmadan önce sonucu tahmin ediyor."}
+	]
+}
