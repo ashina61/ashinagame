@@ -66,7 +66,7 @@ Uzaklıktan doğan yolsuzluğun yanına her şehrin kendi rüşvet payı geldi (
 
 ## İlk hafta (0.38.0)
 
-Hoş geldin sandıkları 45. dakika, 2, 4, 8, 24 ve 48. saatte Divanhane'nin üstüne gelir. Görev sayısı 28 (0.40'ta Sancak Nizamı görevi eklendi).
+Hoş geldin sandıkları 15. dakika, 1, 3, 8, 24 ve 48. saatte Divanhane'nin üstüne gelir. Görev sayısı 28 (0.40'ta Sancak Nizamı görevi eklendi).
 Görevleri izleyen yedi günlük benzetim (1 usta, Berat yok):
 
 | | 0.37 | 0.38 |
@@ -90,3 +90,16 @@ En pahalı bina bedeli (Divan 30, ≈ 220 B kereste) azami depoya sığar.
 (en pahalısı 21.800 ilim). Sıralama değişmedi.
 
 Sunucu kuralları (`server/src/rules.ts`) aynı eğriyi kullanır.
+
+## İlk saat ve savaş dengesi (0.43.0)
+
+- İlk yarım saatte hediye keseleri 2 dakikada bir gelir (sonra 20 dakika). Eskiden "3 kese topla"
+  görevi yeni oyuncuyu 4. dakikadan 45. dakikaya kadar bekletiyordu.
+- Âlim, ilk araştırma ve Medrese 3 görevleri ilim de verir; İskele, Sur, Şayka, Divan 4 ve Medrese 3
+  görevleri Kahvehane'den önce gelir. Benzetimde kereste 18. değil 50. dakikada biter.
+- Yeniçeri, sipahi, deli, topçu, baştarda, kalyon ve mavna güçlendi, humbaracı ve tüfekçi biraz indi:
+  aynı malla kurulan küçük ordularda azap ve kadırga hâlâ iyidir (kalabalık), büyük ordularda
+  (yaklaşık 40 bin mal ve üstü) yeniçeri, baştarda ve kalyon daha az kayıp verir ve yerini tutar.
+- `ai.late`: 10. seviyenin üstündeki her seviye şehrin askerine %5, ganimetine %9 ekler;
+  büyük şehirlerde topçu, tüfekçi, baştarda ve kalyon da vardır.
+- Sefer sayfasında Serasker'in tahmini: eşkıyada hep, şehirde hafiye garnizonu saydıysa.

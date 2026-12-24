@@ -133,15 +133,15 @@
 				"kereste": 60,
 				"mermer": 30,
 				"akce": 60,
-				"guherchile": 20
+				"guherchile": 10
 			},
 			"people": 1,
 			"upkeep": 3,
 			"seconds": 120,
 			"size": 1,
-			"attack": 15,
+			"attack": 18,
 			"armor": 4,
-			"hp": 95,
+			"hp": 115,
 			"text": "Ağır zırhlı seçkin piyade."
 		},
 		"humbaraci": {
@@ -160,7 +160,7 @@
 			"upkeep": 3,
 			"seconds": 150,
 			"size": 1,
-			"attack": 26,
+			"attack": 24,
 			"armor": 1,
 			"hp": 50,
 			"text": "Humbara atan bombacı; uzaktan ağır hasar verir.",
@@ -176,15 +176,15 @@
 			"cost": {
 				"kereste": 80,
 				"akce": 100,
-				"guherchile": 25
+				"guherchile": 15
 			},
 			"people": 1,
 			"upkeep": 4,
 			"seconds": 160,
 			"size": 3,
-			"attack": 20,
+			"attack": 28,
 			"armor": 2,
-			"hp": 85,
+			"hp": 110,
 			"text": "Atlı kanat birliği; gemide üç kişilik yer tutar."
 		},
 		"cerrah": {
@@ -226,9 +226,9 @@
 			"upkeep": 6,
 			"seconds": 300,
 			"size": 5,
-			"attack": 42,
+			"attack": 64,
 			"armor": 1,
-			"hp": 70,
+			"hp": 90,
 			"wall_damage": 30,
 			"text": "Balyemez topu; hem surları hem safları döver.",
 			"ammo": 4,
@@ -249,7 +249,7 @@
 			"upkeep": 3,
 			"seconds": 180,
 			"size": 0,
-			"attack": 34,
+			"attack": 46,
 			"armor": 0,
 			"hp": 80,
 			"text": "Düşman gemilerine sürülen yanıcı kayık; kırılgan ama yakıcı."
@@ -290,9 +290,9 @@
 			"upkeep": 8,
 			"seconds": 480,
 			"size": 0,
-			"attack": 46,
+			"attack": 52,
 			"armor": 6,
-			"hp": 420,
+			"hp": 460,
 			"text": "Ağır kadırga, amiral gemisi."
 		},
 		"kalyon": {
@@ -312,9 +312,9 @@
 			"upkeep": 14,
 			"seconds": 900,
 			"size": 0,
-			"attack": 80,
+			"attack": 100,
 			"armor": 8,
-			"hp": 650,
+			"hp": 820,
 			"text": "Toplarla donatılmış yelkenli; denizlerin hâkimi."
 		},
 		"hafiye": {
@@ -371,7 +371,7 @@
 			"upkeep": 3,
 			"seconds": 240,
 			"size": 4,
-			"attack": 22,
+			"attack": 28,
 			"armor": 0,
 			"hp": 60,
 			"wall_damage": 16,
@@ -394,9 +394,9 @@
 			"upkeep": 2,
 			"seconds": 110,
 			"size": 2,
-			"attack": 14,
+			"attack": 18,
 			"armor": 1,
-			"hp": 65,
+			"hp": 75,
 			"text": "Hafif ve ucuz süvari; kanattan saldırır."
 		},
 		"tufekci": {
@@ -415,7 +415,7 @@
 			"upkeep": 4,
 			"seconds": 170,
 			"size": 1,
-			"attack": 34,
+			"attack": 30,
 			"armor": 1,
 			"hp": 55,
 			"ammo": 4,
@@ -439,9 +439,9 @@
 			"upkeep": 12,
 			"seconds": 600,
 			"size": 8,
-			"attack": 90,
+			"attack": 130,
 			"armor": 2,
-			"hp": 120,
+			"hp": 150,
 			"wall_damage": 70,
 			"ammo": 3,
 			"melee": 2,
@@ -462,9 +462,9 @@
 			"upkeep": 2,
 			"seconds": 150,
 			"size": 0,
-			"attack": 18,
+			"attack": 20,
 			"armor": 1,
-			"hp": 120,
+			"hp": 130,
 			"text": "Kürekli küçük savaş gemisi; ucuz ve çabuk yapılır."
 		},
 		"levazim": {
@@ -506,9 +506,9 @@
 			"upkeep": 10,
 			"seconds": 720,
 			"size": 0,
-			"attack": 62,
+			"attack": 64,
 			"armor": 10,
-			"hp": 560,
+			"hp": 580,
 			"text": "Ağır toplu, kalın gövdeli savaş gemisi."
 		}
 	},
@@ -529,7 +529,20 @@
 			"humbaraci": [
 				8,
 				1
+			],
+			"topcu": [
+				14,
+				1
+			],
+			"tufekci": [
+				18,
+				2
 			]
+		},
+		"late": {
+			"from_level": 10,
+			"pct_per_level": 5,
+			"loot_pct_per_level": 9
 		},
 		"fleet_from_level": {
 			"kadirga": [
@@ -538,6 +551,14 @@
 			],
 			"ates_kayigi": [
 				7,
+				1
+			],
+			"bastarda": [
+				12,
+				1
+			],
+			"kalyon": [
+				18,
 				1
 			]
 		},
@@ -580,7 +601,16 @@
 				"humbaraci": [
 					11,
 					1
+				],
+				"tufekci": [
+					18,
+					1
 				]
+			},
+			"late": {
+				"from_level": 10,
+				"pct_per_level": 5,
+				"loot_pct_per_level": 9
 			},
 			"wall_per_level": 0.34,
 			"stock_per_level": {

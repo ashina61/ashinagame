@@ -241,6 +241,8 @@ func raid(body: Control) -> void:
 		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]])
 		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_troops(d._raid_army("land")) * gs.ship_capacity())])
 	p._stats(body, "Sums", sums, sums.size())
+	if kind != "blockade":
+		_forecast(body, isl, spot)
 	_go(body, words[2], words[1], func(): d._send_raid(kind), func():
 		return gs.check_blockade(isl, spot, d._raid_army("sea")) if kind == "blockade" else gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
 	if kind == "blockade":
@@ -249,6 +251,27 @@ func raid(body: Control) -> void:
 	if held.is_empty() and (gs.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp):
 		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
 	p._add(body, p._text(tip, 20, Paper.MUTED))
+
+## The Serasker's word on the army chosen so far; silent until somebody has counted the enemy.
+func _forecast(body: Control, isl: String, spot: String) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var l: Label = p._text("", 21, Paper.INK, true)
+	l.name = "Forecast"
+	p._add(body, l)
+	var seen := {"army": null}
+	p._live(func():
+		var army: Dictionary = d._raid_army("land")
+		if seen["army"] == army:
+			return
+		seen["army"] = army
+		var f: Dictionary = gs.forecast(isl, spot, army)
+		l.visible = not f.is_empty()
+		if f.is_empty():
+			return
+		var easy: bool = f["won"] and f["lost_pct"] <= 25
+		l.text = ("Serasker: Ordumuz üstün. Tahminî kayıp %%%d." if easy else "Serasker: Kazanırız ama çetin geçer. Tahminî kayıp %%%d." if f["won"] else "Serasker: Bu ordu yetmez, daha çok asker gerekir. Tahminî kayıp %%%d.") % f["lost_pct"]
+		l.add_theme_color_override("font_color", Paper.GREEN if easy else Paper.INK if f["won"] else Paper.RED))
 
 func march(body: Control) -> void:
 	var d: Control = p.d

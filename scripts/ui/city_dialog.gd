@@ -4368,6 +4368,9 @@ static func _squish(b: Button) -> void:
 	if b.has_meta("squish") or b.get_script() != null:
 		return
 	b.set_meta("squish", true)
+	# No page button is lower than a fingertip (about 40 dp).
+	if b.custom_minimum_size.y >= 48.0 and b.text != "":
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 60.0)
 	var spring := func(to: float, time: float):
 		b.pivot_offset = b.size * 0.5
 		var tw := b.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

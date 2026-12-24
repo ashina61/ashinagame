@@ -77,6 +77,14 @@ func _advice(gs: Node, data: Node) -> void:
 	check(ids[-1] == "q_yagma" and ids.find("q_surlar") < ids.find("q_divan5"), "the first raid is the last advice, walls come before the protection ends")
 	for q in data.quests:
 		check(gs.quest_progress(q)[1] >= 1, "%s has a goal the game counts" % q["id"])
+	# Nothing that needs days of ilim stands before the first building advices, and a reward may hold ilim.
+	check(ids.find("q_divan4") < ids.find("q_kahvehane") and ids.find("q_iskele") < ids.find("q_kahvehane"), "building advice comes before the first long research")
+	gs.quest_step = ids.find("q_alim")
+	gs.plots["slot_02"] = {"building": "medrese", "level": 1}
+	gs.population = maxf(gs.population, 60.0)
+	gs.set_workers("ilim", 4)
+	var ilim: float = gs.ilim
+	check(gs.claim_quest() and gs.ilim >= ilim + 60.0 and not gs.resources.has("ilim"), "ilim from a reward goes to the Medrese")
 	# An old save keeps the advice it was on.
 	var old: Dictionary = gs.to_dict()
 	old.erase("quest")

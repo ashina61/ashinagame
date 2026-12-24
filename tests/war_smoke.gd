@@ -31,6 +31,8 @@ func _test() -> void:
 	for b in hud.nav.get_children():
 		check(view.encloses(b.get_global_rect()), "menu button on screen: " + b.name)
 
+	_balance(gs, root.get_node("GameData"))
+
 	# Kışla -> train Azaps.
 	await _tap_plot(camera, city, "slot_05")
 	check(hud.manage_btn.visible, "Kışla can be managed")
@@ -158,6 +160,38 @@ func _tap_plot(camera: Camera2D, city: Node2D, plot_id: String) -> void:
 	await frames()
 	click(slot.get_global_transform_with_canvas().origin)
 	await frames()
+
+## The Serasker's forecast says what the battle then does; great towns grow faster than their level.
+func _balance(gs: Node, data: Node) -> void:
+	var camp: Dictionary = gs.ai_city("zeytinli", "eskiya")
+	check(camp.get("camp", false), "there is a camp on the island")
+	check(gs.forecast("zeytinli", "eskiya", {}).is_empty(), "no army, no forecast")
+	check(gs.forecast("zeytinli", "eskiya", {"yeniceri": 200})["won"], "two hundred yeniçeri beat a small camp")
+	check(not gs.forecast("zeytinli", "eskiya", {"azap": 1})["won"], "one azap does not")
+	for i in range(1, 17):
+		var spot := "spot_%02d" % i
+		if not gs.neighbor_at("zeytinli", spot).is_empty() and gs.intel("zeytinli", spot).is_empty():
+			check(gs.forecast("zeytinli", spot, {"yeniceri": 50}).is_empty(), "a town nobody spied on stays unknown")
+			break
+	var ten: Dictionary = gs._ai_base("zeytinli", 10)
+	var thirty: Dictionary = gs._ai_base("zeytinli", 30)
+	check(int(thirty["units"]["azap"]) > 3 * int(ten["units"]["azap"]) and int(thirty["stock"]["akce"]) > 3 * int(ten["stock"]["akce"]), "late towns are stronger and richer")
+	check(thirty["fleet"].has("kalyon") and not ten["fleet"].has("kalyon"), "and keep great ships")
+	# Big armies of the same worth: the better unit holds its ground and loses the smaller share.
+	var worth := func(id: String) -> float:
+		var sum := 0.0
+		for r in data.unit(id)["cost"]:
+			sum += int(data.unit(id)["cost"][r]) * float({"akce": 1.0, "kereste": 1.0, "mermer": 2.0, "guherchile": 3.5}[r])
+		return sum
+	for pair in [["yeniceri", "azap"], ["kalyon", "kadirga"], ["bastarda", "kadirga"]]:
+		var a := {pair[0]: int(40000.0 / worth.call(pair[0]))}
+		var b := {pair[1]: int(40000.0 / worth.call(pair[1]))}
+		var out: Dictionary = gs.Battle.fight(a, b, 0, {}, {}, 14)
+		var home: Dictionary = gs.Battle.fight(b, a, 0, {}, {}, 14)
+		var share := func(x: String, y: String, army: Dictionary) -> float:
+			return float(gs.Battle.count(out[x]["lost"]) + gs.Battle.count(home[y]["lost"])) / gs.Battle.count(army)
+		check(not home["won"], "%s holds against %s of the same worth" % pair)
+		check(share.call("attacker", "defender", a) < share.call("defender", "attacker", b), "%s loses less than %s" % pair)
 
 func click(p: Vector2) -> void:
 	for pressed in [true, false]:

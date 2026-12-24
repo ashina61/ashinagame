@@ -81,7 +81,8 @@
 			},
 			"text": "Medrese'yi yönet ve en az 4 âlim görevlendir. Âlimler saat başı ilim üretir.",
 			"reward": {
-				"akce": 200
+				"akce": 200,
+				"ilim": 60
 			}
 		},
 		{
@@ -94,7 +95,8 @@
 			"text": "İlim biriktiğinde Medrese'den bir araştırma seç. Ölçü ve Tartı vergiyi artırır.",
 			"reward": {
 				"kereste": 200,
-				"akce": 150
+				"akce": 150,
+				"ilim": 120
 			}
 		},
 		{
@@ -111,33 +113,6 @@
 			}
 		},
 		{
-			"id": "q_kahvehane",
-			"title": "Kahvehane kur",
-			"goal": {
-				"type": "building",
-				"building": "kahvehane",
-				"level": 1
-			},
-			"text": "Halk kahvesiz durmaz. Medrese'de Kahve Ticareti'ni araştır, sonra bir Kahvehane kur.",
-			"reward": {
-				"kereste": 250,
-				"kahve": 150
-			}
-		},
-		{
-			"id": "q_ikram",
-			"title": "Halka kahve ikram et",
-			"goal": {
-				"type": "coffee",
-				"count": 1
-			},
-			"text": "Kahvehane'ye girip ikramı aç. Her basamak memnuniyeti artırır ama kahve harcar; kahve biterse ikram durur.",
-			"reward": {
-				"kahve": 200,
-				"akce": 200
-			}
-		},
-		{
 			"id": "q_iskele",
 			"title": "İskele kur",
 			"goal": {
@@ -149,6 +124,20 @@
 			"reward": {
 				"kereste": 250,
 				"mermer": 60
+			}
+		},
+		{
+			"id": "q_surlar",
+			"title": "Şehrine sur çek",
+			"goal": {
+				"type": "building",
+				"building": "surlar",
+				"level": 1
+			},
+			"text": "Şimdilik Sultan'ın himayesindesin, kimse sana dokunamaz. Himaye bitmeden surların ayakta olsun.",
+			"reward": {
+				"mermer": 150,
+				"kereste": 250
 			}
 		},
 		{
@@ -189,7 +178,35 @@
 			"text": "İlim geride kalırsa devlet de kalır. Medrese yükseldikçe daha çok âlim çalışır; yeni âlimleri göreve vermeyi unutma.",
 			"reward": {
 				"kereste": 350,
-				"akce": 250
+				"akce": 250,
+				"ilim": 100
+			}
+		},
+		{
+			"id": "q_kahvehane",
+			"title": "Kahvehane kur",
+			"goal": {
+				"type": "building",
+				"building": "kahvehane",
+				"level": 1
+			},
+			"text": "Halk kahvesiz durmaz. Medrese'de Kahve Ticareti'ni araştır, sonra bir Kahvehane kur.",
+			"reward": {
+				"kereste": 250,
+				"kahve": 150
+			}
+		},
+		{
+			"id": "q_ikram",
+			"title": "Halka kahve ikram et",
+			"goal": {
+				"type": "coffee",
+				"count": 1
+			},
+			"text": "Kahvehane'ye girip ikramı aç. Her basamak memnuniyeti artırır ama kahve harcar; kahve biterse ikram durur.",
+			"reward": {
+				"kahve": 200,
+				"akce": 200
 			}
 		},
 		{
@@ -204,20 +221,6 @@
 			"reward": {
 				"akce": 400,
 				"cini": 150
-			}
-		},
-		{
-			"id": "q_surlar",
-			"title": "Şehrine sur çek",
-			"goal": {
-				"type": "building",
-				"building": "surlar",
-				"level": 1
-			},
-			"text": "Şimdilik Sultan'ın himayesindesin, kimse sana dokunamaz. Himaye bitmeden surların ayakta olsun.",
-			"reward": {
-				"mermer": 150,
-				"kereste": 250
 			}
 		},
 		{
