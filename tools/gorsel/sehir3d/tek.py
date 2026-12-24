@@ -1,9 +1,9 @@
 # Buildings alone, as the game's pictures: transparent, same sun and same view as the town.
-# b3/bin/python v40/tek.py <level> <out dir> [spp=16] ids...
+# b3/bin/python v40/tek.py <look 1-10> <out dir> [spp=16] ids...
 import bpy,sys,os,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from kit import *; import kent as C, binalar as B
-l=int(sys.argv[1]); out=sys.argv[2]; os.makedirs(out,exist_ok=True); A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); ids=[a for a in sys.argv[3:] if '=' not in a] or list(B.ALL)
+l=(int(sys.argv[1])+1)/2; out=sys.argv[2]; os.makedirs(out,exist_ok=True); A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); ids=[a for a in sys.argv[3:] if '=' not in a] or list(B.ALL)
 D=os.getcwd()+'/'+os.environ.get('DOKU','s/doku')+'/'; TEX={k:D+k+'.png' for k in('kiremit','tas','moloz','siva','ahsap','arnavut','kayrak','toprak','kursun','bahce','saz','pedavra','cini')}; TEX['mermer']=TEX['tas']; TEX['cim']=D+'cimen.png'
 def one(id_):
     bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; K=Kit(TEX); T=[]; quay='liman' in A and id_ not in B.SEA; c45=.70710678

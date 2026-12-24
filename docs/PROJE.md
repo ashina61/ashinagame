@@ -150,7 +150,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Öğretici (0.36): vezir 16 kısa adımda ilk işçiyi, ilk ödülü ve ilk binayı yaptırır (`scripts/ui/tutor.gd`); ilk görevlerde saldırı yok, baskın en sonda
 - [x] Sultan'ın himayesi (0.36): Divan 5'e, ikinci şehre ya da ilk saldırıya kadar kimse saldıramaz (`GameState.shielded`)
 - [x] 28 arma, 12 sancak rengi (0.36); Hünkâr Beratı sahibi telefondan kendi resmini yükler (`scripts/own_arma.gd`)
-- [x] Beş hâlli binalar (0.37): Divanhane dahil 31 binanın hepsi 1, 4, 8, 13 ve 18. seviyede yeniden çizilir; bina sayfasında beş hâl yan yana görünür
+- [x] On hâlli binalar (0.39): 1, 2, 4, 6, 8, 10, 12, 14, 17 ve 20. seviyede bina gözle görülür büyür (kanat, ek ev, avlu, kule, teras, taç kapı); aradaki her seviye kapısına bir ziyaretçi daha getirir. Yeni görünüm eski ve yeni resimle kutlanır, bina sayfası sıradakinin seviyesini söyler
 - [x] Esnaf loncaları (0.37): günlük görev, şenlik ve başarılar himmet kazandırır; himmet verilen lonca bütün şehirlere yarar, bir hafta uğranmazsa bağ soğur (`Realm.give_guild`, `data/realm.json` "guilds")
 - [x] Deniz feneri, sarraf takası ve başarıyla kazanılan unvanlar (0.37)
 - [x] Gece ve gündüz (0.37): ışık telefonun saatine göre değişir, akşam pencereler ve kandiller yanar, arada yağmur yağar; Ayarlar'dan kapatılır. Divan yükselince havai fişek atılır, deniz feneri yanınca adada ışığı döner, bina yeni hâline geçerken eski görüntü erir, önemli anlarda telefon titrer (`scripts/day_light.gd`, `scripts/city_night.gd`)

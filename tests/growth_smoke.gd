@@ -57,7 +57,7 @@ func _test() -> void:
 	var low: Node2D = city.slot_by_id("slot_02")
 	var mid: Node2D = city.slot_by_id("slot_03")
 	var high: Node2D = city.slot_by_id("slot_05")
-	check(low.tier == 0 and mid.tier == 1 and high.tier == 3, "tiers follow the level")
+	check(low.tier == 0 and mid.tier == 3 and high.tier == 6, "tiers follow the level")
 	check(high.art.scale == low.art.scale, "a grown building keeps its footprint")
 	check(mid.dress.visible and mid.dress.level == 6, "a level 6 building shows its level")
 	check(ground.material.get_shader_parameter("bare").resource_path.ends_with("city_ground_3.webp"), "the town of the stage before lies under it")

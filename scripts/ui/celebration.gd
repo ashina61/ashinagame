@@ -44,7 +44,7 @@ func banner(text: String, tex: Texture2D = null, sub := "") -> void:
 		UiTheme.outline(s, 4)
 		v.add_child(s)
 	panel.reset_size()
-	var y := top_y + 84.0 * _banners.size()
+	var y := _free_y()
 	_banners.append(panel)
 	panel.position = Vector2((view.x - panel.size.x) * 0.5, -panel.size.y - 10.0)
 	var tw := panel.create_tween()
@@ -54,6 +54,83 @@ func banner(text: String, tex: Texture2D = null, sub := "") -> void:
 	tw.tween_callback(func():
 		_banners.erase(panel)
 		panel.queue_free())
+
+## Under the ribbons that still hang.
+func _free_y() -> float:
+	var y := top_y
+	for b in _banners:
+		y += b.size.y + 6.0
+	return y
+
+## A building has put on a new look: the old one, an arrow, and the new one in the light.
+func new_look(text: String, before: Texture2D, after: Texture2D, sub: String) -> void:
+	var view := get_viewport_rect().size
+	var panel := PanelContainer.new()
+	panel.name = "NewLook"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", UiTheme.frame("plaque"))
+	add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	panel.add_child(v)
+	for line in [["YENİ GÖRÜNÜM", 20, Color("f6ecd6"), UiTheme.bold_font()], [text, 32, Color("ffe08a"), UiTheme.title_font()]]:
+		var l := UiTheme.label(line[0], line[1], line[2], line[3])
+		UiTheme.outline(l, 6, Color("2a1206"))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 6)
+	v.add_child(h)
+	var old := _look(before, 128)
+	old.modulate = Color(0.72, 0.68, 0.62)
+	h.add_child(old)
+	h.add_child(_arrow())
+	var fresh := _look(after, 212)
+	h.add_child(fresh)
+	var s := UiTheme.label(sub, 20, Color("f6ecd6"), UiTheme.bold_font())
+	UiTheme.outline(s, 4)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(s)
+	panel.reset_size()
+	var y := _free_y()
+	_banners.append(panel)
+	panel.position = Vector2((view.x - panel.size.x) * 0.5, -panel.size.y - 10.0)
+	fresh.pivot_offset = fresh.custom_minimum_size * 0.5
+	fresh.scale = Vector2.ONE * 0.6
+	fresh.modulate = Color(1.6, 1.5, 1.2, 0.0)
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "position:y", y, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(fresh, "modulate", Color.WHITE, 0.5)
+	tw.parallel().tween_property(fresh, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(3.0)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func():
+		_banners.erase(panel)
+		panel.queue_free())
+
+func _look(tex: Texture2D, side: int) -> TextureRect:
+	var pic := TextureRect.new()
+	if tex:
+		var crop := AtlasTexture.new()
+		crop.atlas = tex
+		crop.region = load("res://scripts/ui/tall_pages.gd")._painted(tex)
+		pic.texture = crop
+	pic.custom_minimum_size = Vector2(side, side * 0.82)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_END
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pic
+
+func _arrow() -> Control:
+	var a := Control.new()
+	a.custom_minimum_size = Vector2(40, 40)
+	a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	a.draw.connect(func():
+		a.draw_colored_polygon(PackedVector2Array([Vector2(2, 14), Vector2(20, 14), Vector2(20, 4), Vector2(38, 20), Vector2(20, 36), Vector2(20, 26), Vector2(2, 26)]), Color("e2b456")))
+	return a
 
 ## The big one: rays, a medallion with the new level and a line from the Vezir.
 func level_up(level: int) -> void:

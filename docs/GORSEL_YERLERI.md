@@ -13,16 +13,21 @@ Genel kurallar:
 ## 1. Binalar — `assets/buildings/`
 
 512×512, şeffaf. Taş temel elmasının genişliği 360 px, köşeleri y=372'de, ortası
-x=256'da (örnek: `palace_lvl1.png`). Her binanın **beş hâli** var; hepsi 0.37.0'da
+x=256'da (örnek: `palace_lvl1.png`). Her binanın **on hâli** var; hepsi 0.39.0'da
 Blender'la çizildi (`tools/gorsel/sehir3d/binalar.py`):
 
 | Dosya | Seviye | Hâli |
 |---|---|---|
-| `<bina>_lvl1.png` | 1–3 | ahşap, sazlı, küçük |
-| `<bina>_lvl4.png` | 4–7 | taş temelli, kiremitli |
-| `<bina>_lvl8.png` | 8–12 | kâgir, avlulu |
-| `<bina>_lvl13.png` | 13–17 | kurşun kubbeli |
-| `<bina>_lvl18.png` | 18+ | külliye gibi, en görkemlisi |
+| `<bina>_lvl1.png` | 1 | boş avluda küçük bir çekirdek: tek kanat, ahşap ya da kerpiç, saz çatı |
+| `<bina>_lvl2.png` | 2–3 | çit, sazlı ambar, kuyu, araba |
+| `<bina>_lvl4.png` | 4–5 | moloz duvar, kiremit çatı, eksik kanatlar tamam, bostan |
+| `<bina>_lvl6.png` | 6–7 | iki kiremitli ek ev, taş döşeme, mesleğin işareti |
+| `<bina>_lvl8.png` | 8–9 | kesme taş, kurşun kubbe, fenerli ön avlu |
+| `<bina>_lvl10.png` | 10–11 | alçak avlu duvarı, gül tarhları, bayraklar |
+| `<bina>_lvl12.png` | 12–13 | taş avlu, köşe köşkleri |
+| `<bina>_lvl14.png` | 14–16 | köşe kuleleri, revak, taş kapı ayakları |
+| `<bina>_lvl17.png` | 17–19 | mermer teras, merdiven, altın alemler |
+| `<bina>_lvl20.png` | 20+ | yaldızlı taç kapılar, çini kuşak, bayrak dizisi |
 
 Basamaklar `data/buildings.json` içindeki `tier_levels` ile değişir. Kara binaları limana da
 kurulabildiği için rıhtıma düz duran eşleri `assets/buildings/liman/` içindedir (iskelesi altından

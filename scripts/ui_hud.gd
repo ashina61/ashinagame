@@ -1300,11 +1300,18 @@ func _on_job_finished(job: Dictionary) -> void:
 	var name := GameData.building_name(job["building"])
 	var level := int(job["target_level"])
 	if int(job.get("city_index", GameState.current)) == GameState.current:
+		var opened_menu := ""
 		var sub := "Kethüda: inşaat bitti paşam." if level == 1 else "Kethüda: yükseltme bitti paşam."
 		if job["building"] == "divan" and GameState.current == 0:
 			var opened: Array = StatePage.opened_at(level)
 			if not opened.is_empty():
 				sub = "Menüde yeni: " + ", ".join(opened)
+				opened_menu = sub
+		if level > 1 and level in GameData.tier_levels:
+			celebration.new_look("%s · Seviye %d" % [name, level], GameData.building_texture(job["building"], level - 1),
+				GameData.building_texture(job["building"], level), "Şehrin gelişiyor paşam!" if opened_menu == "" else opened_menu)
+			_refresh_nav()
+			return
 		celebration.banner("%s tamamlandı!" % name if level == 1 else "%s · Seviye %d" % [name, level],
 			GameData.building_texture(job["building"], level), sub)
 	else:

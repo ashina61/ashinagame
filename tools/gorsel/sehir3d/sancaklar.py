@@ -17,7 +17,7 @@ def flagpole(K,x,y,h,c=B.RED,z=0): poles.append(spot(K,x,y,z+h)); mast(K,x,y,h,c
 B.chimney=chimney; B.flagpole=flagpole
 OTHER=dict(cinihane=[(44,-40,64),(50,12,55)],hamam=[(66,-39,76)])      # kilns and stacks that are not chimney()
 SMOKY=('tophane','cinihane','hamam','vakif_dairesi','kahve_degirmeni','tascibasi')
-B.banner=banner; out={'smoke':{},'poles':{}}; seen={}; LOOK=dict(zip((1,4,8,13,18),(1,2,3,4,5)))
+B.banner=banner; out={'smoke':{},'poles':{}}; seen={}; LOOK=dict(zip((1,2,4,6,8,10,12,14,17,20),(1,1.5,2,2.5,3,3.5,4,4.5,5,5.5)))
 def shot(path,l):
     if path not in seen:
         im=bpy.data.images.load(os.path.abspath(path)); w,h=im.size; seen[path]=(np.array(im.pixels[:],np.float32).reshape(h,w,4)[::-1],w,h)

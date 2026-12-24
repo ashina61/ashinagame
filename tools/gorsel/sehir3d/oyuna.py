@@ -93,14 +93,17 @@ def ground():
         for q in [0]+list(range(a,b+1)): s_=nd.gaussian_filter((res==q).astype(np.float32),3); m=s_>best; best[m]=s_[m]; sm[m]=q
         res=np.where(own>0,own,sm); w=nd.gaussian_filter((res>0).astype(np.float32),1.2)[...,None]; new=old*(1-w)+new*w
         res_=res; res=res[::2,::2]; Image.fromarray(res.astype('uint8')).save(f'{G}/assets/map/city_reveal_{n}.png',optimize=True); save(new,n); print(n,'levels',{int(l):int((res==l).sum()) for l in np.unique(res)},'left as it was',int((need&(res_==0)).sum())); old=new
+def building(job):
+    src,dst=job; a=np.asarray(Image.open(src).convert('RGBA')).astype(np.float32); h,w=a.shape[:2]; y,x=np.mgrid[0:h,0:w]; e=np.minimum(np.minimum(x,w-1-x),np.minimum(y,h-1-y))/(w*.07)
+    sh=a[...,3]<200; a[...,3]=np.where(sh,a[...,3]*np.clip(e,0,1),a[...,3]); a[...,3]=np.where(a[...,3]<6,0,a[...,3]); a[a[...,3]==0]=0        # a long shadow fades before the edge of its picture
+    Image.fromarray(a.clip(0,255).astype('uint8')).save(dst,optimize=True); return round(float(np.where((a[...,3]>200).any(1))[0].min())/h,3)
 def buildings():
-    os.makedirs(G+'/assets/buildings/liman',exist_ok=True); n=0
-    for src,dst in(('tek5','{}_lvl{}'),('lim5','liman/{}_lvl{}')):
-        for look,l in enumerate((1,4,8,13,18),1):                       # the five looks and the level each begins at
-            for f in sorted(os.listdir(f'r/{src}/{look}')):
-                if not f.endswith('.png'): continue
-                a=np.asarray(Image.open(f'r/{src}/{look}/{f}').convert('RGBA')).astype(np.float32); h,w=a.shape[:2]; y,x=np.mgrid[0:h,0:w]; e=np.minimum(np.minimum(x,w-1-x),np.minimum(y,h-1-y))/(w*.07); lum=a[...,:3].max(-1)
-                sh=a[...,3]<200; a[...,3]=np.where(sh,a[...,3]*np.clip(e,0,1),a[...,3]); a[...,3]=np.where(a[...,3]<6,0,a[...,3]); a[a[...,3]==0]=0        # a long shadow fades before the edge of its picture
-                Image.fromarray(a.clip(0,255).astype('uint8')).save(f'{G}/assets/buildings/'+dst.format(f[:-4],l)+'.png',optimize=True); n+=1
-    print(n,'pictures')
+    from multiprocessing import Pool
+    os.makedirs(G+'/assets/buildings/liman',exist_ok=True); jobs=[]
+    for src,dst in(('tek10','{}_lvl{}'),('lim10','liman/{}_lvl{}')):
+        for look,l in enumerate((1,2,4,6,8,10,12,14,17,20),1):          # the ten looks and the level each begins at
+            d=f'r/{src}/{look}'; jobs+=[(d+'/'+f,f'{G}/assets/buildings/'+dst.format(f[:-4],l)+'.png') for f in (sorted(os.listdir(d)) if os.path.isdir(d) else ()) if f.endswith('.png')]
+    with Pool(4) as p: tops=p.map(building,jobs)
+    json.dump({d.split('assets/buildings/')[1][:-4]:t for (_,d),t in zip(jobs,tops)},open(G+'/data/roofs.json','w'),separators=(',',':'))      # where each roof begins, from the top of its picture
+    print(len(jobs),'pictures')
 dict(plan=plan,zemin=ground,bina=buildings)[what]()
