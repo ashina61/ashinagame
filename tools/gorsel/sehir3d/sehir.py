@@ -94,7 +94,7 @@ if SUR==0:
 elif SUR or KAP:
     for c in J['wall']: c.update(ka=1 if (SUR or 3)>1 else 9,kb=1 if (SUR or 3)>2 else 9); sur.citywall(K,c,1,lambda *a:0,tree)
     if SUR and win[3]>700:                                       # the harbour gate closes the ring where the main street comes out
-        w0=K.warp; u,v=C.unwarp(*C.gnd(0,786)); c0=w0(u,v) if w0 else C.warp(u,v); K.warp=lambda x,y,c=c0:(x+c[0],y+c[1]); B.ALL['surlar'](K,lambda k,x,y,s,u=u,v=v:tree(k,x+u,y+v,s),(0,1,6,13)[SUR]); K.warp=w0
+        w0=K.warp; u,v=C.unwarp(*C.gnd(0,786)); c0=w0(u,v) if w0 else C.warp(u,v); K.warp=lambda x,y,c=c0:(x+c[0],y+c[1]); B.ALL['surlar'](K,lambda k,x,y,s,u=u,v=v:tree(k,x+u,y+v,s),(0,1,3,4)[SUR]); K.warp=w0
 K.lvl=0
 # ---- the stores of the harbour, straight along the quay
 def straight(x,y):

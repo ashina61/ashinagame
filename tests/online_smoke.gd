@@ -136,6 +136,13 @@ func _test() -> void:
 	check(gs.city_sites() == ["kereste", "mermer"], "capital uses its new island")
 	check(server.saves.has("user-1"), "A's save uploaded")
 
+	# The server is down for a while: the account waits, no new one is made.
+	online.access_token = ""
+	online.transport = func(_m, _p, _b, _h): return {"code": 503, "data": null}
+	check(not await online.connect_and_sync(), "no connection while the server is down")
+	online.transport = server.handle
+	check(await online.connect_and_sync() and online.user_id == "user-1" and server.next_user == 2, "A comes back to the same account")
+
 	# Player B: a second phone with its own game.
 	var gs_b: Node = load("res://scripts/core/game_state.gd").new()
 	gs_b.save_path = "user://test_online_b.json"
@@ -246,6 +253,19 @@ func _test() -> void:
 	check(gs.quest_step == 3 and gs.amount("kereste") >= 777, "cloud save restored (%d, %d)" % [gs.quest_step, gs.amount("kereste")])
 	check(gs.cities[0]["spot"] == home_a[1], "same home after restore")
 	check(server.cities.values().filter(func(c): return c["user_id"] == "user-1" and c["is_capital"]).size() == 1, "no second capital")
+
+	# Deleting the account: only when the server really did it.
+	online.transport = func(_m, _p, _b, _h): return {"code": 503, "data": null}
+	check(not await online.delete_account() and online.refresh_token != "", "no server: the account stays")
+	var asked := []
+	online.transport = func(m, p, b, h):
+		if p.ends_with("/delete_account"):
+			asked.append(h)
+			return {"code": 204, "data": null}
+		return server.handle(m, p, b, h)
+	check(await online.delete_account() and asked.size() == 1, "the account goes")
+	check(online.refresh_token == "" and not FileAccess.file_exists(online.session_path), "the phone forgets it")
+	check(online.status == online.Status.OFFLINE, "and is offline")
 
 	# Bad session falls back to a fresh sign-in error, not a crash.
 	var dead := func(_m, _p, _b, _h): return {"code": 0, "data": null}

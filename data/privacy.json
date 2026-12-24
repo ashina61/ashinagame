@@ -1,0 +1,15 @@
+{
+	"version": 1,
+	"updated": "2026-12-24",
+	"sections": [
+		["Kısaca", "Payitaht senden ad, e-posta, telefon numarası ya da konum istemez. Reklam göstermez, seni izleyen bir araç taşımaz, bilgilerini kimseye satmaz."],
+		["Telefonunda duranlar", "Oyunun kaydı (şehirlerin, kaynakların, ayarların, oyunda seçtiğin ad) telefonunda saklanır. Telefonunun Google yedeği açıksa bu kayıt senin kendi Google hesabına yedeklenebilir; bu yedeği biz göremeyiz."],
+		["Seçtiğin sancak resmi", "Kendi sancağını yüklemek istersen telefonun resim seçicisi açılır ve oyuna yalnız seçtiğin resim verilir. Oyun galerine erişim izni istemez."],
+		["Çevrimiçi oyun", "Çevrimiçi dünya açıldığında sana takma adlı, e-postasız bir hesap açılır. Sunucuya şunlar gider: oyun kaydın, oyundaki adın, şehirlerinin adı ve yeri, sancağın, yazdığın mektup ve ittifak mesajları, bildirdiğin şikâyetler. Bunlar yalnız oyunun çalışması ve kurallara uyulması için kullanılır. Sunucu, her internet hizmeti gibi bağlantı adresini (IP) güvenlik kayıtlarında kısa süre tutabilir. Çevrimiçi dünya kapalıyken hiçbir şey gönderilmez."],
+		["Başka oyuncular ne görür", "Oyundaki adını, sancağını, şehirlerinin adını ve seviyesini, sıralamadaki puanını ve onlara yazdıklarını görürler. Yüklediğin sancak resmi onaylanmadan kimseye gösterilmez."],
+		["Kimlerle paylaşılır", "Sunucu hizmetini veren Supabase bilgileri bizim adımıza saklar. Bunun dışında kimseyle paylaşılmaz. Kanunun zorunlu kıldığı durumlar ayrıdır."],
+		["Silmek istersen", "Menü, Ayarlar, en alttaki silme düğmesi telefonundaki oyunu ve varsa sunucudaki hesabını, mesajlarını ve bütün kayıtlarını siler. Uygulamayı artık kullanmıyorsan mağaza sayfasındaki iletişim adresine oyundaki adını yazman yeter; en geç 30 günde silinir."],
+		["Çocuklar", "Oyun 13 yaşından küçükler için hazırlanmadı. Böyle bir oyuncunun çevrimiçi hesabı olduğunu öğrenirsek hesabı sileriz."],
+		["Değişiklik olursa", "Bu metin değişirse yenisi burada ve mağaza sayfasında yayımlanır. Soruların için mağaza sayfasındaki iletişim adresine yazabilirsin."]
+	]
+}

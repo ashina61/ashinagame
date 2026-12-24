@@ -16,7 +16,7 @@ riski doğar. Bu yüzden bütün isimler bize ait (Divan, Medrese, akçe, kerest
 | Konu | Karar | Neden |
 | --- | --- | --- |
 | Ekran | **Dikey** (0.29'dan beri) | Mağazadaki strateji oyunları gibi tek elle oynanır; yatay düzen testlerde yaşamaya devam ediyor |
-| Oyun motoru | **Godot 4.5** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
+| Oyun motoru | **Godot 4.7** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
 | Sunucu | **Nakama** (TypeScript) + PostgreSQL | Hazır hesap sistemi, sohbet, ittifak (grup), sıralama, bildirim. Hile olmasın diye kurallar sunucuda çalışır |
 | Görünüm | 2:1 izometrik, sıcak renkler | `docs/gorsel-standart.md` |
 | İlk platform | Android, sonra iOS | |
@@ -150,7 +150,12 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Öğretici (0.36): vezir 16 kısa adımda ilk işçiyi, ilk ödülü ve ilk binayı yaptırır (`scripts/ui/tutor.gd`); ilk görevlerde saldırı yok, baskın en sonda
 - [x] Sultan'ın himayesi (0.36): Divan 5'e, ikinci şehre ya da ilk saldırıya kadar kimse saldıramaz (`GameState.shielded`)
 - [x] 28 arma, 12 sancak rengi (0.36); Hünkâr Beratı sahibi telefondan kendi resmini yükler (`scripts/own_arma.gd`)
-- [ ] Asıl sesler ve Osmanlı havası müzik (docs/SESLER.md listesine göre üretilecek)
+- [x] Beş hâlli binalar (0.37): Divanhane dahil 31 binanın hepsi 1, 4, 8, 13 ve 18. seviyede yeniden çizilir; bina sayfasında beş hâl yan yana görünür
+- [x] Esnaf loncaları (0.37): günlük görev, şenlik ve başarılar himmet kazandırır; himmet verilen lonca bütün şehirlere yarar, bir hafta uğranmazsa bağ soğur (`Realm.give_guild`, `data/realm.json` "guilds")
+- [x] Deniz feneri, sarraf takası ve başarıyla kazanılan unvanlar (0.37)
+- [x] Gece ve gündüz (0.37): ışık telefonun saatine göre değişir, akşam pencereler ve kandiller yanar, arada yağmur yağar; Ayarlar'dan kapatılır. Divan yükselince havai fişek atılır, deniz feneri yanınca adada ışığı döner, bina yeni hâline geçerken eski görüntü erir, önemli anlarda telefon titrer (`scripts/day_light.gd`, `scripts/city_night.gd`)
+- [x] Toplanan sayfalar (0.37): bina, abide, yük, sefer, konuşlandırma, sancak kurma, savaş raporu, kuşatma ve rehber sayfaları tek kart düzeninde (`scripts/ui/orderly_pages.gd`)
+- [x] Sesler ve üç beste (0.38): kanun, ud, ney ve kudüm `tools/audio` ile hesaplanır, telifi oyunundur (docs/SESLER.md)
 
 ### 5. Yayın
 - [x] Profil plakası (sol üst): arma, seviye ve ilerleme çubuğu; profil sayfasında 28 arma ve bayrak rengi seçimi
@@ -167,9 +172,11 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [ ] Mağazadan gerçek para ile Tuğra satın alma (Play Billing), reklamsız
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
-- [ ] Etkinlikler
-- [ ] Kendi sancağını yükleme: Google Play fotoğraf iznini (READ_MEDIA_IMAGES) seyrek kullanan oyunlara vermez; yayından önce izinsiz çalışan Android fotoğraf seçici eklentisine geçilecek
-- [ ] Gizlilik politikası, yaş sınıflandırması, Play Console kaydı
+- [x] Dönemlik şenlikler (0.38): bayramlar, Nevruz, Hıdırellez, Deniz Şenliği, Bağ Bozumu ve Kış Panayırı gerçek takvimle gelir; her gün bir hediye, yeterince gelene ödül, küçük bir fayda ve şehirde kar, çiçek, yaprak, fener ya da havai fişek (`data/seasons.json`, `scripts/core/season.gd`). Bayram günleri yalnız 2027 için yazılı; her yıl Diyanet takviminden eklenir
+- [x] İlk hafta (0.38): iki gün boyunca altı hoş geldin sandığı, huzur düşmeden uyarı, Medrese, Bedesten, Hamam ve Cami görevleri, Divan'la açılan menü
+- [x] Pil tasarrufu ayarı, fotoğraf izni olmadan resim seçme, telefon saati geri alınınca donmayan kayıt, Google yedeği (0.38)
+- [x] Mağaza evrakı (0.38): gizlilik politikası (oyunda da okunur), tanıtım, veri güvenliği, yaş cevapları, simge ve görseller (docs/magaza)
+- [ ] Play Console kaydı, imza anahtarı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 
 ## Senden istediklerim

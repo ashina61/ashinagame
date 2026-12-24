@@ -5,7 +5,7 @@ extends Node2D
 ## towers. Pictures: assets/map/sur (tools/gorsel/sehir3d/surlar.py), in tiles.
 
 ## [level of the Surlar, look]
-const LOOKS := [[13, 3], [6, 2], [1, 1], [0, 0]]
+const LOOKS := [[13, 3], [8, 2], [1, 1], [0, 0]]
 
 ## What the harbour gate hides: people who walk here are behind it.
 const HARBOUR_GATE := Rect2(-95, 715, 190, 80)

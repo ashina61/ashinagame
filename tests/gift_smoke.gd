@@ -12,6 +12,7 @@ func _test() -> void:
 	gs.save_path = "user://test_gift.json"
 	gs.clock_offset = 0.0
 	gs.new_game()
+	gs.stats["chests"] = gs.CHESTS.size()   # the welcome chests have their own test
 	gs.plots["slot_02"] = {"building": "medrese", "level": 1}
 	gs.plots["slot_03"] = {"building": "ambar", "level": 2}
 	gs.advance()

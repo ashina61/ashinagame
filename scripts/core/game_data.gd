@@ -53,6 +53,8 @@ var island_size := Vector2(1200, 2160)
 ## stone streets, then walls with towers, then a grand flagged city.
 var ground_stages: Array = []
 var _textures: Dictionary = {}
+var _research_by_id: Dictionary = {}
+var _workshops: Dictionary = {}
 
 func _init() -> void:
 	var table: Dictionary = _read_json(BUILDINGS_PATH)
@@ -136,10 +138,17 @@ func effect(building_id: String, key: String, level: int) -> float:
 	return float(rule[0]) + float(rule[1]) * (level - 1)
 
 func research_def(research_id: String) -> Dictionary:
-	for r in research:
-		if r["id"] == research_id:
-			return r
-	return {}
+	if _research_by_id.size() != research.size():
+		for r in research:
+			_research_by_id[r["id"]] = r
+	return _research_by_id.get(research_id, {})
+
+## Buildings whose `kind` ("boosts" or "discounts") is this resource.
+func workshops(kind: String, res: String) -> Array:
+	var key := kind + res
+	if not _workshops.has(key):
+		_workshops[key] = buildings.keys().filter(func(id): return building(id).get(kind, "") == res)
+	return _workshops[key]
 
 func research_in_branch(branch_id: String) -> Array:
 	return research.filter(func(r): return r["branch"] == branch_id)
@@ -192,9 +201,6 @@ func island_data(island_id: String) -> Dictionary:
 ## Name, place ("pos"), good, monument and governors, without the places on it.
 func island_brief(island_id: String) -> Dictionary:
 	return _chart.get(island_id, {})
-
-func has_island(island_id: String) -> bool:
-	return _chart.has(island_id)
 
 ## Coordinates on the sea, 1..sea_size() both ways.
 func island_grid(island_id: String) -> Vector2i:
@@ -259,7 +265,7 @@ func resource_name(res: String) -> String:
 func econ(key: String, fallback: Variant = 0.0) -> Variant:
 	return economy.get(key, fallback)
 
-## Visual tier index (0-based) for a level, e.g. 1-5 -> 0, 6-12 -> 1, 13+ -> 2.
+## Visual tier index (0-based) for a level: 1-3 -> 0, 4-7 -> 1, 8-12 -> 2, 13-17 -> 3, 18+ -> 4.
 func tier_for_level(level: int) -> int:
 	var tier := 0
 	for i in range(tier_levels.size()):
@@ -275,7 +281,7 @@ func building_texture(building_id: String, level: int, by_the_sea := false) -> T
 		return null
 	var tier := tier_for_level(maxi(level, 1))
 	var path: String = _delivered(art[mini(tier, art.size() - 1)])
-	# A delivered tier painting (e.g. divan_lvl6.png next to divan_lvl1.png) is
+	# A delivered tier painting (e.g. divan_lvl8.png next to divan_lvl1.png) is
 	# picked up by its name alone; otherwise the highest lower tier is used.
 	var first: String = art[0]
 	if first.contains("_lvl1."):

@@ -3,6 +3,7 @@ extends Node2D
 ## a gift waiting to be tapped. The slot shows it; the city map finds taps on it.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const CHEST := preload("res://assets/ui/iznik_07/sandik.webp")
 const RADIUS := 30.0
 
 var res := ""
@@ -24,7 +25,7 @@ func show_gift(new_res: String) -> void:
 	set_process(visible)
 	if not visible:
 		return
-	_icon = UiTheme.icon("ilim") if res == "ilim" else UiTheme.resource_icon(res)
+	_icon = CHEST if res == "sandik" else UiTheme.icon("ilim") if res == "ilim" else UiTheme.resource_icon(res)
 	if appearing:
 		scale = Vector2.ZERO
 		var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -66,6 +67,6 @@ func _draw() -> void:
 	var glow := 0.5 + 0.5 * sin(_time * 3.0)
 	draw_arc(c, RADIUS + 7, 0, TAU, 40, Color(1, 0.9, 0.5, 0.25 + 0.3 * glow), 4.0, true)
 	if _icon:
-		var s := RADIUS * 1.35
+		var s := RADIUS * (2.0 if res == "sandik" else 1.35)
 		draw_texture_rect(_icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false)
 	draw_circle(c + Vector2(-RADIUS * 0.45, -RADIUS * 0.5), 5.0, Color(1, 1, 1, 0.8))

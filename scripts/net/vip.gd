@@ -48,6 +48,8 @@ func buy(item: String) -> String:
 		return err
 	if remote():
 		err = await _call("wallet_buy", {"p_item": item})
+		if err == "" and item == "fener":
+			gs.apply_item(item)   # burns in the town's own save, not in the wallet
 	else:
 		err = gs.buy(item)
 	if err == "":

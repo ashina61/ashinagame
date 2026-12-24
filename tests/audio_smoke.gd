@@ -16,7 +16,13 @@ func _test() -> void:
 	for s in SOUNDS:
 		check(audio._stream(audio.SFX_DIR + s + ".wav") != null, "sound exists: " + s)
 	var amb: AudioStream = audio._ambient.stream
-	check(amb is AudioStreamWAV and amb.loop_mode == AudioStreamWAV.LOOP_FORWARD, "harbour ambience loops")
+	check(amb is AudioStreamOggVorbis and amb.loop and amb.get_length() > 30.0, "the harbour goes on and on")
+	check(audio._tracks.size() == 3, "three pieces of music")
+	var heard := {}
+	for i in 3:
+		audio._next_track()
+		heard[audio._music.stream.resource_path] = true
+	check(heard.size() == 3 or audio._queue.size() > 0, "every piece has its turn")
 	audio.play("nope")   # a missing sound is skipped quietly
 	audio.set_sfx(true)
 	audio.play("tap")
@@ -44,15 +50,15 @@ func _test() -> void:
 	nav_btn.pressed.emit()
 	await process_frame
 	var dialog: Control = hud.dialog
-	dialog.mobile.tap(Vector2(1080,42))
+	dialog.open_settings("options")
 	await process_frame
-	check(dialog.mobile.page == "settings" and audio.sfx_on, "sound toggle shown")
-	dialog.mobile.tap(Vector2(996,440))
+	check(dialog._profile_tab == "options" and audio.sfx_on, "sound toggle shown")
+	dialog.body.find_child("Sfx", true, false).pressed.emit()
 	await process_frame
 	check(not audio.sfx_on, "sound switched off")
 	var cfg := ConfigFile.new()
 	check(cfg.load(audio.SETTINGS) == OK and cfg.get_value("audio", "sfx") == false, "setting saved")
-	dialog.mobile.tap(Vector2(996,285))
+	dialog.body.find_child("Music", true, false).pressed.emit()
 	await process_frame
 	check(not audio.music_on and not audio._ambient.playing, "music and ambience off")
 	audio.set_sfx(true)

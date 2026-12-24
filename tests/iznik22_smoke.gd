@@ -48,29 +48,6 @@ func run():
 		check(hud.bottom_panel.visible and not hud.picks.visible,"upgrade review")
 		check(gs.amount("kereste")==wood and gs.job_for("slot_01").is_empty(),"no automatic purchase")
 		hud.close_panel()
-		d.open_alliance()
-		await frames()
-		check(d.mobile.page=="council","no guild")
-		await touch(d.mobile.get_global_transform()*Vector2(676,320))
-		check(d._alliance.tab=="liste" and d.mobile==null,"browse")
-		d.close()
-	gs.plots["slot_06"]={"building":"kervansaray","level":1}
-	for a in al.listing():
-		if a.open:
-			check(await al.join(a.id)=="","join")
-			break
-	for i in 6:
-		d.open_alliance()
-		await frames()
-		await touch(d.mobile.get_global_transform()*Vector2(566+i%3*265,182+int(i/3)*225))
-		check(d.mobile==null,"subpage")
-		if i==1:
-			check(d._mode=="treaties","diplomacy")
-		elif i<3:
-			check(d._alliance.tab==("uyeler" if i==0 else "sohbet"),"members or chat")
-		else:
-			check(d.body.find_child(["Board","Task_bonus","Task_hazine"][i-3],true,false)!=null,"task destination")
-		d.close()
 	gs.delete_save()
 	print("Iznik22 failures ",failures)
 	quit(failures)

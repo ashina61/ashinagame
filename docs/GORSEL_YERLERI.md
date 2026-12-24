@@ -1,8 +1,7 @@
 # Hangi görsel nereye? (dosya adı = yer)
 
 Kural tek: **dosyayı aşağıdaki adla gönder, oyun onu kendiliğinden kullanır.**
-Şu an oyunda her yerde benim çizdiğim SVG yer tutucular var. Aynı adla bir `.png`
-(ya da `.webp`) gelince oyun SVG yerine onu gösterir; kod değişmez. Ben yalnızca
+Aynı adla bir `.png` (ya da `.webp`) koyunca oyun onu gösterir; kod değişmez. Ben yalnızca
 dosyayı klasörüne koyar, Godot'ya tanıtır ve ekran görüntüsünü sana gösteririm.
 
 Genel kurallar:
@@ -14,40 +13,23 @@ Genel kurallar:
 ## 1. Binalar — `assets/buildings/`
 
 512×512, şeffaf. Taş temel elmasının genişliği 360 px, köşeleri y=372'de, ortası
-x=256'da (örnek: `palace_lvl1.png`). Her bina 3 görünüm alabilir; **yalnız lvl1
-gönderirsen** oyun ona seviye 6 ve 13'te sancak, avlu, fener ekler. lvl6 ve
-lvl13 gelirse o seviyelerde çizdiğin görünüm çıkar.
+x=256'da (örnek: `palace_lvl1.png`). Her binanın **beş hâli** var; hepsi 0.37.0'da
+Blender'la çizildi (`tools/gorsel/sehir3d/binalar.py`):
 
-| Bina | Seviye 1–5 | Seviye 6–12 | Seviye 13+ | Şu an |
-|---|---|---|---|---|
-| Payitaht Sarayı | `palace_lvl1.png` | `palace_lvl6.png` | `palace_lvl13.png` | ✅ boyalı |
-| Divan-ı Hümayun | `divan_lvl1.png` | `divan_lvl6.png` | `divan_lvl13.png` | ✅ boyalı |
-| Bedesten | `bedesten_lvl1.png` | `bedesten_lvl6.png` | `bedesten_lvl13.png` | ✅ boyalı |
-| Tersane | `tersane_lvl1.png` | `tersane_lvl6.png` | `tersane_lvl13.png` | ✅ boyalı |
-| Kışla | `kisla_lvl1.png` | `kisla_lvl6.png` | `kisla_lvl13.png` | ✅ boyalı |
-| Medrese | `medrese_lvl1.png` | `medrese_lvl6.png` | `medrese_lvl13.png` | ✅ boyalı |
-| Ambar | `ambar_lvl1.png` | `ambar_lvl6.png` | `ambar_lvl13.png` | ✅ boyalı |
-| Surlar | `surlar_lvl1.png` | `surlar_lvl6.png` | `surlar_lvl13.png` | ✅ boyalı |
-| Kahvehane | `kahvehane_lvl1.png` | `kahvehane_lvl6.png` | `kahvehane_lvl13.png` | SVG yer tutucu |
-| Hamam | `hamam_lvl1.png` | `hamam_lvl6.png` | `hamam_lvl13.png` | SVG yer tutucu |
-| İskele | `iskele_lvl1.png` | `iskele_lvl6.png` | `iskele_lvl13.png` | SVG yer tutucu |
-| Kervansaray | `kervansaray_lvl1.png` | `kervansaray_lvl6.png` | `kervansaray_lvl13.png` | SVG yer tutucu |
-| Hafiyehane | `hafiyehane_lvl1.png` | `hafiyehane_lvl6.png` | `hafiyehane_lvl13.png` | SVG yer tutucu |
-| Korsan Kalesi | `korsan_kalesi_lvl1.png` | `korsan_kalesi_lvl6.png` | `korsan_kalesi_lvl13.png` | SVG yer tutucu |
-| Baltacı Ocağı | `baltaci_ocagi_lvl1.png` | `baltaci_ocagi_lvl6.png` | `baltaci_ocagi_lvl13.png` | SVG yer tutucu |
-| Taşçıbaşı | `tascibasi_lvl1.png` | `tascibasi_lvl6.png` | `tascibasi_lvl13.png` | SVG yer tutucu |
-| Kahve Değirmeni | `kahve_degirmeni_lvl1.png` | `kahve_degirmeni_lvl6.png` | `kahve_degirmeni_lvl13.png` | SVG yer tutucu |
-| Çinihane | `cinihane_lvl1.png` | `cinihane_lvl6.png` | `cinihane_lvl13.png` | SVG yer tutucu |
-| Baruthane | `baruthane_lvl1.png` | `baruthane_lvl6.png` | `baruthane_lvl13.png` | SVG yer tutucu |
-| Neccarhane | `neccarhane_lvl1.png` | `neccarhane_lvl6.png` | `neccarhane_lvl13.png` | SVG yer tutucu |
-| Mimar Odası | `mimar_odasi_lvl1.png` | `mimar_odasi_lvl6.png` | `mimar_odasi_lvl13.png` | SVG yer tutucu |
-| Sancakbeyi Konağı | `sancakbeyi_konagi_lvl1.png` | `sancakbeyi_konagi_lvl6.png` | `sancakbeyi_konagi_lvl13.png` | SVG yer tutucu |
-| Cami | `cami_lvl1.png` | `cami_lvl6.png` | `cami_lvl13.png` | SVG yer tutucu |
-| Antrepo | `antrepo_lvl1.png` | `antrepo_lvl6.png` | `antrepo_lvl13.png` | SVG yer tutucu |
-| Tophane | `tophane_lvl1.png` | `tophane_lvl6.png` | `tophane_lvl13.png` | SVG yer tutucu |
-| Nakkaşhane | `nakkashane_lvl1.png` | `nakkashane_lvl6.png` | `nakkashane_lvl13.png` | SVG yer tutucu |
-| Fişekhane | `fisekhane_lvl1.png` | `fisekhane_lvl6.png` | `fisekhane_lvl13.png` | SVG yer tutucu |
-| Kilerhane | `kilerhane_lvl1.png` | `kilerhane_lvl6.png` | `kilerhane_lvl13.png` | SVG yer tutucu |
+| Dosya | Seviye | Hâli |
+|---|---|---|
+| `<bina>_lvl1.png` | 1–3 | ahşap, sazlı, küçük |
+| `<bina>_lvl4.png` | 4–7 | taş temelli, kiremitli |
+| `<bina>_lvl8.png` | 8–12 | kâgir, avlulu |
+| `<bina>_lvl13.png` | 13–17 | kurşun kubbeli |
+| `<bina>_lvl18.png` | 18+ | külliye gibi, en görkemlisi |
+
+Basamaklar `data/buildings.json` içindeki `tier_levels` ile değişir. Kara binaları limana da
+kurulabildiği için rıhtıma düz duran eşleri `assets/buildings/liman/` içindedir (iskelesi altından
+sarkar, bu yüzden 512'den uzundur). Kendi çizdiğin resmi aynı adla koyarsan o görünür; baca dumanı,
+bayrak ve sancakların yeri `data/banners.json` içindedir (`sancaklar.py` yazar).
+
+Bina adları: `palace` (Saray), `divan` (Divanhane), `bedesten` (Bedesten), `tersane` (Tersane), `kisla` (Kışla), `medrese` (Medrese), `ambar` (Ambar), `surlar` (Surlar), `kahvehane` (Kahvehane), `hamam` (Hamam), `iskele` (İskele), `kervansaray` (Kervansaray), `hafiyehane` (Hafiyehane), `korsan_kalesi` (Korsan Kalesi), `baltaci_ocagi` (Baltacı Ocağı), `tascibasi` (Taşçıbaşı), `kahve_degirmeni` (Değirmen), `cinihane` (Çinihane), `baruthane` (Baruthane), `neccarhane` (Neccarhane), `mimar_odasi` (Mimar Odası), `sancakbeyi_konagi` (Bey Konağı), `cami` (Cami), `antrepo` (Antrepo), `tophane` (Tophane), `nakkashane` (Nakkaşhane), `fisekhane` (Fişekhane), `kilerhane` (Kilerhane), `haritahane` (Haritahane), `karaborsa` (Karaborsa), `vakif_dairesi` (Vakıf Dairesi).
 
 ## 2. Şehir zemini — `assets/map/`
 

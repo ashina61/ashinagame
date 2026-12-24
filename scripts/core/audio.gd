@@ -4,7 +4,7 @@ extends Node
 ## A missing file is skipped quietly, so real sounds can be dropped in by name.
 
 const SFX_DIR := "res://assets/audio/sfx/"
-const AMBIENT := "res://assets/audio/ambient/liman.wav"
+const AMBIENT := "res://assets/audio/ambient/liman.ogg"
 const MUSIC_DIR := "res://assets/audio/music/"
 const SETTINGS := "user://settings.cfg"
 const VOICES := 8
@@ -13,6 +13,9 @@ const MIN_GAP := 0.06
 
 var sfx_on := true
 var music_on := true
+## A short shake of the phone when something finishes or an attack comes.
+var buzz_on := true
+const BUZZ := {"build_done": 35, "reward": 25, "coins": 20, "research": 25, "alert": 220}
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -20,6 +23,7 @@ var _last: Dictionary = {}
 var _ambient: AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _tracks: Array[String] = []
+var _queue: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -29,13 +33,11 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	_ambient = AudioStreamPlayer.new()
-	_ambient.volume_db = -14.0
+	_ambient.volume_db = -15.0
 	add_child(_ambient)
 	var amb := _stream(AMBIENT)
-	if amb is AudioStreamWAV:
-		amb.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		amb.loop_begin = 0
-		amb.loop_end = int(amb.get_length() * amb.mix_rate)
+	if amb is AudioStreamOggVorbis:
+		amb.loop = true
 	_ambient.stream = amb
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = -10.0
@@ -60,6 +62,8 @@ func _ready() -> void:
 
 ## Plays a named effect from assets/audio/sfx/<name>.wav (or .ogg).
 func play(sound: String, volume_db := 0.0) -> void:
+	if buzz_on and BUZZ.has(sound) and OS.has_feature("mobile"):
+		Input.vibrate_handheld(BUZZ[sound])
 	if not sfx_on:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
@@ -81,6 +85,10 @@ func set_sfx(on: bool) -> void:
 	sfx_on = on
 	_save_settings()
 
+func set_buzz(on: bool) -> void:
+	buzz_on = on
+	_save_settings()
+
 func set_music(on: bool) -> void:
 	music_on = on
 	_apply_music()
@@ -99,7 +107,13 @@ func _apply_music() -> void:
 func _next_track() -> void:
 	if not music_on or _tracks.is_empty():
 		return
-	_music.stream = _stream(_tracks[randi() % _tracks.size()])
+	# Each piece once before any comes again, and never the same one twice in a row.
+	if _queue.is_empty():
+		_queue = _tracks.duplicate()
+		_queue.shuffle()
+		if _queue.size() > 1 and _music.stream == _stream(_queue[-1]):
+			_queue.push_front(_queue.pop_back())
+	_music.stream = _stream(_queue.pop_back())
 	_music.play()
 
 func _music_files() -> Array[String]:
@@ -141,10 +155,12 @@ func _load_settings() -> void:
 	if cfg.load(SETTINGS) == OK:
 		sfx_on = bool(cfg.get_value("audio", "sfx", true))
 		music_on = bool(cfg.get_value("audio", "music", true))
+		buzz_on = bool(cfg.get_value("audio", "buzz", true))
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)
 	cfg.set_value("audio", "sfx", sfx_on)
 	cfg.set_value("audio", "music", music_on)
+	cfg.set_value("audio", "buzz", buzz_on)
 	cfg.save(SETTINGS)

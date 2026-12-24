@@ -114,5 +114,31 @@ select public.alliance_leave();
 do $$ begin
 	if (select count(*) from public.alliances) <> 0 then raise exception 'empty alliance left behind'; end if;
 end $$;
+
+-- Deleting the account: the alliance finds a new leader, nothing of the player stays.
+select pg_temp.as_user('a1');
+select public.alliance_create('AYZ', 'Ayaz Ocağı');
+select pg_temp.as_user('b1');
+select public.alliance_join((select id from public.alliances where tag = 'AYZ'));
+select pg_temp.as_user('a1');
+select public.delete_account();
+do $$ begin
+	begin
+		perform public.delete_account();
+	exception when others then null;
+	end;
+end $$;
 reset role;
+do $$ begin
+	if exists (select 1 from auth.users where id::text like '%0000a1') or exists (select 1 from public.profiles where name = 'Ayaz') then raise exception 'account left behind'; end if;
+	if exists (select 1 from public.cities c where not exists (select 1 from public.profiles p where p.id = c.user_id)) then raise exception 'cities left behind'; end if;
+	if (select count(*) from public.alliance_members m join public.alliances a on a.id = m.alliance_id where a.tag = 'AYZ' and m.rank = 'lider') <> 1 then raise exception 'the alliance has no leader'; end if;
+end $$;
+set role authenticated;
+select pg_temp.as_user('b1');
+select public.delete_account();
+reset role;
+do $$ begin
+	if exists (select 1 from public.alliances where tag = 'AYZ') then raise exception 'empty alliance left behind'; end if;
+end $$;
 select 'ALLIANCE SQL OK';

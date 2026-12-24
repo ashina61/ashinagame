@@ -64,6 +64,21 @@ Uzaklıktan doğan yolsuzluğun yanına her şehrin kendi rüşvet payı geldi (
 - Divan'daki **Müfettiş** akçe karşılığı bir kısmını hemen temizler; art arda çağrılamaz.
 - Artınca halk Divanhane'nin önünde toplanır, danışman sebebini ve çaresini söyler.
 
+## İlk hafta (0.38.0)
+
+Hoş geldin sandıkları 45. dakika, 2, 4, 8, 24 ve 48. saatte Divanhane'nin üstüne gelir. Görev sayısı 27.
+Görevleri izleyen yedi günlük benzetim (1 usta, Berat yok):
+
+| | 0.37 | 0.38 |
+|---|---|---|
+| Ustanın boş kaldığı süre, ilk 2 saat | %44 | %24-28 |
+| İlk 4 saat | %38 | %12-22 |
+| 48. saatte nüfus | 270 | 426-437 |
+| 7. günde araştırma | 27-29 | 38 |
+
+Dönemlik şenlikler küçük bir fayda verir (inşaat %6 kısa, vergi %6 fazla gibi) ve hediyeleri
+Divan seviyesiyle büyür: her seviye %20.
+
 ## Depo
 
 Ambar: `1.500 + 1.500 × (seviye − 1)^1,4` (+ taban 1.500, + Antrepo).

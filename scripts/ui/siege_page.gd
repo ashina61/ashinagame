@@ -30,7 +30,24 @@ func fill(body: Control) -> void:
 			_side(body, side)
 			any = true
 	if not any:
-		p._add(body, p._text("Şehrin de limanın da senin elinde. Surların sağlam, kapıların açık.", 22, Paper.GREEN, true))
+		_free(body)
+
+## Nobody at the gates: what guards the city, and where to strengthen it.
+func _free(body: Control) -> void:
+	var d: Control = p.d
+	var h: HBoxContainer = p._line(p._card(body, "Free"), 14)
+	h.add_child(Hanging.make(GameState.my_banner(), Vector2(104, 146)))
+	var c: VBoxContainer = p._column(h, 4)
+	c.add_child(p._text("Şehir senin elinde", 26, Paper.GREEN, true))
+	c.add_child(p._text("Kapılar açık, liman işliyor. Sancağın surda dalgalanıyor.", 20, Paper.INK))
+	p._stats(body, "Guard", [
+		[UiTheme.icon("sancak"), "Sur seviyesi", func(): return str(GameState.building_level("surlar"))],
+		[UiTheme.icon("harp"), "Asker", func(): return GameState.format_amount(GameState.Battle.count(GameState.siege._home(GameState.current, "land")))],
+		[UiTheme.icon("gemi"), "Savaş gemisi", func(): return GameState.format_amount(GameState.Battle.count(GameState.siege._home(GameState.current, "sea")))],
+	])
+	p._link(body, "Train_held", UiTheme.icon("harp"), "Kışla'da asker yetiştir", "Şehri karadan koru", func(): d.open_army("kisla"))
+	p._link(body, "Train_port", UiTheme.icon("gemi"), "Tersane'de gemi yap", "Limanı denizden koru", func(): d.open_army("tersane"))
+	p._card(body, "Hint").add_child(p._text("Şehrin işgal edilirse askerin çıkamaz ve haraç verirsin; liman ablukaya girerse gemi ve ticaret durur. İkisinde de üretim sürer.", 20, Paper.MUTED))
 
 func _side(body: Control, side: String) -> void:
 	var d: Control = p.d

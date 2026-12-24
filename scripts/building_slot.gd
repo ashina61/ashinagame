@@ -57,6 +57,7 @@ var _bounce: Tween
 var tier := 0
 
 func _ready() -> void:
+	add_to_group("signs")
 	set_process(false)
 	dress = Node2D.new()
 	dress.name = "Dress"
@@ -93,6 +94,8 @@ func apply_state(new_building_id: String, level: int, display_name: String, new_
 	building_name = display_name
 	category = new_category
 	if texture != art_texture:
+		if grew and is_visible_in_tree():
+			_part_with(art_texture)
 		art_texture = texture
 		if is_node_ready():
 			_apply_art()
@@ -108,7 +111,9 @@ func set_gift(res: String) -> void:
 	var top := -footprint().y * 0.5
 	if art.texture != null:
 		# The art's top edge sits a little above the roof (transparent margin).
-		top = art.position.y + art.texture.get_size().y * art.scale.y * 0.18
+		# The young Divanhane is low in its tall picture.
+		var margin := 0.34 if building_id == "divan" and building_level < 7 else 0.18
+		top = art.position.y + art.texture.get_size().y * art.scale.y * margin
 	gift.position = Vector2(0, top - 34.0)
 	gift.show_gift(res)
 
@@ -139,6 +144,21 @@ func _celebrate() -> void:
 	_bounce.tween_property(art, "self_modulate", Color.WHITE, 0.35)
 	if is_visible_in_tree():
 		add_child(Burst.new().setup(footprint()))
+
+## The old look melts away over the new one.
+func _part_with(old: Texture2D) -> void:
+	if old == null or art.texture == null:
+		return
+	var ghost := Sprite2D.new()
+	ghost.texture = old
+	ghost.centered = art.centered
+	ghost.position = art.position
+	ghost.scale = art.scale
+	ghost.texture_filter = art.texture_filter
+	art.add_sibling(ghost)
+	var tw := ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, 1.1).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(ghost.queue_free)
 
 func _apply_art() -> void:
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

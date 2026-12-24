@@ -1,9 +1,9 @@
 # Deneme APK'sı nasıl yapılır
 
-Deneme (debug) APK'sı Godot 4.5.1 ile, Gradle olmadan çıkarılır:
+Deneme (debug) APK'sı Godot 4.7.2 ile, Gradle olmadan çıkarılır:
 
-1. Godot 4.5.1 dışa aktarma şablonlarından yalnız `android_debug.apk`, `android_release.apk`
-   ve `version.txt` gerekir: `~/.local/share/godot/export_templates/4.5.1.stable/`.
+1. Godot 4.7.2 dışa aktarma şablonlarından yalnız `android_debug.apk`, `android_release.apk`
+   ve `version.txt` gerekir: `~/.local/share/godot/export_templates/4.7.2.stable/`.
 2. İmzalama için `apksigner` (Ubuntu: `apt-get install apksigner`) ve bir hata ayıklama
    anahtarı (`keytool -genkeypair ... -alias androiddebugkey -storepass android`).
 3. Godot editör ayarlarında (`~/.config/godot/editor_settings-4.tres`):

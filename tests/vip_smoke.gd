@@ -18,7 +18,8 @@ func _test() -> void:
 	gs.new_game()
 
 	# The phone and the server sell at the same prices.
-	var sql := FileAccess.get_file_as_string("res://supabase/migrations/0003_wallet.sql")
+	var sql := FileAccess.get_file_as_string("res://supabase/migrations/0003_wallet.sql") \
+		+ FileAccess.get_file_as_string("res://supabase/migrations/0010_lighthouse_and_swap.sql")
 	for item in gs.SHOP:
 		check(sql.contains("('%s', %d, %d)" % [item, gs.SHOP[item]["cost"], gs.SHOP[item]["days"]]), "server price of " + item)
 	for i in range(gs.VIP_RANKS.size()):
@@ -116,11 +117,9 @@ func _test() -> void:
 	check(hud.dialog.visible and hud.dialog._mode == "vip", "the chip opens the VIP page")
 	for tab in ["berat", "ferman", "rutbe", "cuzdan", "defter"]:
 		hud.dialog.open_vip(tab)
-		if tab == "berat":hud.dialog.mobile.tap(Vector2(290,485))
 		await process_frame
 		check(hud.dialog.find_child("VipTabs", true, false) != null, "tab %s opens" % tab)
 	hud.dialog.open_vip("berat")
-	hud.dialog.mobile.tap(Vector2(290,485))
 	await process_frame
 	var buy: Button = hud.dialog.find_child("Buy_berat_7", true, false)
 	check(buy != null and not buy.disabled, "the Berat can be bought")

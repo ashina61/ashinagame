@@ -30,7 +30,7 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
    belirlenir. Şehir yedi ana bölünür (`SPAN`); aynı aşamada öndeki bina arkadakinden sonra gelmez, yoksa damı kesilir.
 2. `zeminler.sh` yer resimleri (`zemin.py <0-6>`: çayır, toprak yol, arnavut kaldırımı, döşeme). 7 GB bellek ister, tek tek çalışır.
 3. `uret.sh` şehrin yedi hâlini şerit şerit çizer (`sehir.py`); `pass` hangi noktanın hangi seviyede değiştiğinin listesidir.
-4. `tekler.sh` 31 binanın 1., 6. ve 13. seviyesi (`tek.py`), sonra kara binalarının rıhtıma düz duran hâli (`liman=1`).
+4. `tekler.sh` 31 binanın beş hâli (1, 4, 8, 13 ve 18. seviyede başlar; `tek.py`), sonra kara binalarının rıhtıma düz duran hâli (`liman=1`).
    Tarifler `binalar.py` içindedir: her binanın mesleği tek bakışta belli olmalı, tabelası gerçek boyda durmalı.
 5. `oyuna.py plan|zemin|bina <oyun klasörü>` hepsini oyuna yazar: `data/city_layout.json`, `city_ground_0..6`,
    `city_reveal_1..6`, `assets/buildings/` ve `assets/buildings/liman/`.
@@ -44,7 +44,8 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
 
 `sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
 `insan.py` halkı, eylemcileri ve sur devriyesindeki yeniçerileri çizer (`assets/map/halk/`).
-`baca.py` duman çıkan bacaların yerini verir (`scripts/city_air.gd`). Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti.
+`sancaklar.py <oyun klasörü>` her hâlin sancak bezlerini, bayrak direklerini ve bacalarını `data/banners.json` içine yazar.
+Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti; saz, pedavra ve çini dokusunu `doku_yeni.py` çizer.
 
 - `boyaci.py` açık kalan boyacıdır: `q/*.json` işlerini ad sırasıyla yapar, `q/dur` dosyasıyla durur. 16 bit çarpımı olmayan
   işlemcide 8 bit çalışır. İlk çalıştırma katmanları ölçer (`calib.pt`), ikincisi hazırlanmış modeli saklar (`k8.pt`).

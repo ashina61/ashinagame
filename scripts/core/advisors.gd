@@ -43,7 +43,9 @@ static func _kethuda(gs: Node) -> Array:
 		gs.current = i
 		var name: String = gs.city["name"]
 		if gs.happiness() < 0.0:
-			out.append(_w("%s: halk huzursuz, nüfus azalıyor. Kahvehane, Hamam ya da kahve ikramı lazım." % name, true, i, "divan"))
+			out.append(_w("%s: halk huzursuz, nüfus azalıyor. %s." % [name, gs.mood_advice()], true, i, "divan"))
+		elif gs.mood_low():
+			out.append(_w("%s: halkın keyfi %+d, nüfus yavaş artıyor. %s." % [name, roundi(gs.happiness()), gs.mood_advice()], false, i, "divan"))
 		if gs.queue.is_empty():
 			out.append(_w("%s: inşaat ustaları boşta." % name, false, i, "city"))
 		var cap: float = gs.storage_cap()
@@ -59,6 +61,9 @@ static func _kethuda(gs: Node) -> Array:
 		if c > 0.0:
 			out.append(_w("%s: yolsuzluk %%%d. %s." % [name, roundi(c * 100.0), gs.corruption_advice()], c >= 0.25, i, "divan"))
 	gs.current = keep
+	var r: RefCounted = gs.realm
+	if r.favour() >= 50 and gs.realm.rules["guilds"]["list"].any(func(g): return r.guild_open(g["id"]) and r.guild_missing(g["id"]) > 0):
+		out.append(_w("%d himmetin birikti. Bir loncaya verirsen bütün şehirlerine yarar." % r.favour(), false, -1, "guilds"))
 	return out
 
 static func _serasker(gs: Node) -> Array:
@@ -89,6 +94,12 @@ static func _muderris(gs: Node) -> Array:
 		return out
 	if int(gs.workers.get("ilim", 0)) <= 0:
 		out.append(_w("Medrese'de hiç âlim çalışmıyor.", true, gs.current, "medrese"))
+	elif int(gs.workers.get("ilim", 0)) < int(GameData.effect("medrese", "scholars", gs.building_level("medrese"))) and gs.citizens() >= 20:
+		out.append(_w("Medrese'de boş yer var: %d âlim daha çalışabilir." % (int(GameData.effect("medrese", "scholars", gs.building_level("medrese"))) - int(gs.workers.get("ilim", 0))), false, gs.current, "medrese"))
+	# A school far behind the Divanhane holds the whole state back.
+	if gs.building_level("medrese") * 2 < gs.building_level("divan") and gs.building_level("divan") >= 4:
+		out.append(_w("Medrese %d. seviyede, Divanhane %d. İlim geride kalıyor; Medrese'yi yükselt%s." % [gs.building_level("medrese"), gs.building_level("divan"),
+			" (çini Bedesten'de)" if gs.building_level("medrese") >= 3 and gs.amount("cini") < 100 else ""], false, gs.current, "city"))
 	var ready := []
 	for r in GameData.research:
 		if gs.check_research(r["id"]) == gs.Research.OK:

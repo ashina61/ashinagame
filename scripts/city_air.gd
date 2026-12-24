@@ -6,15 +6,11 @@ extends Node2D
 const CityWall := preload("res://scripts/city_wall.gd")
 const Sancak := preload("res://scripts/sancak.gd")
 
-## Chimney tops on the 3D models: along the two lanes and up.
-const SMOKY := {"tophane": Vector3(-17, -48, 112), "cinihane": Vector3(52, -48, 84), "hamam": Vector3(74, -45, 97), "vakif_dairesi": Vector3(-3, -53, 90), "kahve_degirmeni": Vector3(-59, -52, 124)}
-## Flag poles of the 3D models, ground place and height, and how they rise with the tier.
-const POLES := {"divan": [Vector3(-114, -161, 238)], "surlar": [Vector3(-71, 25, 126), Vector3(63, 25, 126)]}
-const POLE_RISE := {"divan": [1.0, 1.08, 1.16], "surlar": [1.0, 1.23, 1.51]}
+## Tops of the two flag poles on the harbour gate, from its foot, and how the gate rises with the wall.
+const GATE_POLES := [Vector3(-71, 25, 126), Vector3(63, 25, 126)]
+const GATE_RISE := [0.0, 1.0, 1.23, 1.51]
 ## Fire burns before these.
 const FORGES := ["tophane", "baruthane"]
-## A building rises with its tier (levels 1, 6, 13).
-const RISE := [1.0, 1.09, 1.21]
 
 ## Where the wall towers stand: data/city_layout.json, life.towers.
 var _towers: Array[Vector2] = []
@@ -63,23 +59,17 @@ func refresh() -> void:
 		if id in FORGES and GameState.level_of(p["id"]) > 0:
 			_sparks.append(Vector2(p["pos"]) + Vector2(0, -18))
 		var level := GameState.level_of(p["id"])
-		if level > 0 and POLES.has(id):
-			var tier := GameData.tier_for_level(level)
-			for pole in POLES[id]:
-				var foot := Vector2(pole.x, pole.y) if id == "surlar" else Vector2(pole.x - pole.y, pole.x + pole.y) * 0.7071
-				_flags.append([Vector2(p["pos"]) + foot * Vector2(1.0, 0.58) - Vector2(0, pole.z * POLE_RISE[id][tier] * 0.815), Vector2(50, 26) if id == "divan" else Vector2(48, 28)])
-				if id == "surlar":
-					# The harbour gate is its twin.
-					_flags.append([_flags[-1][0] - Vector2(p["pos"]) + CityWall.HARBOUR_GATE_FOOT, _flags[-1][1]])
+		var straight: bool = p["kind"] == "coast" or id == "surlar"
+		if level > 0:
+			for top in Sancak.places("poles", id, level, false):
+				_flags.append([Vector2(p["pos"]) + Vector2(top[0], top[1]), Vector2(50, 26) if id == "divan" else Vector2(48, 28)])
+			for top in Sancak.places("smoke", id, level, straight):
+				_smoke.append(Vector2(p["pos"]) + Vector2(top[0], top[1]))
+		if level > 0 and id == "surlar":
+			for pole in GATE_POLES:
+				_flags.append([CityWall.HARBOUR_GATE_FOOT + Vector2(pole.x, pole.y * 0.58 - pole.z * GATE_RISE[_wall] * 0.815), Vector2(48, 28)])
 		if id == "cami" and GameState.level_of(p["id"]) > 0:
 			_domes.append(Vector2(p["pos"]))
-		if SMOKY.has(id) and GameState.level_of(p["id"]) > 0:
-			_smoke.append(Vector2(p["pos"]) + _chimney(SMOKY[id], p["kind"] == "coast", GameData.tier_for_level(GameState.level_of(p["id"]))))
-
-## From the model to the screen; by the sea the building stands straight.
-static func _chimney(at: Vector3, straight: bool, tier: int) -> Vector2:
-	var foot := Vector2(at.x, at.y) if straight else Vector2(at.x - at.y, at.x + at.y) * 0.7071
-	return foot * Vector2(1.0, 0.58) - Vector2(0, at.z * 0.815 * RISE[tier])
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree():

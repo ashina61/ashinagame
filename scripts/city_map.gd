@@ -15,6 +15,8 @@ var life: Node2D
 var siege: Node2D
 var wall: Node2D
 var air: Node2D
+## Lamps after sunset and the rain.
+var night: Node2D
 
 func _ready() -> void:
 	if "--greybox" in OS.get_cmdline_user_args():
@@ -33,6 +35,7 @@ func _ready() -> void:
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
+		night = _layer("CityNight", preload("res://scripts/city_night.gd"))
 	_spawn_slots()
 	_refresh_ground()
 	GameState.plot_changed.connect(_refresh_plot)

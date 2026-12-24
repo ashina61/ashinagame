@@ -24,9 +24,9 @@ func _test() -> void:
 	gs.resources["kereste"] = 4000
 	gs.resources["akce"] = 4000
 	audio.set_music(true)
-	check(audio._music.playing and audio._music.stream is AudioStreamOggVorbis and audio._music.stream.loop, "music loop")
+	check(audio._music.playing and audio._music.stream is AudioStreamOggVorbis and audio._tracks.size() > 1, "music plays")
 	for effect in ["study", "muster", "court"]:
-		check(audio._stream(audio.SFX_DIR + effect + ".ogg") != null, effect)
+		check(audio._stream(audio.SFX_DIR + effect + ".wav") != null, effect)
 	root.size = Vector2i(740, 340)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
@@ -39,7 +39,6 @@ func _test() -> void:
 	await frames()
 	check(d._mode == "vip", "VIP access")
 	d.open_medrese()
-	d.mobile.tap(Vector2(680,42)) # List view
 	await frames()
 	check(d.scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_NEVER and d.body.get_node("Catalogue").get_child_count() <= 4, "swipe without scroll bar")
 	check(d.body.find_child("Research_olcu_tarti", true, false).visible, "next study")
@@ -51,7 +50,6 @@ func _test() -> void:
 	check(d.body.find_child("Workers_ilim", true, false).is_visible_in_tree(), "scholar assignment")
 	check(d.card.size.x <= d.size.x, "scholar view fits")
 	d.open_army("kisla")
-	d.mobile.tap(Vector2(654,42)) # Detailed roster
 	await frames()
 	check(d.body.get_node("Unit_azap").visible, "initial soldier")
 	d.body.find_child("Pick_sipahi", true, false).pressed.emit()

@@ -13,7 +13,6 @@ const C_WARN := Color("ee9a78")
 const C_PRIMARY := Color("c8442c")
 const C_SECONDARY := Color("1f6a78")
 ## İznik: lacivert zemin, turkuaz ve mercan çini, altın.
-const C_NAVY := Color("13233f")
 const C_TURQ := Color("2a9d9f")
 const C_CORAL := Color("c8442c")
 const C_GOLD := Color("e2b456")

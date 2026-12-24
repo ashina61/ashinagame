@@ -1,17 +1,23 @@
-# Sesler ve müzik: üretilecekler listesi
+# Sesler ve müzik
 
-Oyunda şu an **geçici** sesler var. Bilgisayarda sayısal olarak üretildiler, çalışıyorlar ama sade.
-Asıl sesler gelince aynı adla `assets/audio/` altına koyulur, kodda hiçbir şey değişmez.
+Oyundaki bütün sesler `tools/audio` altındaki betiklerle **hesaplanarak** üretildi. Hiçbir kayıt,
+örnek ya da hazır ses kullanılmadı; telifi oyunundur, mağaza için ayrıca izin gerekmez.
 
-## Genel kurallar
+- `tools/audio/calgi.py`: sazlar (kanun, ud, tanbur, ney, zurna, kudüm, davul, zil, çan) ve taş avlu yankısı.
+  Perdeler 53 komalı: Rast, Hicaz ve Uşşak kendi aralıklarıyla çalınır.
+- `tools/audio/efekt.py`: 18 kısa ses ve liman ortam sesi (yaklaşık 8 saniye sürer).
+- `tools/audio/muzik.py`: üç beste. `saray` (Hicaz, ney ve kanun), `carsi` (Rast, ud ve kudüm),
+  `deniz` (Uşşak, ney, tanbur ve su).
 
-- **Biçim:** efektler için `.wav` ya da `.ogg`, müzik için `.ogg`. 44.1 kHz yeterli.
-- **Hava:** Osmanlı, 16-17. yüzyıl liman şehri. Çalgılar ney, kanun, ud, tanbur, davul, zil, kudüm ve zurna.
-  Modern elektronik ses olmasın.
-- **Ses düzeyi:** hepsi aşağı yukarı aynı yükseklikte olsun, kimisi bağırıp kimisi fısıldamasın.
-- **Başta ve sonda sessizlik olmasın.** Efekt basıldığı anda başlamalı.
-- **Telif:** ya kendin üret (Suno, Udio, ElevenLabs Sound Effects vb.) ya da ticari kullanıma izin veren
-  kaynaktan al. Lisansını sakla.
+Bir sesi değiştirmek için betikteki notaları değiştirip yeniden çalıştırmak ya da aynı adla yeni bir
+dosya koymak yeter; kodda hiçbir şey değişmez. `.wav` ve `.ogg` aynı adla yan yana durursa `.wav` çalar.
+
+## Dışarıdan ses konacaksa
+
+- **Biçim:** efektler `.wav` ya da `.ogg`, müzik `.ogg`, 44.1 kHz.
+- **Hava:** Osmanlı, 16-17. yüzyıl liman şehri. Modern elektronik ses olmasın.
+- **Ses düzeyi:** hepsi aşağı yukarı aynı. Başta sessizlik olmasın.
+- **Telif:** ticari kullanıma izin veren kaynak; lisansı saklanır.
 
 ## Efektler (`assets/audio/sfx/`)
 
@@ -31,6 +37,9 @@ Asıl sesler gelince aynı adla `assets/audio/` altına koyulur, kodda hiçbir �
 | `defeat` | Savaş kaybedilince | Ağır, inen notalarla ney ya da zurna, tek davul | 2 sn |
 | `alert` | Düşman saldırısı yola çıkınca | Hızlı davul vuruşları ve uyarıcı bir zurna | 1–1.5 sn |
 | `notify` | Mektup ya da hafiye raporu gelince | İki küçük zil, nazik | 0.8 sn |
+| `study` | Medrese sayfası açılınca | Sayfa hışırtısı ve kısa bir ud cümlesi | 1.5 sn |
+| `muster` | Kışla sayfası açılınca | Kudüm yürüyüşü ve hafif kılıç sesi | 1.5 sn |
+| `court` | Divanhane sayfası açılınca | Üç notalık kanun ve tanbur | 2 sn |
 | `error` | Bir şey yapılamayınca | Kısa, alçak, yumuşak bir "olmaz" sesi. Cezalandırıcı değil | 0.3 sn |
 
 ## Ortam sesi (`assets/audio/ambient/`)
@@ -41,17 +50,5 @@ Asıl sesler gelince aynı adla `assets/audio/` altına koyulur, kodda hiçbir �
 
 ## Müzik (`assets/audio/music/`)
 
-Klasöre koyulan bütün `.ogg` dosyaları sırayla, rastgele çalar.
-Dosya adı serbest, örneğin `muzik_1.ogg`.
-
-| Parça | Nasıl olmalı | Süre |
-|---|---|---|
-| Şehir teması 1 | Sakin, huzurlu. Ney ve kanun, arkada hafif ud. Saray bahçesi havası | 2–3 dk |
-| Şehir teması 2 | Biraz daha canlı, çarşı havası. Ud, tanbur, hafif darbuka | 2–3 dk |
-| Deniz teması | Geniş, ufuk hissi. Ney, rüzgâr ve dalga dokusu | 2–3 dk |
-
-Müzikler arka planda saatlerce çalacak. Yorucu olmamalı, ani yüksek yerleri olmamalı.
-
-Örnek istem (Suno/Udio için):
-*"Calm Ottoman court instrumental, ney flute and kanun, soft oud, slow tempo,
-peaceful palace garden, no vocals, loopable, 2 minutes"*
+Klasöre koyulan bütün `.ogg` dosyaları karışık sırayla çalar; hepsi çalmadan hiçbiri tekrar etmez.
+Müzikler arka planda saatlerce çalar: yorucu olmamalı, ani yüksek yerleri olmamalı.

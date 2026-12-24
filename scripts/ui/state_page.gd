@@ -12,7 +12,8 @@ const C_GOLD := Color("f0c060")
 const C_GOOD := Color("8fe0b8")
 const C_BAD := Color("f0a08a")
 const TITLES := {"menu": "Menü", "state": "Devlet", "plan": "İnşaat sırası", "routes": "Düzenli seferler",
-	"blackmarket": "Karaborsa", "charity": "Vakıf Dairesi · Hayır", "drill": "Savaş provası"}
+	"blackmarket": "Karaborsa", "charity": "Vakıf Dairesi · Hayır", "drill": "Savaş provası",
+	"guilds": "Esnaf loncaları", "swap": "Sarraf", "titles": "Unvanlar"}
 const EFFECTS := {"site_pct": "Ocak üretimi", "tax_pct": "Vergi", "science_pct": "İlim", "build_time_pct": "İnşaat süresi",
 	"build_cost_pct": "İnşaat bedeli", "upkeep_pct": "Ordu bakımı", "train_time_pct": "Talim süresi", "attack_pct": "Kara saldırısı",
 	"naval_attack_pct": "Deniz saldırısı", "travel_pct": "Yol süresi", "ship_capacity_pct": "Şayka yükü", "happiness": "Memnuniyet",
@@ -58,6 +59,9 @@ func fill(body: VBoxContainer, mode: String) -> void:
 		"blackmarket": _blackmarket(body)
 		"charity": _charity(body)
 		"drill": _drill(body)
+		"guilds": _guilds(body)
+		"swap": _swap(body)
+		"titles": _titles(body)
 
 # --- Parts -------------------------------------------------------------------------
 
@@ -163,8 +167,18 @@ func _city_name(id: String) -> String:
 
 # --- Menü ----------------------------------------------------------------------------
 
+## The Divanhane level that opens each entry of the menu; those not named are open
+## from the first day. A new ruler is not met by twenty doors at once.
+const OPENS := {"Sıralama": 2, "Raporlar": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Şehirlerim": 3, "Unvanlar": 3,
+	"Nizam": 4, "Anlaşmalar": 4, "Abide": 5, "Loncalar": 5, "Savaş provası": 6, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Kemal": 8}
+
+## What the menu gains when the Divanhane reaches this level.
+static func opened_at(level: int) -> Array:
+	return OPENS.keys().filter(func(k): return OPENS[k] == level)
+
 func _menu(body: VBoxContainer) -> void:
 	var g := gs()
+	var divan: int = maxi(g.building_level("divan", 0), 5 if g.cities.size() > 1 else 0)
 	var groups := [
 		["Devlet işleri", [
 			["Nizam", "divan", func(): open("state", "nizam")], ["Sıralama", "kupa", func(): open("state", "sira")],
@@ -174,6 +188,8 @@ func _menu(body: VBoxContainer) -> void:
 		["Şehir ve ticaret", [
 			["İnşaat sırası", "insa", func(): open("plan")], ["Düzenli sefer", "gemi", func(): open("routes")],
 			["Halk", "memnuniyet", func(): d.open_divan()], ["Abide", "destek", d.open_abide],
+			["Loncalar", "artis", func(): open("guilds")], ["Sarraf", "iktisat", func(): open("swap")],
+			["Unvanlar", "kupa", func(): open("titles")],
 			["Berat", "odul", func(): d.open_vip()], ["Günlük ödül", "takvim", d.open_daily],
 		]],
 		["Ordu ve bilgi", [
@@ -182,7 +198,14 @@ func _menu(body: VBoxContainer) -> void:
 			["Ayarlar", "ayarlar", func(): d.open_settings("options")], ["İnziva", "sure", func(): open("state", "inziva")],
 		]],
 	]
+	var coming := {}
 	for group in groups:
+		var items: Array = group[1].filter(func(item): return divan >= int(OPENS.get(item[0], 0)))
+		for item in group[1]:
+			if not item in items:
+				coming.get_or_add(int(OPENS[item[0]]), []).append(item[0])
+		if items.is_empty():
+			continue
 		body.add_child(_head(group[0]))
 		var grid := GridContainer.new()
 		grid.set_meta("fitted", true)
@@ -190,7 +213,7 @@ func _menu(body: VBoxContainer) -> void:
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
 		body.add_child(grid)
-		for item in group[1]:
+		for item in items:
 			var b := Button.new()
 			b.name = "Menu_" + String(item[0]).replace(" ", "_")
 			b.focus_mode = Control.FOCUS_NONE
@@ -214,6 +237,11 @@ func _menu(body: VBoxContainer) -> void:
 			b.set_meta("fitted", true)
 			b.pressed.connect(item[2])
 			grid.add_child(b)
+	if not coming.is_empty():
+		var next: int = coming.keys().min()
+		var note := _note("Divanhane %d. seviyede açılır: %s." % [next, ", ".join(coming[next])])
+		note.name = "NextDoors"
+		body.add_child(note)
 	if g.incoming_attacks().size() > 0:
 		body.add_child(_note("Şehrine saldırı geliyor!", C_BAD))
 
@@ -488,6 +516,131 @@ func _charity(body: VBoxContainer) -> void:
 			v.add_child(UiTheme.cost_row(r.charity_cost(id), 20))
 		_row(body, "Charity_" + id, UiTheme.icon({"imaret": "destek", "sebil": "memnuniyet", "burs": "ilim", "ocak": "kaynaklar", "gazi": "harp", "imar": "insa"}[id]),
 			c["name"], c["text"] + (" %s kaldı." % gs().format_span(left) if left > 0 else ""), b, v, left > 0)
+
+# --- Esnaf loncaları -----------------------------------------------------------------------------
+
+func _guilds(body: VBoxContainer) -> void:
+	var r := realm()
+	var least := int(r.rules["guilds"]["gift"])
+	var earn: Dictionary = r.rules["guilds"]["earn"]
+	_row(body, "Favour", UiTheme.icon("el"), "%s himmet" % gs().format_amount(r.favour()),
+		"Günün sandığı %d, başarılar %d, şenlik basamakları %d himmet kazandırır." % [int(earn["chest"]), int(earn["achievement"]), int(earn["festival"])],
+		_press("GoTasks", "Görevler", true, d.open_tasks), null, true)
+	body.add_child(_note("Himmet verdiğin lonca sana bağlanır ve bütün şehirlerine yarar. %d gün uğramazsan bağ bir basamak soğur." % int(r.rules["guilds"]["calm_days"])))
+	for g in r.rules["guilds"]["list"]:
+		var id: String = g["id"]
+		var open_: bool = r.guild_open(id)
+		var level: int = r.guild_level(id)
+		var missing: int = r.guild_missing(id)
+		var gift: int = clampi(missing, least, maxi(least, r.favour())) if missing > 0 else least
+		var b := _press("Guild_" + id, "%d ver" % gift if open_ else "Divan %d" % int(g["divan"]), true, func(): _done(r.give_guild(id, gift), "%s sana minnettar" % g["name"]))
+		b.disabled = r.check_guild(id) != ""
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 5)
+		if level > 0:
+			var now := {}
+			for key in g["effects"]:
+				now[key] = float(g["effects"][key]) * level
+			v.add_child(_effects(now))
+		if open_:
+			v.add_child(_pips(level, r.rules["guilds"]["levels"].size()))
+			var words := "En üst bağ" if missing == 0 else "Sonraki basamağa %d himmet" % missing
+			if level > 0:
+				words += " · %s sonra soğur" % gs().format_span(r.guild_calm(id))
+			v.add_child(_note(words))
+		_row(body, "GuildRow_" + id, UiTheme.icon(g["icon"]), g["name"], g["text"] if level == 0 else "", b, v, level > 0)
+
+## Ten small lamps; the lit ones are the levels reached.
+func _pips(have: int, of: int) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.set_meta("fitted", true)
+	h.set_meta("skinned", true)
+	h.add_theme_constant_override("separation", 4)
+	for i in of:
+		var p := Panel.new()
+		p.custom_minimum_size = Vector2(0, 10)
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.set_meta("skinned", true)
+		p.add_theme_stylebox_override("panel", UiTheme.box(Color("d9a441") if i < have else Color("d8c6a0"), Color("a97a2a") if i < have else Color("bfa878"), 1, 5))
+		h.add_child(p)
+	return h
+
+# --- Sarraf: one good for another -----------------------------------------------------------------
+
+var _trade := {"from": "kereste", "to": "mermer", "amount": 500}
+
+func _swap(body: VBoxContainer) -> void:
+	var r := realm()
+	var fee := int(gs().SHOP["takas"]["cost"])
+	body.add_child(_note("Sarraf bir malı başka mala bire bir çevirir. Miktarı ne olursa olsun her takasın ücreti %d Tuğra. Alım satım için ucuz yol hâlâ Bedesten'dir." % fee))
+	for side in [["from", "Vereceğin"], ["to", "Alacağın"]]:
+		body.add_child(_head(side[1]))
+		var grid := GridContainer.new()
+		grid.set_meta("fitted", true)
+		grid.columns = 5
+		grid.add_theme_constant_override("h_separation", 8)
+		body.add_child(grid)
+		for res in GameData.econ("resources", []):
+			if res == "akce":
+				continue
+			var b: Button = d._upright._tile("%s_%s" % [side[0], res], UiTheme.resource_icon(res), gs().format_amount(gs().amount(res)), _trade[side[0]] == res, 116)
+			b.set_meta("plain", true)
+			b.set_meta("skinned", true)
+			var key: String = side[0]
+			b.pressed.connect(func():
+				_armed = ""
+				_trade[key] = res
+				d._rebuild())
+			grid.add_child(b)
+	var most := maxi(0, mini(gs().amount(_trade["from"]), int(gs().storage_cap()) - gs().amount(_trade["to"])))
+	_trade["amount"] = clampi(int(_trade["amount"]), 0, most)
+	var n: int = _trade["amount"]
+	body.add_child(_stepper("Amount", gs().format_amount(n), [-1000, -100, 100, 1000], func(step: int):
+		_armed = ""
+		_trade["amount"] = clampi(n + step, 0, most)
+		d._rebuild()))
+	var why: String = r.check_swap(_trade["from"], _trade["to"], n)
+	if why == "":
+		why = gs().shop_check("takas")
+	if why != "":
+		body.add_child(_note(why, C_BAD))
+	var go := _press("Swap", "Onayla · %d Tuğra" % fee if _armed == "swap" else "%s %s al · %d Tuğra" % [gs().format_amount(n), GameData.resource_name(_trade["to"]).to_lower(), fee], true, func():
+		if _armed != "swap":
+			_armed = "swap"
+			d._rebuild()
+			return
+		_armed = ""
+		var bad: String = r.check_swap(_trade["from"], _trade["to"], n)
+		if bad == "":
+			bad = await d.get_node("/root/Vip").buy("takas")
+		if bad == "":
+			bad = r.swap(_trade["from"], _trade["to"], n)
+		_done(bad, "Takas tamam: %s %s" % [gs().format_amount(n), GameData.resource_name(_trade["to"]).to_lower()]))
+	go.custom_minimum_size.y = 64
+	go.disabled = why != ""
+	body.add_child(go)
+
+# --- Unvanlar -----------------------------------------------------------------------------------------
+
+func _titles(body: VBoxContainer) -> void:
+	var r := realm()
+	var worn: String = r.data["title"]
+	body.add_child(_note("Başarı kazandıkça unvan alırsın. Seçtiğin unvan adının yanında, sıralamada ve mektuplarında görünür."))
+	if worn != "":
+		body.add_child(_press("NoTitle", "Unvansız gez", false, func(): _done(r.set_title(""), "Unvan kaldırıldı")))
+	var list: Array = r.titles()
+	list.sort_custom(func(a, b): return (a["id"] in gs().achievements) and not (b["id"] in gs().achievements))
+	for a in list:
+		var id: String = a["id"]
+		var mine: bool = id in gs().achievements
+		var ready: bool = not mine and gs().achievement_value(a["kind"]) >= int(a["need"])
+		var b := _press("Title_" + id, "Takılı" if worn == id else "Tak" if mine else "Ödülü al" if ready else "%d / %d" % [mini(gs().achievement_value(a["kind"]), a["need"]), a["need"]], true, func():
+			if ready:
+				d.open_tasks("basari")
+			else:
+				_done(r.set_title(id), "Artık %s diye anılıyorsun" % a["title"]))
+		b.disabled = worn == id or not (mine or ready)
+		_row(body, "TitleRow_" + id, d._medal(id), a["title"], a["text"], b, null, worn == id)
 
 # --- Savaş provası -----------------------------------------------------------------------------------
 
