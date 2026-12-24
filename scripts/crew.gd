@@ -1,13 +1,21 @@
 extends Node2D
 ## People at work: they hammer, shovel, and walk to and fro with planks and
 ## stone. Used by the building sites (scripts/scaffold.gd) and, two or three at
-## a time, by the workshops of the town (scripts/building_slot.gd).
+## a time, by the workshops of the town (scripts/building_slot.gd). A building
+## that has grown also draws visitors, who stroll along its front.
 
-enum Job { HAMMER, PLANK, STONE, SHOVEL }
+enum Job { HAMMER, PLANK, STONE, SHOVEL, GUEST }
 
 const SHEET := preload("res://assets/map/halk/isci.webp")
 const CELL := Vector2(128, 144)
 const SCALE := 0.27
+const FOLK := preload("res://assets/map/halk/halk.webp")
+const FOLK_CELL := Vector2(112, 128)
+const FOLK_COLUMNS := 8
+const FOLK_SCALE := 0.18
+## Who comes, in turn (cells of the folk sheet), and where along the front.
+const GUESTS := [0, 5, 8, 2, 12, 1, 9, 14, 3, 13]
+const GUEST_PLACES := [0.30, 0.70, 0.12, 0.88, 0.42, 0.58, 0.22, 0.79, 0.36, 0.64]
 
 ## Who works in front of which building: job, from and to along the front edge.
 const WORKSHOPS := {
@@ -53,13 +61,27 @@ func add(job: Job, from: Vector2, to: Vector2, phase: float) -> void:
 	_men.append({"node": s, "job": job, "from": from, "to": to, "phase": phase})
 	set_process(true)
 
-## The people of a workshop; nobody stands before any other building.
-func staff(building: String, footprint: Vector2, straight: bool) -> void:
+func _guest(i: int, footprint: Vector2, straight: bool) -> void:
+	var t: float = GUEST_PLACES[i]
+	var out := 1.04 + 0.05 * (i % 3)
+	var way := 0.05 + 0.02 * (i % 4)
+	add(Job.GUEST, edge(footprint, straight, t - way, out), edge(footprint, straight, t + way, out), fposmod(0.13 + i * 0.41, 1.0))
+	var s: Sprite2D = _men.back()["node"]
+	var who: int = GUESTS[i]
+	s.texture = FOLK
+	s.region_rect = Rect2(Vector2(who % FOLK_COLUMNS, who / FOLK_COLUMNS) * FOLK_CELL, FOLK_CELL)
+	s.offset = Vector2(-FOLK_CELL.x * 0.5, -FOLK_CELL.y + 4.0)
+	s.scale = Vector2.ONE * FOLK_SCALE
+
+## The people of a workshop, and `guests` visitors before any building.
+func staff(building: String, footprint: Vector2, straight: bool, guests := 0) -> void:
 	clear()
 	var i := 0
 	for w in WORKSHOPS.get(building, []):
 		add(w[0], edge(footprint, straight, w[1], 0.96), edge(footprint, straight, w[2], 0.96), 0.2 + 0.37 * i)
 		i += 1
+	for n in mini(guests, GUESTS.size()):
+		_guest(n, footprint, straight)
 
 ## Along the two sides that face the viewer, from the left corner (0) over the
 ## front (0.5) to the right one (1); by the sea along the one front.
@@ -80,6 +102,17 @@ func _process(delta: float) -> void:
 		var phase: float = man["phase"]
 		var way: Vector2 = man["to"] - man["from"]
 		var frame := 0
+		if job == Job.GUEST:
+			# A few steps, a long look round, and back again.
+			var turn := way.length() * 2.0 / 9.0 + 14.0
+			var at := fposmod(_time + phase * turn, turn)
+			var go := turn * 0.5 - 7.0
+			var done := clampf(at / go, 0.0, 1.0) if at < turn * 0.5 else 1.0 - clampf((at - turn * 0.5) / go, 0.0, 1.0)
+			var moving := done > 0.0 and done < 1.0
+			node.position = (man["from"] as Vector2) + way * done
+			node.flip_h = (way.x < 0.0) != (at >= turn * 0.5)
+			node.offset.y = -FOLK_CELL.y + 4.0 - (absf(sin(_time * 5.0 + phase * 6.0)) * 7.0 if moving else 0.0)
+			continue
 		if job == Job.PLANK or job == Job.STONE:
 			# There with a load, a short rest, and back.
 			var round_trip := way.length() * 2.0 / 15.0 + 2.4

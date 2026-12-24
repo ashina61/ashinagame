@@ -82,7 +82,7 @@ func _test() -> void:
 	check(dlg.find_child("Ach_divan_3", true, false) != null, "achievements are listed")
 	# Celebrations.
 	var cel: Control = hud.celebration
-	hud._on_job_finished({"building": "divan", "target_level": 2, "plot": "slot_01", "city_index": gs.current, "city": "x"})
+	hud._on_job_finished({"building": "divan", "target_level": 3, "plot": "slot_01", "city_index": gs.current, "city": "x"})
 	await process_frame
 	check(cel.get_node_or_null("Banner") != null, "a finished building drops a banner")
 	cel.level_up(4)

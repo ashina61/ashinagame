@@ -22,7 +22,10 @@ func _test() -> void:
 	check(data.build_cost("divan", 2)["kereste"] > data.build_cost("divan", 1)["kereste"], "later levels cost more")
 	check(data.build_cost("divan", 3)["mermer"] == 0 and data.build_cost("divan", 4)["mermer"] > 0, "marble from level 4")
 	check(data.build_cost("ambar", 1)["kereste"] % 5 == 0, "prices are multiples of 5")
-	check([1, 3, 4, 7, 8, 12, 13, 17, 18, 30].map(data.tier_for_level) == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], "five looks: levels 1, 4, 8, 13, 18")
+	check([1, 2, 3, 4, 6, 8, 10, 12, 14, 17, 20, 30].map(data.tier_for_level) == [0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9], "ten looks: levels 1, 2, 4, 6, 8, 10, 12, 14, 17, 20")
+	check([1, 3, 6, 19, 20].map(data.next_look) == [2, 4, 8, 20, 0], "when the next look comes")
+	for l in range(1, 20):
+		check(data.tier_for_level(l + 1) > data.tier_for_level(l) or data.guests_at(l + 1) > data.guests_at(l), "level %d shows something new in the town" % (l + 1))
 	check(data.building_texture("palace", 15) != null, "missing tier falls back to drawn art")
 	check(gs.format_duration(65) == "1:05" and gs.format_duration(3725) == "1 sa 02 dk", "duration text")
 	check(gs.format_amount(1234567) == "1.234.567" and gs.format_amount(12) == "12", "thousands separator")

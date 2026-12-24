@@ -23,7 +23,7 @@ betiğin yanındaki `.uid` dosyaları 4.4+ gereğidir, depoda kalır). Android'd
 ## Zaman ve kayıt
 
 - İnşaat süresi: `base_seconds × time_growth^(hedef seviye − 1)` saniye.
-- Görsel kademeler `tier_levels` ile belirlenir (1–5, 6–12, 13+). Bir kademenin
+- Görsel kademeler `tier_levels` ile belirlenir (on görünüm: 1, 2, 4, 6, 8, 10, 12, 14, 17, 20). Bir kademenin
   görseli yoksa en yüksek çizilmiş kademe kullanılır. Görselin dayanak noktası
   doku boyutundan hesaplanır; 256 ve 512 piksellik görseller aynı tabana oturur.
 - İşler Unix zaman damgasıyla saklanır; oyun kapalıyken geçen süre açılışta işlenir.

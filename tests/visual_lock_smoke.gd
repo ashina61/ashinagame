@@ -13,7 +13,7 @@ func _test() -> void:
 	# The art checks expect the eight-building showcase city of the prototype.
 	var showcase := ["palace", "divan", "bedesten", "tersane", "kisla", "medrese", "ambar", "surlar"]
 	for i in range(showcase.size()):
-		gs.plots["slot_%02d" % (i + 1)] = {"building": showcase[i], "level": 1}
+		gs.plots["slot_%02d" % (i + 1)] = {"building": showcase[i], "level": 12 if i == 0 else 1}
 	root.size = Vector2i(873, 393)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
@@ -41,7 +41,7 @@ func _test() -> void:
 		var box: Control = slot.get_node("Box")
 		var label: Label = slot.get_node("Label")
 		if by_index.has(i):
-			var expected := "res://assets/buildings/%s_lvl1.png" % by_index[i]
+			var expected := "res://assets/buildings/%s_lvl%d.png" % [by_index[i], 12 if i == 0 else 1]
 			check(sprite.texture != null and sprite.texture.resource_path == expected, "correct art %d" % i)
 			# Harbour art is taller: its jetty runs out into the sea.
 			var tall := 664 if by_index[i] in ["tersane", "iskele"] else 512
@@ -75,7 +75,7 @@ func _test() -> void:
 	camera.position = slots[0].position + Vector2(0,-25)
 	camera.force_update_scroll()
 	await process_frame
-	var roof_position := art.get_global_transform_with_canvas() * Vector2(256,266)
+	var roof_position := art.get_global_transform_with_canvas() * Vector2(256,230)
 	check(not slots[0].hit_base(roof_position) and slots[0].hit_art(roof_position), "roof clickable outside base")
 	click(roof_position, true)
 	check(not panel.visible, "does not select before release")

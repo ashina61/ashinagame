@@ -27,7 +27,7 @@ func _test() -> void:
 			if not gd.fits_plot(id, p.id) or (id == "divan") != (p.id == "slot_01"):
 				continue
 			count += 1
-			for level in [1, 6, 13]:
+			for level in [1, 10, 20]:
 				var tex = gd.building_texture(id, level, slot.straight)
 				slot.apply_state(id, level, id, "", tex)
 				if not tex or not tex.resource_path.ends_with(".png") or not slot.art.position.is_equal_approx(-Vector2(128,186)*slot.art.scale*tex.get_width()/256.0) or not is_equal_approx(slot.art.scale.x*180*tex.get_width()/256.0, slot.footprint().x):

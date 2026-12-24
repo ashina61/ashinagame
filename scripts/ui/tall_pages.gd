@@ -359,15 +359,22 @@ func _building(body: Control) -> void:
 	_looks(body, id, level)
 	d._fill_works(id)
 
-## The five looks of a building, side by side. The coming ones stand in shadow.
+## All the looks of a building, five to a row, and when the next one comes. The coming ones stand in shadow.
 func _looks(body: Control, id: String, level: int) -> void:
 	var steps: Array = GameData.tier_levels
 	if steps.size() < 2:
 		return
 	var v := _card(body, "Looks")
-	var row := _line(v, 6)
+	var next := GameData.next_look(level, int(GameData.building(id).get("max_level", 20)))
+	var news := _text("Bina en görkemli hâlinde." if next == 0 else "Bu yükseltmede bina yeni bir görünüm kazanır." if next == level + 1 else "Sıradaki yeni görünüm: Seviye %d" % next, 22, Paper.GREEN if next == level + 1 else Paper.INK)
+	news.name = "NextLook"
+	news.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(news)
+	var row: HBoxContainer
 	var now := GameData.tier_for_level(level)
 	for i in steps.size():
+		if i % 5 == 0:
+			row = _line(v, 6)
 		var c := _column(row, 0)
 		var pic := _pic(_building_pic(id, steps[i]), 84)
 		pic.custom_minimum_size = Vector2(0, 84)

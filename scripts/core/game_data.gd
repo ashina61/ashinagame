@@ -44,6 +44,7 @@ var abides: Dictionary = {}
 var realm: Dictionary = {}
 ## Streets, piers and the sea lane for the animated town (world units).
 var city_life: Dictionary = {}
+var roofs: Dictionary = {}
 ## What the Divan's levels bring to the town: [kind, x, y, from level, look].
 var growth: Array = []
 ## World size of the painted ground.
@@ -78,6 +79,7 @@ func _init() -> void:
 	piracy = _read_json(PIRACY_PATH)
 	var layout := _read_json(LAYOUT_PATH)
 	city_life = layout.get("life", {})
+	roofs = _read_json("res://data/roofs.json")
 	growth = layout.get("growth", [])
 	town_size = _vec(layout.get("size", [1320, 2923]))
 	ground_stages = layout.get("ground_stages", [])
@@ -265,13 +267,28 @@ func resource_name(res: String) -> String:
 func econ(key: String, fallback: Variant = 0.0) -> Variant:
 	return economy.get(key, fallback)
 
-## Visual tier index (0-based) for a level: 1-3 -> 0, 4-7 -> 1, 8-12 -> 2, 13-17 -> 3, 18+ -> 4.
+## Visual tier index (0-based) for a level: the last step of `tier_levels` that the level has reached.
 func tier_for_level(level: int) -> int:
 	var tier := 0
 	for i in range(tier_levels.size()):
 		if level >= tier_levels[i]:
 			tier = i
 	return tier
+
+## The level at which a building next changes its look, 0 when it wears its last one.
+func next_look(level: int, top := 999) -> int:
+	for l in tier_levels:
+		if l > level:
+			return l if l <= top else 0
+	return 0
+
+## People who come and go before a building: one more at each level that brings no new look.
+func guests_at(level: int) -> int:
+	return maxi(level, 1) - 1 - tier_for_level(level) if level > 0 else 0
+
+## Where the roof begins in a picture of a building, 0 at the top edge and 1 at the bottom.
+func roof_top(picture: Texture2D) -> float:
+	return roofs.get(picture.resource_path.trim_prefix("res://assets/buildings/").get_basename(), 0.18)
 
 ## The art for the level's tier, falling back to the highest tier drawn so far.
 ## On the harbour plots a building stands straight along the quay (`by_the_sea`).

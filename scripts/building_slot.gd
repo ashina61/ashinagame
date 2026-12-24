@@ -110,10 +110,7 @@ func set_gift(res: String) -> void:
 		return
 	var top := -footprint().y * 0.5
 	if art.texture != null:
-		# The art's top edge sits a little above the roof (transparent margin).
-		# The young Divanhane is low in its tall picture.
-		var margin := 0.34 if building_id == "divan" and building_level < 7 else 0.18
-		top = art.position.y + art.texture.get_size().y * art.scale.y * margin
+		top = art.position.y + art.texture.get_size().y * art.scale.y * GameData.roof_top(art.texture)
 	gift.position = Vector2(0, top - 34.0)
 	gift.show_gift(res)
 
@@ -241,9 +238,11 @@ func _staff() -> void:
 	if crew == null:
 		return
 	var who := building_id if building_level > 0 and build_progress < 0.0 else ""
-	if who != _staffed:
-		_staffed = who
-		crew.staff(who, footprint(), straight)
+	var guests := GameData.guests_at(building_level) if who != "" else 0
+	var key := "%s %d" % [who, guests]
+	if key != _staffed:
+		_staffed = key
+		crew.staff(who, footprint(), straight, guests)
 
 func _update_visual() -> void:
 	_staff()

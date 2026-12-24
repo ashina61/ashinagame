@@ -18,6 +18,16 @@ func _test() -> void:
 		var def: Dictionary = gd.building(id)
 		check(not def.get("art", []).is_empty(), "art: " + id)
 		check(gd.building_texture(id, 1) != null, "art loads: " + id)
+		# Ten looks, each a picture of its own, also straight for the quay.
+		for quay in [false, true] if def.get("plot", "land") == "land" and id != "divan" else [false]:
+			var seen := {}
+			for l in gd.tier_levels:
+				var tex: Texture2D = gd.building_texture(id, l, quay)
+				var path: String = tex.resource_path if tex else ""
+				check(gd.roofs.has(("liman/" if quay else "") + "%s_lvl%d" % [id, l]), "%s knows its roof at level %d" % [id, l])
+				check(path.ends_with("%s_lvl%d.png" % [id, l]) and path.contains("/liman/") == quay, "%s has its look of level %d%s" % [id, l, " by the sea" if quay else ""])
+				seen[path] = true
+			check(seen.size() == gd.tier_levels.size(), "all looks differ: " + id)
 		if def.has("requires"):
 			check(not gd.research_def(def["requires"]).is_empty(), "research exists for " + id)
 	check(gd.buildings.size() >= 24, "at least 24 buildings (%d)" % gd.buildings.size())
