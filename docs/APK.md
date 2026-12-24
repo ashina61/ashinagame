@@ -17,6 +17,21 @@ Deneme (debug) APK'sı Godot 4.7.2 ile, Gradle olmadan çıkarılır:
 açık (Android 15+), oyun açılırken de `main.gd` pencereye "çentik tarafını kullan"
 (`layoutInDisplayCutoutMode = SHORT_EDGES`, Android 9+) der. Düğmeler güvenli alanda kalır.
 
-Play Store için ayrı bir **yayın anahtarı** (release keystore) üretilir ve depoya
-**konmaz**; kaybedilirse oyun bir daha güncellenemez. Mağaza için ayrıca AAB
-(Gradle derlemesi) gerekir; o adım yayın hazırlığında yapılacak.
+# Google Play paketi (AAB)
+
+Dışa aktarma ayarı: `Google Play` (Gradle, arm64 + armv7, Android 16 / API 36, paket adı `com.payitaht.oyun`).
+Deneme APK'sının paket adı başka (`com.payitaht.dikey`), ikisi telefonda yan yana durabilir; kayıtları ayrıdır.
+
+**GitHub'da:** `.github/workflows/magaza.yml` her `dev` birleşmesinde paketi üretir ve imzalar.
+Settings, Secrets and variables, Actions altında üç gizli değer ister: `YUKLEME_ANAHTARI`
+(anahtar dosyasının base64 hâli), `YUKLEME_ADI`, `YUKLEME_SIFRESI`. Yoksa adım atlanır.
+
+**Elle:** 4.7.2 şablonlarından `android_source.zip` da gerekir; Android SDK'da `platforms;android-36` ve
+`build-tools;36.1.0` olmalı. Sonra:
+
+    GODOT=~/godot KEYSTORE=yukleme.keystore KEY_ALIAS=payitaht KEY_PASSWORD=... tools/magaza/aab.sh Payitaht.aab
+
+- Play'e giden her pakette `version/code` bir öncekinden büyük olmalı (`export_presets.cfg`, üç ayarda birden).
+- Bu anahtar **yükleme anahtarıdır**: Play App Signing açıkken asıl imzayı Google saklar, yükleme anahtarı
+  kaybolursa hesap sahibi Play Console'dan yenisini ister
+  (https://support.google.com/googleplay/android-developer/answer/9842756). Anahtar ve şifre depoya **konmaz**.

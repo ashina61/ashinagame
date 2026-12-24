@@ -17,14 +17,14 @@ Play Store kaydı için gereken her şey burada. Doldurulacak yerler `[[...]]` i
 
 ## Sırayla yapılacaklar
 
-1. Play Console hesabı aç, kimlik doğrulamasını bitir.
-2. Kendi imza anahtarını üret (`docs/APK.md`), yedeğini iki ayrı yerde sakla. Şifresi depoya girmez.
-3. `gizlilik.html` dosyasını açık bir adrese koy (GitHub Pages yeterli).
-4. Uygulamayı oluştur, bu klasördeki yazıları ve görselleri gir.
-5. AAB biçiminde paket yükle: önce iç test, sonra kapalı test.
-6. Yeni kişisel hesaplarda kapalı test en az 12 kişiyle 14 gün sürer
+1. Play Console hesabı aç (18 yaş, bir kez 25 dolar, kimlik doğrulama).
+2. Yükleme anahtarı üretildi ve hesap sahibine verildi; yedeğini iki ayrı yerde sakla. Depoya girmez (`docs/APK.md`).
+3. Oyuncuların yazacağı e-posta adresini gizlilik metnine ekle, sayfayı açık bir adrese koy.
+4. Uygulamayı oluştur (`com.payitaht.oyun`, sonradan değişmez), bu klasördeki yazıları ve görselleri gir.
+5. İmzalı paketi (`docs/APK.md`) önce iç teste, sonra kapalı teste yükle.
+6. Yeni kişisel hesaplarda kapalı test en az 12 kişiyle aralıksız 14 gün sürer
    (https://support.google.com/googleplay/android-developer/answer/14151465).
 7. Yayın başvurusu.
 
-Yeni uygulamalar Android 16'yı (API 36) hedeflemek zorunda
-(https://support.google.com/googleplay/android-developer/answer/11926878). Oyun Godot 4.7.2 ile bunu karşılıyor.
+Çalışmayan düğme mağaza sürümünde görünmez: "Google Play ile giriş" `accounts`, Tuğra keseleri
+`billing` özelliği açılınca çıkar (`data/features.json`).

@@ -59,7 +59,7 @@ func _purse() -> Control:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(spacer)
-	var where := UiTheme.label("Sunucu cüzdanı" if vip().remote() else "Deneme bakiyesi · gerçek ödeme kapalı", 17, C_MUTED)
+	var where := UiTheme.label("Sunucu cüzdanı" if vip().remote() else "Oynayarak kazanılır", 17, C_MUTED)
 	where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(where)
 	return h
@@ -282,30 +282,32 @@ func _wallet(body: VBoxContainer) -> void:
 			go.custom_minimum_size = Vector2(150, 52)
 			go.pressed.connect(func(): d.open_tasks("gunluk"))
 			h.add_child(go)
-	body.add_child(UiTheme.label("Tuğra keseleri", 22, C_GOLD, UiTheme.bold_font()))
-	var packs := HBoxContainer.new()
-	packs.name = "Packs"
-	packs.add_theme_constant_override("separation", 12)
-	body.add_child(packs)
-	for p in vip().PACKS:
-		var card := PanelContainer.new()
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", UiTheme.frame("row"))
-		packs.add_child(card)
-		var v := VBoxContainer.new()
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		card.add_child(v)
-		var n := UiTheme.label("%d Tuğra" % int(p["tugra"]), 24, C_GOLD, UiTheme.title_font())
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(n)
-		var sub := UiTheme.label(String(p["name"]) + ("  " + String(p["extra"]) if p.has("extra") else ""), 17, C_MUTED)
-		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(sub)
-		var soon: Button = d._button("Yakında", false)
-		soon.disabled = true
-		soon.custom_minimum_size = Vector2(0, 48)
-		v.add_child(soon)
-	body.add_child(_note("Kese satışı Google Play ödemesi bağlanınca açılacak; ödeme sunucuda doğrulanmadan Tuğra yüklenmez."))
+	# The purses show up together with the store payment; until then Tuğra is only earned.
+	if d.get_node("/root/Social").is_open("billing"):
+		body.add_child(UiTheme.label("Tuğra keseleri", 22, C_GOLD, UiTheme.bold_font()))
+		var packs := HBoxContainer.new()
+		packs.name = "Packs"
+		packs.add_theme_constant_override("separation", 12)
+		body.add_child(packs)
+		for p in vip().PACKS:
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+			packs.add_child(card)
+			var v := VBoxContainer.new()
+			v.alignment = BoxContainer.ALIGNMENT_CENTER
+			card.add_child(v)
+			var n := UiTheme.label("%d Tuğra" % int(p["tugra"]), 24, C_GOLD, UiTheme.title_font())
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(n)
+			var sub := UiTheme.label(String(p["name"]) + ("  " + String(p["extra"]) if p.has("extra") else ""), 17, C_MUTED)
+			sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(sub)
+			var soon: Button = d._button("Yakında", false)
+			soon.disabled = true
+			soon.custom_minimum_size = Vector2(0, 48)
+			v.add_child(soon)
+		body.add_child(_note("Kese satışı Google Play ödemesi bağlanınca açılacak; ödeme sunucuda doğrulanmadan Tuğra yüklenmez."))
 	body.add_child(_door("GoRanks", "Rütbem: %s  ·  rütbe ödülleri" % gs().vip_rank_name(), "rutbe"))
 	body.add_child(UiTheme.label("Hesap dökümü", 22, C_GOLD, UiTheme.bold_font()))
 	var history: Array = gs().profile.get("tugra_log", [])

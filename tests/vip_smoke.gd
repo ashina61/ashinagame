@@ -119,6 +119,7 @@ func _test() -> void:
 		hud.dialog.open_vip(tab)
 		await process_frame
 		check(hud.dialog.find_child("VipTabs", true, false) != null, "tab %s opens" % tab)
+		check(hud.dialog.find_child("Packs", true, false) == null, "no purses for sale while the store is closed")
 	hud.dialog.open_vip("berat")
 	await process_frame
 	var buy: Button = hud.dialog.find_child("Buy_berat_7", true, false)

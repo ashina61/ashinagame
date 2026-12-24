@@ -50,6 +50,7 @@ func _test() -> void:
 	root.add_child(menu)
 	await create_timer(3.1).timeout
 	var enter: Button = menu.get_node("Entry/Enter")
+	check(menu.find_child("Store", true, false) == null, "no dead sign-in button while accounts are closed")
 	check(root.get_visible_rect().encloses(enter.get_global_rect()), "entry reachable")
 	enter.pressed.emit()
 	await create_timer(0.65).timeout

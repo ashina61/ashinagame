@@ -367,8 +367,11 @@ func _after_loading() -> void:
 	beat.tween_property(enter, "scale", Vector2.ONE * 1.04, 0.8)
 	beat.tween_property(enter, "scale", Vector2.ONE, 0.8)
 	_shine(enter)
-	menu.add_child(_store_button())
-	var info := UiTheme.label("Misafir olarak oynayabilirsin  ·  Sürüm " + str(ProjectSettings.get_setting("application/config/version")), 17, Color("dbe6f2"))
+	# A button that does nothing yet has no place in a store build (data/features.json, "accounts").
+	var sign_in: bool = get_node("/root/Social").built("accounts")
+	if sign_in:
+		menu.add_child(_store_button())
+	var info := UiTheme.label(("Misafir olarak oynayabilirsin  ·  " if sign_in else "") + "Sürüm " + str(ProjectSettings.get_setting("application/config/version")), 17, Color("dbe6f2"))
 	info.name = "Info"
 	UiTheme.outline(info, 5)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
