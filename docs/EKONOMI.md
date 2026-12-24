@@ -71,9 +71,9 @@ Görevleri izleyen yedi günlük benzetim (1 usta, Berat yok):
 
 | | 0.37 | 0.38 |
 |---|---|---|
-| Ustanın boş kaldığı süre, ilk 2 saat | %44 | %24 |
-| İlk 4 saat | %38 | %22 |
-| 48. saatte nüfus | 270 | 435 |
+| Ustanın boş kaldığı süre, ilk 2 saat | %44 | %24-28 |
+| İlk 4 saat | %38 | %12-22 |
+| 48. saatte nüfus | 270 | 426-437 |
 | 7. günde araştırma | 27-29 | 38 |
 
 Dönemlik şenlikler küçük bir fayda verir (inşaat %6 kısa, vergi %6 fazla gibi) ve hediyeleri
