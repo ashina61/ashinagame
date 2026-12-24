@@ -101,8 +101,6 @@ func _test() -> void:
 		await process_frame
 	var hud: Control = game.get_node("UI/UiHud")
 	hud.dialog.open_settings("options")
-	hud.dialog.mobile.tap(Vector2(780,137))
-	hud.dialog.mobile.tap(Vector2(640,510))
 	for i in 3:
 		await process_frame
 	var soon: Node = hud.dialog.body.find_child("ComingSoon", true, false)

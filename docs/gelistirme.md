@@ -1,6 +1,6 @@
 # Geliştirme notları
 
-Payitaht **Godot 4.5.1** ile açılır ve test edilir (4.3'ten yükseltildi; her
+Payitaht **Godot 4.7.2** ile açılır ve test edilir (4.5'ten yükseltildi; her
 betiğin yanındaki `.uid` dosyaları 4.4+ gereğidir, depoda kalır). Android'de
 `AndroidRuntime` ve `JavaClassWrapper` (4.4+) çentik ayarı için kullanılır.
 

@@ -185,7 +185,6 @@ func _test() -> void:
 		for key in pages:
 			pages[key].call()
 			await create_timer(0.45).timeout   # the sheet has slid in
-			check(d.mobile == null and d.folio == null, "%s uses the upright page" % key)
 			var room: float = d.scroll.size.x
 			check(d.body.get_combined_minimum_size().x <= room + 1.0, "%s fits the width at %s (%d > %d)" % [key, size, d.body.get_combined_minimum_size().x, room])
 			check(screen.encloses(d.card.get_global_rect()), "%s card on screen %s" % [key, d.card.get_global_rect()])

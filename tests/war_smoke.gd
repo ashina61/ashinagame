@@ -36,9 +36,6 @@ func _test() -> void:
 	check(hud.manage_btn.visible, "Kışla can be managed")
 	click(hud.pick_manage.get_global_rect().get_center())
 	await frames()
-	check(hud.dialog.mobile.page=="army","roster opens from Kışla")
-	hud.dialog.mobile.tap(Vector2(654,42))
-	await frames()
 	check(hud.dialog.visible and hud.dialog.title_label.text.begins_with("Kışla"), "Kışla dialog")
 	var azap: Control = hud.dialog.body.get_node("Unit_azap")
 	var train: Button = azap.find_child("Train", true, false)
@@ -100,7 +97,7 @@ func _test() -> void:
 	check(gs.missions[0]["phase"] == "siege", "the siege goes on for a while")
 	hud.dialog.open_missions()
 	await frames()
-	check(hud.dialog.folio.background=="03-Kusatma","Siege scene")
+	check(hud.dialog._mode == "missions" and hud.dialog.visible, "the siege is on the missions page")
 	if capture:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Kusatma.png")
@@ -120,7 +117,7 @@ func _test() -> void:
 	await frames()
 	check(hud.dialog.title_label.text.begins_with("Zafer") or hud.dialog.title_label.text.begins_with("Yenilgi"), "report opened")
 	check(gs.unread_reports() == 0 and hud.reports_btn.badge == "", "report marked read")
-	check(view.grow(1).encloses(hud.dialog.folio.get_global_rect()), "report fits on screen")
+	check(view.grow(1).encloses(hud.dialog.card.get_global_rect()), "report fits on screen")
 	if capture:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama5-Rapor.png")

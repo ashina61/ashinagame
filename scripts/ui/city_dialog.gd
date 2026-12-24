@@ -249,7 +249,6 @@ func _process(_delta: float) -> void:
 
 ## Opening: the card springs up from a little smaller, the speaker slides in.
 func _animate_open() -> void:
-	if mobile or folio:return
 	if _tall() and is_page():
 		_settle_sheet()
 		return
@@ -264,7 +263,6 @@ func _animate_open() -> void:
 		tw.tween_property(_hero, "position:x", 0.0, 0.34).set_trans(Tween.TRANS_CUBIC)
 
 func close() -> void:
-	_reset_surface()
 	_clear_replay()
 	if visible:
 		Audio.play("close")
@@ -518,7 +516,6 @@ var _scholars := false
 var _recruit := ""
 
 func open_medrese() -> void:
-	_reset_surface()
 	_study = ""
 	_study_page = 0
 	_scholars = false
@@ -928,7 +925,6 @@ func open_colony(island_id: String, spot: String) -> void:
 	_open("colony")
 
 func _open(mode: String) -> void:
-	_reset_surface()
 	if not visible:
 		Audio.play("open")
 	_mode = mode
@@ -1144,7 +1140,10 @@ func _fill_missions() -> void:
 			action.name = "Recall"
 			var id: String = m["id"]
 			action.pressed.connect(func():
-				if GameState.recall_station(id):
+				if not action.has_meta("sure"):
+					action.set_meta("sure", true)
+					action.text = "Emin misin?"
+				elif GameState.recall_station(id):
 					notice.emit("Birlikler eve dönüyor", false))
 		elif m["kind"] in ["spy", "recall"]:
 			text = "%s · %s" % [what, isl.get("name", "")]
@@ -3234,21 +3233,7 @@ func _pick_arma() -> void:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		notice.emit("Bu telefonda resim seçilemiyor", true)
 		return
-	if OS.get_name() == "Android":
-		# Godot reads the chosen file by its path, which Android allows only with this.
-		var version = JavaClassWrapper.wrap("android.os.Build$VERSION")
-		var right := "android.permission.READ_MEDIA_IMAGES" if version and int(version.SDK_INT) >= 33 else "android.permission.READ_EXTERNAL_STORAGE"
-		if not right in OS.get_granted_permissions():
-			get_tree().on_request_permissions_result.connect(func(_which: String, granted: bool):
-				if granted:
-					_show_picker()
-				else:
-					notice.emit("Resim seçmek için fotoğraf iznine onay ver", true), CONNECT_ONE_SHOT)
-			OS.request_permission(right)
-			return
-	_show_picker()
-
-func _show_picker() -> void:
+	# On Android the phone's own picker hands over just this one file: no permission is asked.
 	DisplayServer.file_dialog_show("Sancağın için bir resim seç", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE,
 		PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp;Resimler;image/png,image/jpeg,image/webp"]),
 		func(ok: bool, paths: PackedStringArray, _filter: int):
@@ -4057,63 +4042,6 @@ func _fill_pirate_report(r: Dictionary) -> void:
 
 # --- Shared ----------------------------------------------------------------
 
-var folio: Control
-var mobile: Control
-
-func _drop_folio() -> void:
-	if is_instance_valid(folio):
-		remove_child(folio)
-		folio.queue_free()
-		folio = null
-		_center.show()
-
-func _sync_folio() -> void:
-	var key: String = "" if details or _tall() else Atlas.route(self)
-	if folio and folio.page != key:
-		_drop_folio()
-	if key.is_empty():
-		return
-	_center.hide()
-	_hero.hide()
-	_crest.hide()
-	_dim.color = Color("081929")
-	if folio == null:
-		folio = Atlas.new()
-		folio.open(self, key)
-	folio.queue_redraw()
-
-const Atlas = preload("res://scripts/ui/iznik_atlas.gd")
-
-var details := false
-
-func _reset_surface() -> void:
-	_drop_folio()
-	details = false
-	if is_instance_valid(mobile):
-		remove_child(mobile)
-		mobile.queue_free()
-		mobile = null
-	_center.show()
-
-func show_details(focus := "") -> void:
-	_reset_surface()
-	details = true
-	_rebuild()
-	if focus != "":
-		var item := body.find_child(focus,true,false) as Control
-		if item:
-			scroll.ensure_control_visible.call_deferred(item)
-
-func _surface_page() -> String:
-	if details or _tall():return ""
-	match _mode:
-		"alliance":return "council" if _alliance.tab=="" else ""
-		"settings":return {"options":"settings","profile":"profile","crest":"crest"}.get(_profile_tab,"")
-		"vip":return "berat" if _vip.tab=="berat" else ""
-		"army":return {"kisla":"army","tersane":"sea"}.get(_army_building,"")
-		"medrese":return "medrese"
-	return ""
-
 func _rebuild() -> void:
 	_clear_replay()
 	if _mode == "":
@@ -4123,24 +4051,6 @@ func _rebuild() -> void:
 		child.queue_free()
 	_live_labels.clear()
 	_worker_rows.clear()
-	var surface := _surface_page()
-	if mobile and mobile.page != surface:
-		_reset_surface()
-	if surface != "":
-		_drop_folio()
-		if mobile == null:
-			_center.hide()
-			_hero.hide()
-			_crest.hide()
-			_dim.color = Color("041427ba") if surface in ["medrese","settings","council","profile"] else Color("081929")
-			if surface=="council":
-				title_label.text=_alliance.title()
-			mobile = preload("res://scripts/ui/iznik_tree.gd").new() if surface == "medrese" else preload("res://scripts/ui/iznik_court.gd").new()
-			mobile.open(self,surface)
-		mobile.queue_redraw()
-		return
-	if folio and (_tall() or folio.page != Atlas.route(self)):
-		_drop_folio()
 	_layout_page()
 	if _tall() and _upright.fill(body, _mode):
 		pass
@@ -4221,7 +4131,6 @@ func _rebuild() -> void:
 	elif _phone():
 		_enlarge(body)
 	_fit_scroll()
-	_sync_folio()
 	# Wrapped text knows its height only after one layout pass.
 	_fit_scroll.call_deferred()
 
@@ -4246,7 +4155,6 @@ func _fit_scroll() -> void:
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, get_viewport_rect().size.y - (170.0 if _phone() else 222.0))
 
 func _refresh_live() -> void:
-	if mobile:return
 	if _mode == "tasks" and _live_labels.has("festival"):
 		var event := GameState.festival()
 		if event.week != _live_labels.event_week or event.points != _live_labels.event_points:
@@ -4619,7 +4527,6 @@ func _hero_width() -> float:
 
 ## Card or page: sizes the frame for the current mode and the screen.
 func _layout_page() -> void:
-	if mobile or folio:return
 	var view := get_viewport_rect().size
 	var page := is_page()
 	var hw := _hero_width() if page else 0.0

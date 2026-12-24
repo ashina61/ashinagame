@@ -16,7 +16,7 @@ riski doğar. Bu yüzden bütün isimler bize ait (Divan, Medrese, akçe, kerest
 | Konu | Karar | Neden |
 | --- | --- | --- |
 | Ekran | **Dikey** (0.29'dan beri) | Mağazadaki strateji oyunları gibi tek elle oynanır; yatay düzen testlerde yaşamaya devam ediyor |
-| Oyun motoru | **Godot 4.5** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
+| Oyun motoru | **Godot 4.7** | Ücretsiz, Android ve iOS'a tek koddan çıkar, 2D'de çok güçlü |
 | Sunucu | **Nakama** (TypeScript) + PostgreSQL | Hazır hesap sistemi, sohbet, ittifak (grup), sıralama, bildirim. Hile olmasın diye kurallar sunucuda çalışır |
 | Görünüm | 2:1 izometrik, sıcak renkler | `docs/gorsel-standart.md` |
 | İlk platform | Android, sonra iOS | |
@@ -173,7 +173,6 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Günlük ödül: 7 günlük seri, kaçırılan gün seriyi sıfırlar, Divan büyüdükçe ödül artar
 - [ ] Telefon bildirimleri (inşaat bitti, saldırı geliyor): Android eklentisi gerekir, yayın hazırlığında
 - [ ] Etkinlikler
-- [ ] Kendi sancağını yükleme: Google Play fotoğraf iznini (READ_MEDIA_IMAGES) seyrek kullanan oyunlara vermez; yayından önce izinsiz çalışan Android fotoğraf seçici eklentisine geçilecek
 - [ ] Gizlilik politikası, yaş sınıflandırması, Play Console kaydı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 
