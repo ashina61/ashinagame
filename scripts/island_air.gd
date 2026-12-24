@@ -14,6 +14,9 @@ const DayLight := preload("res://scripts/day_light.gd")
 var flags: Array = []
 ## Towns whose port is shut: [place, sancak of the fleet].
 var _shut: Array = []
+## Towns with foreign soldiers in them: [place, sancak of the army, who].
+var _taken: Array = []
+var _men: Array[Sprite2D] = []
 var _hearths: Array[Vector2] = []
 var _fires: Array[Vector2] = []
 var _time := 0.0
@@ -30,10 +33,13 @@ func show_over(elements: Array, island: String) -> void:
 	_hearths.clear()
 	_fires.clear()
 	_shut.clear()
+	_taken.clear()
 	for e in elements:
 		var p: Vector2 = e["pos"]
 		if e.get("fleet", "") != "":
 			_shut.append([p, GameState.my_banner() if e["fleet"] == GameState.ME else GameState.banner_of(e["fleet"])])
+		if e.get("camp", "") != "":
+			_taken.append([p, GameState.banner_of(e["camp"]), e["camp"]])
 		match e["kind"]:
 			"player", "neighbor", "remote":
 				_hearths.append(p + Vector2(-38, -22))
@@ -49,6 +55,7 @@ func show_over(elements: Array, island: String) -> void:
 					_tower = p + Vector2(0, -96)
 			"camp", "settling":
 				_fires.append(p + Vector2(0, 12))
+	_pitch()
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree():
@@ -75,6 +82,7 @@ func _draw() -> void:
 		for i in 5:
 			var t := fposmod(_time * 0.6 + i * 0.2, 1.0)
 			draw_circle(_fires[s] + Vector2(sin(_time * 2.0 + i * 2.6) * 5.0, -36.0 * t), 1.8 * (1.0 - t) + 0.3, Color(1.0, 0.75 - 0.3 * t, 0.3, 1.0 - t), true, -1.0, true)
+	_smoke()
 	_lamps()
 	if _tower != Vector2.INF:
 		_beam()
@@ -84,6 +92,67 @@ func _draw() -> void:
 		draw_line(top + Vector2(0, 44), top, INK, 3.6, true)
 		Sancak.fly(self, top, 44.0, 25.0, _time * 4.0 + i * 1.7, flags[i][1], flags[i][2])
 		draw_circle(top, 3.6, Color("f0c060"), true, -1.0, true)
+	for t in _taken:
+		_badge(t[0] + Vector2(66, -118), SWORDS)
+	for b in _shut:
+		_badge(b[0] + Vector2(66 if not _taken.any(func(t): return t[0] == b[0]) else 118, -118), ANCHOR)
+
+const TENT := preload("res://assets/map/kusatma/cadir.webp")
+const OTAG := preload("res://assets/map/kusatma/otag.webp")
+const MEN := preload("res://assets/map/kusatma/asker.webp")
+const SWORDS := preload("res://assets/ui/icons/saldir.webp")
+const ANCHOR := preload("res://assets/ui/emblems/capa.webp")
+
+## The army's tents and a few of its men at the gate of a taken town, in its colours.
+func _pitch() -> void:
+	for s in _men:
+		s.queue_free()
+	_men.clear()
+	for t in _taken:
+		var p: Vector2 = t[0]
+		for c in [[OTAG, Vector2(-98, 40), 84.0], [TENT, Vector2(-132, 12), 48.0], [TENT, Vector2(98, 44), 50.0], [TENT, Vector2(130, 14), 44.0]]:
+			_stand(c[0], p + c[1], c[2], Vector2(0.5, 0.727), t[2])
+		for i in 7:
+			var s := _stand(MEN, p + Vector2(-54 + i * 17, 62 + (i % 2) * 7), MEN.get_width() * 0.19, Vector2.ZERO, t[2])
+			s.region_enabled = true
+			s.region_rect = Rect2(Vector2((7 if i == 3 else 2) * 128, 0), Vector2(128, 168))
+			s.offset = Vector2(-64, -162)
+
+func _stand(tex: Texture2D, at: Vector2, width: float, foot: Vector2, owner: String) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	s.centered = false
+	s.offset = -foot * tex.get_size()
+	s.scale = Vector2.ONE * width / tex.get_width()
+	s.position = at
+	s.show_behind_parent = true
+	s.material = Sancak.army(owner)
+	add_child(s)
+	_men.append(s)
+	return s
+
+## A dark column of smoke leans over a taken town.
+func _smoke() -> void:
+	for t in _taken:
+		for k in 2:
+			var root: Vector2 = t[0] + Vector2(-16 + k * 44, -30 + k * 8)
+			_puff(root, 17.0 + 3.0 * sin(_time * 8.0 + k), Color(1.0, 0.5, 0.15, 0.55))
+			for i in 8:
+				var u := fposmod(_time * 0.11 + i / 8.0 + k * 0.4, 1.0)
+				var tone := lerpf(0.12, 0.45, u)
+				_puff(root + Vector2(u * u * 62.0 + sin(u * 6.0 + i) * 5.0, -u * 132.0), 9.0 + u * 26.0, Color(tone, tone, tone, 0.5 * sin(minf(u * 1.2 + 0.1, 1.0) * PI)))
+
+## A round sign over the roofs, the same size from near and far: swords or an anchor.
+func _badge(at: Vector2, sign_of: Texture2D) -> void:
+	var g := clampf(0.8 / maxf(get_global_transform_with_canvas().get_scale().x, 0.1), 0.8, 1.7)
+	var beat := 1.0 + 0.05 * sin(_time * 3.4)
+	at.y += sin(_time * 2.0 + at.x) * 2.5
+	draw_circle(at + Vector2(0, 3) * g, 27.0 * g, Color(0, 0, 0, 0.35), true, -1.0, true)
+	draw_circle(at, 27.0 * g * beat, Color("a62a1e"), true, -1.0, true)
+	draw_circle(at, 22.5 * g * beat, Color("fbeecb"), true, -1.0, true)
+	var side := Vector2.ONE * 36.0 * g
+	draw_texture_rect(sign_of, Rect2(at - side * 0.5, side), false)
 
 ## The great lamp turns; its two beams sweep over the island, stronger in the dark.
 func _beam() -> void:

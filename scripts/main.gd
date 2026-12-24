@@ -3,6 +3,7 @@ extends Node2D
 const Sancak := preload("res://scripts/sancak.gd")
 const CloudVeil := preload("res://scripts/ui/cloud_veil.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Town := preload("res://scripts/town_view.gd")
 
 const BOUNDS := {
 	"city": Rect2(-1290, -1420, 2580, 2920),
@@ -28,9 +29,16 @@ var _zoom_memory := {"city": 0.0, "island": 1.0, "world": 1.0}
 var _pan: Tween
 var _pan_at := Vector2.ZERO
 var _veil: Control
+## Shown over the town of another while we look at it.
+var visit_bar: Control = preload("res://scripts/ui/visit_bar.gd").new()
+var _came_from := "city"
 
 ## The town sits between the header and the menu bar, not behind them.
 func _fit_bars() -> void:
+	if Town.visiting():
+		camera.inset_top = visit_bar.top.size.y
+		camera.inset_bottom = visit_bar.low.size.y
+		return
 	var on: bool = ui_hud.header.visible
 	camera.inset_top = ui_hud.header.size.y - 10.0 if on else 0.0
 	camera.inset_bottom = ui_hud.nav_bar.size.y - 10.0 if on else 0.0
@@ -57,6 +65,9 @@ func go_back() -> void:
 	if is_instance_valid(opening):
 		return    # the cover has its own back (scripts/boot.gd)
 	if is_instance_valid(admin) and admin.go_back():
+		return
+	if Town.visiting():
+		end_visit()
 		return
 	if not ui_hud.has_node("Tutor"):
 		if ui_hud.go_back():
@@ -127,6 +138,20 @@ func _ready() -> void:
 	ui_hud.selection_closed.connect(_release_card_room)
 	ui_hud.view_requested.connect(show_view)
 	ui_hud.island_requested.connect(show_island)
+	ui_hud.visit_requested.connect(visit)
+	ui_hud.dialog.visit_wanted.connect(visit)
+	ui_hud.get_parent().add_child(visit_bar)
+	camera.blocking_controls.append_array([visit_bar.top, visit_bar.low])
+	visit_bar.home.connect(end_visit)
+	visit_bar.govern.connect(func():
+		var held: Dictionary = GameState.stationed_at(Town.guest["island"], Town.guest["spot"], "occupy")
+		end_visit()
+		if not held.is_empty():
+			ui_hud.dialog.open_governor(held["id"]))
+	GameState.missions_changed.connect(func():
+		if Town.visiting() and GameState.stationed_at(Town.guest["island"], Town.guest["spot"], "occupy").is_empty():
+			end_visit()   # they rose, or the army was called home
+		)
 	ui_hud.sea_chart.cell_wanted.connect(go_to_cell)
 	world_map.centre_changed.connect(ui_hud.sea_chart.show_centre)
 	ui_hud.focus_plot_requested.connect(focus_plot)
@@ -251,7 +276,64 @@ func go_to_cell(cell: Vector2i) -> void:
 	else:
 		ui_hud.close_panel()
 
+## The town of a governor that our army holds, seen as our own.
+func visit(island_id: String, spot: String) -> void:
+	var town := Town.of_governor(island_id, spot)
+	if town.is_empty() or GameState.stationed_at(island_id, spot, "occupy").is_empty():
+		return
+	ui_hud.dialog.close()
+	ui_hud.close_panel()
+	_came_from = current_view()
+	if _came_from == "city":
+		_camera_memory["city"] = camera.position
+		_zoom_memory["city"] = camera.zoom.x
+	city_map.visible = false
+	_swap_town(town)
+	if _came_from != "city":
+		show_view("city")
+	city_map.visible = true
+	ui_hud.hide()
+	if is_instance_valid(admin):
+		admin.hide()
+	visit_bar.safe = ui_hud._safe
+	visit_bar.open()
+	(func():
+		_fit_bars()
+		camera._apply_zoom(HOME_ZOOM)
+		camera.position = GameData.plot("slot_01")["pos"]
+		camera._clamp_position()).call_deferred()
+	_veil.part()
+
+func _swap_town(town: Dictionary) -> void:
+	city_map.visit(town)
+	Sancak.dye()
+
+func end_visit() -> void:
+	if not Town.visiting():
+		return
+	visit_bar.hide()
+	city_map.visible = false
+	_swap_town({})
+	ui_hud.show()
+	if is_instance_valid(admin):
+		admin.show()
+	_fit_bars()
+	city_map.visible = true
+	if _came_from != "city":
+		show_view(_came_from, true)
+		_zoom_memory["city"] = HOME_ZOOM
+	else:
+		camera._apply_zoom(_zoom_memory["city"])
+		camera.position = _camera_memory["city"]
+		camera._clamp_position()
+	_veil.part()
+
 func _on_map_tapped(p: Vector2) -> void:
+	if Town.visiting():
+		var plot: String = city_map.plot_at(p)
+		if plot != "":
+			visit_bar.say("%s · Seviye %d" % [GameData.building_name(Town.building_of(plot)), Town.level_of(plot)])
+		return
 	match current_view():
 		"world":
 			world_map.select_at(p)
@@ -274,6 +356,7 @@ func _clear_selection() -> void:
 	world_map.clear_selection()
 
 func _on_city_changed() -> void:
+	end_visit()
 	ui_hud.close_panel()
 	_center_island_camera()
 	if current_view() == "island":

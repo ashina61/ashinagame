@@ -7,6 +7,8 @@ signal notice(text: String, warn: bool)
 ## Asks the HUD to show the city, island or world.
 signal view_wanted(view: String)
 signal map_target(island_id: String)
+## Look at an occupied town as if it were ours.
+signal visit_wanted(island_id: String, spot: String)
 ## Show this plot on the map; pick a new plot for the building on this one.
 signal plot_wanted(plot_id: String)
 signal move_wanted(plot_id: String)
@@ -212,7 +214,7 @@ func _ready() -> void:
 	GameState.queue_changed.connect(_rebuild)
 	GameState.research_changed.connect(_refresh_live)
 	GameState.missions_changed.connect(func():
-		if _mode in ["missions", "iskele", "transport", "colony"]:
+		if _mode in ["missions", "iskele", "transport", "colony", "governor"]:
 			_rebuild())
 	GameState.army_changed.connect(func():
 		if _mode in ["army", "raid", "diplomacy", "deploy"]:
@@ -1126,6 +1128,11 @@ func _fill_missions() -> void:
 		elif m["phase"] == "station":
 			text = "%s · %s · %s" % [what, target_name, GameState.Battle.count(m["units"]) if m["kind"] == "occupy" else GameState.Battle.count(m["fleet"])]
 			text += " asker" if m["kind"] == "occupy" else " gemi"
+			var rule := _button("Yönet", true)
+			rule.name = "Govern"
+			var mission: String = m["id"]
+			rule.pressed.connect(func(): open_governor(mission))
+			row.set_meta("govern", rule)
 			color = UiTheme.C_ACCENT
 			action = _button("Geri çağır", false)
 			action.name = "Recall"
@@ -1152,7 +1159,14 @@ func _fill_missions() -> void:
 		_live_labels["mission_" + m["id"]] = t
 		if action:
 			action.custom_minimum_size = Vector2(170, 56)
-			row.add_child(action)
+			if row.has_meta("govern"):
+				var two := VBoxContainer.new()
+				two.add_theme_constant_override("separation", 6)
+				two.add_child(row.get_meta("govern"))
+				two.add_child(action)
+				row.add_child(two)
+			else:
+				row.add_child(action)
 		if m["phase"] == "siege" and not m["battle"]["rounds"].is_empty():
 			var see := _button("Savaşı izle", true)
 			see.name = "Watch"
@@ -1190,6 +1204,7 @@ func _fill_cities() -> void:
 			GameState.switch_city(index)
 			close())
 		row.add_child(go)
+	_upright.vali.list(body)
 	var fresh := _button("Yeni sancak kur", true)
 	fresh.name = "NewCity"
 	fresh.custom_minimum_size = Vector2(420, 64)
@@ -1299,7 +1314,7 @@ func _refresh_sea() -> void:
 						"siege":
 							_live_labels[key].text = "Sonraki tur " + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
 						"station":
-							_live_labels[key].text = ("Haraç %s" % GameState.format_amount(GameState.tribute_of(m))) if m["kind"] == "occupy" else "Limanı kapattı"
+							_live_labels[key].text = ("Haraç %s" if m["kind"] == "occupy" else "Gümrük %s") % GameState.format_amount(GameState.tribute_of(m))
 						_:
 							var out: bool = m["phase"] == "out"
 							var left := maxi(0, ceili(float(m["arrive"] if out else m["back"]) - GameState.now()))
@@ -1786,6 +1801,8 @@ static func report_title(r: Dictionary) -> String:
 				return "Hafiye yakalandı · %s" % r["target"]
 			return ("Hafiye yerleşti · %s" if r.get("task", "") == "plant" else "Hafiye raporu · %s") % r["target"]
 		"defense":
+			if r.get("mode", "") == "rising":
+				return ("İsyan bastırıldı · %s" if r["won"] else "İsyan: şehir elden çıktı · %s") % r["target"]
 			if r.get("mode", "") == "blockade":
 				return ("Abluka püskürtüldü · %s" if r["won"] else "Liman ablukada · %s") % r["target"]
 			return ("Savunma zaferi · %s" if r["won"] else "Şehir işgal edildi · %s" if r.get("mode", "") == "occupy" else "Şehir yağmalandı · %s") % r["target"]
@@ -1865,7 +1882,7 @@ func _fill_spy_report(r: Dictionary) -> void:
 		grid.add_child(v)
 
 func _fill_defense_report(r: Dictionary) -> void:
-	_back_row("%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]])
+	_back_row("%s, garnizonuna karşı ayaklandı." % r.get("owner", "") if r.get("mode", "") == "rising" else "%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]])
 	if r.get("mode", "") == "blockade":
 		if r["sea"].is_empty():
 			body.add_child(_label("Limanda savaş gemisi yoktu; düşman denizden rahatça yanaştı.", 20, C_MUTED))
@@ -2691,6 +2708,11 @@ func open_shield() -> void:
 func open_siege() -> void:
 	_upright.siege.forget()
 	_open("siege")
+
+## The town or port of another in our hands, and the governor who rules it for us.
+func open_governor(mission_id: String) -> void:
+	_upright.vali.show_town(mission_id)
+	_open("governor")
 
 func open_treaties() -> void:
 	_open("treaties")
@@ -4201,7 +4223,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4598,7 +4620,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4819,6 +4841,7 @@ const HERO_LINES := {
 	"pirate": "Denizler bizim, reis!",
 	"letter": "Kâğıt hazır, kalem sizde paşam.",
 	"siege": "Emret paşam, düşmanı söküp atalım!",
+	"governor": "Vali emrini bekler paşam.",
 	"shield": "Sultanımızın gölgesi üstümüzde.",
 	"diplomacy": "Dostluk kılıçtan ucuzdur paşam.",
 	"treaties": "Anlaşmalar ticaretin yoludur.",

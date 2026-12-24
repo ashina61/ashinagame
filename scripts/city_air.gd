@@ -3,6 +3,7 @@ extends Node2D
 ## pennants on the wall towers, pigeons round the domes, gulls over the harbour
 ## and slow cloud shadows. Drawn over the whole town.
 
+const Town := preload("res://scripts/town_view.gd")
 const CityWall := preload("res://scripts/city_wall.gd")
 const Sancak := preload("res://scripts/sancak.gd")
 
@@ -50,15 +51,15 @@ func refresh() -> void:
 	_sparks.clear()
 	_domes.clear()
 	_flags.clear()
-	_wall = CityWall.look_of(GameState.building_level("surlar"))
+	_wall = CityWall.look_of(Town.building_level("surlar"))
 	for g in GameData.growth:
-		if g[0] == "mescit" and int(g[3]) <= GameState.building_level("divan"):
+		if g[0] == "mescit" and int(g[3]) <= Town.building_level("divan"):
 			_domes.append(Vector2(g[1], g[2]))
 	for p in GameData.plots:
-		var id := GameState.building_of(p["id"])
-		if id in FORGES and GameState.level_of(p["id"]) > 0:
+		var id := Town.building_of(p["id"])
+		if id in FORGES and Town.level_of(p["id"]) > 0:
 			_sparks.append(Vector2(p["pos"]) + Vector2(0, -18))
-		var level := GameState.level_of(p["id"])
+		var level := Town.level_of(p["id"])
 		var straight: bool = p["kind"] == "coast" or id == "surlar"
 		if level > 0:
 			for top in Sancak.places("poles", id, level, false):
@@ -68,7 +69,7 @@ func refresh() -> void:
 		if level > 0 and id == "surlar":
 			for pole in GATE_POLES:
 				_flags.append([CityWall.HARBOUR_GATE_FOOT + Vector2(pole.x, pole.y * 0.58 - pole.z * GATE_RISE[_wall] * 0.815), Vector2(48, 28)])
-		if id == "cami" and GameState.level_of(p["id"]) > 0:
+		if id == "cami" and Town.level_of(p["id"]) > 0:
 			_domes.append(Vector2(p["pos"]))
 
 func _process(delta: float) -> void:
@@ -98,7 +99,7 @@ func _draw() -> void:
 			var t := fposmod(_time * 0.55 + i * 0.143, 1.0)
 			var turn := floorf(_time * 0.55 + i * 0.143) + i * 5.0
 			draw_circle(_sparks[s] + Vector2(sin(turn * 12.9) * 20.0 * t + sin(t * 9.0 + i) * 3.0, -58.0 * t), 1.9 * (1.0 - t) + 0.4, Color(1.0, 0.78 - 0.3 * t, 0.3, 1.0 - t), true, -1.0, true)
-	var banner: Dictionary = GameState.city_banner()
+	var banner: Dictionary = Town.banner()
 	var color: Color = banner["color"]
 	var emblem := Sancak.arma(banner["emblem"])
 	if _wall >= 2:

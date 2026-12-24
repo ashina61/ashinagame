@@ -322,8 +322,8 @@ func _sender(to: Control, id: String, full: bool) -> HSlider:
 
 const RAID_WORDS := {
 	"raid": ["Yağma seferi · %s", "Yağmaya çık", "Raid", "Kazanırsan ordun, şaykaların taşıdığı kadar malı alıp eve döner."],
-	"occupy": ["İşgal seferi · %s", "İşgale çık", "Occupy", "Kazanırsan askerlerin şehirde kalır, vali öç alamaz ve saatlik haraç toplanır."],
-	"blockade": ["Liman ablukası · %s", "Ablukaya çık", "Blockade", "Savaş gemilerin limanı kapatır: şehir yavaş toparlanır, öç ordusu çıkamaz, yağmada deniz savaşı olmaz."],
+	"occupy": ["İşgal seferi · %s", "İşgale çık", "Occupy", "Kazanırsan askerlerin şehirde kalır, saatlik haraç toplar. Şehre kendi valini atayıp vergisine ve düzenine karışabilirsin."],
+	"blockade": ["Liman ablukası · %s", "Ablukaya çık", "Blockade", "Savaş gemilerin limanı kapatır: gümrük ve yakalanan malların bir kısmı sana kalır, öç ordusu çıkamaz, karaya çıkarken deniz savaşı olmaz."],
 }
 
 func raid(body: Control) -> void:
@@ -351,7 +351,7 @@ func raid(body: Control) -> void:
 	c.add_child(p._text("Seviye %d · %s" % [town["level"], GameData.island_data(isl).get("name", "")], 20, Paper.INK))
 	c.add_child(p._text("Köylerden çaldıklarını saklarlar; her yenilgiden sonra daha kalabalık ve zengin dönerler." if camp else words[3], 20, Paper.MUTED))
 	if not held.is_empty():
-		v.add_child(p._text("Bu şehir senin %s altında." % ("işgalin" if held["kind"] == "occupy" else "ablukan"), 20, Paper.GREEN, true))
+		v.add_child(p._text("Limanı ablukanda: ordun denizde savaşmadan karaya çıkar." if held["kind"] == "blockade" and kind != "blockade" else "Bu şehir senin %s altında." % ("işgalin" if held["kind"] == "occupy" else "ablukan"), 20, Paper.GREEN, true))
 	# What is known.
 	var know: VBoxContainer = p._card(body, "Intel", false, 6)
 	var line: HBoxContainer = p._line(know, 12)
@@ -470,7 +470,7 @@ func report(body: Control) -> bool:
 	var c: VBoxContainer = p._column(h, 2)
 	c.add_child(p._text("Zafer!" if r["won"] else "Yenilgi", 28, Paper.GREEN if r["won"] else Paper.RED, true))
 	if defense:
-		c.add_child(p._text("%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]], 20, Paper.INK))
+		c.add_child(p._text("%s, garnizonuna karşı ayaklandı." % r.get("owner", "") if r.get("mode", "") == "rising" else "%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]], 20, Paper.INK))
 	else:
 		var mode: String = {"occupy": "İşgal seferi", "blockade": "Liman ablukası", "revolt": "Ayaklanma", "harbour": "Limanı kurtarma"}.get(r.get("mode", "raid"), "Eşkıya baskını" if r.get("camp", false) else "Yağma seferi")
 		c.add_child(p._text("%s: %s → %s" % [mode, r.get("from", ""), r["target"]], 20, Paper.INK))
@@ -498,7 +498,9 @@ func _verdicts(r: Dictionary, defense: bool) -> Array:
 	var out := []
 	var mode: String = r.get("mode", "")
 	if defense:
-		if mode == "blockade":
+		if mode == "rising":
+			out.append(["Garnizon isyanı bastırdı. Vergiyi hafiflet ya da ekmek dağıt, yoksa yine ayaklanırlar.", Paper.GREEN] if r["won"] else ["Şehir elinden çıktı; toplanan haraç da orada kaldı.", Paper.RED])
+		elif mode == "blockade":
 			if r.get("sea", {}).is_empty():
 				out.append(["Limanda savaş gemisi yoktu; düşman denizden rahatça yanaştı.", Paper.MUTED])
 			out.append(["Gemilerin limanı korudu.", Paper.GREEN] if r["won"] else ["Liman kapandı: gemi girip çıkamıyor. Donanmanla ablukayı yar ya da fidye öde.", Paper.RED])
@@ -508,6 +510,8 @@ func _verdicts(r: Dictionary, defense: bool) -> Array:
 			out.append(["Düşman askeri şehre yerleşti. Ayaklan, fidye öde ya da çekilmelerini bekle.", Paper.RED])
 		elif not r["loot"].is_empty():
 			out.append(["Ambar büyüdükçe yağmadan korunan mal da artar.", Paper.MUTED])
+		if not r["won"] and mode == "" and gs.siege.sacks() >= 3:
+			out.append(["Şehrin durmadan yağmalanıyor: Kuşatma sayfasından uzak bir adaya göç edebilirsin.", Paper.RED])
 		return out
 	if r.get("blockade", false):
 		out.append(["Donanman limanı kapattı. Şehir yavaş toparlanacak, vali öç ordusu çıkaramayacak.", Paper.GREEN])

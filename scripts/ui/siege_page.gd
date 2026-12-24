@@ -47,7 +47,35 @@ func _free(body: Control) -> void:
 	])
 	p._link(body, "Train_held", UiTheme.icon("harp"), "Kışla'da asker yetiştir", "Şehri karadan koru", func(): d.open_army("kisla"))
 	p._link(body, "Train_port", UiTheme.icon("gemi"), "Tersane'de gemi yap", "Limanı denizden koru", func(): d.open_army("tersane"))
+	_flight(body)
 	p._card(body, "Hint").add_child(p._text("Şehrin işgal edilirse askerin çıkamaz ve haraç verirsin; liman ablukaya girerse gemi ve ticaret durur. İkisinde de üretim sürer.", 20, Paper.MUTED))
+
+## Sacked again and again: the people may leave for a far island with all they have.
+func _flight(body: Control) -> void:
+	var g := GameState.siege
+	if g.sacks() == 0:
+		return
+	var v: VBoxContainer = p._card(body, "Flight")
+	var h: HBoxContainer = p._line(v, 12)
+	h.add_child(p._pic(UiTheme.icon("gemi"), 60))
+	var c: VBoxContainer = p._column(h, 2)
+	p._head(c, "Uzak bir adaya göç", 24)
+	c.add_child(p._text("Son iki günde %d kez yağmalandın. Üç yağmadan sonra halk şehri toplayıp uzak, sakin bir adada yeniden kurabilir." % g.sacks(), 19, Paper.INK))
+	c.add_child(p._text("Binaların, malların ve askerin seninle gelir. Ada değişince lüks mal ocağın da değişir.", 19, Paper.MUTED))
+	var why := g.check_flee()
+	if why != "":
+		v.add_child(p._text(why, 19, Paper.RED))
+		return
+	v.add_child(p._btn("Flee", "Emin misin? Geri dönüşü yok" if _sure == "flee" else "Göç et", true, func():
+		if _sure != "flee":
+			_sure = "flee"
+			p.d._rebuild()
+			return
+		_sure = ""
+		var said: String = g.flee()
+		p.d.notice.emit(said if said != "" else "Yeni yurdun: %s" % GameData.island_data(GameState.city["island"]).get("name", ""), said != "")
+		if said == "":
+			p.d.close()))
 
 func _side(body: Control, side: String) -> void:
 	var d: Control = p.d

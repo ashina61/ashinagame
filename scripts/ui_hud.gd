@@ -9,6 +9,7 @@ signal selection_closed
 signal view_requested(view: String)
 signal focus_plot_requested(plot_id: String)
 signal island_requested(island_id: String)
+signal visit_requested(island_id: String, spot: String)
 
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
 const BuildSheet := preload("res://scripts/ui/build_sheet.gd")
@@ -2213,6 +2214,10 @@ func _on_foreign_order(kind: String, info: Dictionary) -> void:
 			dialog.open_diplomacy(info["island"], info["id"])
 		"letter":
 			dialog.open_letter(info)
+		"visit":
+			visit_requested.emit(info["island"], info["id"])
+		"govern":
+			dialog.open_governor(GameState.stationed_at(info["island"], info["id"])["id"])
 
 func _on_manage_pressed() -> void:
 	if not _island_info.is_empty():

@@ -3,6 +3,7 @@ extends Node2D
 ## lanterns on the piers and the lights of the boats. Drawn as light over the dark
 ## town (scripts/day_light.gd); by day nothing is drawn at all. Also the rain.
 
+const Town := preload("res://scripts/town_view.gd")
 const DayLight := preload("res://scripts/day_light.gd")
 const CityAir := preload("res://scripts/city_air.gd")
 const Sancak := preload("res://scripts/sancak.gd")
@@ -58,7 +59,7 @@ func _dress() -> void:
 
 func refresh() -> void:
 	_lamps.clear()
-	var divan := GameState.building_level("divan")
+	var divan := Town.building_level("divan")
 	for i in GameData.growth.size():
 		var g: Array = GameData.growth[i]
 		if int(g[3]) > divan or g[0] == "bahce":
@@ -68,7 +69,7 @@ func refresh() -> void:
 		elif absf(sin(i * 12.9898) * 43758.5453) - floorf(absf(sin(i * 12.9898) * 43758.5453)) < AWAKE:
 			_lamps.append(Vector3(float(g[1]) + 8.0, float(g[2]) - 10.0, 19.0))
 	for p in GameData.plots:
-		if GameState.level_of(p["id"]) <= 0:
+		if Town.level_of(p["id"]) <= 0:
 			continue
 		var at := Vector2(p["pos"])
 		var big: float = float(p.get("size", 1.0))
@@ -83,7 +84,7 @@ func refresh() -> void:
 
 ## A new storey on the Divan is feasted with rockets over its roofs.
 func _feast(job: Dictionary) -> void:
-	if int(job.get("city_index", GameState.current)) != GameState.current or GameState.building_of(job.get("plot", "")) != "divan":
+	if int(job.get("city_index", GameState.current)) != GameState.current or Town.building_of(job.get("plot", "")) != "divan":
 		return
 	feast(GameData.plot(job["plot"])["pos"])
 
@@ -127,7 +128,7 @@ func _process(delta: float) -> void:
 		_next_show -= delta
 		if _next_show <= 0.0:
 			_next_show = 40.0
-			feast(GameData.plot(GameState.plot_with("divan")).get("pos", Vector2.ZERO))
+			feast(GameData.plot(Town.plot_with("divan")).get("pos", Vector2.ZERO))
 	if not _rockets.is_empty():
 		if _time > _rockets.back()[0] + SHOW:
 			_rockets.clear()

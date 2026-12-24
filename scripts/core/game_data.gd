@@ -47,6 +47,8 @@ var city_life: Dictionary = {}
 var roofs: Dictionary = {}
 ## What the Divan's levels bring to the town: [kind, x, y, from level, look].
 var growth: Array = []
+## Governors of occupied towns (scripts/core/vali.gd).
+var vali: Dictionary = {}
 ## World size of the painted ground.
 var town_size := Vector2(1320, 2923)
 var island_size := Vector2(1200, 2160)
@@ -85,6 +87,7 @@ func _init() -> void:
 	var layout := _read_json(LAYOUT_PATH)
 	city_life = layout.get("life", {})
 	roofs = _read_json("res://data/roofs.json")
+	vali = _read_json("res://data/vali.json")
 	growth = layout.get("growth", [])
 	town_size = _vec(layout.get("size", [1320, 2923]))
 	ground_stages = layout.get("ground_stages", [])

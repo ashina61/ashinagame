@@ -149,18 +149,21 @@ func _build_elements() -> void:
 		var own: Dictionary = GameState.city_at(island_id, spot["id"])
 		if not own.is_empty():
 			info.merge({"kind": "player", "name": own["name"], "city_index": GameState.city_index(own["id"]),
-				"fleet": GameState.siege.holder("port", GameState.city_index(own["id"]))})
+				"fleet": GameState.siege.holder("port", GameState.city_index(own["id"])), "camp": GameState.holder_of(GameState.city_index(own["id"]))})
 		elif by_spot.has(spot["id"]):
 			var n: Dictionary = by_spot[spot["id"]]
 			info.merge({"kind": "neighbor", "name": n["city"], "owner": n["owner"], "level": int(n["level"]),
 				"held": GameState.stationed_at(island_id, spot["id"]).get("kind", "")})
-			if info["held"] == "blockade":
+			if info["held"] == "occupy":
+				info["camp"] = GameState.ME
+			if not GameState.stationed_at(island_id, spot["id"], "blockade").is_empty():
 				info["fleet"] = GameState.ME
 		elif not _remote(spot["id"]).is_empty():
 			var r := _remote(spot["id"])
 			info.merge({"kind": "remote", "name": r["name"], "owner": r["owner"], "level": int(r["level"])})
 			if r.get("holder", "") != "":
 				info["holder"] = r["holder"]
+				info["camp"] = r["holder"]
 			info["fleet"] = r.get("port", "")
 		elif sailing.has(spot["id"]):
 			info.merge({"kind": "settling", "name": GameState._clean_name(String(sailing[spot["id"]].get("name", ""))), "arrive": float(sailing[spot["id"]]["arrive"])})
@@ -216,6 +219,8 @@ func _draw() -> void:
 	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)
 	for e in order:
 		var p: Vector2 = e["pos"]
+		if e.get("camp", "") != "":
+			_ring(p + Vector2(0, 6), Vector2(126, 74), WAR if e["kind"] == "player" else HELD)
 		if e["id"] == selected_id:
 			_ring(p + Vector2(0, 4), Vector2(116, 68))
 		match e["kind"]:
@@ -249,7 +254,9 @@ func _draw() -> void:
 			"remote":
 				Sign.plate(self, at, e["name"], "%s · Oyuncu" % e["owner"] if near else "", str(e["level"]), false, g, C_REMOTE)
 			"neighbor":
-				var held: String = {"occupy": "işgalde", "blockade": "ablukada"}.get(e["held"], "")
+				var held := "senin işgalinde" if e["held"] == "occupy" else "senin ablukanda" if e["held"] == "blockade" else ""
+				if e["held"] == "occupy" and e.has("fleet"):
+					held = "şehir ve liman senin"
 				Sign.plate(self, at, e["name"], _army_at(e, (e["owner"] + (" · " + held if held != "" else "")) if near else held), str(e["level"]), held != "", g)
 			"camp":
 				Sign.plate(self, at, e["name"], _army_at(e, "Eşkıyalar" if near else ""), str(e["level"]), false, g, Color("b23a2a"))
@@ -267,7 +274,7 @@ func _state_of_city(e: Dictionary, near: bool) -> String:
 	if GameState.holder_of(e["city_index"]) != "":
 		return "işgal altında"
 	if e["fleet"] != "":
-		return "ablukada"
+		return "limanı ablukada"
 	return "" if not near else "Bu şehir" if e["city_index"] == GameState.current else "Senin şehrin"
 
 ## A model standing on its clearing.
@@ -275,13 +282,16 @@ func _seat(tex: Texture2D, p: Vector2) -> void:
 	if tex:
 		draw_texture_rect(tex, Rect2(p - MODEL_FOOT * MODEL, Vector2.ONE * MODEL), false)
 
-func _ring(c: Vector2, r: Vector2) -> void:
+const WAR := Color("e0402c")
+const HELD := Color("e8a33c")
+
+func _ring(c: Vector2, r: Vector2, color := Color("ffe7a0")) -> void:
 	var pts := PackedVector2Array()
 	for i in range(41):
 		var a := TAU * i / 40.0
 		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
-	draw_colored_polygon(pts, Color("ffe7a040"))
-	draw_polyline(pts, Color("ffe7a0"), 4.0, true)
+	draw_colored_polygon(pts, Color(color, 0.25))
+	draw_polyline(pts, color, 4.0, true)
 
 ## Where the flag of a town flies: over the roofs of its middle.
 static func flag_top(p: Vector2, size: int) -> Vector2:

@@ -17,6 +17,7 @@ var gs: Node
 var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
 var siege: RefCounted = preload("res://scripts/ui/siege_page.gd").new(self)
 var orderly: RefCounted = preload("res://scripts/ui/orderly_pages.gd").new(self)
+var vali: RefCounted = preload("res://scripts/ui/vali_page.gd").new(self)
 var settle: RefCounted = preload("res://scripts/ui/settle_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var _amount := 0          # which step of the market amounts
@@ -69,6 +70,7 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"deploy": orderly.march(body)
 		"colony": settle.colony(body)
 		"places": settle.places(body)
+		"governor": vali.fill(body)
 		"report": return orderly.report(body)
 		"shield": siege.shield(body)
 		_: return false

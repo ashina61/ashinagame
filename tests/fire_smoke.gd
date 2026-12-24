@@ -59,6 +59,16 @@ func _run() -> void:
 	fire._process(2.0)
 	check(fire.fires.is_empty(), "a young town is spared")
 	fire.free()
+	# Sacked three times in two days: the people may sail away with everything.
+	gs.plots["slot_05"] = {"building": "kisla", "level": 4}
+	var was: String = gs.city["island"]
+	check(gs.siege.flee() != "" and gs.city["island"] == was, "not without need")
+	for k in 3:
+		gs.siege.count_sack(0, gs.now() - k * 3600.0)
+	check(gs.siege.sacks() == 3 and gs.siege.check_flee() == "", "three sacks open the way (%s)" % gs.siege.check_flee())
+	check(gs.siege.flee() == "" and gs.city["island"] != was, "a new home")
+	check(gs.level_of("slot_05") == 4 and gs.siege.sacks() == 0, "with all its buildings")
+	check(gs.city["workers"].has(root.get_node("GameData").island_data(gs.city["island"])["resource"]), "and the quarry of the new island")
 	gs.delete_save()
 	print("fire_smoke errors=", errors)
 	quit(1 if errors > 0 else 0)

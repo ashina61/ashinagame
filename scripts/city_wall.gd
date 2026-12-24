@@ -4,6 +4,7 @@ extends Node2D
 ## wall, later levels raise battlements and at last the full height with cannon
 ## towers. Pictures: assets/map/sur (tools/gorsel/sehir3d/surlar.py), in tiles.
 
+const Town := preload("res://scripts/town_view.gd")
 ## [level of the Surlar, look]
 const LOOKS := [[13, 3], [8, 2], [1, 1], [0, 0]]
 
@@ -36,7 +37,7 @@ func _ready() -> void:
 	refresh()
 
 func refresh() -> void:
-	var now_at := look_of(GameState.building_level("surlar"))
+	var now_at := look_of(Town.building_level("surlar"))
 	if now_at == look:
 		return
 	var first := look < 0
@@ -46,6 +47,7 @@ func refresh() -> void:
 	_tex = load("res://assets/map/sur/sur_%d.webp" % look)
 	queue_redraw()
 	if first:
+		_old = null
 		return
 	# The new wall rises out of the old one.
 	_fade = 0.0
@@ -54,6 +56,13 @@ func refresh() -> void:
 		_fade = v
 		queue_redraw(), 0.0, 1.0, 1.4)
 	tween.tween_callback(func(): _old = null)
+
+## Another town comes into view: its wall stands there, nothing is seen to rise.
+func show_now() -> void:
+	look = -1
+	_old = null
+	_fade = 1.0
+	refresh()
 
 func _draw() -> void:
 	if _old and _fade < 1.0:

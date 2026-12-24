@@ -4,6 +4,7 @@ extends Node2D
 ## alight: neighbours come running with buckets, and a tap calls the pump crew.
 ## Purely visual; the hour of the last sack comes from GameState.burnt_at.
 
+const Town := preload("res://scripts/town_view.gd")
 const CityAir := preload("res://scripts/city_air.gd")
 const FOLK := preload("res://assets/map/halk/halk.webp")
 const CELL := Vector2(112, 128)
@@ -44,20 +45,20 @@ func _ready() -> void:
 
 ## Houses that stand and works that are built, the places a fire can take.
 func _houses() -> Array:
-	var divan := GameState.building_level("divan")
+	var divan := Town.building_level("divan")
 	return GameData.growth.filter(func(g): return g[0] == "ev" and int(g[3]) <= divan).map(func(g): return Vector2(g[1], float(g[2]) - 6.0))
 
 func _works() -> Array:
-	return GameData.plots.filter(func(p): return p["kind"] == "land" and GameState.level_of(p["id"]) > 0).map(func(p): return Vector2(p.get("art_pos", p["pos"])) + Vector2(0, -34))
+	return GameData.plots.filter(func(p): return p["kind"] == "land" and Town.level_of(p["id"]) > 0).map(func(p): return Vector2(p.get("art_pos", p["pos"])) + Vector2(0, -34))
 
 ## Lights and puts out the fires of war as the town's fate asks.
 func refresh() -> void:
-	var share := GameState.burning()
-	var held: bool = GameState.siege.occupied()
-	var key := "%s|%d|%s" % [GameState.city.get("id", ""), int(ceil(share * 4.0)), held]
+	var share := Town.burning()
+	var held: bool = Town.occupied()
+	var key := "%s|%d|%s" % [Town.key(), int(ceil(share * 4.0)), held]
 	if key == _key:
 		return
-	var moved := not _key.begins_with(String(GameState.city.get("id", "")) + "|")
+	var moved := not _key.begins_with(Town.key() + "|")
 	_key = key
 	if moved:
 		for f in fires:
@@ -69,7 +70,7 @@ func refresh() -> void:
 				_dismiss(f)
 		fires = fires.filter(func(f): return f["small"])
 	var dice := RandomNumberGenerator.new()
-	dice.seed = hash(String(GameState.city.get("id", "")) + str(int(GameState.city.get("burnt_at", 0.0))))
+	dice.seed = hash(Town.key() + str(int(GameState.city.get("burnt_at", 0.0))))
 	var houses := _houses()
 	var works := _works()
 	var many := ceili(share * 4.0)
@@ -135,7 +136,7 @@ func _process(delta: float) -> void:
 	_next -= delta
 	if _next <= 0.0:
 		_next = _rng.randf_range(CALM.x, CALM.y)
-		if fires.is_empty() and GameState.building_level("divan") >= MIN_DIVAN:
+		if fires.is_empty() and Town.building_level("divan") >= MIN_DIVAN:
 			break_out()
 	for f in fires:
 		f["t"] += delta
