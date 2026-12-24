@@ -3,6 +3,7 @@
 	"features": {
 		"mail": {"enabled": false, "name": "Mektuplar", "about": "Oyunculara mektup yaz, engelle, şikâyet et."},
 		"chat": {"enabled": false, "name": "Sohbet", "about": "Bütün dünyanın genel sohbeti ve adadaki komşularla ada sohbeti."},
+		"square": {"enabled": false, "name": "Ada meydanı", "about": "Adadaki oyuncularla konu aç, cevap yaz. Şimdilik adanın valileri konuşuyor."},
 		"rankings": {"enabled": false, "name": "Sıralamalar", "about": "Toplam puan, binalar, ilim, ordu ve şehir sıralamaları."},
 		"market": {"enabled": false, "name": "Oyuncu pazarı", "about": "Bedesten'de başka oyunculara mal sat, tekliflerini al."},
 		"island": {"enabled": false, "name": "Ortak ada ocakları", "about": "Adadaki bütün oyuncular koruya ve ocağa birlikte bağış yapar."},

@@ -169,7 +169,7 @@ func _city_name(id: String) -> String:
 
 ## The Divanhane level that opens each entry of the menu; those not named are open
 ## from the first day. A new ruler is not met by twenty doors at once.
-const OPENS := {"Sıralama": 2, "Raporlar": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Şehirlerim": 3, "Unvanlar": 3,
+const OPENS := {"Sıralama": 2, "Raporlar": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Ada meydanı": 3, "Şehirlerim": 3, "Unvanlar": 3,
 	"Nizam": 4, "Anlaşmalar": 4, "Abide": 5, "Loncalar": 5, "Savaş provası": 6, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Kemal": 8}
 
 ## What the menu gains when the Divanhane reaches this level.
@@ -182,7 +182,7 @@ func _menu(body: VBoxContainer) -> void:
 	var groups := [
 		["Devlet işleri", [
 			["Nizam", "divan", func(): open("state", "nizam")], ["Sıralama", "kupa", func(): open("state", "sira")],
-			["Kemal", "ilim", func(): open("state", "kemal")], ["Şehirlerim", "sehir", d.open_cities],
+			["Ada meydanı", "mektup", func(): d.open_square(gs().city["island"])], ["Kemal", "ilim", func(): open("state", "kemal")], ["Şehirlerim", "sehir", d.open_cities],
 			["Genel bakış", "kaynaklar", func(): d.open_empire()], ["Anlaşmalar", "anlasma", d.open_treaties],
 		]],
 		["Şehir ve ticaret", [

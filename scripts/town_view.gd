@@ -11,6 +11,10 @@ static var guest: Dictionary = {}
 static func visiting() -> bool:
 	return not guest.is_empty()
 
+## A look at the town of an ally, not at one that we hold.
+static func friendly() -> bool:
+	return visiting() and GameState.allies.is_ally(guest["owner"])
+
 ## Our garrison or fleet at the town on show.
 static func _held(kind: String) -> Dictionary:
 	return GameState.stationed_at(guest["island"], guest["spot"], kind)
@@ -53,7 +57,7 @@ static func port_shut() -> bool:
 	return holder(Siege.PORT) != ""
 
 static func banner() -> Dictionary:
-	return GameState.my_banner() if visiting() else GameState.city_banner()
+	return GameState.city_banner() if not visiting() else GameState.banner_of(guest["owner"]) if friendly() else GameState.my_banner()
 
 static func population() -> float:
 	return 60.0 + int(guest["level"]) * 38.0 if visiting() else GameState.population

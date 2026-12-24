@@ -68,6 +68,9 @@ var nav: GridContainer
 var city_badge: Button
 var tugra_chip: Button
 var world_btn: IconButton
+var square_btn: IconButton
+## The island on the island map, set by main.gd.
+var shown_island := ""
 ## Coordinates, the way home and the chart of the whole sea (world view).
 var sea_chart: Control
 var missions_btn: IconButton
@@ -394,6 +397,9 @@ func _build_chrome() -> void:
 	world_btn = _nav_button("WorldButton", "Dünya", "bar:dunya")
 	world_btn.pressed.connect(func(): view_requested.emit("world"))
 	world_btn.hide()
+	square_btn = _nav_button("SquareButton", "Meydan", "bar:meydan")
+	square_btn.pressed.connect(func(): dialog.open_square(_shown_island()))
+	square_btn.hide()
 	sea_chart = SeaChart.new()
 	sea_chart.name = "SeaChart"
 	add_child(sea_chart)
@@ -935,6 +941,9 @@ func _lay_upright(view: Vector2) -> void:
 		world_btn.reparent(self)
 		move_child(world_btn, nav.get_index())
 		world_btn.tone = "dark"
+		square_btn.reparent(self)
+		move_child(square_btn, nav.get_index())
+		square_btn.tone = "dark"
 	if view_btn.get_index() != 2:
 		nav.move_child(view_btn, 2)
 	for b in nav.get_children():
@@ -952,6 +961,8 @@ func _lay_upright(view: Vector2) -> void:
 	nav_bar.queue_redraw()
 	world_btn.size = world_btn.custom_minimum_size
 	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 26.0)
+	square_btn.size = square_btn.custom_minimum_size
+	square_btn.position = Vector2(world_btn.position.x, world_btn.position.y - square_btn.size.y - 12.0)
 	sea_chart.place(header.size.y, nav_bar.position.y, _view == "world")
 	celebration_top = header.size.y + 8.0
 	quick_bar.position = Vector2(10, queue_chip.get_rect().end.y + 12.0)
@@ -1206,7 +1217,17 @@ func _tell_army() -> void:
 	if missions_btn.caption != word:
 		missions_btn.caption = word
 
+func _shown_island() -> String:
+	return shown_island if shown_island != "" else str(GameState.city.get("island", ""))
+
+## New words in the square of the island on the map.
+func _refresh_square() -> void:
+	if square_btn.visible:
+		var fresh: int = GameState.meydan.unread(_shown_island())
+		square_btn.badge = str(fresh) if fresh > 0 else ""
+
 func _refresh_nav() -> void:
+	_refresh_square()
 	# Hamle: missions this city has under way / how many it may have.
 	missions_btn.badge = "%d/%d" % [GameState.actions_used(), GameState.action_points()]
 	missions_btn.badge_gold = true
@@ -1716,7 +1737,9 @@ func set_view(view: String) -> void:
 	view_btn.text = "Ada" if view == "city" else "Şehir"
 	view_btn.set_icon_name("bar:ada" if view == "city" else "bar:sehir")
 	world_btn.visible = view == "island"
-	nav.columns = 6 if world_btn.visible and not _upright else 5
+	square_btn.visible = view == "island"
+	_refresh_square()
+	nav.columns = 7 if world_btn.visible and not _upright else 5
 	view_btn.active = false
 	_apply_safe_area.call_deferred()
 
@@ -2216,6 +2239,10 @@ func _on_foreign_order(kind: String, info: Dictionary) -> void:
 			dialog.open_letter(info)
 		"visit":
 			visit_requested.emit(info["island"], info["id"])
+		"support":
+			dialog.open_raid(info["island"], info["id"], "support")
+		"ally":
+			dialog.open_ally(info["owner"])
 		"govern":
 			dialog.open_governor(GameState.stationed_at(info["island"], info["id"])["id"])
 

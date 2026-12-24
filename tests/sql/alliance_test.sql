@@ -51,6 +51,30 @@ select pg_temp.fails($$select public.alliance_kick('00000000-0000-0000-0000-0000
 select public.alliance_post('Selamün aleyküm');
 select pg_temp.fails($$select public.alliance_post('Hızlı')$$, 'too fast');
 
+-- The sancak and the officers' rights are the leader's.
+select pg_temp.fails($$select public.alliance_set_banner(3, 'kartal')$$, 'not allowed');
+select pg_temp.as_user('a1');
+select public.alliance_set_banner(3, 'kartal');
+do $$ begin
+	if not exists (select 1 from public.alliances where flag = 3 and emblem = 'kartal') then raise exception 'sancak not painted'; end if;
+end $$;
+do $$ begin
+	begin
+		perform public.alliance_set_banner(99, 'kartal');
+	exception when check_violation then return;
+	end;
+	raise exception 'an unknown colour was taken';
+end $$;
+select public.alliance_set_rank('00000000-0000-0000-0000-0000000000b1', 'vekil');
+select public.alliance_set_rights(array['decide', 'banner']);
+select pg_temp.as_user('b1');
+select pg_temp.fails($$select public.alliance_update('x', null, null)$$, 'not allowed');
+select pg_temp.fails($$select public.alliance_set_rights(array['kick'])$$, 'not allowed');
+select public.alliance_set_banner(4, 'lale');
+select pg_temp.as_user('a1');
+select public.alliance_set_rights(array['decide', 'kick', 'announce']);
+select public.alliance_set_rank('00000000-0000-0000-0000-0000000000b1', 'uye');
+
 -- The leader closes the door; c must apply.
 select pg_temp.as_user('a1');
 select public.alliance_update('Ticaret, barış ve ilim', 'Cuma günü toplanıyoruz', false);

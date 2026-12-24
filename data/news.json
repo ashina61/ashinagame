@@ -1,6 +1,7 @@
 {
 	"_note": "Giriş ekranındaki duyurular, en yenisi başta.",
 	"news": [
+		{"id": "0.47", "date": "24 Aralık", "tag": "Yenilik", "title": "Vali, müttefik ve meydan", "text": "İşgal ettiğin şehre vali ata, sokaklarında gez. Müttefikine asker ve mal yolla. Ada meydanında komşularınla konuş. Savaşlar daha uzun, surlar daha geniş."},
 		{"id": "0.45", "date": "24 Aralık", "tag": "Yenilik", "title": "Yeni giriş",
 			"text": "Girişte artık sunucunu, hesabını ve duyuruları görürsün. Yeni başlayanlar bir kuşatmayla karşılanır, adını ve sancağını şehre varmadan seçer."},
 		{"id": "0.44", "date": "24 Aralık", "tag": "Savaş", "title": "Savaşlar hareketlendi",

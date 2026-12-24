@@ -27,10 +27,10 @@ func _test() -> void:
 	online.transport = fake
 
 	# 1. Locked by the build: every feature, nothing is sent.
-	check(social.features.size() == 11, "eleven features listed")
+	check(social.features.size() == 12, "twelve features listed")
 	for id in social.features:
 		check(not social.built(id) and not social.is_open(id), "%s locked in the build" % id)
-	check(social.coming_soon().size() == 11, "all eleven coming soon")
+	check(social.coming_soon().size() == 12, "all twelve coming soon")
 	check(await social.mail_send("Bora", "Selam", "Merhaba") == social.LOCKED_TEXT, "mail locked")
 	check(await social.chat_post("genel", "Selam") == social.LOCKED_TEXT, "chat locked")
 	check(await social.report_score() == social.LOCKED_TEXT, "rankings locked")
@@ -104,7 +104,7 @@ func _test() -> void:
 	for i in 3:
 		await process_frame
 	var soon: Node = hud.dialog.body.find_child("ComingSoon", true, false)
-	check(soon != null and soon.get_child_count() == 11 and soon.is_visible_in_tree(), "Yakında list in the settings")
+	check(soon != null and soon.get_child_count() == 12 and soon.is_visible_in_tree(), "Yakında list in the settings")
 	check(hud.dialog.body.find_child("Soon_pvp", true, false) != null, "pvp row")
 
 	gs.delete_save()

@@ -188,6 +188,10 @@ func _spies(body: Control, isl: String, spot: String) -> void:
 	p._live(func(): back.disabled = not GameState.spy_on_task(isl, spot).is_empty() and here <= 1)
 
 func _war(body: Control, isl: String, spot: String) -> void:
+	var owner: String = GameState.neighbor_at(isl, spot).get("owner", "")
+	if GameState.allies.is_ally(owner):
+		p._link(body, "AllyOpen", UiTheme.icon("anlasma"), "Müttefik sayfası", "Destek, mal, takas ve asker isteme", func(): p.d.open_ally(owner))
+		return
 	p._section(body, "Sefer")
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)

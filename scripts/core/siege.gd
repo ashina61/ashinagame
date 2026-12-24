@@ -197,9 +197,13 @@ func check_strike(side: String) -> String:
 		return "Şehir zaten senin elinde." if side == TOWN else "Liman zaten açık."
 	if from_server(side):
 		return "Bu düğüm oyuncular arası savaş açılınca çalışacak."
-	if not Battle.can_fight(_home(gs.current, "land" if side == TOWN else "sea")):
+	if not Battle.can_fight(_strikers(side)):
 		return "Şehirde savaşacak asker yok. Kışla'da asker yetiştir." if side == TOWN else "Limanda savaş gemisi yok. Tersane'de gemi yap."
 	return ""
+
+## The garrison with the allies in the town, or the warships.
+func _strikers(side: String) -> Dictionary:
+	return gs.allies.joined(gs.current, _home(gs.current, "land"), gs.now()) if side == TOWN else _home(gs.current, "sea")
 
 ## The garrison rises against the occupier, or the warships sail out against the
 ## blockade. Fought at once; what is left of the enemy stays. Returns the report or {}.
@@ -211,8 +215,8 @@ func strike(side: String) -> Dictionary:
 	var c := _city(i)
 	var ours := _home(i, "land" if side == TOWN else "sea")
 	var owner := holder(side)
-	var fight := Battle.fight(ours, force(side), 0, gs.battle_bonus())
-	_settle(i, ours, fight["attacker"]["end"])
+	var fight := Battle.fight(_strikers(side), force(side), 0, gs.battle_bonus())
+	_settle(i, ours, gs.allies.shared(i, ours, fight["attacker"]["end"], gs.now()) if side == TOWN else fight["attacker"]["end"])
 	var report: Dictionary = gs._new_report("raid", gs.now(), {
 		"island": c["island"], "spot": c["spot"], "target": c["name"], "owner": owner, "level": int(c[side + "_level"]), "from": c["name"],
 		"mode": "revolt" if side == TOWN else "harbour", "won": fight["won"], "landed": true,

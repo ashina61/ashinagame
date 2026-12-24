@@ -301,7 +301,7 @@ func _held(id: String) -> void:
 	var marks := []
 	for m in GameState.missions:
 		if m["phase"] == "station" and m["island"] == id:
-			marks.append([SWORDS if m["kind"] == "occupy" else ANCHOR, Color("2f8f57")])
+			marks.append([SWORDS if m["kind"] == "occupy" else ANCHOR if m["kind"] == "blockade" else SHIELD, Color("2f8f57")])
 	for i in GameState.cities.size():
 		if GameState.cities[i]["island"] == id:
 			for side in ["held", "port"]:
@@ -316,6 +316,7 @@ func _held(id: String) -> void:
 		draw_texture_rect(marks[k][0], Rect2(at - Vector2.ONE * 13.0 * g, Vector2.ONE * 26.0 * g), false)
 
 const SWORDS := preload("res://assets/ui/icons/saldir.webp")
+const SHIELD := preload("res://assets/ui/icons/destek.webp")
 const ANCHOR := preload("res://assets/ui/emblems/capa.webp")
 
 func _route(m: Dictionary) -> void:

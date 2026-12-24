@@ -186,6 +186,14 @@ ayıklama imzalı APK'yı `Payitaht-apk` adıyla yükler.
 - `scripts/admin/cheats.gd` işi yapar, `scripts/admin/panel.gd` ekranıdır. İlk düğmede oyun `user://yonetici_oncesi.json` içine saklanır, "Eski oyunuma dön" geri getirir.
 - Üç kilidi vardır: yalnız hata ayıklama (debug) derlemesinde açılır, sunucu ayarlıysa kapanır, `Google Play` paketine `scripts/admin/` hiç girmez (`export_presets.cfg`). Test: `tests/admin_smoke.gd`.
 
+## Vali, müttefik ve meydan (0.47)
+
+- `scripts/core/vali.gd` (`GameState.vali`, sayılar `data/vali.json`): işgal edilen şehrin valisi. Sayfa `scripts/ui/vali_page.gd`; şehri gezme `scripts/town_view.gd` + `main.gd` `visit`. Test: `tests/vali_smoke.gd`.
+- Göç: `siege.gd` `check_flee` / `flee`, sayılar `data/units.json` `ai.hold.flee_after`, `flee_hours`. Test: `tests/siege_smoke.gd`.
+- `scripts/core/allies.gd` (`GameState.allies`, sayılar `data/yardim.json`): bağ, takas, destek askeri, muhafız, yardım çağrısı. Yalnız çevrimdışı ittifakta çalışır; `Alliance.remote()` iken müttefik şehri yoktur. Yeni sefer türleri `support` ve `swap`. Test: `tests/allies_smoke.gd`.
+- İttifak yetkileri `Alliance.RIGHTS`; bir işi yapmadan önce `Alliance.can("kick")` sorulur, sunucuda aynısını `_need_right` yapar.
+- `scripts/core/meydan.gd` (`GameState.meydan`, sözler `data/meydan.json`): ada meydanı. `square` özelliği açılınca aynı sayfa (`scripts/ui/meydan_page.gd`) sunucudan okur. Test: `tests/meydan_smoke.gd`.
+
 ## Resim belleği (0.41)
 
 - Büyük resimler (`city_ground_*`, `map/ada/*`, `world_sea`, `map/sur/*`) "VRAM Compressed" içe alınır (`compress/mode=2`): telefonda sekizde bir yer tutar, APK'da biraz daha büyüktür. Yenisi eklenince aynı ayar verilir.

@@ -214,7 +214,7 @@ func _ready() -> void:
 	GameState.queue_changed.connect(_rebuild)
 	GameState.research_changed.connect(_refresh_live)
 	GameState.missions_changed.connect(func():
-		if _mode in ["missions", "iskele", "transport", "colony", "governor"]:
+		if _mode in ["missions", "iskele", "transport", "colony", "governor", "ally"]:
 			_rebuild())
 	GameState.army_changed.connect(func():
 		if _mode in ["army", "raid", "diplomacy", "deploy"]:
@@ -1107,12 +1107,12 @@ func _fill_missions() -> void:
 		row.add_theme_constant_override("separation", 12)
 		body.add_child(row)
 		var isl := GameData.island_data(m["island"])
-		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "occupy": "İşgal", "blockade": "Abluka", "spy": "Hafiye", "recall": "Hafiye dönüşü", "deploy": "Konuşlandırma", "gift": "Hediye"}.get(m["kind"], "Sefer")
+		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "occupy": "İşgal", "blockade": "Abluka", "spy": "Hafiye", "recall": "Hafiye dönüşü", "deploy": "Konuşlandırma", "gift": "Hediye", "support": "Destek", "swap": "Takas"}.get(m["kind"], "Sefer")
 		var text := "%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]]
 		var color := C_TEXT
 		var target_name: String = GameState.neighbor_at(m["island"], m["spot"]).get("city", isl.get("name", ""))
 		row.add_child(_thumb(UiTheme.icon({"transport": "git", "colonize": "sancak", "raid": "saldir", "occupy": "saldir", "blockade": "gemi",
-			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "gift": "odul", "attack_in": "saldir"}.get(m["kind"], "seferler")), 44))
+			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "gift": "odul", "support": "destek", "swap": "anlasma", "attack_in": "saldir"}.get(m["kind"], "seferler")), 44))
 		var action: Button = null
 		if m["phase"] == "siege":
 			var b: Dictionary = m["battle"]
@@ -1126,12 +1126,13 @@ func _fill_missions() -> void:
 				if GameState.retreat_battle(id):
 					notice.emit("Ordu geri çekiliyor", false))
 		elif m["phase"] == "station":
-			text = "%s · %s · %s" % [what, target_name, GameState.Battle.count(m["units"]) if m["kind"] == "occupy" else GameState.Battle.count(m["fleet"])]
-			text += " asker" if m["kind"] == "occupy" else " gemi"
-			var rule := _button("Yönet", true)
+			text = "%s · %s · %s" % [what, target_name, GameState.Battle.count(m["units"] if m["kind"] != "blockade" else m["fleet"])]
+			text += " asker" if m["kind"] != "blockade" else " gemi"
+			var rule := _button("Yönet" if m["kind"] != "support" else "Müttefik", true)
 			rule.name = "Govern"
 			var mission: String = m["id"]
-			rule.pressed.connect(func(): open_governor(mission))
+			var friend: String = GameState.neighbor_at(m["island"], m["spot"]).get("owner", "") if m["kind"] == "support" else ""
+			rule.pressed.connect(func(): open_governor(mission) if friend == "" else open_ally(friend))
 			row.set_meta("govern", rule)
 			color = UiTheme.C_ACCENT
 			action = _button("Geri çağır", false)
@@ -1314,7 +1315,7 @@ func _refresh_sea() -> void:
 						"siege":
 							_live_labels[key].text = "Sonraki tur " + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
 						"station":
-							_live_labels[key].text = ("Haraç %s" if m["kind"] == "occupy" else "Gümrük %s") % GameState.format_amount(GameState.tribute_of(m))
+							_live_labels[key].text = "Nöbette" if m["kind"] == "support" else ("Haraç %s" if m["kind"] == "occupy" else "Gümrük %s") % GameState.format_amount(GameState.tribute_of(m))
 						_:
 							var out: bool = m["phase"] == "out"
 							var left := maxi(0, ceili(float(m["arrive"] if out else m["back"]) - GameState.now()))
@@ -1600,12 +1601,14 @@ func _fill_raid() -> void:
 
 func _send_raid(kind: String) -> void:
 	var result: int
-	if kind == "blockade":
+	if kind == "support":
+		result = GameState.allies.send_support(_raid["island"], _raid["spot"], _raid_army("land"))
+	elif kind == "blockade":
 		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"))
 	else:
 		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind)
 	if result == GameState.Mission.OK:
-		notice.emit({"raid": "Ordu yola çıktı", "occupy": "İşgal ordusu yola çıktı", "blockade": "Donanma abluka için yola çıktı"}[kind], false)
+		notice.emit({"raid": "Ordu yola çıktı", "occupy": "İşgal ordusu yola çıktı", "blockade": "Donanma abluka için yola çıktı", "support": "Destek askerin yola çıktı"}[kind], false)
 		close()
 	else:
 		notice.emit(mission_text(result), true)
@@ -2110,13 +2113,16 @@ const GUIDE := [
 	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider."],
 	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 5. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
 	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
-	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür."],
+	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür. Ada haritasındaki Meydan düğmesinden komşularla konuşur, konu açar, cevap yazarsın."],
 	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],
 	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın."],
 	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Saray'ın her seviyesi bir sancak daha tutar. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Saray ve Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Eşkıyalarla çarpışma birkaç dakikada biter. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
-	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
+	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır ve gümrük toplar. Aynı şehrin hem limanını hem kendisini tutabilirsin. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
+	["Vali atama", "İşgal ettiğin şehre vali gönderebilirsin: Defterdar haracı artırır, Muhafız asileri zayıflatır, Kadı halkı yatıştırır. Vali sayfasından vergiyi ve yönetim biçimini değiştirir, şehri sokak sokak gezersin. Halkın huzursuzluğu yüze varırsa isyan çıkar; ağır vergi bunu hızlandırır."],
+	["Ağır yağma", "İki gün içinde üç kez yağmalanan şehir halkıyla birlikte uzak, sakin bir adaya göç edebilir. Göç zorunlu değildir; Kuşatma sayfasında sana sorulur."],
+	["İttifak ve yardımlaşma", "Müttefikler birbirine saldıramaz. Müttefikine mal ve asker gönderir, günlük sınır içinde bire bir mal takas edersin; her yardım aranızdaki bağı güçlendirir. Bağın yeterliyse şehrini koruması için asker istersin. Müttefikin saldırıya uğrarsa çağrısı İttifak sayfasının Yardımlaşma bölümünde görünür. Sancağı ve vekillerin yetkilerini lider belirler."],
 	["Diplomasi ve hafiyeler", "Kervansaray anlaşma yerleri açar. Hafiyeler komşu şehre sızar; ambarı, garnizonu, donanmayı ve valinin niyetini öğrenir. Yakalanan hafiye valiyi kızdırır."],
 	["Korsanlık ve abideler", "Korsan Kalesi'nden korsan seferleri ve reislere baskın yapılır; haftalık sezonda puanlar sıralanır. Abideye kereste bağışlanır; Cami'den bereket çağrılınca ada bir süre güçlenir."],
 	["Danışmanlar", "Sağ üstteki dört danışman olan biteni söyler: Kethüda şehirleri, Serasker orduyu, Müderris ilmi, Reisülküttap diplomasiyi. Kırmızı yanıp sönen danışmanı hemen dinle."],
@@ -2713,6 +2719,16 @@ func open_siege() -> void:
 func open_governor(mission_id: String) -> void:
 	_upright.vali.show_town(mission_id)
 	_open("governor")
+
+## The square of an island and its topics.
+func open_square(island_id: String) -> void:
+	_upright.meydan.show_island(island_id)
+	_open("square")
+
+## The page of one member of the alliance.
+func open_ally(owner: String) -> void:
+	_upright.ally.show_ally(owner)
+	_open("ally")
 
 func open_treaties() -> void:
 	_open("treaties")
@@ -4223,7 +4239,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4620,7 +4636,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4809,7 +4825,7 @@ func _hero_id() -> String:
 			return "hafiye"
 		"plan":
 			return "kethuda"
-		"diplomacy", "treaties", "alliance", "letter":
+		"diplomacy", "treaties", "alliance", "letter", "ally", "square":
 			return "reisulkuttap"
 		"advisor":
 			return _advisor if HEROES.has(_advisor) else "vezir"
@@ -4854,6 +4870,8 @@ const HERO_LINES := {
 	"advisor": "Buyurun paşam, arz edeyim.",
 	"tasks": "Günün işlerini bitir, sandık senin paşam!",
 	"alliance": "Birlikten kuvvet doğar paşam.",
+	"ally": "Dost dar günde belli olur paşam.",
+	"square": "Meydanda konuşulan yerde kalmaz paşam.",
 	"vip": "Padişahın beratı, devletin bereketidir paşam.",
 	"menu": "Devletin bütün işleri burada paşam.",
 	"state": "Düzen kurulursa devlet ayakta kalır.",

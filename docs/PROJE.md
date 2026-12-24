@@ -183,6 +183,14 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Hareketli savaşlar (0.44): meydan, kuşatma ve deniz savaşı raporla birebir oynar (`scripts/ui/battle_film.gd`); süren kuşatma Seferler sayfasından izlenir
 - [x] Sunuculu oyun gibi giriş (0.45): kahramanlı canlı kapak, gerçek yükleme çubuğu, sunucu seçimi, duyurular, hesap; yeni oyuncu kuşatma filmiyle karşılanır, adını ve sancağını seçer (`scripts/boot.gd`, `scripts/ui/opening.gd`, `scripts/ui/prologue.gd`, `data/servers.json`, `data/news.json`)
 - [x] Yönetici paneli (0.46): deneme sürümünde her şeyi hızlıca denemek için; mağaza paketinde yoktur (`scripts/admin/`)
+- [x] Uzun savaş filmleri (0.47): tüfek, ok ve top ateşi, geniş ve toplu surlar, borda ateşi, yangın ve batış; surda atlı yok (`scripts/ui/battle_film.gd`)
+- [x] Sefer hazırlığı (0.47): kara ve deniz bölümleri açılıp kapanır, asker sayısı kaydırarak ya da +10 / +100 / hepsi ile seçilir; Berat sahibinin Kışla ve Tersane sırası; raporları ve mektupları toplu silme; bina sayfasında sonraki seviyenin açtıkları
+- [x] Şehir (0.47): yangınlar, geniş surlar, karda belirgin binalar, araştırmayla açılan 25. arsa
+- [x] Valiler (0.47): işgal edilen şehre vali, vergi, yönetim biçimi, huzursuzluk ve isyan; şehri gezme; abluka gümrüğü; şehir ve liman birlikte tutulur (`scripts/core/vali.gd`, `data/vali.json`)
+- [x] İşgal ve abluka ada ve dünya haritasında görünür; üç ağır yağmadan sonra uzak adaya göç hakkı (0.47)
+- [x] İttifakta yardımlaşma (0.47): sancak seçme, vekil yetkileri, destek askeri, mal, takas, asker isteme, yardım çağrısı (`scripts/core/allies.gd`, `data/yardim.json`, sunucu `0013`)
+- [x] Ada meydanı (0.47): konular ve cevaplar; çevrimdışı valiler konuşur, oyuncularla olanı sunucuda kilitli (`scripts/core/meydan.gd`, `data/meydan.json`, sunucu `0014`)
+- [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)
 - [ ] Play Console kaydı, imza anahtarı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 

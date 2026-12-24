@@ -7,6 +7,7 @@ Oyunda yalnız Profil → Ayarlar → **Yakında** listesinde görünürler.
 | --- | --- | --- | --- |
 | `mail` | Oyuncular arası mektup, engelleme, şikâyet | `mail`, `blocks`, `player_reports`; `mail_send` (dakikada 5), `mail_read`, `mail_delete`, `mail_unread`, `block_player`, `report_player` | `mail_send`, `mail_box`, `mail_read`, `mail_delete`, `block`, `report` |
 | `chat` | Genel sohbet ve ada sohbeti | `chat_messages`; ada kanalını yalnız o adada şehri olan okur; engellenenin satırları gizli; 3 sn sınırı, kanal başına 500 satır | `chat_post`, `chat_lines`, `island_channel` |
+| `square` | Ada meydanı: adanın konuları ve cevapları (0014) | `square_topics`, `square_posts`; yalnız adada şehri olan okur ve yazar, engellenen gizli, 5 sn ve saatte 3 konu sınırı; `square_open`, `square_say`, `square_drop` | aynı adlar; kilitliyken `GameState.meydan` valileri konuşturur |
 | `rankings` | Toplam, bina, ilim, ordu, şehir sıralamaları | `player_scores`; `report_score` (saatte ~2.000 puandan hızlı artış reddedilir), `rankings` | 10 dakikada bir `report_score`, `rankings` |
 | `market` | Oyuncu pazarı | `market_offers`, `deliveries`; aynı anda 5 teklif, fiyat 1/4 ile 4 kat arası; mal teslimatla gelir, bir kez alınır | `market_post` (mal şehirden çıkar, ret gelirse geri döner), `market_offers`, `market_take`, `market_cancel`, `claim_deliveries` |
 | `island` | Ada ocaklarına ortak bağış | `site_levels`, `island_sites`, `island_donations`; `island_donate` | `island_donate` |
@@ -32,7 +33,7 @@ yazılmış bir istek de kilidi aşamaz. Oyuncular `features` tablosunu yalnız 
 ## Açmadan önce yapılacaklar
 
 - **Her şeyden önce:** sunucuyu kurmak (`docs/cevrimici.md`) ve 0004'ü çalıştırmak.
-- **mail / chat:** Play Store oyuncu içeriği kuralı: engelleme ve şikâyet hazır. Şikâyetleri
+- **mail / chat / square:** Play Store oyuncu içeriği kuralı: engelleme ve şikâyet hazır. Şikâyetleri
   okuyacak bir moderasyon düzeni (service_role ile `player_reports`) ve küfür süzgeci gerekir.
 - **rankings:** ekonomi hâlâ telefonda hesaplanıyor; puan sınırı kaba hileyi durdurur, tam
   koruma için hesapların sunucuya taşınması gerekir.

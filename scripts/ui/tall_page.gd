@@ -30,7 +30,7 @@ const PAGES := {
 	"army": "meydan", "raid": "kusatma", "deploy": "meydan", "reports": "raporlar", "letter": "raporlar", "tophane": "tophane",
 	"diplomacy": "arz", "treaties": "arz", "vip": "arz", "pirate": "tayfa", "tasks": "sandik", "alliance": "ittifak",
 	"divan": "divan", "state": "divan", "advisor": "divan", "medrese": "medrese", "help": "medrese", "kahvehane": "kahvehane",
-	"governor": "divan", "cities": "sehirler", "menu": "sehirler",
+	"governor": "divan", "ally": "ittifak", "square": "carsi", "cities": "sehirler", "menu": "sehirler",
 	"routes": "deniz", "siege": "kusatma", "shield": "arz", "blackmarket": "carsi", "drill": "kusatma",
 	"guilds": "carsi", "swap": "carsi", "titles": "divan", "building": "sehirler", "charity": "sehirler", "plan": "sehirler",
 }

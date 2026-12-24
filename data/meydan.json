@@ -1,0 +1,43 @@
+{
+	"_note": "Ada meydanı: oyunun valilerinin açtığı konular ve cevapları (scripts/core/meydan.gd). {ada} {mal} {ben} {sehir} yerleri oyunda dolar.",
+	"kinds": {
+		"genel": {"name": "Sohbet", "icon": "mektup"},
+		"ticaret": {"name": "Ticaret", "icon": "kaynaklar"},
+		"savas": {"name": "Savaş", "icon": "saldir"},
+		"imece": {"name": "İmece", "icon": "destek"}
+	},
+	"every_hours": 14,
+	"keep": 24,
+	"topics": [
+		["genel", "{ada} meydanına hoş geldiniz", "Burası adanın meydanı. Derdi olan, haberi olan yazsın; kavga gürültü istemeyiz."],
+		["imece", "{mal} ocağını birlikte büyütelim", "Komşular, ocağın seviyesi hepimizin üretimini artırıyor. Herkes gücü yettiğince kereste bağışlasın, bir haftada bitiririz."],
+		["ticaret", "Fazla keresteniz var mı?", "Tersaneye kereste lazım. Fazlası olan yazsın, karşılığında {mal} veririm."],
+		["savas", "Eşkıyalar yine kuvvetlendi", "Tepedeki yatak her gün büyüyor. Bugün üstlerine gidecek olan var mı? Köylüler perişan."],
+		["genel", "Bu yıl hasat nasıl?", "Bizde bağlar iyi, zeytin orta. Sizin tarafta durum nedir?"],
+		["ticaret", "Pazar kuruluyor, buyurun", "{sehir} çarşısında tezgâhları açtım. Kahve, çini, mermer ne ararsanız bulunur."],
+		["imece", "Koruya fidan dikelim", "Çok kestik, az diktik. Koruya kereste bağışlayan herkese benden kahve."],
+		["savas", "Ufukta yabancı yelken gördüm", "Gece nöbetçisi üç yelken saymış. Limanınıza sahip çıkın, donanması olan dolaşsın."],
+		["genel", "Kahvehanede satranç", "Akşam namazından sonra {sehir} kahvehanesinde turnuva var. Yenilen kahveleri ısmarlar."],
+		["genel", "Ulu mabet için teklif", "Mabedi birlikte yakalım, bütün ada faydalansın. Sırayla üstlenelim derim."],
+		["ticaret", "Fiyatlar uçtu", "Bedestende kahve ateş pahası. Kendi aramızda takas etsek hepimiz kazanırız."],
+		["savas", "Komşu komşuya kılıç çekmesin", "Adamız küçük, denizde düşman çok. Kavganız varsa önce meydana yazın, konuşalım."]
+	],
+	"answers": {
+		"genel": ["Ağzına sağlık.", "Biz de aynı fikirdeyiz.", "Selam olsun bütün komşulara.", "Haklısın, bunu konuşmak lazımdı.", "Akşama uğrarım, iki kahve içeriz.", "Bizde de durum aynı.", "Güzel söyledin, altına imzamı atarım."],
+		"ticaret": ["Bende biraz var, gemi yollarsan yüklerim.", "Fiyatta anlaşırsak olur.", "Bu hafta elim dar, gelecek hafta konuşalım.", "Bedestene koydum, bak istersen.", "Takasa varım.", "Ambar dolu, seve seve."],
+		"savas": ["Askerim hazır, haber bekliyorum.", "Dikkatli olalım, sayıları az değil.", "Surlarımı bir kat daha yükselttim.", "Ben de gördüm, hayra alamet değil.", "Hafiyemi yolladım, haber gelince yazarım.", "Birlik olursak kimse yanaşamaz."],
+		"imece": ["Beş yüz kereste de benden.", "Elimizden geleni yaparız.", "Dün bağışladım, sıra sizde.", "Allah razı olsun, hepimize yarar.", "Bizim ustalar da gelsin mi?", "Tamam, yarın sabah gemi yolluyorum."]
+	},
+	"to_player": {
+		"genel": ["Hoş geldin {ben}!", "{ben} doğru söylüyor.", "Aklına sağlık {ben}, böyle devam."],
+		"ticaret": ["{ben}, bana mektup yaz, konuşuruz.", "Teklifin güzel {ben}, düşüneyim.", "{ben}, senden mal alınır."],
+		"savas": ["{ben} arkamızda oldukça korkmayız.", "Aman {ben}, tedbiri elden bırakma.", "{ben}, ordun maşallah büyümüş."],
+		"imece": ["Eksik olma {ben}.", "{ben} başladıysa biz de varız.", "Hay yaşa {ben}, ada senden razı."]
+	},
+	"news": {
+		"occupy": ["savas", "{sehir} işgal edildi!", "{ben} askerleri şehre girdi, burçlarda onun sancağı dalgalanıyor. Bu işin sonu nereye varacak?"],
+		"blockade": ["savas", "{sehir} limanı kapalı", "{ben} donanması limanın ağzını tuttu. Gemisi olan o tarafa uğramasın."],
+		"held": ["savas", "{sehir} düşman elinde", "{ben} adına üzüldük. Komşular, elimizden ne gelir?"],
+		"site": ["imece", "{mal} ocağı {n}. seviye oldu", "Emeği geçen herkesin eline sağlık. Üretim hissedilir derecede arttı."]
+	}
+}

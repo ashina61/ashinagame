@@ -127,10 +127,10 @@ func _ready() -> void:
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
-		ui_hud.build_sheet.sheet, ui_hud.city_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.siege_strip, ui_hud.world_btn, ui_hud.header,
+		ui_hud.build_sheet.sheet, ui_hud.city_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.siege_strip, ui_hud.world_btn, ui_hud.square_btn, ui_hud.header,
 		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel, ui_hud.celebration.town_card])
 	camera.soft_controls.assign([ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.advisor_bar, ui_hud.online_btn,
-		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.world_btn])
+		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.world_btn, ui_hud.square_btn])
 	for command in ui_hud.picks.get_children():
 		if command is BaseButton:
 			camera.blocking_controls.append(command)
@@ -145,11 +145,14 @@ func _ready() -> void:
 	visit_bar.home.connect(end_visit)
 	visit_bar.govern.connect(func():
 		var held: Dictionary = GameState.stationed_at(Town.guest["island"], Town.guest["spot"], "occupy")
+		var friend: String = Town.guest["owner"] if Town.friendly() else ""
 		end_visit()
-		if not held.is_empty():
+		if friend != "":
+			ui_hud.dialog.open_ally(friend)
+		elif not held.is_empty():
 			ui_hud.dialog.open_governor(held["id"]))
 	GameState.missions_changed.connect(func():
-		if Town.visiting() and GameState.stationed_at(Town.guest["island"], Town.guest["spot"], "occupy").is_empty():
+		if Town.visiting() and GameState.stationed_at(Town.guest["island"], Town.guest["spot"], "occupy").is_empty() and not Town.friendly():
 			end_visit()   # they rose, or the army was called home
 		)
 	ui_hud.sea_chart.cell_wanted.connect(go_to_cell)
@@ -252,6 +255,8 @@ func show_view(view: String, keep_island := false) -> void:
 func show_island(island_id: String) -> void:
 	var changed: bool = island_map.island_id != island_id
 	island_map.show_island(island_id)
+	ui_hud.shown_island = island_id
+	ui_hud._refresh_square()
 	if changed:
 		var own: Dictionary = GameState.city_at(island_id, GameState.city.get("spot", "")) if island_id == GameState.city.get("island") else {}
 		_camera_memory["island"] = Vector2(island_map.element(own.get("spot", "")).get("pos", Vector2.ZERO)) * _home_pull()
@@ -279,7 +284,7 @@ func go_to_cell(cell: Vector2i) -> void:
 ## The town of a governor that our army holds, seen as our own.
 func visit(island_id: String, spot: String) -> void:
 	var town := Town.of_governor(island_id, spot)
-	if town.is_empty() or GameState.stationed_at(island_id, spot, "occupy").is_empty():
+	if town.is_empty() or GameState.stationed_at(island_id, spot, "occupy").is_empty() and not GameState.allies.is_ally(town["owner"]):
 		return
 	ui_hud.dialog.close()
 	ui_hud.close_panel()

@@ -20,6 +20,7 @@ const MODEL := 256.0
 const MODEL_FOOT := Vector2(0.5, 0.703)
 const HIT_RADIUS := 92.0
 const INK := Color("4a3a26")
+const C_ALLY := Color("58c07a")
 const C_REMOTE := Color("3f7a5a")
 const GOODS := ["mermer", "kahve", "cini", "guherchile"]
 
@@ -257,7 +258,10 @@ func _draw() -> void:
 				var held := "senin işgalinde" if e["held"] == "occupy" else "senin ablukanda" if e["held"] == "blockade" else ""
 				if e["held"] == "occupy" and e.has("fleet"):
 					held = "şehir ve liman senin"
-				Sign.plate(self, at, e["name"], _army_at(e, (e["owner"] + (" · " + held if held != "" else "")) if near else held), str(e["level"]), held != "", g)
+				var friend: bool = GameState.allies.is_ally(e["owner"])
+				if friend:
+					held = "yardım istiyor" if GameState.allies.call_().get("owner", "") == e["owner"] else "müttefik"
+				Sign.plate(self, at, e["name"], _army_at(e, (e["owner"] + (" · " + held if held != "" else "")) if near else held), str(e["level"]), held != "" and not friend, g, C_ALLY if friend else Sign.GOLD)
 			"camp":
 				Sign.plate(self, at, e["name"], _army_at(e, "Eşkıyalar" if near else ""), str(e["level"]), false, g, Color("b23a2a"))
 			"site":

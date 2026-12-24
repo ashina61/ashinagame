@@ -52,6 +52,8 @@ const OwnArma := preload("res://scripts/own_arma.gd")
 const Season := preload("res://scripts/core/season.gd")
 const Siege := preload("res://scripts/core/siege.gd")
 const Vali := preload("res://scripts/core/vali.gd")
+const Meydan := preload("res://scripts/core/meydan.gd")
+const Allies := preload("res://scripts/core/allies.gd")
 const Settle := preload("res://scripts/core/settle.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
@@ -135,12 +137,16 @@ var news: Array = []
 var profile: Dictionary = {}
 ## Offline alliance world (scripts/net/alliance.gd keeps it; saved with the game).
 var alliance: Dictionary = {}
+## The boards of the islands' squares, kept by meydan.
+var square: Dictionary = {}
 ## Orders, charity, standing routes, build plans, black market, rest (scripts/core/realm.gd).
 var realm: Realm = Realm.new(self)
 ## Cities and ports in enemy hands: scripts/core/siege.gd.
 var siege: Siege = Siege.new(self)
 ## Governors of the towns we occupy, customs of the ports we shut.
 var vali: Vali = Vali.new(self)
+var meydan: Meydan = Meydan.new(self)
+var allies: Allies = Allies.new(self)
 ## Founding sancaks and choosing the capital.
 var settle: Settle = Settle.new(self)
 const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c"]
@@ -226,6 +232,7 @@ func new_game() -> void:
 	news.clear()
 	profile = _default_profile()
 	alliance = {}
+	square = {}
 	realm.reset()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
 	abides.clear()
@@ -830,7 +837,7 @@ func _next_event_after(t: float) -> float:
 		var until := float(abides[island_id].get("active_until", 0.0))
 		if until > t:
 			next = minf(next, until)
-	return minf(minf(minf(next, vali.next_event(t)), siege.next_event(t)), minf(_pirate_next_event(t), realm.next_event(t)))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(_pirate_next_event(t), realm.next_event(t)))
 
 func _handle_events(t: float) -> void:
 	var keep := current
@@ -862,6 +869,7 @@ func _handle_events(t: float) -> void:
 	siege.tick(t)
 	_process_missions(t)
 	vali.tick(t)
+	allies.tick(t)
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
@@ -1097,7 +1105,7 @@ func to_dict() -> Dictionary:
 		"game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "realm": realm.to_dict(),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(),
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
@@ -1195,6 +1203,7 @@ func _load_empire(data: Dictionary) -> void:
 		grudges = data["grudges"].duplicate()
 	if typeof(data.get("alliance")) == TYPE_DICTIONARY:
 		alliance = data["alliance"].duplicate(true)
+	square = meydan.read(data.get("square"))
 	realm.from_dict(data.get("realm"))
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:
@@ -1493,7 +1502,7 @@ func send_transport(to_index: int, cargo: Dictionary) -> Mission:
 ## A gift for a governor who holds a grudge: his ships come home empty, his anger shorter.
 func check_gift(island_id: String, spot: String, cargo: Dictionary) -> Mission:
 	var n := neighbor_at(island_id, spot)
-	if n.is_empty() or is_camp(spot) or grudge_left(n.get("owner", "")) <= 0:
+	if n.is_empty() or is_camp(spot) or (grudge_left(n.get("owner", "")) <= 0 and not allies.is_ally(n["owner"])):
 		return Mission.BAD_TARGET
 	if siege.gate("gift") != Mission.OK:
 		return siege.gate("gift") as Mission
@@ -1529,6 +1538,9 @@ func gift_worth(island_id: String, spot: String, cargo: Dictionary) -> int:
 func _hand_over_gift(m: Dictionary) -> void:
 	var n := neighbor_at(m["island"], m["spot"])
 	var owner: String = n.get("owner", "")
+	if allies.is_ally(owner):
+		allies.thank(m, owner)
+		return
 	if grudges.has(owner):
 		grudges[owner] = float(grudges[owner]) - gift_worth(m["island"], m["spot"], m["cargo"])
 	m["cargo"] = {}
@@ -1607,6 +1619,13 @@ func _arrive(m: Dictionary) -> void:
 				cities[i]["resources"][res] = float(cities[i]["resources"].get(res, 0.0)) + float(m["cargo"][res])
 	elif m["kind"] == "colonize":
 		settle.land(m)
+	elif m["kind"] in ["raid", "occupy", "blockade"] and allies.is_ally(neighbor_at(m["island"], m["spot"]).get("owner", "")):
+		add_news("serasker", "%s artık müttefikin: ordu savaşmadan geri dönüyor." % neighbor_at(m["island"], m["spot"])["owner"], float(m["arrive"]))
+	elif m["kind"] == "support":
+		allies.arrive(m)
+	elif m["kind"] == "swap":
+		for res in m["cargo"].duplicate():
+			m["cargo"] = {m["want"]: int(m["cargo"][res])}
 	elif m["kind"] in ["raid", "occupy"]:
 		_resolve_raid(m)
 	elif m["kind"] == "blockade":
@@ -1921,7 +1940,7 @@ func ships_for_troops(army: Dictionary) -> int:
 
 ## kind: "raid" (plunder and sail home) or "occupy" (plunder, then hold the town).
 func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid") -> Mission:
-	if neighbor_at(island_id, spot).is_empty() or not kind in ["raid", "occupy"]:
+	if neighbor_at(island_id, spot).is_empty() or not kind in ["raid", "occupy"] or allies.is_ally(neighbor_at(island_id, spot)["owner"]):
 		return Mission.BAD_TARGET
 	if kind == "occupy" and is_camp(spot):
 		return Mission.BAD_TARGET
@@ -1950,7 +1969,7 @@ func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, 
 
 ## A port blockade: warships only. They beat the town's galleys and stay at anchor.
 func check_blockade(island_id: String, spot: String, fleet: Dictionary) -> Mission:
-	if neighbor_at(island_id, spot).is_empty() or is_camp(spot) or not stationed_at(island_id, spot, "blockade").is_empty():
+	if neighbor_at(island_id, spot).is_empty() or is_camp(spot) or not stationed_at(island_id, spot, "blockade").is_empty() or allies.is_ally(neighbor_at(island_id, spot)["owner"]):
 		return Mission.BAD_TARGET
 	if siege.gate("blockade") != Mission.OK:
 		return siege.gate("blockade") as Mission
@@ -1982,7 +2001,7 @@ func send_blockade(island_id: String, spot: String, fleet: Dictionary) -> Missio
 func stationed_at(island_id: String, spot: String, kind := "") -> Dictionary:
 	var found := {}
 	for m in missions:
-		if m["phase"] == "station" and m["island"] == island_id and m["spot"] == spot and (kind == "" or m["kind"] == kind):
+		if m["phase"] == "station" and m["island"] == island_id and m["spot"] == spot and (m["kind"] == kind or kind == "" and m["kind"] != "support"):
 			if m["kind"] == "occupy" or kind != "":
 				return m
 			found = m
@@ -2004,6 +2023,9 @@ func recall_station(mission_id: String) -> bool:
 	return false
 
 func _leave_station(m: Dictionary, t: float) -> void:
+	if m["kind"] == "support":
+		allies.go_home(m, t)
+		return
 	var gathered: Dictionary = vali.gathered(m, t)
 	for res in gathered:
 		m["cargo"][res] = int(m["cargo"].get(res, 0)) + int(gathered[res])
@@ -2256,7 +2278,7 @@ func _plunder(target: Dictionary, capacity: int) -> Dictionary:
 
 ## Ships home: survivors rejoin the garrison and plunder goes into the stores.
 func _return_home(m: Dictionary) -> void:
-	if not m["kind"] in ["raid", "occupy", "blockade", "spy", "recall"] and not m.get("turned", false):
+	if not m["kind"] in ["raid", "occupy", "blockade", "spy", "recall", "support", "swap"] and not m.get("turned", false):
 		return
 	var i := city_index(m["from"])
 	if i < 0:
@@ -2988,7 +3010,7 @@ func spy_chance(island_id: String, spot: String) -> float:
 	return clampf(p, float(rule.get("min_success", 0.25)), float(rule.get("max_success", 0.95)))
 
 func check_spy(island_id: String, spot: String) -> Mission:
-	if neighbor_at(island_id, spot).is_empty():
+	if neighbor_at(island_id, spot).is_empty() or allies.is_ally(neighbor_at(island_id, spot)["owner"]):
 		return Mission.BAD_TARGET
 	if unit_count("hafiye") < 1:
 		return Mission.NO_TROOPS
@@ -4396,7 +4418,7 @@ func incoming_attacks() -> Array:
 func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: String, t: float, answer_to := "raid") -> float:
 	var owner: String = n.get("owner", "")
 	var i := city_index(city_id)
-	if owner == "" or i < 0 or incoming_attacks().any(func(m): return m["owner"] == owner):
+	if owner == "" or i < 0 or allies.is_ally(owner) or incoming_attacks().any(func(m): return m["owner"] == owner):
 		return 0.0
 	if shielded():
 		return 0.0
@@ -4439,6 +4461,9 @@ func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: 
 
 ## The governor's men meet the garrison and walls of the city they came for.
 func _resolve_defense(m: Dictionary) -> void:
+	if allies.is_ally(m.get("owner", "")):
+		add_news("serasker", "%s artık müttefikin; askerlerini geri çevirdi." % m["owner"], float(m["arrive"]), city_index(m["to"]))
+		return
 	if m.get("goal", "loot") == "blockade":
 		siege.resolve_blockade(m)
 		return
@@ -4452,9 +4477,10 @@ func _resolve_defense(m: Dictionary) -> void:
 		if GameData.unit(unit_id).get("kind", "") == "land":
 			defenders[unit_id] = int(home[unit_id])
 	var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
-	var fight := Battle.fight(m["units"], defenders, wall, {}, battle_bonus())
+	var fight := Battle.fight(m["units"], allies.joined(i, defenders, float(m["arrive"])), wall, {}, battle_bonus())
+	var rest := allies.shared(i, defenders, fight["defender"]["end"], float(m["arrive"]))
 	for unit_id in defenders:
-		var left := int(fight["defender"]["end"].get(unit_id, 0))
+		var left := int(rest.get(unit_id, 0))
 		if left > 0:
 			home[unit_id] = left
 		else:

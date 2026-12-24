@@ -49,6 +49,10 @@ var roofs: Dictionary = {}
 var growth: Array = []
 ## Governors of occupied towns (scripts/core/vali.gd).
 var vali: Dictionary = {}
+## Talk on the islands' squares (scripts/core/meydan.gd).
+var square: Dictionary = {}
+## What allies do for each other (scripts/core/allies.gd).
+var allies: Dictionary = {}
 ## World size of the painted ground.
 var town_size := Vector2(1320, 2923)
 var island_size := Vector2(1200, 2160)
@@ -88,6 +92,8 @@ func _init() -> void:
 	city_life = layout.get("life", {})
 	roofs = _read_json("res://data/roofs.json")
 	vali = _read_json("res://data/vali.json")
+	square = _read_json("res://data/meydan.json")
+	allies = _read_json("res://data/yardim.json")
 	growth = layout.get("growth", [])
 	town_size = _vec(layout.get("size", [1320, 2923]))
 	ground_stages = layout.get("ground_stages", [])

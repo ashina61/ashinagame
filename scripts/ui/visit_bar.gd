@@ -62,7 +62,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_place)
 
 func open() -> void:
-	var banner: Dictionary = GameState.my_banner()
+	var banner := Town.banner()
+	low.find_child("Govern", true, false).text = "Müttefik sayfası" if Town.friendly() else "Vali'yi yönet"
 	_cloth.color = banner["color"]
 	_cloth.emblem = banner["emblem"]
 	_name.text = Town.guest["name"]
@@ -88,6 +89,9 @@ func _process(_delta: float) -> void:
 		return
 	if _tapped != "" and Time.get_ticks_msec() < _until:
 		_word.text = _tapped
+		return
+	if Town.friendly():
+		_word.text = "Müttefikin · bağınız %d" % GameState.allies.bond(Town.guest["owner"])
 		return
 	var rage := roundi(Town.rage() * 100.0)
 	var held := GameState.stationed_at(Town.guest["island"], Town.guest["spot"], "occupy")
