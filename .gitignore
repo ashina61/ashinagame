@@ -2,6 +2,7 @@
 
 # Dışa aktarım çıktıları ve imza anahtarları depoya girmez
 build/
+/android/
 *.keystore
 *.jks
 *.mobileprovision

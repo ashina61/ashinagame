@@ -1,0 +1,78 @@
+# Google Play'e yüklenecek imzalı paketi (AAB) üretir: "dev" dalına her birleşmede ve elle.
+# Yükleme anahtarı depoda durmaz; Settings > Secrets and variables > Actions altında üç gizli
+# değer gerekir: YUKLEME_ANAHTARI (dosyanın base64 hâli), YUKLEME_ADI, YUKLEME_SIFRESI.
+# Paket, çalıştırmanın altındaki "Payitaht-magaza-paketi" dosyasından indirilir.
+name: Mağaza paketi
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  aab:
+    runs-on: ubuntu-24.04
+    env:
+      ANAHTAR: ${{ secrets.YUKLEME_ANAHTARI }}
+    steps:
+      - name: Anahtar var mı
+        id: anahtar
+        run: |
+          if [ -n "$ANAHTAR" ]; then echo "var=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Yükleme anahtarı tanımlı değil, mağaza paketi atlandı (docs/APK.md)."; fi
+
+      - uses: actions/checkout@v4
+        if: steps.anahtar.outputs.var
+
+      - uses: actions/setup-java@v4
+        if: steps.anahtar.outputs.var
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Godot, şablonlar ve Android araçları
+        if: steps.anahtar.outputs.var
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable"
+          curl -sSfL -o godot.zip "${base}_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$HOME/godot"
+          curl -sSfL -o templates.tpz "${base}_export_templates.tpz"
+          dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dir"
+          unzip -j -q templates.tpz templates/android_source.zip templates/android_release.apk templates/android_debug.apk templates/version.txt -d "$dir"
+          rm templates.tpz
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" > /dev/null
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.tres"
+
+      - name: Projeyi içe aktar
+        if: steps.anahtar.outputs.var
+        run: $HOME/godot --headless --import --quit || $HOME/godot --headless --editor --quit
+
+      - name: Paketi üret ve imzala
+        if: steps.anahtar.outputs.var
+        env:
+          KEY_ALIAS: ${{ secrets.YUKLEME_ADI }}
+          KEY_PASSWORD: ${{ secrets.YUKLEME_SIFRESI }}
+        run: |
+          umask 077
+          printf '%s' "$ANAHTAR" | base64 -d > "$RUNNER_TEMP/yukleme.keystore"
+          GODOT=$HOME/godot KEYSTORE=$RUNNER_TEMP/yukleme.keystore tools/magaza/aab.sh build/android/Payitaht.aab
+          rm "$RUNNER_TEMP/yukleme.keystore"
+          jarsigner -verify build/android/Payitaht.aab | grep -q "jar verified"
+          ls -la build/android
+
+      - uses: actions/upload-artifact@v4
+        if: steps.anahtar.outputs.var
+        with:
+          name: Payitaht-magaza-paketi
+          path: build/android/Payitaht.aab
+          if-no-files-found: error

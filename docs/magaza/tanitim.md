@@ -13,14 +13,14 @@ Küçük bir Divanhane, birkaç ev ve boş bir kıyı. Gerisi sana kalmış.
 Payitaht, 16. yüzyılın deniz ülkesinde geçen sakin ama derin bir şehir kurma ve strateji oyunudur. Şehrini adım adım büyüt, komşu adalara yelken aç, ordunu ve donanmanı kur.
 
 ŞEHRİNİ KUR
-• 20'den fazla bina: Medrese, Bedesten, Hamam, Kervansaray, Tophane, Tersane ve daha fazlası
-• Her binanın beş ayrı görünüşü var, seviye arttıkça görkemlenir
+• 30 kadar bina: Medrese, Bedesten, Hamam, Kervansaray, Tophane, Tersane ve daha fazlası
+• Her binanın on ayrı görünüşü var, seviye arttıkça gözünün önünde büyür
 • Sokaklarda dolaşan halk, tüten bacalar, gece yanan ışıklar, yağan yağmur ve kar
 
 ADALARI KEŞFET
 • Binlerce şehirlik yer olan geniş bir takımada
 • Her adanın kendi malı: mermer, kahve, çini ya da güherçile
-• Yeni şehirler kur, malını taşı, pazarda alıp sat
+• Sancaklar kur, malını taşı, pazarda alıp sat
 
 ORDUNU YÖNET
 • Kara ve deniz savaşları, sıra sıra dövüşen birlikler
@@ -35,12 +35,9 @@ ORDUNU YÖNET
 
 İnternet olmadan da oynanır. Reklam yoktur. Oyunun müzikleri kanun, ud ve ney için yazıldı.
 
-## Sürüm notu (0.38.0)
+## Sürüm notu (0.42.0, ilk sürüm)
 
-• Dönemlik şenlikler ve kışın yağan kar
-• İlk iki gün için hoş geldin sandıkları ve yeni görevler
-• Baştan yapılmış sesler ve üç yeni müzik
-• Pil tasarrufu ayarı, yeni uygulama simgesi
+Payitaht ilk kez Google Play'de! Şehrini kur, adalara yelken aç, bize ne düşündüğünü yaz.
 
 ## Dikkat
 

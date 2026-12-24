@@ -3326,9 +3326,9 @@ func _fill_ledger() -> void:
 	if _mode == "settings":
 		var purse := HBoxContainer.new()
 		purse.add_child(_thumb(preload("res://assets/ui/iznik_07/muhur.webp"), 74))
-		purse.add_child(_label("  %d Tuğra   ·   Deneme bakiyesi" % GameState.profile["tugra"], 24, UiTheme.C_ACCENT))
+		purse.add_child(_label("  %d Tuğra" % GameState.profile["tugra"], 24, UiTheme.C_ACCENT))
 		body.add_child(purse)
-		body.add_child(_label("Başlangıçta 20 Tuğra; her yeni seviyede 5, günün sandığında 2 Tuğra. Gerçek ödeme kapalı.", 18, C_MUTED))
+		body.add_child(_label("Başlangıçta 20 Tuğra; her yeni seviyede 5, günün sandığında 2 Tuğra.", 18, C_MUTED))
 	body.add_child(UiTheme.title("Divan Defteri", 26))
 	var details := _label("Şehirlerinin saatlik net akçe, kereste ve mermer üretimini tek ekranda karşılaştır. Dolan depoları gör.", 20, C_TEXT)
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

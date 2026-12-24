@@ -178,6 +178,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] İlk hafta (0.38): iki gün boyunca altı hoş geldin sandığı, huzur düşmeden uyarı, Medrese, Bedesten, Hamam ve Cami görevleri, Divan'la açılan menü
 - [x] Pil tasarrufu ayarı, fotoğraf izni olmadan resim seçme, telefon saati geri alınınca donmayan kayıt, Google yedeği (0.38)
 - [x] Mağaza evrakı (0.38): gizlilik politikası (oyunda da okunur), tanıtım, veri güvenliği, yaş cevapları, simge ve görseller (docs/magaza)
+- [x] Mağaza paketi (0.42): `Google Play` dışa aktarma ayarı, `tools/magaza/aab.sh`, GitHub'da imzalı AAB (`docs/APK.md`)
 - [ ] Play Console kaydı, imza anahtarı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 
