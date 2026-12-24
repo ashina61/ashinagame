@@ -331,6 +331,19 @@
 			}
 		},
 		{
+			"id": "q_nizam",
+			"title": "Sancak Nizamı'nı araştır",
+			"goal": {
+				"type": "research",
+				"id": "sancak_nizami"
+			},
+			"text": "Devlet tek adaya sığmaz. Medrese'de Denizcilik dalından Sancak Nizamı'nı araştır; Saray'ın ve yeni şehirlerin yolu açılır.",
+			"reward": {
+				"kereste": 400,
+				"akce": 400
+			}
+		},
+		{
 			"id": "q_saray",
 			"title": "Payitaht Sarayı kur",
 			"goal": {
@@ -338,7 +351,7 @@
 				"building": "palace",
 				"level": 1
 			},
-			"text": "Sancak açmak için başkentte saray gerekir. Payitaht Sarayı'nı kur.",
+			"text": "Sancak açmak için başkentte saray gerekir; her seviyesi bir sancak daha tutar. Payitaht Sarayı'nı kur.",
 			"reward": {
 				"kereste": 400,
 				"mermer": 150
@@ -351,7 +364,7 @@
 				"type": "cities",
 				"count": 2
 			},
-			"text": "Başka bir adada boş bir yere dokun ve Sancak kur de. Devlet artık denizlere yayılıyor.",
+			"text": "İki şayka, 50 yerleşimci ve biraz mal hazırla. Şehirlerim sayfasında Yeni sancak kur de, sende olmayan bir malın adasını seç.",
 			"reward": {
 				"kereste": 500,
 				"akce": 500

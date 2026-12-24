@@ -51,6 +51,7 @@ const Realm := preload("res://scripts/core/realm.gd")
 const OwnArma := preload("res://scripts/own_arma.gd")
 const Season := preload("res://scripts/core/season.gd")
 const Siege := preload("res://scripts/core/siege.gd")
+const Settle := preload("res://scripts/core/settle.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
 ## The four advisors, as in the top right corner of the screen.
@@ -63,7 +64,7 @@ const MAX_STEP := 300.0
 
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH, LOCKED }
 
-enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS, NO_ACTIONS, OCCUPIED, PORT_SHUT }
+enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS, NO_ACTIONS, OCCUPIED, PORT_SHUT, TOO_MUCH }
 enum SpyTask { OK, UNKNOWN, NO_SPY, BUSY, NOT_ENOUGH }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
@@ -135,6 +136,8 @@ var alliance: Dictionary = {}
 var realm: Realm = Realm.new(self)
 ## Cities and ports in enemy hands: scripts/core/siege.gd.
 var siege: Siege = Siege.new(self)
+## Founding sancaks and choosing the capital.
+var settle: Settle = Settle.new(self)
 const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c"]
 ## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
 const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal",
@@ -195,8 +198,8 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			save_game()
-		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
-			advance()
+		# Coming back needs nothing here: the next frame catches up (_process). Android sends
+		# the news before the screen is ready again, and a picture loaded then stays black.
 
 func now() -> float:
 	return Time.get_unix_time_from_system() + clock_offset
@@ -1110,6 +1113,7 @@ func from_dict(data: Dictionary) -> bool:
 		if typeof(data.get("cities")) != TYPE_ARRAY or data["cities"].is_empty():
 			return false
 		_load_empire(data)
+		_hurry_skirmishes()
 	else:
 		if typeof(data.get("plots")) != TYPE_DICTIONARY:
 			return false
@@ -1147,6 +1151,9 @@ func _load_empire(data: Dictionary) -> void:
 			var site: Dictionary = data["island_sites"][island_id].get(res, {})
 			island_sites[island_id][res] = {"level": clampi(int(site.get("level", 1)), 1, maxi(1, site_max_level(res))),
 				"progress": float(site.get("progress", 0.0))}
+	# Saves from before Sancak Nizamı: who already has a Saray or a sancak knows it.
+	if not has_research(Settle.STUDY) and (cities.size() > 1 or building_level("palace", 0) > 0):
+		researched.append(Settle.STUDY)
 	missions.clear()
 	for m in data.get("missions", []):
 		if typeof(m) == TYPE_DICTIONARY and m.has("arrive") and m.has("back"):
@@ -1373,11 +1380,50 @@ func travel_seconds(from_island: String, to_island: String) -> int:
 
 ## The way of an army from the current city: a town held on that island is a
 ## bridgehead, the men gather there and strike sooner.
-func march_seconds(to_island: String) -> int:
-	var t := travel_seconds(city["island"], to_island)
+func march_seconds(to_island: String, spot := "") -> int:
+	var t := _to_camp(city["island"], to_island, spot, travel_seconds(city["island"], to_island))
 	if missions.any(func(m): return m["phase"] == "station" and m["island"] == to_island):
 		t = maxi(30, roundi(t * (1.0 - siege.rule("bridgehead_pct", 40) / 100.0)))
 	return t
+
+## The bandits of the own island are a short walk away, a little longer as they grow stronger.
+func _to_camp(from_island: String, to_island: String, spot: String, way: int) -> int:
+	if not is_camp(spot) or from_island != to_island:
+		return way
+	var rule := _camp_rule()
+	return mini(way, int(rule.get("march_seconds", way)) + int(rule.get("march_per_level", 0)) * camp_level(to_island))
+
+## Saves from when a fight with bandits took hours: armies on that road get today's times.
+func _hurry_skirmishes() -> void:
+	for m in missions:
+		if not is_camp(String(m.get("spot", ""))) or m["phase"] == "station":
+			continue
+		var way := _home_trip(m)
+		if m["phase"] == "out":
+			m["arrive"] = minf(float(m["arrive"]), last_tick + way)
+		elif m["phase"] == "siege":
+			m["next_round"] = minf(float(m["next_round"]), last_tick + round_seconds(m["spot"]))
+		else:
+			m["back"] = minf(float(m["back"]), last_tick + way)
+
+## Between two rounds of a siege: bandits fight a quick skirmish.
+func round_seconds(spot := "") -> int:
+	var usual := int(GameData.battle_rule("round_seconds", 600))
+	return int(_camp_rule().get("round_seconds", usual)) if is_camp(spot) else usual
+
+## The army of this empire that marches to a place, fights there or comes home from it, or {}.
+func army_under_way(island_id := "", spot := "") -> Dictionary:
+	for m in missions:
+		if m["kind"] in ["raid", "occupy", "blockade"] and m["phase"] != "station" and (spot == "" or m["island"] == island_id and m["spot"] == spot):
+			return m
+	return {}
+
+## "Ordu yolda 0:45", "Savaşta · tur 3" or "Ordu dönüyor 1:10".
+func army_word(m: Dictionary) -> String:
+	if m["phase"] == "siege":
+		return "Savaşta · tur %d" % m["battle"]["rounds"].size()
+	var out: bool = m["phase"] == "out"
+	return ("Ordu yolda " if out else "Ordu dönüyor ") + format_duration(maxi(0, ceili(float(m["arrive"] if out else m["back"]) - now())))
 
 ## Time the harbour of the current city needs to load a cargo; each İskele level
 ## brings more porters.
@@ -1471,34 +1517,10 @@ func max_cities() -> int:
 	return 1 + int(cities[0]["plots"].values().reduce(func(acc, p): return acc + (int(p["level"]) if p["building"] == "palace" else 0), 0))
 
 func colony_cost() -> Dictionary:
-	return GameData.econ("colony", {}).get("cost", {})
+	return settle.cost()
 
-func check_colony(island_id: String, spot: String) -> Mission:
-	var isl := GameData.island_data(island_id)
-	if isl.is_empty() or not isl["spots"].any(func(s): return s["id"] == spot):
-		return Mission.BAD_TARGET
-	if not city_at(island_id, spot).is_empty() or isl["neighbors"].any(func(n): return n["spot"] == spot) or _remote_taken(island_id, spot):
-		return Mission.SPOT_TAKEN
-	for m in missions:
-		if m["kind"] == "colonize" and m["island"] == island_id and m["spot"] == spot:
-			return Mission.SPOT_TAKEN
-	if siege.gate("colonize") != Mission.OK:
-		return siege.gate("colonize") as Mission
-	if building_level("palace", 0) < 1:
-		return Mission.NO_PALACE
-	var pending := missions.filter(func(m): return m["kind"] == "colonize").size()
-	if cities.size() + pending >= max_cities():
-		return Mission.MAX_CITIES
-	var people := int(GameData.econ("colony", {}).get("population", 40))
-	if floori(population) - total_workers() < people:
-		return Mission.NO_POPULATION
-	if not can_afford(colony_cost()):
-		return Mission.NOT_ENOUGH
-	if ships_free() < int(GameData.econ("colony", {}).get("ships", 1)):
-		return Mission.NO_SHIPS
-	if actions_free() <= 0:
-		return Mission.NO_ACTIONS
-	return Mission.OK
+func check_colony(island_id: String, spot: String, cargo := {}) -> Mission:
+	return settle.check(island_id, spot, cargo) as Mission
 
 ## A fresh city id, reserved so the server and the save agree on it.
 func reserve_city_id() -> String:
@@ -1506,24 +1528,13 @@ func reserve_city_id() -> String:
 	_next_id += 1
 	return id
 
-## Sends settlers, goods and a ship to found a new city on an empty spot.
-## city_id: an id from reserve_city_id() when the spot was claimed online first.
-func found_colony(island_id: String, spot: String, city_id := "") -> Mission:
-	advance()
-	var result := check_colony(island_id, spot)
-	if result != Mission.OK:
-		return result
-	var cost := colony_cost()
-	for res in cost:
-		resources[res] -= float(cost[res])
-	population -= float(GameData.econ("colony", {}).get("population", 40))
-	_launch("colonize", island_id, spot, {}, int(GameData.econ("colony", {}).get("ships", 1)), "")
-	missions[-1]["city_id"] = city_id if city_id != "" else reserve_city_id()
-	return Mission.OK
+## Sends settlers and what they take along to found a new city on an empty spot.
+func found_colony(island_id: String, spot: String, city_id := "", cargo := {}, city_name := "") -> Mission:
+	return settle.sail(island_id, spot, cargo, city_name, city_id) as Mission
 
 func _launch(kind: String, island_id: String, spot: String, cargo: Dictionary, ship_count: int, to_city: String, at := -1.0) -> void:
 	var t := now() if at < 0.0 else at
-	var one_way := march_seconds(island_id) if kind in ["raid", "occupy", "blockade"] else travel_seconds(city["island"], island_id)
+	var one_way := march_seconds(island_id, spot) if kind in ["raid", "occupy", "blockade"] else travel_seconds(city["island"], island_id)
 	var load := loading_seconds(cargo)
 	missions.append({
 		"id": "m_%d" % _next_id, "kind": kind, "from": city["id"], "to": to_city, "island": island_id, "spot": spot,
@@ -1570,14 +1581,8 @@ func _arrive(m: Dictionary) -> void:
 		if i >= 0:
 			for res in m["cargo"]:
 				cities[i]["resources"][res] = float(cities[i]["resources"].get(res, 0.0)) + float(m["cargo"][res])
-	elif m["kind"] == "colonize" and city_at(m["island"], m["spot"]).is_empty():
-		var isl := GameData.island_data(m["island"])
-		var c := _make_city("Sancak %d" % cities.size(), m["island"], m["spot"])
-		if String(m.get("city_id", "")) != "":
-			c["id"] = m["city_id"]
-		c["population"] = float(GameData.econ("colony", {}).get("population", 40))
-		c["name"] = "%s Sancağı" % isl.get("name", "Yeni").replace(" Adası", "").replace(" Ada", "")
-		cities.append(c)
+	elif m["kind"] == "colonize":
+		settle.land(m)
 	elif m["kind"] in ["raid", "occupy"]:
 		_resolve_raid(m)
 	elif m["kind"] == "blockade":
@@ -1602,8 +1607,6 @@ func _arrive(m: Dictionary) -> void:
 	match m["kind"]:
 		"transport":
 			add_news("kethuda", "Yük %s şehrine teslim edildi." % _city_name(m["to"]), float(m["arrive"]), city_index(m["to"]))
-		"colonize":
-			add_news("kethuda", "Yeni sancak kuruldu: %s." % GameData.island_data(m["island"]).get("name", ""), float(m["arrive"]))
 		"deploy":
 			add_news("serasker", "Birlikler %s şehrine konuşlandı." % _city_name(m["to"]), float(m["arrive"]), city_index(m["to"]))
 	mission_arrived.emit(m)
@@ -1971,7 +1974,8 @@ func retreat_battle(mission_id: String) -> bool:
 
 func _home_trip(m: Dictionary) -> int:
 	var i := city_index(m["from"])
-	return travel_seconds(cities[i]["island"] if i >= 0 else m["island"], m["island"])
+	var from: String = cities[i]["island"] if i >= 0 else m["island"]
+	return _to_camp(from, m["island"], m["spot"], travel_seconds(from, m["island"]))
 
 ## Takes units out of the current city's garrison; returns what was taken.
 func _take_home(army: Dictionary) -> Dictionary:
@@ -2083,7 +2087,7 @@ func _siege_round(m: Dictionary, t: float) -> void:
 	if m["battle"]["over"]:
 		_finish_raid(m, t)
 	else:
-		m["next_round"] = t + float(GameData.battle_rule("round_seconds", 600))
+		m["next_round"] = t + round_seconds(m["spot"])
 	_dirty = true
 
 ## Report, plunder and the trip home (or the start of an occupation).
@@ -2193,6 +2197,7 @@ func _return_home(m: Dictionary) -> void:
 			home[unit_id] = int(home.get(unit_id, 0)) + int(army[unit_id])
 	for res in m.get("cargo", {}):
 		cities[i]["resources"][res] = float(cities[i]["resources"].get(res, 0.0)) + float(m["cargo"][res])
+	cities[i]["population"] = float(cities[i]["population"]) + float(m.get("people", 0))
 	army_changed.emit()
 	resources_changed.emit()
 
@@ -2239,6 +2244,8 @@ func quest_progress(q: Dictionary) -> Array[int]:
 			have = int(workers.get(goal["resource"], 0))
 		"research_count":
 			have = researched.size()
+		"research":
+			have = int(has_research(goal["id"]))
 		"units":
 			have = _empire_units(goal.get("kind", "land"))
 		"ships":
@@ -4467,8 +4474,20 @@ static func format_duration(seconds: int) -> String:
 	var m := (seconds % 3600) / 60
 	var s := seconds % 60
 	if h > 0:
-		return "%d sa %02d dk" % [h, m]
+		return "%d sa %02d dk" % [h, m] if m > 0 else "%d sa" % h
 	return "%d:%02d" % [m, s]
+
+## "az önce" or "12 dk önce".
+static func format_ago(seconds: int) -> String:
+	return "az önce" if seconds < 60 else format_span(seconds) + " önce"
+
+## 1234 -> "+1.234", -20 -> "-20".
+static func format_change(value: float) -> String:
+	return ("+" if roundi(value) >= 0 else "") + format_amount(roundi(value))
+
+## 10 -> "+%10", -20 -> "-%20": the Turkish order.
+static func format_percent(value: float) -> String:
+	return "%s%%%d" % ["-" if roundi(value) < 0 else "+", absi(roundi(value))]
 
 ## 1234 -> "1.234", Turkish thousands separator.
 static func format_amount(value: int) -> String:

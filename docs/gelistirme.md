@@ -60,7 +60,14 @@ betiğin yanındaki `.uid` dosyaları 4.4+ gereğidir, depoda kalır). Android'd
 - Şayka İskele'den alınır (`economy.json` `ships`); her şayka 500 birim taşır, fiyatı her alımda artar.
 - Seferler: kaynak gönderme ve sancak kurma. Süre aynı adada `same_island`, başka adaya
   `base + per_tile × uzaklık` saniye; Pusula araştırması süreyi kısaltır. Şaykalar dönüşte serbest kalır.
-- Sancak sayısı başkentteki Saray seviyesiyle sınırlıdır (1 + seviye). Yeni sancak 40 nüfusla başlar.
+- Sancak kurma kuralları `scripts/core/settle.gd`, sayfaları `scripts/ui/settle_page.gd`, sayıları `economy.json` `colony`:
+  - **Sancak Nizamı** (Denizcilik) araştırılınca Payitaht Sarayı ve Sancakbeyi Konağı açılır. Sancak sayısı Saray seviyesi kadardır.
+  - 50 işsiz halk, 2 şayka, 1.000 kereste ve 3.000 akçe gider; kerestenin 300'ü yeni şehrin ambarına konur.
+  - Yanlarına mal verilebilir: her 500 mala bir şayka daha gerekir, yeni ambarın sınırı aşılamaz, yükleme süresi eklenir.
+  - Yer, yükleme başlarken ayrılır. Varışta doluysa halk, bedel ve yük geri döner.
+  - **Başkent taşıma:** Konağı sancak sayısı kadar yüksek olan şehir 10.000 akçeyle başkent olur; Konak Saray'a döner,
+    eski Saray yıkılır, eski başkent sancak kalır. Başkent her zaman `cities[0]`'dır.
+  - Başkent dışındaki şehir terk edilebilir (`Realm.abandon`); yolda seferi, içeride hafiyesi ya da düşmanı varken edilemez.
 - Bedesten: kaynak alım ve satımı; satış fiyatı alışın `sell_ratio` katı, işlem sınırı seviyeye bağlı.
 - Kayıt sürümü 5: birden çok şehir, gemiler ve seferler. Eski kayıtlar (v1–4) tek şehir olarak taşınır.
 
@@ -164,3 +171,9 @@ ayıklama imzalı APK'yı `Payitaht-apk` adıyla yükler.
 - Pencereler `scripts/ui/state_page.gd`: menu, state, plan, routes, blackmarket, charity, drill. Açmak için `dialog.state.open("plan")`.
 - Bina taşıma `ui_hud.gd` → `start_move`. Test: `tests/realm_smoke.gd`, pencereler `tests/portrait_smoke.gd`.
 - Ada köyleri, abideler ve üç yeni bina geçici çizimlerdir; `tools/art/ada_birlestir.py` eldeki bina resimlerinden üretir.
+
+## Resim belleği (0.41)
+
+- Büyük resimler (`city_ground_*`, `map/ada/*`, `world_sea`, `map/sur/*`) "VRAM Compressed" içe alınır (`compress/mode=2`): telefonda sekizde bir yer tutar, APK'da biraz daha büyüktür. Yenisi eklenince aynı ayar verilir.
+- Bina resmini `GameData.building_texture` verir; yalnız son 10 tanesi elde tutulur, şehirde duranları arsalar tutar. Resmi bir sözlükte saklama.
+- Bina sayfasındaki on görünüm `assets/ui/gorunum/<bina>.webp` sayfasından, resmin boyalı kısmı `data/building_bounds.json` dosyasından gelir. Bina çizimi değişince: `godot --headless -s tools/gorsel/gorunum.gd`, sonra `--import`. Test: `tests/looks_smoke.gd`.

@@ -68,3 +68,27 @@ do $$ begin
 end $$;
 reset role;
 select 'ONLINE SQL OK';
+
+-- The map follows the player's own list: 0012.
+reset role;
+do $$ declare n int; begin
+	set local role authenticated;
+	perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+	-- Founded offline, and made the capital at once; the old sancak is left.
+	perform public.keep_cities('city_9', '[{"city_id": "city_1", "island": "x", "spot": "x", "name": "Bora"}, {"city_id": "city_9", "island": "ada_04", "spot": "spot_01", "name": "Yeni"}]');
+	select count(*) into n from public.cities where user_id = '00000000-0000-0000-0000-00000000000b';
+	if n <> 2 then raise exception 'list not kept: %', n; end if;
+	if (select city_id from public.cities where user_id = '00000000-0000-0000-0000-00000000000b' and is_capital) <> 'city_9' then raise exception 'capital not moved'; end if;
+	if (select island_id from public.join_world('Bora')) <> 'ada_04' then raise exception 'home is not the capital'; end if;
+	if exists (select 1 from public.cities where island_id = 'ada_03' and spot = 'spot_01') then raise exception 'left sancak still stands'; end if;
+	-- Another player's town is never taken nor touched.
+	perform public.keep_cities('city_9', jsonb_build_array(jsonb_build_object('city_id', 'city_9'), (select jsonb_build_object('city_id', 'city_8', 'island', island_id, 'spot', spot) from public.cities where user_id = '00000000-0000-0000-0000-00000000000a')));
+	if (select count(*) from public.cities where user_id = '00000000-0000-0000-0000-00000000000a') <> 1 then raise exception 'touched another player'; end if;
+	if exists (select 1 from public.cities where city_id = 'city_8') then raise exception 'took a full spot'; end if;
+	begin
+		perform public.keep_cities('city_9', '[]');
+		raise exception 'empty list taken';
+	exception when raise_exception then
+		if sqlerrm <> 'bad list' then raise; end if;
+	end;
+end $$;

@@ -67,6 +67,21 @@ class FakeSupabase:
 				return {"code": 200, "data": false}
 			cities[key] = {"island_id": body["p_island"], "spot": body["p_spot"], "user_id": uid, "city_id": body["p_city_id"], "name": body["p_name"], "level": 1, "is_capital": false}
 			return {"code": 200, "data": true}
+		if path == "/rest/v1/rpc/keep_cities":
+			if not cities.values().any(func(c): return c["user_id"] == uid):
+				return {"code": 204, "data": null}
+			var ids: Array = body["p_cities"].map(func(c): return c["city_id"])
+			for key in cities.keys():
+				if cities[key]["user_id"] == uid and not cities[key]["city_id"] in ids:
+					cities.erase(key)
+			for c in body["p_cities"]:
+				var key := "%s:%s" % [c["island"], c["spot"]]
+				if not cities.has(key) and not cities.values().any(func(x): return x["user_id"] == uid and x["city_id"] == c["city_id"]):
+					cities[key] = {"island_id": c["island"], "spot": c["spot"], "user_id": uid, "city_id": c["city_id"], "name": c["name"], "level": 1, "is_capital": false}
+			for c in cities.values():
+				if c["user_id"] == uid:
+					c["is_capital"] = c["city_id"] == body["p_capital"]
+			return {"code": 204, "data": null}
 		if path == "/rest/v1/rpc/report_cities":
 			for c in body["p_cities"]:
 				for key in cities:
@@ -242,6 +257,29 @@ func _test() -> void:
 			break
 	check(await online_b.claim_spot("ada_03", free, gs_b.reserve_city_id(), "B Sancağı"), "B claims a spot")
 	check(not await online.claim_spot("ada_03", free, gs.reserve_city_id(), "A Sancağı"), "A loses the race")
+
+	# A claim whose settlers never sailed gives its spot back with the next save.
+	online_b.claim_done()
+	await online_b.push_state()
+	check(not server.cities.has("ada_03:" + free), "an unused claim is given back")
+	# A sancak founded and made the capital: the map follows, and a new connection keeps it there.
+	var second: Dictionary = gs._make_city("Yeni Payitaht", "ada_03", free)
+	second["plots"]["slot_05"] = {"building": "sancakbeyi_konagi", "level": 1}
+	gs.cities.append(second)
+	await online.push_state()
+	check(server.cities["ada_03:" + free]["user_id"] == "user-1", "a sancak founded away from the server gets its spot")
+	gs.switch_city(1)
+	gs.resources["akce"] = 20000.0
+	check(gs.settle.take_seat() == "" and gs.cities[0]["name"] == "Yeni Payitaht", "a new capital: " + gs.settle.check_seat())
+	check(await online.connect_and_sync() and gs.cities[0]["spot"] == free and gs.cities[1]["spot"] == home_a[1], "every city stays where it is")
+	check(server.cities["ada_03:" + free]["is_capital"] and server.cities.values().filter(func(c): return c["user_id"] == "user-1" and c["is_capital"]).size() == 1, "one capital on the map")
+	# And back, the old way round; then the sancak is left.
+	gs.switch_city(1)
+	gs.plots["slot_05"] = {"building": "sancakbeyi_konagi", "level": 1}
+	gs.resources["akce"] = 20000.0
+	check(gs.settle.take_seat() == "" and gs.realm.abandon(1) == "", "moved back, and the sancak left")
+	await online.push_state()
+	check(not server.cities.has("ada_03:" + free), "its spot is free for others")
 
 	# Cloud save: A's progress comes back on a new phone.
 	gs.quest_step = 3

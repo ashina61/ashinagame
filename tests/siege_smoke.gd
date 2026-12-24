@@ -111,8 +111,15 @@ func _test() -> void:
 	gs.units_home()["kemankes"] = 60
 	check(gs.check_raid(weak["island"], "eskiya", {"azap": 300}, {}, "occupy") == gs.Mission.BAD_TARGET, "a camp cannot be occupied")
 	check(gs.send_raid(weak["island"], "eskiya", {"azap": 300, "yeniceri": 60, "kemankes": 60}) == gs.Mission.OK, "attack the camp")
+	var skirmish: Dictionary = gs.missions[-1]
+	var set_out: float = gs.now()
+	check(float(skirmish["arrive"]) - set_out <= 180.0 and gs.army_word(gs.army_under_way()).begins_with("Ordu yolda"), "the camp is a short walk away")
+	# A save from the days of ten-minute rounds does not keep the player waiting.
+	skirmish["arrive"] = set_out + 3000.0
+	check(gs.from_dict(gs.to_dict()) and float(gs.missions[-1]["arrive"]) - gs.now() <= 180.0, "old marches are hurried")
 	var grudges_before: int = gs.grudges.size()
 	_finish(gs)
+	check(gs.reports[0]["time"] - set_out < 600.0, "the skirmish is over in minutes: %d s" % (gs.reports[0]["time"] - set_out))
 	check(gs.reports[0]["won"] and gs.reports[0]["camp"], "camp beaten")
 	check(not gs.reports[0]["loot"].is_empty(), "bandit loot")
 	check(gs.camp_level(weak["island"]) == start_level + 1, "the camp comes back stronger")

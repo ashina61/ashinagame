@@ -45,8 +45,9 @@
 					15
 				]
 			},
-			"summary": "Başkent sarayı. Halkın gönlünü kazanır, ileride sancak açmanı sağlar.",
-			"city": "capital"
+			"summary": "Başkent sarayı. Halkın gönlünü kazanır; her seviyesi bir sancak daha kurmanı sağlar.",
+			"city": "capital",
+			"requires": "sancak_nizami"
 		},
 		"divan": {
 			"name": "Divan-ı Hümayun",
@@ -652,6 +653,7 @@
 			"category": "Yönetim",
 			"plot": "land",
 			"city": "colony",
+			"requires": "sancak_nizami",
 			"max_level": 20,
 			"base_seconds": 80,
 			"time_growth": 1.38,

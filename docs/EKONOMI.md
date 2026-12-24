@@ -66,7 +66,7 @@ Uzaklıktan doğan yolsuzluğun yanına her şehrin kendi rüşvet payı geldi (
 
 ## İlk hafta (0.38.0)
 
-Hoş geldin sandıkları 45. dakika, 2, 4, 8, 24 ve 48. saatte Divanhane'nin üstüne gelir. Görev sayısı 27.
+Hoş geldin sandıkları 45. dakika, 2, 4, 8, 24 ve 48. saatte Divanhane'nin üstüne gelir. Görev sayısı 28 (0.40'ta Sancak Nizamı görevi eklendi).
 Görevleri izleyen yedi günlük benzetim (1 usta, Berat yok):
 
 | | 0.37 | 0.38 |

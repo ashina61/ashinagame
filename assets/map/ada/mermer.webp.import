@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vj17o6nnvrg8"
-path="res://.godot/imported/mermer.webp-b1a27ec80d1f222dafb24d2509536094.ctex"
+path.s3tc="res://.godot/imported/mermer.webp-b1a27ec80d1f222dafb24d2509536094.s3tc.ctex"
+path.etc2="res://.godot/imported/mermer.webp-b1a27ec80d1f222dafb24d2509536094.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/map/ada/mermer.webp"
-dest_files=["res://.godot/imported/mermer.webp-b1a27ec80d1f222dafb24d2509536094.ctex"]
+dest_files=["res://.godot/imported/mermer.webp-b1a27ec80d1f222dafb24d2509536094.s3tc.ctex", "res://.godot/imported/mermer.webp-b1a27ec80d1f222dafb24d2509536094.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/uastc_level=0

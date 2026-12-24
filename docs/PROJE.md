@@ -88,7 +88,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Hafiye görevleri: hafiye şehre sızıp orada kalır; ambar, garnizon, donanma ve valinin niyeti görevleri, yakalanma riski, geri çağırma
 - [x] Konuşlandırma: kendi şehirlerin arasında asker (şaykayla) ve savaş gemisi gönderme
 - [x] Derin savaş: şehir büyüklüğüne göre savaş alanı genişliği (3–7 saf), saflara sığmayanlar yedekte bekler; okçu, humbaracı ve topçuda cephane (bitince yakın dövüş); moral (kayıp ve sur düşüşüyle düşer, sıfırda kaçış ya da teslim)
-- [x] Kuşatma turlarla sürer: karaya çıkınca ilk tur, sonra her 10 dakikada bir tur (en çok 12); Seferler ekranında tur, moral ve "Geri çekil"
+- [x] Kuşatma turlarla sürer: karaya çıkınca ilk tur, sonra her 10 dakikada bir tur (en çok 12); eşkıyalarla tur 15 saniye, yol kendi adanda 1 dakikadır (0.40); Seferler ekranında tur, moral ve "Geri çekil"
 - [x] Eşkıya Yatağı: her adada bir tane, uzak adalarda daha güçlü; her yenilgide bir seviye büyür, öç almaz, malının hepsi yağmalanabilir
 - [x] İşgal: kazanınca askerler şehirde kalır, vali öç alamaz, şehir toparlanamaz, saatlik haraç toplanır; "Geri çağır" ile haraçla döner
 - [x] Liman ablukası: savaş gemileri limanı kapatır; şehir yarı hızla toparlanır, yeni donanma kuramaz, öç ordusu çıkaramaz, yağmada deniz savaşı olmaz
@@ -155,6 +155,8 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Deniz feneri, sarraf takası ve başarıyla kazanılan unvanlar (0.37)
 - [x] Gece ve gündüz (0.37): ışık telefonun saatine göre değişir, akşam pencereler ve kandiller yanar, arada yağmur yağar; Ayarlar'dan kapatılır. Divan yükselince havai fişek atılır, deniz feneri yanınca adada ışığı döner, bina yeni hâline geçerken eski görüntü erir, önemli anlarda telefon titrer (`scripts/day_light.gd`, `scripts/city_night.gd`)
 - [x] Toplanan sayfalar (0.37): bina, abide, yük, sefer, konuşlandırma, sancak kurma, savaş raporu, kuşatma ve rehber sayfaları tek kart düzeninde (`scripts/ui/orderly_pages.gd`)
+- [x] Sancak kurma (0.40): Sancak Nizamı araştırması, yer seçme sayfası, eksikleri gösteren hazırlık sayfası, yanlarına mal verme, ad koyma, adada çadırlar ve varış süresi, kuruluş kutlaması, başkent taşıma (`scripts/core/settle.gd`, `scripts/ui/settle_page.gd`)
+- [x] Genel kontrol (0.41): büyük zeminler ekran kartında sıkıştırılmış durur, bina sayfası küçük görünüm sayfasını kullanır (doku belleği uzun oyunda 473 MB yerine 153 MB); telefonun geri tuşu sayfa sayfa geri gider, şehirde iki kez basınca çıkar (`tests/back_smoke.gd`)
 - [x] Sesler ve üç beste (0.38): kanun, ud, ney ve kudüm `tools/audio` ile hesaplanır, telifi oyunundur (docs/SESLER.md)
 
 ### 5. Yayın

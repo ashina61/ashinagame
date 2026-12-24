@@ -822,20 +822,6 @@ func _build_context() -> void:
 		if is_instance_valid(_active_slot) and _active_slot.building_id != "":
 			dialog.open_help("buildings", _active_slot.building_id))
 
-var _used_rects: Dictionary = {}
-
-## The painted part of a picture (transparent margins cut away), with a small rim.
-func _used_rect(tex: Texture2D) -> Rect2:
-	if not _used_rects.has(tex):
-		var img := tex.get_image()
-		var r := Rect2(Vector2.ZERO, tex.get_size())
-		if img:
-			var used := Rect2(img.get_used_rect())
-			if used.size.x > 4.0:
-				r = used.grow(4.0).intersection(Rect2(Vector2.ZERO, Vector2(img.get_size())))
-		_used_rects[tex] = r
-	return _used_rects[tex]
-
 ## The picture on the card: a building's art cropped to the building itself.
 func _set_card_art(tex: Texture2D, crop := true) -> void:
 	var box: Control = _art_box
@@ -846,7 +832,7 @@ func _set_card_art(tex: Texture2D, crop := true) -> void:
 	if crop:
 		var at := AtlasTexture.new()
 		at.atlas = tex
-		at.region = _used_rect(tex)
+		at.region = GameData.painted_part(tex)
 		_card_art.texture = at
 	else:
 		_card_art.texture = tex
@@ -1120,6 +1106,8 @@ func _offer_daily() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		# Pictures loaded before the first frame back would stay black (see GameState).
+		await get_tree().process_frame
 		_offer_daily()
 
 ## The people stand before the Divan: why, and what calms them.
@@ -1196,10 +1184,28 @@ func _refresh_queue() -> void:
 		_queue_time.text = GameState.format_duration(GameState.seconds_left(job))
 		_queue_bar.value = GameState.job_progress(job)
 
+## Under "Seferler": when the next army or ship of the empire gets somewhere.
+func _tell_army() -> void:
+	var next := INF
+	var word := "Seferler"
+	for m in GameState.missions:
+		if m["kind"] == "attack_in" or m["phase"] == "station":
+			continue
+		if m["phase"] == "siege":
+			word = "Savaşta"
+			next = 0.0
+			break
+		next = minf(next, float(m["arrive"] if m["phase"] == "out" else m["back"]) - GameState.now())
+	if next > 0.0 and next < INF:
+		word = "Sefer " + GameState.format_duration(ceili(next))
+	if missions_btn.caption != word:
+		missions_btn.caption = word
+
 func _refresh_nav() -> void:
 	# Hamle: missions this city has under way / how many it may have.
 	missions_btn.badge = "%d/%d" % [GameState.actions_used(), GameState.action_points()]
 	missions_btn.badge_gold = true
+	_tell_army()
 	missions_btn.attention = not GameState.incoming_attacks().is_empty()
 	var unread := GameState.unread_reports()
 	reports_btn.badge = str(unread) if unread > 0 else ""
@@ -1258,7 +1264,20 @@ func _on_city_changed() -> void:
 
 func _on_mission_arrived(m: Dictionary) -> void:
 	if m["kind"] == "colonize":
-		show_toast("Yeni şehir kuruldu: %s" % GameState.cities[-1]["name"])
+		var i := GameState.city_index(String(m.get("city_id", "")))
+		if m.get("turned", false):
+			show_toast("Yerleşim yeri doluydu, yerleşimciler dönüyor", true)
+		elif i >= 0:
+			# The feast waits until the player has closed the page they are reading.
+			while dialog.visible:
+				await dialog.visibility_changed
+			i = GameState.city_index(m["city_id"])
+			if i < 0:
+				return
+			celebration.founded(GameState.cities[i]["name"], GameData.island_data(m["island"]).get("name", ""), func():
+				dialog.close()
+				GameState.switch_city(GameState.city_index(m["city_id"]))
+				view_requested.emit("city"))
 	elif m["kind"] == "transport":
 		show_toast("Yük teslim edildi")
 	elif m["kind"] == "gift":
@@ -1326,6 +1345,7 @@ func _process(delta: float) -> void:
 	if bottom_panel.visible:
 		_refresh_actions()
 		_place_context()
+	_tell_army()
 	if queue_chip.visible:
 		_refresh_queue()
 	_refresh_siege()
@@ -1338,7 +1358,7 @@ const ACTION_ICONS := {
 	"Yükselt": ["yukselt", "Yükselt"], "İnşa ediliyor": ["sure", ""], "İnşa": ["insa", "İnşa Et"],
 	"Kurulacak": ["insa", "Kur"], "Yönet": ["yonet", "Yönet"], "Diplomasi": ["anlasma", "Diplomasi"],
 	"Adaya git": ["git", "Adaya git"], "Şehre git": ["sehir", "Şehre git"], "Şehre geç": ["sehir", "Şehre geç"],
-	"Kaynak gönder": ["git", "Gönder"], "Sancak kur": ["sancak", "Sancak kur"],
+	"Kaynak gönder": ["git", "Gönder"], "Sancak kur": ["sancak", "Sancak kur"], "Seferler": ["seferler", "Seferler"],
 	"Saldır": ["saldir", "Saldır"], "Yağma et": ["saldir", "Yağma et"], "İptal": ["iptal", "İptal"],
 	"İnşaat sırası dolu": ["sure", "Sıra dolu"], "En üst seviye": ["onay", "En üst"], "Yükseltilemez": ["kilit", "Kapalı"],
 }
@@ -1378,6 +1398,10 @@ func _refresh_quest() -> void:
 	var ready := p[0] >= p[1]
 	_quest_title.text = q["title"]
 	_quest_state.text = "Vezir · Ödül hazır! Dokun" if ready else "Vezir · %d / %d" % [p[0], p[1]]
+	if not ready and q["goal"].get("type", "") == "raids_won":
+		var army: Dictionary = GameState.army_under_way()
+		if not army.is_empty():
+			_quest_state.text = GameState.army_word(army)
 	# A ready reward makes the scroll glow gently.
 	quest_chip.self_modulate = Color(1.0, 1.0, 1.0) if not ready else Color(1.0, 0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.006), 0.75)
 	_place_quest()
@@ -1423,9 +1447,10 @@ func _hand_target() -> Rect2:
 					if want in GameState.buildable_on(plot_id):
 						plot = plot_id
 						break
-		"workers":
+		"workers", "research":
+			var where := "divan" if goal["type"] == "workers" else "medrese"
 			for plot_id in GameState.plots:
-				if GameState.building_of(plot_id) == "divan":
+				if GameState.building_of(plot_id) == where:
 					plot = plot_id
 					press = manage_btn
 					break
@@ -1688,6 +1713,23 @@ func set_view(view: String) -> void:
 	view_btn.active = false
 	_apply_safe_area.call_deferred()
 
+## The phone's back button: closes what lies on top. False when only the map is left.
+func go_back() -> bool:
+	if _moving != "":
+		_moving = ""
+		show_toast("Taşıma bırakıldı")
+	elif celebration.town_card.visible:
+		celebration.town_card.find_child("Later", true, false).pressed.emit()
+	elif is_instance_valid(dialog._replay):
+		dialog._clear_replay()
+	elif dialog.visible or build_sheet.visible or city_sheet.visible or picks.visible or bottom_panel.visible:
+		close_panel()
+	elif sea_chart.panel.visible:
+		sea_chart.close()
+	else:
+		return false
+	return true
+
 func close_panel() -> void:
 	_on_close_pressed()
 	dialog.close()
@@ -1760,8 +1802,10 @@ func show_island_info(info: Dictionary) -> void:
 				cost_label.text += "  ·  Bu adada şehrin yok"
 				upgrade_btn.visible = false
 		"settling":
-			meta_label.text = "Yerleşimciler yolda"
-			upgrade_btn.visible = false
+			var sailing: Dictionary = GameState.missions.filter(func(m): return m["kind"] == "colonize" and m["phase"] == "out" and m["island"] == info["island"] and m["spot"] == info["id"]).pop_back()
+			meta_label.text = "Yerleşimciler yolda · varış %s" % GameState.format_duration(maxi(0, ceili(float(sailing["arrive"]) - GameState.now())))
+			cost_label.text = "Çadırlar kuruluyor; gemi varınca şehir doğar."
+			upgrade_btn.text = "Seferler"
 		"island":
 			meta_label.text = "%s adası  ·  %d:%d  ·  %d vali, %d boş yer" % [GameData.resource_name(info["resource"]), info["cell"].x, info["cell"].y, info["neighbors"], info["free"]]
 			cost_label.text = "Yolculuk %s" % GameState.format_duration(info["distance"])
@@ -2111,6 +2155,8 @@ func _on_upgrade_pressed() -> void:
 				dialog.open_abide()
 			"island":
 				island_requested.emit(_island_info["id"])
+			"settling":
+				dialog.open_missions()
 			"empty":
 				dialog.open_colony(_island_info["island"], _island_info["id"])
 			"camp":

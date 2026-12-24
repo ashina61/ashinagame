@@ -98,10 +98,17 @@ func _apply_ground() -> void:
 	_ground.texture = load("res://assets/map/ada/%s.webp" % (res if res in GOODS else "mermer"))
 	_ground.scale = Vector2.ONE * GROUND_WIDTH / _ground.texture.get_width()
 
+var _second := 0
+
 ## Names keep their size on the screen when the whole island is in view.
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	# The time left over the settlers' tents.
+	var second := int(GameState.now())
+	if second != _second and (elements.any(func(e): return e["kind"] == "settling") or not GameState.army_under_way().is_empty()):
+		_second = second
+		queue_redraw()
 	var z := get_global_transform_with_canvas().get_scale().x
 	if not is_equal_approx(z, _zoom):
 		_zoom = z
@@ -136,7 +143,7 @@ func _build_elements() -> void:
 	var sailing := {}
 	for m in GameState.missions:
 		if m["kind"] == "colonize" and m["island"] == island_id and m["phase"] == "out":
-			sailing[m["spot"]] = true
+			sailing[m["spot"]] = m
 	for spot in island.get("spots", []):
 		var info := {"id": spot["id"], "pos": spot["pos"], "island": island_id}
 		var own: Dictionary = GameState.city_at(island_id, spot["id"])
@@ -156,7 +163,9 @@ func _build_elements() -> void:
 				info["holder"] = r["holder"]
 			info["fleet"] = r.get("port", "")
 		elif sailing.has(spot["id"]):
-			info.merge({"kind": "settling", "name": "Yerleşimciler yolda"})
+			info.merge({"kind": "settling", "name": GameState._clean_name(String(sailing[spot["id"]].get("name", ""))), "arrive": float(sailing[spot["id"]]["arrive"])})
+			if info["name"] == "":
+				info["name"] = "Yeni sancak"
 		else:
 			info.merge({"kind": "empty", "name": "Boş şehir yeri"})
 		elements.append(info)
@@ -236,18 +245,23 @@ func _draw() -> void:
 			"player":
 				Sign.plate(self, at, e["name"], _state_of_city(e, near), "", true, g)
 			"settling":
-				Sign.plate(self, at, e["name"], "Sancak kuruluyor" if near else "", "", true, g)
+				Sign.plate(self, at, e["name"], "Varış " + GameState.format_duration(maxi(0, ceili(e["arrive"] - GameState.now()))), "", true, g)
 			"remote":
 				Sign.plate(self, at, e["name"], "%s · Oyuncu" % e["owner"] if near else "", str(e["level"]), false, g, C_REMOTE)
 			"neighbor":
 				var held: String = {"occupy": "işgalde", "blockade": "ablukada"}.get(e["held"], "")
-				Sign.plate(self, at, e["name"], (e["owner"] + (" · " + held if held != "" else "")) if near else held, str(e["level"]), held != "", g)
+				Sign.plate(self, at, e["name"], _army_at(e, (e["owner"] + (" · " + held if held != "" else "")) if near else held), str(e["level"]), held != "", g)
 			"camp":
-				Sign.plate(self, at, e["name"], "Eşkıyalar" if near else "", str(e["level"]), false, g, Color("b23a2a"))
+				Sign.plate(self, at, e["name"], _army_at(e, "Eşkıyalar" if near else ""), str(e["level"]), false, g, Color("b23a2a"))
 			"site":
 				Sign.plate(self, at, "%s %d" % [e["name"], GameState.site_level(e["resource"], island_id)], "", UiTheme.resource_icon(e["resource"]), false, g)
 			"monument":
 				Sign.plate(self, at, e["name"], "Bereket sürüyor" if GameState.abide_active_left(island_id) > 0 else "", str(GameState.abide_level(island_id)), false, g)
+
+## Our own army on its way there says so on the plate.
+func _army_at(e: Dictionary, otherwise: String) -> String:
+	var m: Dictionary = GameState.army_under_way(island_id, e["id"])
+	return otherwise if m.is_empty() else GameState.army_word(m)
 
 func _state_of_city(e: Dictionary, near: bool) -> String:
 	if GameState.holder_of(e["city_index"]) != "":

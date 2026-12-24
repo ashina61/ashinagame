@@ -11,6 +11,75 @@ var top_y := 74.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	town_card = PanelContainer.new()
+	town_card.name = "NewTown"
+	town_card.add_theme_stylebox_override("panel", UiTheme.frame("plaque"))
+	town_card.hide()
+	add_child(town_card)
+
+## The card of a new sancak: it waits for a tap, and leaves by itself after a while.
+var town_card: PanelContainer
+var _town_tween: Tween
+
+func founded(city: String, isle: String, go: Callable) -> void:
+	for c in town_card.get_children():
+		town_card.remove_child(c)
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	var pad := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 14)
+	pad.add_child(v)
+	town_card.add_child(pad)
+	for line in [["YENİ SANCAK", 21, Color("f6ecd6"), UiTheme.bold_font()], [city, 33, Color("ffe08a"), UiTheme.title_font()]]:
+		var l := UiTheme.label(line[0], line[1], line[2], line[3])
+		UiTheme.outline(l, 6, Color("2a1206"))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	# The first houses, without the room for long shadows around them.
+	var houses := AtlasTexture.new()
+	houses.atlas = load("res://assets/map/town_1.webp")
+	houses.region = Rect2(96, 236, 320, 204)
+	var pic := TextureRect.new()
+	pic.texture = houses
+	pic.custom_minimum_size = Vector2(300, 190)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	h.add_child(pic)
+	v.add_child(h)
+	var s := UiTheme.label("%s: sancağımız dikildi.\nİlk iş Sancakbeyi Konağı, İskele ve Ambar." % isle, 20, Color("f6ecd6"), UiTheme.bold_font())
+	UiTheme.outline(s, 4)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(s)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	for b in [["Later", "Sonra", false], ["GoTown", "Şehre git", true]]:
+		var key := UiTheme.button(b[1], b[2])
+		key.name = b[0]
+		key.custom_minimum_size = Vector2(190, 62)
+		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(key)
+		key.pressed.connect(func():
+			_town_tween.kill()
+			town_card.hide()
+			if b[2]:
+				go.call())
+	town_card.modulate = Color.WHITE
+	town_card.show()
+	town_card.reset_size()
+	var view := get_viewport_rect().size
+	town_card.position = Vector2((view.x - town_card.size.x) * 0.5, -town_card.size.y - 10.0)
+	if _town_tween:
+		_town_tween.kill()
+	_town_tween = town_card.create_tween()
+	_town_tween.tween_property(town_card, "position:y", top_y + 60.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_town_tween.tween_interval(12.0)
+	_town_tween.tween_property(town_card, "modulate:a", 0.0, 0.4)
+	_town_tween.tween_callback(town_card.hide)
 
 ## A ribbon with a picture under the top bar for a few seconds.
 func banner(text: String, tex: Texture2D = null, sub := "") -> void:
@@ -114,7 +183,7 @@ func _look(tex: Texture2D, side: int) -> TextureRect:
 	if tex:
 		var crop := AtlasTexture.new()
 		crop.atlas = tex
-		crop.region = load("res://scripts/ui/tall_pages.gd")._painted(tex)
+		crop.region = GameData.painted_part(tex)
 		pic.texture = crop
 	pic.custom_minimum_size = Vector2(side, side * 0.82)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

@@ -771,9 +771,8 @@ func check_abandon(index: int) -> String:
 		return "Önce bu şehrin hafiyelerini geri çağır."
 	if String(gs.forge_job.get("city", "")) == id:
 		return "Tophane'deki iş bitmeli."
-	var online: Node = gs.get_node_or_null("/root/Online")
-	if online and online.is_online():
-		return "Sunucuya bağlıyken şehir terk edilemez."
+	if gs.siege.occupied(index) or gs.siege.port_shut(index):
+		return "Önce şehri ve limanını düşmandan kurtar."
 	return ""
 
 func abandon(index: int) -> String:
@@ -786,12 +785,7 @@ func abandon(index: int) -> String:
 	gs.current = 0
 	data["plans"].erase(gone["id"])
 	data["routes"] = data["routes"].filter(func(r): return r["from"] != gone["id"] and r["to"] != gone["id"])
-	# News lines point at cities by number.
-	for n in gs.news:
-		if int(n.get("city", -1)) == index:
-			n["city"] = -1
-		elif int(n.get("city", -1)) > index:
-			n["city"] = int(n["city"]) - 1
+	gs.settle.renumber_news(func(i: int): return -1 if i == index else i - 1 if i > index else i)
 	gs.add_news("kethuda", "%s terk edildi." % gone["name"])
 	_changed()
 	gs.city_changed.emit()

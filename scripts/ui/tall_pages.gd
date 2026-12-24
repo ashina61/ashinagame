@@ -16,6 +16,7 @@ var gs: Node
 var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
 var siege: RefCounted = preload("res://scripts/ui/siege_page.gd").new(self)
 var orderly: RefCounted = preload("res://scripts/ui/orderly_pages.gd").new(self)
+var settle: RefCounted = preload("res://scripts/ui/settle_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var _amount := 0          # which step of the market amounts
 var _cost_shown := {}
@@ -65,7 +66,8 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"transport": orderly.cargo(body)
 		"raid": orderly.raid(body)
 		"deploy": orderly.march(body)
-		"colony": orderly.colony(body)
+		"colony": settle.colony(body)
+		"places": settle.places(body)
 		"report": return orderly.report(body)
 		"shield": siege.shield(body)
 		_: return false
@@ -155,21 +157,8 @@ func _building_pic(id: String, level: int) -> Texture2D:
 		return UiTheme.icon("divan")
 	var crop := AtlasTexture.new()
 	crop.atlas = tex
-	crop.region = _painted(tex)
+	crop.region = GameData.painted_part(tex)
 	return crop
-
-static var _bounds := {}
-
-## The part of a building picture that holds paint, with a small rim.
-static func _painted(tex: Texture2D) -> Rect2:
-	var key := tex.resource_path
-	if not _bounds.has(key):
-		var img := tex.get_image()
-		if img and img.is_compressed():
-			img.decompress()
-		var r := Rect2(img.get_used_rect()) if img else Rect2()
-		_bounds[key] = (r.grow(6) if r.has_area() else Rect2(Vector2.ZERO, tex.get_size())).intersection(Rect2(Vector2.ZERO, tex.get_size()))
-	return _bounds[key]
 
 ## A tap on a card that is not a drag of the page.
 func tap(face: Control, does: Callable) -> void:
@@ -376,7 +365,7 @@ func _looks(body: Control, id: String, level: int) -> void:
 		if i % 5 == 0:
 			row = _line(v, 6)
 		var c := _column(row, 0)
-		var pic := _pic(_building_pic(id, steps[i]), 84)
+		var pic := _pic(GameData.look_picture(id, i), 84)
 		pic.custom_minimum_size = Vector2(0, 84)
 		pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if i > now:
@@ -1058,7 +1047,7 @@ func _resource(body: Control) -> void:
 		for res in list:
 			var pair: Array = gs.with_city(i, func(): return [gs.amount(res), gs.rate_per_hour(res)])
 			h.add_child(_pic(UiTheme.resource_icon(res), 30))
-			h.add_child(UiTheme.label("%s (%+d)" % [gs.format_amount(pair[0]), roundi(pair[1])], 20, Paper.INK if pair[1] >= 0.0 else Paper.RED, UiTheme.bold_font()))
+			h.add_child(UiTheme.label("%s (%s)" % [gs.format_amount(pair[0]), gs.format_change(pair[1])], 20, Paper.INK if pair[1] >= 0.0 else Paper.RED, UiTheme.bold_font()))
 
 func _goods(body: Control, res: String) -> void:
 	var b: Dictionary = gs.production_breakdown(res)
@@ -1088,11 +1077,11 @@ func _goods(body: Control, res: String) -> void:
 		if b["use"] > 0.0:
 			rows.append(["Kahve ikramı", "−%s" % gs.format_amount(roundi(b["use"]))])
 	if b["pct"] != 0.0:
-		rows.append(["İlim ve atölye", "%+d%%" % roundi(b["pct"])])
+		rows.append(["İlim ve atölye", gs.format_percent(b["pct"])])
 	if b["corruption"] > 0.0:
 		rows.append(["Yolsuzluk", "−%%%d" % roundi(b["corruption"] * 100.0)])
 	var net: float = b["net"]
-	rows.append(["Saatte", "%+d" % roundi(net)])
+	rows.append(["Saatte", gs.format_change(net)])
 	if not money:
 		if net > 0.0:
 			rows.append(["Depo dolmasına", "Dolu!" if gs.amount(res) >= gs.storage_cap() else gs.format_span(int((gs.storage_cap() - gs.amount(res)) / net * 3600.0))])
@@ -1139,7 +1128,7 @@ func _advisor(body: Control) -> void:
 		var n: Dictionary = news[i]
 		var v := _card(body, "News_%d" % i, not n.get("read", false), 0)
 		v.add_child(_text(n["text"], 21))
-		v.add_child(_text("%s önce" % gs.format_span(maxi(0, int(gs.now() - float(n["time"])))), 20, Paper.MUTED))
+		v.add_child(_text(gs.format_ago(int(gs.now() - float(n["time"]))), 20, Paper.MUTED))
 
 # --- Ocak, Genel bakış ----------------------------------------------------------------------------
 
@@ -1223,7 +1212,7 @@ func _empire(body: Control) -> void:
 		for res in total:
 			var h := _line(flow, 5)
 			h.add_child(_pic(UiTheme.resource_icon(res), 32))
-			h.add_child(UiTheme.label("%+d" % roundi(total[res]), 22, Paper.INK if total[res] >= 0.0 else Paper.RED, UiTheme.bold_font()))
+			h.add_child(UiTheme.label(gs.format_change(total[res]), 22, Paper.INK if total[res] >= 0.0 else Paper.RED, UiTheme.bold_font()))
 	elif d._empire_tab == "army":
 		var away := {}
 		var keep := 0.0
@@ -1252,7 +1241,7 @@ func _store(grid: Control, res: String, have: String, rate: int, full: bool) -> 
 	h.add_child(_pic(UiTheme.resource_icon(res), 42))
 	var c := _column(h, -3)
 	c.add_child(UiTheme.label(have, 22, Paper.RED if full else Paper.INK, UiTheme.bold_font()))
-	c.add_child(UiTheme.label("depo dolu" if full else "%+d / sa" % rate, 20, Paper.RED if full or rate < 0 else Paper.MUTED))
+	c.add_child(UiTheme.label("depo dolu" if full else gs.format_change(rate) + " / sa", 20, Paper.RED if full or rate < 0 else Paper.MUTED))
 
 func _mini(grid: Control, tex: Texture2D, text: String, lit: bool) -> void:
 	var v := _column(grid, 0)

@@ -26,7 +26,7 @@ const SCENES := {
 	"sehirler": ["kapak/sehirler", Rect2(0, 0.14, 1, 0.76)],
 }
 const PAGES := {
-	"iskele": "liman", "transport": "liman", "colony": "deniz", "missions": "seferler", "market": "carsi", "empire": "sehirler",
+	"iskele": "liman", "transport": "liman", "colony": "deniz", "places": "sehirler", "missions": "seferler", "market": "carsi", "empire": "sehirler",
 	"army": "meydan", "raid": "kusatma", "deploy": "meydan", "reports": "raporlar", "letter": "raporlar", "tophane": "tophane",
 	"diplomacy": "arz", "treaties": "arz", "vip": "arz", "pirate": "tayfa", "tasks": "sandik", "alliance": "ittifak",
 	"divan": "divan", "state": "divan", "advisor": "divan", "medrese": "medrese", "help": "medrese", "kahvehane": "kahvehane",

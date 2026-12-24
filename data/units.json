@@ -558,6 +558,9 @@
 		},
 		"camp": {
 			"name": "Eşkıya Yatağı",
+			"march_seconds": 45,
+			"march_per_level": 15,
+			"round_seconds": 15,
 			"start_level": 1,
 			"max_level": 30,
 			"levels_per_tile": 0.5,

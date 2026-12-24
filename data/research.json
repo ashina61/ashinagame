@@ -129,6 +129,20 @@
 			"text": "Ambar kapasitesi %10 artar; gemi yapımının temeli."
 		},
 		{
+			"id": "sancak_nizami",
+			"branch": "denizcilik",
+			"name": "Sancak Nizamı",
+			"cost": 260,
+			"requires": [
+				"kalafatcilik"
+			],
+			"text": "Başka adalara yerleşmenin yolu açılır: başkentte Payitaht Sarayı, sancaklarda Sancakbeyi Konağı kurulabilir.",
+			"unlocks": [
+				"palace",
+				"sancakbeyi_konagi"
+			]
+		},
+		{
 			"id": "pusula",
 			"branch": "denizcilik",
 			"name": "Pusula",

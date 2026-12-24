@@ -72,7 +72,7 @@ func _test() -> void:
 	# Building on empty plots.
 	gs.new_game()
 	var land: Array = gs.buildable_on("slot_02")
-	check(land.has("ambar") and land.has("palace") and not land.has("tersane") and not land.has("divan"), "land menu")
+	check(land.has("ambar") and land.has("kisla") and not land.has("palace") and not land.has("tersane") and not land.has("divan"), "land menu")
 	var coast: Array = gs.buildable_on("slot_23")
 	check(coast.has("tersane") and coast.has("iskele") and coast.has("ambar"), "coast plot offers the harbour buildings and the rest")
 	check(gs.buildable_on("slot_01").is_empty(), "built plot has no menu")
@@ -154,17 +154,22 @@ func _test() -> void:
 	check(gs.check_colony(coffee_island, free_spot) == gs.Mission.NO_PALACE, "colonies need the palace")
 	gs.plots["slot_05"] = {"building": "palace", "level": 1}
 	gs.resources["kereste"] = 1500.0
+	gs.resources["akce"] = 5000.0
 	gs.population = 60.0
+	gs.set_workers("kereste", 0)
+	check(gs.check_colony(coffee_island, free_spot) == gs.Mission.NO_SHIPS, "one ship is not enough")
+	gs.ships = 2
 	check(gs.check_colony(coffee_island, free_spot) == gs.Mission.OK, "colony allowed")
 	check(gs.found_colony(coffee_island, free_spot) == gs.Mission.OK and gs.ships_free() == 0, "settlers sail")
-	check(gs.amount("nufus") == 20, "settlers leave the capital")
+	check(gs.amount("nufus") == 10, "settlers leave the capital")
 	check(gs.check_colony(coffee_island, free_spot) != gs.Mission.OK, "spot reserved while sailing")
 	var trip: Dictionary = gs.missions[0]
 	gs.advance(float(trip["arrive"]) + 1.0)
 	check(gs.cities.size() == 2 and gs.cities[1]["island"] == coffee_island, "colony founded on arrival")
 	check(gs.ships_free() == 0 and gs.missions.size() == 1, "ship still sailing home")
 	gs.advance(float(trip["back"]) + 1.0)
-	check(gs.ships_free() == 1 and gs.missions.is_empty(), "ship back in port")
+	check(gs.ships_free() == 2 and gs.missions.is_empty(), "ships back in port")
+	gs.ships = 1
 	check(gs.max_cities() == 2 and gs.check_colony(coffee_island, "spot_16") != gs.Mission.OK, "palace level limits cities")
 	# Transport from the capital to the colony.
 	gs.resources["kereste"] = 800.0
@@ -175,7 +180,7 @@ func _test() -> void:
 	# The colony works its own island: coffee.
 	gs.switch_city(1)
 	check(gs.city_sites() == ["kereste", "kahve"] and gs.workers.has("kahve"), "colony works coffee")
-	check(gs.building_of("slot_01") == "divan" and gs.amount("nufus") >= 40, "colony starts with a Divan and 40 people")
+	check(gs.building_of("slot_01") == "divan" and gs.amount("nufus") >= 50, "colony starts with a Divan and 50 people")
 	gs.set_workers("kahve", 10)
 	# Without a Sancakbeyi Konağı a quarter of the colony's output goes to bribes.
 	check(gs.corruption() == 0.25, "new colony suffers corruption")
@@ -211,6 +216,19 @@ func _test() -> void:
 	check(gs.level_of("slot_01") == 2 and gs.queue.is_empty(), "offline time finishes the job")
 	check(gs.housing_cap() == 90.0, "new level counts after the job")
 	check(gs.resources["kereste"] > wood_at_save + 70.0, "offline time produces kereste")
+	# Coming back to the app: pictures may only be loaded once a frame is drawn again,
+	# or Android leaves them black. Nothing may finish inside the notification itself.
+	gs.resources["kereste"] = 5000.0
+	gs.resources["mermer"] = 5000.0
+	check(gs.start_upgrade("slot_01") == gs.Result.OK, "another upgrade")
+	gs.clock_offset += 90000.0
+	for what in [Node.NOTIFICATION_APPLICATION_RESUMED, Node.NOTIFICATION_APPLICATION_FOCUS_IN]:
+		gs.notification(what)
+	check(gs.queue.size() == 1, "waking up finishes nothing by itself")
+	gs.advance()
+	check(gs.queue.is_empty(), "the next frame does")
+	gs.clock_offset -= 90000.0
+	gs.new_game()
 
 	# Save and load keep a job that is still running and the economy.
 	gs.clock_offset = 0.0

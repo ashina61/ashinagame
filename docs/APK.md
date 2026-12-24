@@ -10,6 +10,8 @@ Deneme (debug) APK'sı Godot 4.7.2 ile, Gradle olmadan çıkarılır:
    `export/android/android_sdk_path` (içinde `platform-tools/adb` ve
    `build-tools/<sürüm>/apksigner` olan bir klasör), `java_sdk_path`, `debug_keystore`.
 4. `godot --headless --export-debug "Android" build/android/Payitaht.apk`
+5. `python3 tools/apk_sikistir.py build/android/Payitaht.apk --keystore <anahtar>`: Godot'un
+   sıkıştırmadan koyduğu büyük resimleri sıkıştırır ve yeniden imzalar (238 MB → 172 MB).
 
 Çentikli telefonlarda siyah şerit kalmasın diye dışa aktarmada `screen/edge_to_edge`
 açık (Android 15+), oyun açılırken de `main.gd` pencereye "çentik tarafını kullan"

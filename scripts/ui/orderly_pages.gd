@@ -6,7 +6,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const CARGO_STEP := 50
 ## Picture of every chapter of the guide (city_dialog.gd GUIDE, in its order).
-const CHAPTERS := ["kaynaklar", "sancak", "memnuniyet", "ada", "ilim", "gemi", "seferler", "harp", "saldir", "anlasma", "denizcilik", "divan"]
+const CHAPTERS := ["kaynaklar", "sancak", "memnuniyet", "ada", "ilim", "gemi", "sancak", "seferler", "harp", "saldir", "anlasma", "denizcilik", "divan"]
 
 var p: RefCounted   # tall_pages.gd
 ## The last tap: what costs Tuğra asks twice.
@@ -145,10 +145,12 @@ func cargo(body: Control) -> void:
 		send.disabled = need == 0 or need > gs.ships_free()
 		send.text = "Yük seç" if need == 0 else "Şayka yetmiyor" if need > gs.ships_free() else "Gönder")
 
-func _good(to: Control, res: String) -> void:
+## most: what may be taken of it; everything there is when not given.
+func _good(to: Control, res: String, most := -1) -> void:
 	var d: Control = p.d
 	var gs: Node = p.gs
-	var have: int = maxi(gs.amount(res), 0)
+	var have: int = maxi(gs.amount(res), 0) if most < 0 else most
+	d._cargo[res] = mini(int(d._cargo.get(res, 0)), have)
 	var row: HBoxContainer = p._line(to, 10)
 	row.modulate.a = 1.0 if have > 0 else 0.5
 	row.add_child(p._pic(UiTheme.resource_icon(res), 46))
@@ -169,7 +171,7 @@ func _good(to: Control, res: String) -> void:
 		# Round loads, but the very last sack can be taken too.
 		d._cargo[res] = have if int(v) > have - CARGO_STEP else int(snappedf(v, CARGO_STEP)))
 	c.add_child(slider)
-	var all: Button = p._btn("All_" + res, "Hepsi", false, func(): slider.value = 0 if int(d._cargo.get(res, 0)) >= have else have, 52)
+	var all: Button = p._btn("All_" + res, "Hepsi" if most < 0 else "En çok", false, func(): slider.value = 0 if int(d._cargo.get(res, 0)) >= have else have, 52)
 	all.custom_minimum_size.x = 92
 	all.size_flags_horizontal = Control.SIZE_SHRINK_END
 	all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -234,7 +236,7 @@ func raid(body: Control) -> void:
 	if not d._fill_unit_sliders(["sea"] if kind == "blockade" else ["land", "sea"]):
 		_nobody(body, "tersane" if kind == "blockade" else "kisla", "Limanda savaş gemisi yok" if kind == "blockade" else "Şehirde asker yok")
 		return
-	var sums := [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.march_seconds(isl))]]
+	var sums := [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.march_seconds(isl, spot))]]
 	if kind != "blockade":
 		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]])
 		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_troops(d._raid_army("land")) * gs.ship_capacity())])
@@ -243,7 +245,7 @@ func raid(body: Control) -> void:
 		return gs.check_blockade(isl, spot, d._raid_army("sea")) if kind == "blockade" else gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
 	if kind == "blockade":
 		return
-	var tip := "Kuşatma turlarla sürer: %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % gs.format_duration(int(GameData.battle_rule("round_seconds", 600)))
+	var tip := "Kuşatma turlarla sürer: %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % gs.format_duration(gs.round_seconds(spot))
 	if held.is_empty() and (gs.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp):
 		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
 	p._add(body, p._text(tip, 20, Paper.MUTED))
@@ -285,34 +287,6 @@ func _go(body: Control, node_name: String, text: String, does: Callable, check: 
 		b.disabled = r != p.gs.Mission.OK
 		why.visible = b.disabled
 		why.text = "" if not b.disabled else "Gönderilecek birlik seç" if r == p.gs.Mission.NO_TROOPS else p.d.mission_text(r))
-
-# --- A new city ------------------------------------------------------------------------------
-
-func colony(body: Control) -> void:
-	var d: Control = p.d
-	var gs: Node = p.gs
-	var isl: Dictionary = GameData.island_data(d._colony["island"])
-	d.title_label.text = "Sancak kur · %s" % isl.get("name", "")
-	var good: String = isl.get("resource", "")
-	var v: VBoxContainer = p._card(body, "Land")
-	var h: HBoxContainer = p._line(v, 14)
-	if good != "":
-		h.add_child(p._framed(UiTheme.resource_icon(good), Vector2(96, 96)))
-	var c: VBoxContainer = p._column(h, 3)
-	p._head(c, isl.get("name", ""), 26)
-	if good != "":
-		c.add_child(p._text("Ocağında %s çıkar. Yeni şehrin bu malı kendi üretir." % GameData.resource_name(good).to_lower(), 20, Paper.INK))
-	var abide_: Dictionary = GameData.island_abide(d._colony["island"])
-	if not abide_.is_empty():
-		c.add_child(p._text("Abidesi: %s" % abide_.get("name", ""), 20, Paper.MUTED))
-	p._stats(body, "Settlers", [
-		[UiTheme.resource_icon("nufus"), "Yerleşimci", func(): return str(int(GameData.econ("colony", {}).get("population", 40)))],
-		[UiTheme.icon("gemi"), "Boşta şayka", func(): return str(gs.ships_free())],
-		[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.travel_seconds(gs.city["island"], d._colony["island"]))]])
-	var price: VBoxContainer = p._card(body, "Price")
-	var row: HFlowContainer = p._flow(price)
-	p._live(func(): p._price(row, "colony", gs.colony_cost()))
-	_go(body, "Found", "Yola çıkar", d._found_colony, func(): return gs.check_colony(d._colony["island"], d._colony["spot"]))
 
 # --- The report of a battle ----------------------------------------------------------------
 
@@ -437,7 +411,7 @@ func _army(to: Control, title: String, side: Dictionary, color: Color) -> void:
 		var lost := int(side["lost"].get(unit_id, 0))
 		var row: HBoxContainer = p._line(v, 8)
 		row.add_child(p._pic(d.unit_picture(unit_id), 46))
-		var c: VBoxContainer = p._column(row, -2)
+		var c: VBoxContainer = p._column(row, 1)
 		var kind := UiTheme.label(GameData.unit_name(unit_id), 20, Paper.INK, UiTheme.bold_font())
 		kind.clip_text = true
 		c.add_child(kind)
