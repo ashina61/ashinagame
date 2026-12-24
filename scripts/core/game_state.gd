@@ -4474,8 +4474,20 @@ static func format_duration(seconds: int) -> String:
 	var m := (seconds % 3600) / 60
 	var s := seconds % 60
 	if h > 0:
-		return "%d sa %02d dk" % [h, m]
+		return "%d sa %02d dk" % [h, m] if m > 0 else "%d sa" % h
 	return "%d:%02d" % [m, s]
+
+## "az önce" or "12 dk önce".
+static func format_ago(seconds: int) -> String:
+	return "az önce" if seconds < 60 else format_span(seconds) + " önce"
+
+## 1234 -> "+1.234", -20 -> "-20".
+static func format_change(value: float) -> String:
+	return ("+" if roundi(value) >= 0 else "") + format_amount(roundi(value))
+
+## 10 -> "+%10", -20 -> "-%20": the Turkish order.
+static func format_percent(value: float) -> String:
+	return "%s%%%d" % ["-" if roundi(value) < 0 else "+", absi(roundi(value))]
 
 ## 1234 -> "1.234", Turkish thousands separator.
 static func format_amount(value: int) -> String:

@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfocrmutrhn3d"
-path="res://.godot/imported/world_sea.webp-7a0e7b68c04d616126d06c6e1cd5544a.ctex"
+path.s3tc="res://.godot/imported/world_sea.webp-7a0e7b68c04d616126d06c6e1cd5544a.s3tc.ctex"
+path.etc2="res://.godot/imported/world_sea.webp-7a0e7b68c04d616126d06c6e1cd5544a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/map/world_sea.webp"
-dest_files=["res://.godot/imported/world_sea.webp-7a0e7b68c04d616126d06c6e1cd5544a.ctex"]
+dest_files=["res://.godot/imported/world_sea.webp-7a0e7b68c04d616126d06c6e1cd5544a.s3tc.ctex", "res://.godot/imported/world_sea.webp-7a0e7b68c04d616126d06c6e1cd5544a.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/uastc_level=0

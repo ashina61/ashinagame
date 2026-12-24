@@ -822,20 +822,6 @@ func _build_context() -> void:
 		if is_instance_valid(_active_slot) and _active_slot.building_id != "":
 			dialog.open_help("buildings", _active_slot.building_id))
 
-var _used_rects: Dictionary = {}
-
-## The painted part of a picture (transparent margins cut away), with a small rim.
-func _used_rect(tex: Texture2D) -> Rect2:
-	if not _used_rects.has(tex):
-		var img := tex.get_image()
-		var r := Rect2(Vector2.ZERO, tex.get_size())
-		if img:
-			var used := Rect2(img.get_used_rect())
-			if used.size.x > 4.0:
-				r = used.grow(4.0).intersection(Rect2(Vector2.ZERO, Vector2(img.get_size())))
-		_used_rects[tex] = r
-	return _used_rects[tex]
-
 ## The picture on the card: a building's art cropped to the building itself.
 func _set_card_art(tex: Texture2D, crop := true) -> void:
 	var box: Control = _art_box
@@ -846,7 +832,7 @@ func _set_card_art(tex: Texture2D, crop := true) -> void:
 	if crop:
 		var at := AtlasTexture.new()
 		at.atlas = tex
-		at.region = _used_rect(tex)
+		at.region = GameData.painted_part(tex)
 		_card_art.texture = at
 	else:
 		_card_art.texture = tex
@@ -1282,6 +1268,12 @@ func _on_mission_arrived(m: Dictionary) -> void:
 		if m.get("turned", false):
 			show_toast("Yerleşim yeri doluydu, yerleşimciler dönüyor", true)
 		elif i >= 0:
+			# The feast waits until the player has closed the page they are reading.
+			while dialog.visible:
+				await dialog.visibility_changed
+			i = GameState.city_index(m["city_id"])
+			if i < 0:
+				return
 			celebration.founded(GameState.cities[i]["name"], GameData.island_data(m["island"]).get("name", ""), func():
 				dialog.close()
 				GameState.switch_city(GameState.city_index(m["city_id"]))
@@ -1720,6 +1712,23 @@ func set_view(view: String) -> void:
 	nav.columns = 6 if world_btn.visible and not _upright else 5
 	view_btn.active = false
 	_apply_safe_area.call_deferred()
+
+## The phone's back button: closes what lies on top. False when only the map is left.
+func go_back() -> bool:
+	if _moving != "":
+		_moving = ""
+		show_toast("Taşıma bırakıldı")
+	elif celebration.town_card.visible:
+		celebration.town_card.find_child("Later", true, false).pressed.emit()
+	elif is_instance_valid(dialog._replay):
+		dialog._clear_replay()
+	elif dialog.visible or build_sheet.visible or city_sheet.visible or picks.visible or bottom_panel.visible:
+		close_panel()
+	elif sea_chart.panel.visible:
+		sea_chart.close()
+	else:
+		return false
+	return true
 
 func close_panel() -> void:
 	_on_close_pressed()

@@ -411,7 +411,7 @@ func _army(to: Control, title: String, side: Dictionary, color: Color) -> void:
 		var lost := int(side["lost"].get(unit_id, 0))
 		var row: HBoxContainer = p._line(v, 8)
 		row.add_child(p._pic(d.unit_picture(unit_id), 46))
-		var c: VBoxContainer = p._column(row, -2)
+		var c: VBoxContainer = p._column(row, 1)
 		var kind := UiTheme.label(GameData.unit_name(unit_id), 20, Paper.INK, UiTheme.bold_font())
 		kind.clip_text = true
 		c.add_child(kind)

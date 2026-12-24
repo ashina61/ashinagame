@@ -53,7 +53,10 @@ var island_size := Vector2(1200, 2160)
 ## The town's ground art by Divan level: few houses and dirt roads at first,
 ## stone streets, then walls with towers, then a grand flagged city.
 var ground_stages: Array = []
-var _textures: Dictionary = {}
+const ART_DIR := "res://assets/buildings/"
+const RECENT_ART := 10
+var art_bounds: Dictionary = {}
+var _recent: Array[Texture2D] = []
 var _research_by_id: Dictionary = {}
 var _workshops: Dictionary = {}
 
@@ -62,6 +65,8 @@ func _init() -> void:
 	buildings = table.get("buildings", {})
 	tier_levels.assign(table.get("tier_levels", [1]))
 	economy = _read_json(ECONOMY_PATH)
+	if FileAccess.file_exists("res://data/building_bounds.json"):
+		art_bounds = _read_json("res://data/building_bounds.json")
 	world = _read_json(WORLD_PATH)
 	island_size = _vec(world.get("island_size", [1200, 2160]))
 	abides = _read_json(ABIDES_PATH)
@@ -293,9 +298,40 @@ func roof_top(picture: Texture2D) -> float:
 ## The art for the level's tier, falling back to the highest tier drawn so far.
 ## On the harbour plots a building stands straight along the quay (`by_the_sea`).
 func building_texture(building_id: String, level: int, by_the_sea := false) -> Texture2D:
+	var path := building_art_path(building_id, level, by_the_sea)
+	if path == "":
+		return null
+	# What the town shows stays loaded by itself; of the rest only the last few are kept,
+	# or a stroll through the building pages would fill the phone's memory.
+	var tex: Texture2D = load(path)
+	_recent.erase(tex)
+	_recent.push_front(tex)
+	if _recent.size() > RECENT_ART:
+		_recent.pop_back()
+	return tex
+
+## The small picture of one of a building's looks, from its sheet (tools/gorsel/gorunum.gd).
+func look_picture(building_id: String, look: int) -> Texture2D:
+	var path := "res://assets/ui/gorunum/%s.webp" % building_id
+	if not ResourceLoader.exists(path):
+		return building_texture(building_id, tier_levels[look])
+	var out := AtlasTexture.new()
+	out.atlas = load(path)
+	var rows := ceili(tier_levels.size() / 5.0)
+	var cell := out.atlas.get_size() / Vector2(5, rows)
+	out.region = Rect2(Vector2(look % 5, look / 5) * cell, cell)
+	return out
+
+## The part of a building picture that holds paint, with a small rim. Written down beforehand:
+## reading it back from the graphics chip makes a phone stutter.
+func painted_part(tex: Texture2D) -> Rect2:
+	var b: Array = art_bounds.get(tex.resource_path.trim_prefix(ART_DIR), [])
+	return Rect2(b[0], b[1], b[2], b[3]) if b.size() == 4 else Rect2(Vector2.ZERO, tex.get_size())
+
+func building_art_path(building_id: String, level: int, by_the_sea := false) -> String:
 	var art: Array = building(building_id).get("art", [])
 	if art.is_empty():
-		return null
+		return ""
 	var tier := tier_for_level(maxi(level, 1))
 	var path: String = _delivered(art[mini(tier, art.size() - 1)])
 	# A delivered tier painting (e.g. divan_lvl8.png next to divan_lvl1.png) is
@@ -316,9 +352,7 @@ func building_texture(building_id: String, level: int, by_the_sea := false) -> T
 		var straight := path.get_base_dir().path_join("liman").path_join(path.get_file())
 		if ResourceLoader.exists(straight):
 			path = straight
-	if not _textures.has(path):
-		_textures[path] = load(path)
-	return _textures[path]
+	return path
 
 ## A delivered painting (PNG/WebP with the same name) replaces its SVG placeholder.
 func _delivered(path: String) -> String:
@@ -340,9 +374,7 @@ func ground_texture(divan_level: int) -> Texture2D:
 	if ground_stages.is_empty():
 		return null
 	var path: String = _delivered(ground_stages[ground_stage(divan_level)]["art"])
-	if not _textures.has(path):
-		_textures[path] = load(path)
-	return _textures[path]
+	return load(path)
 
 func abide(abide_id: String) -> Dictionary:
 	for a in abides.get("abides", []):

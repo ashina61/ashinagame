@@ -183,7 +183,7 @@ func _look(tex: Texture2D, side: int) -> TextureRect:
 	if tex:
 		var crop := AtlasTexture.new()
 		crop.atlas = tex
-		crop.region = load("res://scripts/ui/tall_pages.gd")._painted(tex)
+		crop.region = GameData.painted_part(tex)
 		pic.texture = crop
 	pic.custom_minimum_size = Vector2(side, side * 0.82)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

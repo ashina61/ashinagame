@@ -36,7 +36,39 @@ func _fit_bars() -> void:
 	camera.inset_bottom = ui_hud.nav_bar.size.y - 10.0 if on else 0.0
 	camera._clamp_position()
 
+var _leave_at := 0
+
+## Android's back button (and Esc at the desk). It never shuts the game by surprise.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		go_back()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		go_back()
+
+## Page, then map, then home; from the town itself the second press within two seconds leaves.
+func go_back() -> void:
+	var opening := has_node("Opening")
+	if not opening and not ui_hud.has_node("Tutor"):
+		if ui_hud.go_back():
+			return
+		if current_view() != "city":
+			show_view("city")
+			return
+	if opening or Time.get_ticks_msec() < _leave_at:
+		leave()
+		return
+	_leave_at = Time.get_ticks_msec() + 2000
+	ui_hud.show_toast("Çıkmak için bir daha bas")
+
+func leave() -> void:
+	GameState.save_game()
+	get_tree().quit()
+
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
 	var sky: CanvasModulate = preload("res://scripts/day_light.gd").new()
 	add_child(sky)
 	sky.relit.connect(func(): get_tree().call_group("signs", "queue_redraw"))
@@ -98,6 +130,7 @@ func _ready() -> void:
 	# The splash and the Vezir's welcome; tests (run with -s) skip them.
 	if get_tree().get_script() == null:
 		var layer := CanvasLayer.new()
+		layer.name = "Opening"
 		layer.layer = 50
 		add_child(layer)
 		var opening: Control = load("res://scripts/ui/opening.gd").new()

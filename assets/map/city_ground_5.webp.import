@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uoyft4rr2eyf"
-path="res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.ctex"
+path.s3tc="res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.s3tc.ctex"
+path.etc2="res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/map/city_ground_5.webp"
-dest_files=["res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.ctex"]
+dest_files=["res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.s3tc.ctex", "res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/uastc_level=0

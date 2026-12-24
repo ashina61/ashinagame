@@ -1680,7 +1680,7 @@ func _fill_reports() -> void:
 		row.add_child(v)
 		var head := "%s%s" % ["● " if not r.get("read", false) else "", report_title(r)]
 		v.add_child(UiTheme.label(head, 22, UiTheme.C_ACCENT if r["won"] else C_WARN, UiTheme.bold_font()))
-		v.add_child(_label("%s · %s önce" % [r.get("from", "") if r.get("kind") != "spy" else "Hafiye", GameState.format_duration(int(GameState.now() - float(r["time"])))], 16, C_MUTED))
+		v.add_child(_label("%s · %s" % [r.get("from", "") if r.get("kind") != "spy" else "Hafiye", GameState.format_ago(int(GameState.now() - float(r["time"])))], 16, C_MUTED))
 		var open := _button("Oku", false)
 		open.name = "Open"
 		open.custom_minimum_size = Vector2(120, 56)
@@ -2298,7 +2298,7 @@ func _empire_resources(grid: GridContainer) -> void:
 		for res in list:
 			var pair: Array = row[res]
 			var full: bool = res != "akce" and float(pair[0]) >= float(row["cap"])
-			_cell(grid, "%s\n%+d/sa" % [GameState.format_amount(pair[0]), roundi(pair[1])], C_WARN if full or pair[1] < 0.0 else C_TEXT, 17)
+			_cell(grid, "%s\n%s/sa" % [GameState.format_amount(pair[0]), GameState.format_change(pair[1])], C_WARN if full or pair[1] < 0.0 else C_TEXT, 17)
 			totals[res] = float(totals.get(res, 0.0)) + float(pair[1])
 	_cell(grid, "Toplam / saat", C_MUTED, 16)
 	_cell(grid, "")
@@ -2387,7 +2387,7 @@ func _fill_resource() -> void:
 			grid.add_child(_label(GameState.cities[i]["name"], 19, C_TEXT))
 			for res in list:
 				var pair: Array = GameState.with_city(i, func(): return [GameState.amount(res), GameState.rate_per_hour(res)])
-				grid.add_child(_label("%s  (%+d/sa)" % [GameState.format_amount(pair[0]), roundi(pair[1])], 19, C_TEXT if pair[1] >= 0.0 else C_WARN))
+				grid.add_child(_label("%s  (%s/sa)" % [GameState.format_amount(pair[0]), GameState.format_change(pair[1])], 19, C_TEXT if pair[1] >= 0.0 else C_WARN))
 
 func _resource_block(res: String, heading: bool) -> void:
 	if heading:
@@ -2399,7 +2399,7 @@ func _resource_block(res: String, heading: bool) -> void:
 	if res == "akce":
 		rows.append(["Hazine", GameState.format_amount(have)])
 		rows.append(["Vergi", "%s vatandaş · +%s/sa%s" % [GameState.format_amount(int(b["workers"])), GameState.format_amount(roundi(b["tax"])),
-			("  (araştırma %+d%%)" % roundi(b["pct"])) if b["pct"] != 0.0 else ""]])
+			("  (araştırma %s)" % GameState.format_percent(b["pct"])) if b["pct"] != 0.0 else ""]])
 		rows.append(["Asker bakımı", "-%s/sa" % GameState.format_amount(roundi(b["upkeep"]))])
 		if b["scholars"] > 0.0:
 			rows.append(["Âlim maaşı", "-%s/sa" % GameState.format_amount(roundi(b["scholars"]))])
@@ -2407,7 +2407,7 @@ func _resource_block(res: String, heading: bool) -> void:
 		rows.append(["Depoda", "%s / %s" % [GameState.format_amount(have), GameState.format_amount(int(cap))]])
 		if res in GameState.city_sites():
 			rows.append(["Üretim", "%d işçi · %s/sa temel%s" % [int(b["workers"]), GameState.format_amount(roundi(b["base"])),
-				("  ·  %+d%% (araştırma, atölye)" % roundi(b["pct"])) if b["pct"] != 0.0 else ""]])
+				("  ·  %s (araştırma, atölye)" % GameState.format_percent(b["pct"])) if b["pct"] != 0.0 else ""]])
 		else:
 			rows.append(["Üretim", "Bu adada %s ocağı yok; ticaretle ya da başka şehirden gelir." % GameData.resource_name(res).to_lower()])
 		if b["use"] > 0.0:
@@ -2416,7 +2416,7 @@ func _resource_block(res: String, heading: bool) -> void:
 	if b["corruption"] > 0.0:
 		rows.append(["Yolsuzluk", "-%%%d" % roundi(b["corruption"] * 100.0)])
 	var net: float = b["net"]
-	rows.append(["Saatlik", "%+d" % roundi(net)])
+	rows.append(["Saatlik", GameState.format_change(net)])
 	if res != "akce" and net > 0.0:
 		rows.append(["Dolmasına", "Dolu: üretim boşa gidiyor" if have >= cap else GameState.format_duration(int((cap - have) / net * 3600.0))])
 	elif net < 0.0 and have > 0:
@@ -2590,8 +2590,8 @@ func _fill_advisor() -> void:
 		body.add_child(_label("Henüz haber yok.", 18, C_MUTED))
 	for i in range(mini(items.size(), 15)):
 		var n: Dictionary = items[i]
-		var line := _label("%s%s  ·  %s önce" % ["● " if not n.get("read", false) else "", n["text"],
-			GameState.format_duration(maxi(0, int(GameState.now() - float(n["time"]))))], 18, C_TEXT if not n.get("read", false) else C_MUTED)
+		var line := _label("%s%s  ·  %s" % ["● " if not n.get("read", false) else "", n["text"],
+			GameState.format_ago(int(GameState.now() - float(n["time"])))], 18, C_TEXT if not n.get("read", false) else C_MUTED)
 		line.name = "News_%d" % i
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size = Vector2(760, 0)
@@ -3179,7 +3179,7 @@ func _fill_settings() -> void:
 	# About, privacy, reset.
 	body.add_child(UiTheme.label("Hakkında", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
 	var played := int(GameState.now() - GameState.created_at)
-	body.add_child(_label("Payitaht · sürüm %s · %s önce kuruldun" % [ProjectSettings.get_setting("application/config/version", "0.1"), GameState.format_duration(maxi(0, played))], 18, C_TEXT))
+	body.add_child(_label("Payitaht · sürüm %s · %s kuruldun" % [ProjectSettings.get_setting("application/config/version", "0.1"), GameState.format_ago(played)], 18, C_TEXT))
 	var policy := _button("Gizlilik politikası", false)
 	policy.name = "Policy"
 	policy.custom_minimum_size = Vector2(260, 58)
@@ -3861,7 +3861,7 @@ func _refresh_abide() -> void:
 	title_label.text = "%s · Seviye %d" % [def.get("name", "Abide"), level]
 	_live_labels["a_power"].text = "Bu seviyede: %s · %d saat sürer · sonra %s dinlenir" % [
 		abide_effect_text(def, GameState.abide_value(island)), int(GameState.abide_hours(island)),
-		GameState.format_duration(GameState.abide_cooldown_seconds())]
+		GameState.format_span(GameState.abide_cooldown_seconds())]
 	var r := GameState.check_abide()
 	var go: Button = _live_labels["a_go"]
 	go.disabled = r != GameState.Abide.OK
@@ -3889,21 +3889,21 @@ func _refresh_abide() -> void:
 static func abide_effect_text(def: Dictionary, value: float) -> String:
 	match def.get("key", ""):
 		"travel_pct":
-			return "sefer süresi %d%%" % roundi(value)
+			return "sefer süresi %s" % GameState.format_percent(value)
 		"science_pct":
-			return "ilim +%d%%" % roundi(value)
+			return "ilim %s" % GameState.format_percent(value)
 		"build_time_pct":
-			return "inşaat süresi %d%%" % roundi(value)
+			return "inşaat süresi %s" % GameState.format_percent(value)
 		"growth_pct":
-			return "nüfus artışı +%d%%" % roundi(value)
+			return "nüfus artışı %s" % GameState.format_percent(value)
 		"tax_pct":
-			return "vergi +%d%%" % roundi(value)
+			return "vergi %s" % GameState.format_percent(value)
 		"site_pct":
-			return "ocak üretimi +%d%%" % roundi(value)
+			return "ocak üretimi %s" % GameState.format_percent(value)
 		"happiness":
 			return "memnuniyet +%d" % roundi(value)
 		"upkeep_pct":
-			return "asker masrafı %d%%" % roundi(value)
+			return "asker masrafı %s" % GameState.format_percent(value)
 	return ""
 
 static func abide_text(result: int) -> String:
@@ -4797,6 +4797,8 @@ func _hero_text() -> String:
 				return "Şehir doldu paşam, Divan'ı büyütelim."
 			return "Halk memnun paşam, işler yolunda."
 		"medrese":
+			if int(GameState.workers.get("ilim", 0)) == 0:
+				return "Medrese boş paşam, âlim atarsak ilim birikir."
 			return "Âlimlerimiz çalışıyor efendim: %s ilim birikti." % GameState.format_amount(int(GameState.amount("ilim")))
 		"army":
 			if _army_building == "tersane":

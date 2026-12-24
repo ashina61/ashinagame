@@ -171,3 +171,9 @@ ayıklama imzalı APK'yı `Payitaht-apk` adıyla yükler.
 - Pencereler `scripts/ui/state_page.gd`: menu, state, plan, routes, blackmarket, charity, drill. Açmak için `dialog.state.open("plan")`.
 - Bina taşıma `ui_hud.gd` → `start_move`. Test: `tests/realm_smoke.gd`, pencereler `tests/portrait_smoke.gd`.
 - Ada köyleri, abideler ve üç yeni bina geçici çizimlerdir; `tools/art/ada_birlestir.py` eldeki bina resimlerinden üretir.
+
+## Resim belleği (0.41)
+
+- Büyük resimler (`city_ground_*`, `map/ada/*`, `world_sea`, `map/sur/*`) "VRAM Compressed" içe alınır (`compress/mode=2`): telefonda sekizde bir yer tutar, APK'da biraz daha büyüktür. Yenisi eklenince aynı ayar verilir.
+- Bina resmini `GameData.building_texture` verir; yalnız son 10 tanesi elde tutulur, şehirde duranları arsalar tutar. Resmi bir sözlükte saklama.
+- Bina sayfasındaki on görünüm `assets/ui/gorunum/<bina>.webp` sayfasından, resmin boyalı kısmı `data/building_bounds.json` dosyasından gelir. Bina çizimi değişince: `godot --headless -s tools/gorsel/gorunum.gd`, sonra `--import`. Test: `tests/looks_smoke.gd`.
