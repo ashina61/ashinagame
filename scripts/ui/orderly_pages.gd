@@ -179,6 +179,145 @@ func _good(to: Control, res: String, most := -1) -> void:
 	row.add_child(all)
 	p._live(func(): chosen.text = "%s / %s" % [gs.format_amount(int(d._cargo.get(res, 0))), gs.format_amount(have)])
 
+# --- Choosing who goes ---------------------------------------------------------------------
+
+const KINDS := {"land": ["Kara birlikleri", "harp"], "sea": ["Savaş gemileri", "gemi"]}
+## Which list lies open: one at a time, so that the page stays short.
+var _open_kind := "land"
+
+## The units at home in two lists that fold, soldiers and warships. Each unit has a
+## slider, a number that can be typed, and "Hepsi". Returns whether anybody is home.
+func pick_army(body: Control, kinds: Array) -> bool:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var lists := {}
+	for kind in kinds:
+		var ids: Array = GameData.units.keys().filter(func(id): return GameData.unit(id)["kind"] == kind and gs.unit_count(id) > 0)
+		if not ids.is_empty():
+			lists[kind] = ids
+	if lists.is_empty():
+		return false
+	if not lists.has(_open_kind):
+		_open_kind = lists.keys()[0]
+	var folds := {}
+	for kind in lists:
+		var card: VBoxContainer = p._card(body, "Army_" + kind, false, 8)
+		var head := Button.new()
+		head.name = "Fold_" + kind
+		head.focus_mode = Control.FOCUS_NONE
+		head.custom_minimum_size = Vector2(0, 58)
+		head.add_theme_stylebox_override("normal", Paper.key(Paper.NAVY, "normal"))
+		head.add_theme_stylebox_override("hover", Paper.key(Paper.NAVY, "normal"))
+		head.add_theme_stylebox_override("pressed", Paper.key(Paper.NAVY, "pressed"))
+		card.add_child(head)
+		var line := HBoxContainer.new()
+		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_constant_override("separation", 10)
+		head.add_child(line)
+		line.add_child(p._pic(UiTheme.icon(KINDS[kind][1]), 38))
+		var title: Label = p._text(KINDS[kind][0], 23, Color("fff6e2"), true)
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		line.add_child(title)
+		var sum := UiTheme.label("", 21, Color("ffdf90"), UiTheme.bold_font())
+		sum.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sum.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sum.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(sum)
+		var list := VBoxContainer.new()
+		list.name = "List"
+		list.add_theme_constant_override("separation", 10)
+		card.add_child(list)
+		folds[kind] = list
+		var ids: Array = lists[kind]
+		var sliders: Array = []
+		var quick: HBoxContainer = p._line(list, 8)
+		for q in [["Hepsi", 1.0], ["Yarısı", 0.5], ["Hiçbiri", 0.0]]:
+			var share: float = q[1]
+			quick.add_child(p._btn("%s_%s" % [{1.0: "All", 0.5: "Half", 0.0: "None"}[share], kind], q[0], false, func():
+				for sl in sliders:
+					sl.value = floorf(sl.max_value * share), 52))
+		for id in ids:
+			sliders.append(_sender(list, id, kind == "land"))
+		p._live(func():
+			var chosen := 0
+			var all := 0
+			for id in ids:
+				chosen += int(d._raid_counts.get(id, 0))
+				all += gs.unit_count(id)
+			sum.text = "%s / %s  %s" % [gs.format_amount(chosen), gs.format_amount(all), "▲" if list.visible else "▼"])
+		var this: String = kind
+		head.pressed.connect(func():
+			Audio.play("tap")
+			var opens: bool = not folds[this].visible
+			for k in folds:
+				folds[k].visible = opens and k == this
+			_open_kind = this
+			d._refresh_live()
+			d._fit_scroll.call_deferred())
+	for kind in folds:
+		folds[kind].visible = kind == _open_kind
+	return true
+
+## One unit: picture, name, a number to type; under them the slider between − and +.
+func _sender(to: Control, id: String, full: bool) -> HSlider:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var have: int = gs.unit_count(id)
+	var row: HBoxContainer = p._line(to, 10)
+	row.name = "Send_" + id
+	row.add_child(p._framed(d.unit_picture(id), Vector2(76, 92), 4))
+	var c: VBoxContainer = p._column(row, 2)
+	var top: HBoxContainer = p._line(c, 8)
+	top.add_child(p._text(GameData.unit_name(id), 22, Paper.INK, true))
+	var field := LineEdit.new()
+	field.name = "Number"
+	field.custom_minimum_size = Vector2(86, 44)
+	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	field.max_length = 6
+	field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	field.select_all_on_focus = true
+	field.context_menu_enabled = false
+	field.add_theme_font_override("font", UiTheme.bold_font())
+	field.add_theme_font_size_override("font_size", 23)
+	field.add_theme_color_override("font_color", Paper.INK)
+	for state in ["normal", "focus"]:
+		field.add_theme_stylebox_override(state, UiTheme.box(Color("fffdf6"), Paper.GOLD if state == "focus" else Color("c9ad7c"), 2, 10))
+	field.set_meta("skinned", true)
+	top.add_child(field)
+	top.add_child(UiTheme.label("/ %s" % gs.format_amount(have), 20, Paper.MUTED, UiTheme.bold_font()))
+	var line: HBoxContainer = p._line(c, 6)
+	var slider := HSlider.new()
+	slider.name = "Count"
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.custom_minimum_size = Vector2(120, 48)
+	slider.step = 1
+	slider.max_value = have
+	slider.value = clampi(int(d._raid_counts.get(id, have if full else 0)), 0, have)
+	d._raid_counts[id] = int(slider.value)
+	field.text = str(int(slider.value))
+	slider.value_changed.connect(func(v: float):
+		d._raid_counts[id] = int(v)
+		if not field.has_focus():
+			field.text = str(int(v)))
+	field.text_changed.connect(func(t: String): slider.value = clampi(t.to_int(), 0, have))
+	field.text_submitted.connect(func(_t: String): field.release_focus())
+	field.focus_exited.connect(func(): field.text = str(int(slider.value)))
+	# Steps that suit the size of the troop: a hundred men are not counted one by one.
+	var step := 1 if have <= 20 else 10 if have <= 400 else 100
+	for way in [-1, 1]:
+		var b: Button = p._btn("Minus" if way < 0 else "Plus", ("−" if way < 0 else "+") + str(step), false, func(): slider.value += step * way, 50)
+		b.custom_minimum_size.x = 72
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if way > 0:
+			line.add_child(slider)
+		line.add_child(b)
+	return slider
+
 # --- Setting out: raid, occupation, blockade, march to an own city -------------------------
 
 const RAID_WORDS := {

@@ -42,40 +42,82 @@ def meydan():
         x,y=R.uniform(X0,-X0),R.uniform(Y0,-Y0)
         if abs(x-(-y)*.62)>170: W.add('cali',*at(x,y),0,R.uniform(.5,1.))
     tents(K,[(150,-262),(98,-292),(182,-206),(48,-318)],(.95,.72,.5)); tents(K,[(-150,262),(-96,300),(-184,204),(-40,322)],(.95,.72,.5)); stones(K,R,46,lambda x,y:abs(x-(-y)*.62)>120); K.build(); shoot(S,'meydan')
-WY=-46                                                             # where the outer foot of the wall crosses the middle of the picture
+WY=-34                                                             # where the outer foot of the wall crosses the middle of the picture
+H,DEP=112,64                                                       # the wall: height, and the depth of the broad walk on it
+TOWERS=(-290,-150,40,182,322); GX=-60; HOLE=(72,150)
 def kusatma(broken=0):
-    S,K,W=scene(); R=random.Random(8); land(S,'kusatma',7,.05,lambda X,Q:.22*np.exp(-((Q*C.K-WY-C.K*X-60)/60)**2)+.36*np.exp(-((X+Q*.5+10)/24)**2)*(Q*C.K>WY+C.K*X)-.04)
-    o=at(0,WY); K.put(*o,0,1.); ST=(.74,.67,.55); H=92; dep=20; gx=-6                # local x runs along the wall (down-right on screen), local y outward
-    def run(x0,x1,h=H): K.box('tas',x0,-dep,x1,0,0,h,ST,60); K.box('moloz',x0,0,x1,3.4,0,13,(.74,.67,.57),46); K.box('tas',x0,-dep-1,x1,2.2,h-13,h-10.4,(.82,.74,.61),60); n=max(1,int((x1-x0)//13)); [K.box('tas',x0+(i+.2)*(x1-x0)/n,-2.,x0+(i+.8)*(x1-x0)/n,2.2,h,h+12,ST,40) for i in range(n)]
-    def tower(x,r=21,h=126): K.lathe('tas',x,0,[(r+3,0),(r,12),(r*.97,h-12),(r+4,h-7),(r+4,h)],22,ST,rep=2.4); K.lathe('tas',x,0,[(r+4,h),(0,h)],22,(.6,.55,.47)); [K.box('tas',x+(r+2)*math.cos(a)-2.6,(r+2)*math.sin(a)-2.6,x+(r+2)*math.cos(a)+2.6,(r+2)*math.sin(a)+2.6,h,h+11,ST,40) for a in [i*2*math.pi/11 for i in range(11)]]; [K.box('cam',x+(r-.2)*math.cos(a)-1.2,(r-.2)*math.sin(a)-1.2,x+(r+.7)*math.cos(a)+1.2,(r+.7)*math.sin(a)+1.2,h*.5,h*.5+13,(1,1,1)) for a in(.5,1.4,2.3)]
-    hole=(66,150)
-    run(-330,gx-24)
-    if not broken: run(gx+24,330)
+    S,K,W=scene(); R=random.Random(8); land(S,'kusatma',7,.05,lambda X,Q:.22*np.exp(-((Q*C.K-WY-C.K*X-60)/60)**2)+.36*np.exp(-((X+Q*.5+70)/26)**2)*(Q*C.K>WY+C.K*X)-.04)
+    o=at(0,WY); K.put(*o,0,1.); ST=(.60,.53,.43); OLD=(.54,.47,.38); PAVE=(.74,.66,.54); q=random.Random(4)                # local x runs along the wall (down-right on screen), local y outward
+    def merlon(x,w,y=0.): K.box('tas',x-w/2,y-3.4,x+w/2,y+2.6,H,H+11,ST,40); K.box('tas',x-w/2-.8,y-4.2,x+w/2+.8,y+3.4,H+11,H+12.6,PAVE,40)
+    def run(x0,x1):
+        K.box('tas',x0,-DEP,x1,0,0,H,ST,60); K.box('moloz',x0,0,x1,5.,0,20,OLD,46); K.box('moloz',x0,5,x1,8.,0,8,OLD,46)                 # a battered foot
+        K.box('tas',x0,0,x1,3.,H-15,H-11,PAVE,60); K.box('tas',x0,0,x1,3.6,H-2.6,H+.2,PAVE,60)                                              # two string courses
+        n=int((x1-x0)//9)
+        for i in range(n): x=x0+(i+.5)*(x1-x0)/n; K.box('tas',x-1.5,0,x+1.5,4.2,H-11,H-3,OLD,30)                                             # corbels under the parapet
+        K.box('tas',x0,-DEP+1,x1,-3,H,H+.7,PAVE,34); m=max(1,int((x1-x0)//15)); [merlon(x0+(i+.5)*(x1-x0)/m,8.6) for i in range(m)]; K.box('tas',x0,-3.2,x1,2.4,H,H+4.4,ST,40)
+        K.box('tas',x0,-DEP-1,x1,-DEP+3,H,H+6,ST,40)                                                                                         # the low wall on the town side
+    def tower(x,r=30,h=142):
+        K.lathe('moloz',x,-10,[(r+7,0),(r+3,20)],26,OLD,rep=2.4); K.lathe('tas',x,-10,[(r+3,20),(r,30),(r*.97,h-20),(r+1,h-14),(r+5,h-8),(r+5,h)],26,ST,rep=2.8); K.lathe('tas',x,-10,[(r+5,h),(0,h)],26,PAVE)
+        for a in [i*2*math.pi/16 for i in range(16)]: X,Y=x+(r+3)*math.cos(a),-10+(r+3)*math.sin(a); K.box('tas',X-3.4,Y-3.4,X+3.4,Y+3.4,h,h+11,ST,40); K.box('tas',X-4,Y-4,X+4,Y+4,h+11,h+12.4,PAVE,40)
+        for a in [i*2*math.pi/26 for i in range(26)]: X,Y=x+(r+3.4)*math.cos(a),-10+(r+3.4)*math.sin(a); K.box('tas',X-1.5,Y-1.5,X+1.5,Y+1.5,h-17,h-8,OLD,30)
+        for z,A in((h*.34,(1.1,2.1)),(h*.62,(.7,1.6,2.5))): [K.box('cam',x+(r-.6)*math.cos(a)-1.5,-10+(r-.6)*math.sin(a)-1.5,x+(r+1.2)*math.cos(a)+1.5,-10+(r+1.2)*math.sin(a)+1.5,z,z+14,(1,1,1)) for a in A]
+    run(-340,GX-30)
+    if not broken: run(GX+30,340)
     else:
-        run(gx+24,hole[0]); run(hole[1],330); q=random.Random(2); x=hole[0]
-        while x<hole[1]: t=(x-hole[0])/(hole[1]-hole[0]); w=q.uniform(6,10); h=H*(abs(2*t-1)**1.3*.86+.05)+q.uniform(-6,6); K.box('moloz',x,-dep,min(hole[1],x+w),q.uniform(-4,1),0,max(5,h),(.72,.66,.56),40); x+=w
-        for _ in range(150): t=q.gauss(.5,.24); y=abs(q.gauss(0,1))*24-10; s=q.uniform(3,9.5); MK.rock(K,hole[0]+t*(hole[1]-hole[0]),y,s,s*q.uniform(.7,1.1)+max(0,14-abs(y)*.5)*q.random(),q,(.50,.45,.37),-2)
-    for x in(-268,-150,46,166,270): tower(x)
-    g=30; K.box('tas',gx-g,-dep-8,gx+g,9,0,118,ST,60); K.box('tas',gx-g-1.5,-dep-9,gx+g+1.5,10.5,104,107,(.84,.76,.63),60); [K.box('tas',gx-g+i*2*g/6+1.4,5,gx-g+(i+.62)*2*g/6+1.4,9.4,118,130,ST,40) for i in range(6)]
-    n=12; arch=[(gx-14,9.6,0),(gx+14,9.6,0)]+[(gx+14*math.cos(a),9.6,40+15*math.sin(a)) for a in [i*math.pi/n for i in range(n+1)]]; fr=[(gx-18,9.4,0),(gx+18,9.4,0)]+[(gx+18*math.cos(a),9.4,40+20*math.sin(a)) for a in [i*math.pi/n for i in range(n+1)]]; K.f('tas',fr,[(p[0]/40,p[2]/40) for p in fr],(.95,.86,.7)); K.f('ahsap',arch,[(p[0]/30,p[2]/30) for p in arch],(.8,.52,.34)); [K.box('demir',gx-14,9.6,gx+14,10.4,z,z+2.2,(3,3,3)) for z in(8,22,36)]; K.box('cini' if 'cini' in K.tex else 'boya',gx-12,9.4,gx+12,9.9,70,82,(.25,.7,1.))
-    for x in(-268,-150,46,166,270): K.put(*o,0,1.); pipe(K,'ahsap',(x,0,126),(x,0,176),1.1,(1.2,.8,.5),.7)      # the game hangs the colours on these
+        run(GX+30,HOLE[0]); run(HOLE[1],340); r=random.Random(2)
+        for y0 in(-DEP,-DEP/2):
+            x=HOLE[0]
+            while x<HOLE[1]: t=(x-HOLE[0])/(HOLE[1]-HOLE[0]); w=r.uniform(6,10); h=H*(abs(2*t-1)**1.4*.9+.05)+r.uniform(-8,6); K.box('moloz',x,y0,min(HOLE[1],x+w),y0+DEP/2+r.uniform(-4,1),0,max(5,h),(.66,.59,.48),40); x+=w
+        for _ in range(230): t=r.gauss(.5,.25); y=abs(r.gauss(0,1))*34-26; s=r.uniform(3,10); MK.rock(K,HOLE[0]+t*(HOLE[1]-HOLE[0]),y,s,s*r.uniform(.7,1.1)+max(0,20-abs(y)*.5)*r.random(),r,(.50,.45,.37),-2)
+    for x in TOWERS: tower(x)
+    # what stands about on the walk
+    free=lambda x:all(abs(x-t)>42 for t in TOWERS) and abs(x-GX)>38 and not(broken and HOLE[0]-8<x<HOLE[1]+8)
+    for x in range(-280,330,11):
+        if not free(x): continue
+        c=q.random()
+        if c<.30: K.lathe('ahsap',x,-DEP+9,[(3.6,H+.6),(4.6,H+5.5),(3.6,H+10.4),(0,H+10.4)],12,(1.0,.62,.36))
+        elif c<.55: [MK_ball(K,x+dx,-DEP+9+dy,H+z,2.7) for dx,dy,z in((-3,-2.6,3),(3,-2.6,3),(0,2.6,3),(0,-.6,7.2))]
+        elif c<.68: K.box('ahsap',x-5,-DEP+5,x+5,-DEP+13,H+.6,H+7,(1.1,.75,.45),20)
+    g=30; T=H+26; K.box('tas',GX-g,-DEP-2,GX+g,13,0,T,ST,60); K.box('moloz',GX-g-3,-6,GX+g+3,16,0,14,OLD,46); K.box('tas',GX-g-1.5,-DEP-3,GX+g+1.5,15,T-16,T-12.6,PAVE,60); K.box('tas',GX-g,-DEP-1,GX+g,12,T,T+.8,PAVE,34)
+    for i in range(5): x=GX-g+(i+.5)*2*g/5; K.box('tas',x-4,8,x+4,14,T,T+12,ST,40); K.box('tas',x-4.7,7.3,x+4.7,14.7,T+12,T+13.4,PAVE,40)
+    for i in range(6): y=-DEP+2+i*12.6; [K.box('tas',x-3,y-3.6,x+3,y+3.6,T,T+12,ST,40) for x in(GX-g+3,GX+g-3)]
+    n=14; F=14.2; arc=lambda r_,z0:[(GX-r_,F,0),(GX+r_,F,0)]+[(GX+r_*math.cos(a),F,z0+r_*1.12*math.sin(a)) for a in [i*math.pi/n for i in range(n+1)]]
+    fr=[(p[0],13.4,p[2]) for p in arc(20,44)]; K.f('tas',fr,[(p[0]/40,p[2]/40) for p in fr],(.98,.88,.7)); ar=[(p[0],13.9,p[2]) for p in arc(15.4,42)]; K.f('ahsap',ar,[(p[0]/30,p[2]/30) for p in ar],(.62,.38,.24)); [K.box('demir',GX-15,13.9,GX+15,14.8,z,z+2.4,(3,3,3)) for z in(8,22,36)]; K.box('demir',GX-.6,13.9,GX+.6,14.8,0,52,(3,3,3))
+    K.box('cini' if 'cini' in K.tex else 'boya',GX-15,13.4,GX+15,14.,78,92,(.25,.7,1.))
+    for x in TOWERS: K.put(*o,0,1.); pipe(K,'ahsap',(x,-10,142),(x,-10,196),1.1,(1.2,.8,.5),.7)      # the game hangs the colours on these
     hs=[]                                                              # the town behind it
     for _ in range(900):
         x,y=R.uniform(X0-30,-X0+30),R.uniform(Y0-10,-Y0); d=line(x,y)-WY
-        if d>-86 or any(math.hypot(x-a,(y-b)/C.K)<41 for a,b in hs): continue
+        if d>-122 or any(math.hypot(x-a,(y-b)/C.K)<41 for a,b in hs): continue
         hs.append((x,y)); (R.random()<.22 and W.add(R.choice(('servi','cinar')),*at(x+18,y),0,1.1)); farm(K,*at(x,y),0,R,.92,R.random()<.5)
     for _ in range(40):
         x=R.uniform(X0,-X0); y=R.uniform(Y0,-Y0); d=line(x,y)-WY
         if d>225+abs(R.gauss(0,40)) and (x>40 or x<-150): W.add(R.choice(('cinar','zeytin','cali')),*at(x,y),0,R.uniform(.9,1.5))
-    tents(K,[(-160,262),(-104,302),(-190,196)],(.95,.72,.5)); stones(K,R,40,lambda x,y:line(x,y)-WY>45 and abs(x+60)>70); K.build(); shoot(S,'kusatma_yikik' if broken else 'kusatma')
+    tents(K,[(-160,272),(-104,310),(-190,216)],(.95,.72,.5)); stones(K,R,40,lambda x,y:line(x,y)-WY>45 and abs(x+60)>70); K.build(); shoot(S,'kusatma_yikik' if broken else 'kusatma')
+def MK_ball(K,x,y,z,r): K.lathe('demir',x,y,[(0,z-r),(r*.7,z-r*.7),(r,z),(r*.7,z+r*.7),(0,z+r)],10,(.5,.5,.52))
 def deniz():
+    """The roads before the harbour: the quay with its sea wall runs across the upper right corner, a mole with the light reaches out."""
     S,K,W=scene(); R=random.Random(4); w,h=520,1260; X,Q=np.meshgrid(np.linspace(-w/2,w/2,261),np.linspace(-h/2,h/2,631)); G=np.random.default_rng(3); Y=Q*C.K; n=gf(G.normal(size=X.shape),16); n/=n.std(); n2=gf(G.normal(size=X.shape),5); n2/=n2.std()
-    d=((X-250)/150)**2+((Y+360)/190)**2; Z=np.clip((1.05-np.sqrt(d))*70+n*7+n2*1.5,-60,26); p=ground('deniz',5,.12,lambda X,Q:0*X); sheet(S,'dip',X,Q,Z,ground_mat(p),np.stack([X/w+.5,.5-Q/h],-1)); sheet(S,'su',X,Q,0*Z,water_mat(1.4),None,water_col(Z,X,Q,46.)); zz=lambda x,y:float(Z[int(np.clip((y/C.K+h/2)/h*630,0,630)),int(np.clip((x+w/2)/w*260,0,260))])
-    for _ in range(300):
-        x,y=R.uniform(20,210),R.uniform(Y0-10,-120); z=zz(x,y)
-        if z>5 and R.random()<.5: W.add(R.choice(('cam_','zeytin','cinar','cali')),*at(x,y),z-.6,R.uniform(.8,1.3))
-        elif -6<z<4: K.put(); s=R.uniform(5,13); MK.rock(K,*at(x,y),s,s*R.uniform(.8,1.5)+max(z,0),R,(.42,.37,.3),-14)
-    m=MK.M(K,W,*at(132,-262),zz(132,-262)-1); MK.kandil_kulesi(m); K.build(); shoot(S,'deniz')
+    QY=-196; d=Y-C.K*X-QY; Z=np.clip(np.where(d<-10,30.,-14-d*.42)+n*5,-60,8); p=ground('deniz',5,.12,lambda X,Q:0*X); sheet(S,'dip',X,Q,Z,ground_mat(p),np.stack([X/w+.5,.5-Q/h],-1)); sheet(S,'su',X,Q,0*Z,water_mat(1.4),None,water_col(Z,X,Q,46.))
+    o=at(0,QY); ST=(.60,.53,.43); PAVE=(.74,.66,.54); K.put(*o,0,1.)                                    # x along the quay (down-right), y out to sea
+    K.box('tas',-400,-40,400,0,-30,9,ST,60); K.box('tas',-400,-41,400,1.4,9,11.4,PAVE,34); [K.lathe('demir',x,-5,[(1.6,11),(1.6,15),(2.6,16),(2.4,18),(0,18.4)],9,(.5,.5,.52)) for x in range(-390,390,26)]
+    K.box('tas',-400,-52,400,-40,0,52,ST,60); K.box('tas',-400,-53,400,-39,42,44.4,PAVE,60); [K.box('tas',x,-44,x+7,-39,52,61,ST,40) for x in range(-400,400,12)]
+    for x in(-210,-70,70,196): K.lathe('tas',x,-44,[(23,0),(21,14),(20,66),(24,72),(24,78)],22,ST,rep=2.4); K.lathe('tas',x,-44,[(24,78),(0,78)],22,PAVE); [K.box('tas',x+21*math.cos(a)-2.6,-44+21*math.sin(a)-2.6,x+21*math.cos(a)+2.6,-44+21*math.sin(a)+2.6,78,88,ST,40) for a in [i*2*math.pi/12 for i in range(12)]]; [K.box('cam',x+19.6*math.cos(a)-1.2,-44+19.6*math.sin(a)-1.2,x+20.8*math.cos(a)+1.2,-44+20.8*math.sin(a)+1.2,34,46,(1,1,1)) for a in(1.,2.1)]; pipe(K,'ahsap',(x,-44,78),(x,-44,120),1.,(1.2,.8,.5),.6)
+    K.box('ahsap',-16,-40,16,-38.6,11,38,(.62,.38,.24),30); K.box('tas',-21,-41,21,-37.6,38,43,PAVE,40)
+    for x in range(-380,390,9):                                                                          # goods on the quay
+        c=R.random(); y=R.uniform(-32,-14)
+        if c<.22: K.lathe('ahsap',x,y,[(3.4,11.4),(4.4,16),(3.4,21),(0,21)],12,(1.0,.62,.36))
+        elif c<.4: s_=R.uniform(3.4,5); K.box('ahsap',x-s_,y-s_,x+s_,y+s_,11.4,11.4+s_*1.7,(1.2,.8,.5),20)
+        elif c<.52: K.lathe('bez',x,y,[(4.6,11.4),(5.2,14),(3.,18),(0,18.6)],10,(1.2,1.05,.8))
+    mx=-66; K.box('moloz',mx-15,0,mx+15,176,-30,7,(.52,.46,.37),46); K.box('tas',mx-15.6,0,mx+15.6,176.6,7,9.4,PAVE,34); K.box('tas',mx-15,0,mx-11,176,9.4,18,ST,40)
+    r=random.Random(6)
+    for _ in range(120): y=r.uniform(10,190); q=r.uniform(5,10); MK.rock(K,mx+r.choice((-1,1))*r.uniform(15,23) if y<178 else mx+r.uniform(-20,20),y,q,q*r.uniform(.8,1.3),r,(.42,.37,.3),-8)
+    m=MK.M(K,W,*at(*[(lambda a,b:(a*.7071-b*.7071,QY+(a*.7071+b*.7071)*C.K))(mx,164)][0]),8,); MK.kandil_kulesi(m); hs=[]
+    for _ in range(700):
+        x,y=R.uniform(X0-30,-X0+30),R.uniform(Y0-10,-Y0); e=y-C.K*x-QY
+        if e>-62 or any(math.hypot(x-a,(y-b)/C.K)<41 for a,b in hs): continue
+        hs.append((x,y)); (R.random()<.25 and W.add(R.choice(('servi','cinar')),*at(x+18,y),0,1.1)); farm(K,*at(x,y),0,R,.92,R.random()<.5)
+    K.build(); shoot(S,'deniz')
 A=dict(meydan=meydan,kusatma=kusatma,kusatma_yikik=lambda:kusatma(1),deniz=deniz)
 for n in sys.argv[4:] or A:
     try: A[n]()

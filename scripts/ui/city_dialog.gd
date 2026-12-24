@@ -1344,6 +1344,7 @@ func open_raid(island_id: String, spot: String, kind := "raid") -> void:
 	_open("raid")
 
 func open_reports() -> void:
+	_clear_armed = false
 	_report_filter = "all"
 	_open("reports")
 
@@ -1604,6 +1605,8 @@ static func _step_button(increase: bool) -> Button:
 	return b
 
 func _fill_unit_sliders(kinds := ["land", "sea"]) -> bool:
+	if _tall():
+		return _upright.orderly.pick_army(body, kinds)
 	var have := false
 	for kind in kinds:
 		for unit_id in GameData.units:
@@ -1628,10 +1631,8 @@ func _fill_unit_sliders(kinds := ["land", "sea"]) -> bool:
 			slider.value = GameState.unit_count(unit_id) if kind == "land" else 0
 			_raid_counts[unit_id] = int(slider.value)
 			slider.value_changed.connect(func(value: float): _raid_counts[unit_id] = int(value))
-			var minus := _round_step("Minus", "−") if _tall() else _step_button(false)
-			var plus := _round_step("Plus", "+") if _tall() else _step_button(true)
-			if _tall():
-				l.custom_minimum_size.x = 168
+			var minus := _step_button(false)
+			var plus := _step_button(true)
 			minus.pressed.connect(func(): slider.value -= 1)
 			plus.pressed.connect(func(): slider.value += 1)
 			row.add_child(minus)
@@ -1651,6 +1652,8 @@ func _raid_army(kind: String) -> Dictionary:
 static func round_guess(n: int) -> int:
 	return n if n < 10 else roundi(n / 5.0) * 5
 
+var _clear_armed := false
+
 func _fill_reports() -> void:
 	title_label.text = "Raporlar ve mektuplar"
 	if GameState.reports.is_empty():
@@ -1660,13 +1663,24 @@ func _fill_reports() -> void:
 		return
 	body.add_child(_tab_row([["all", "Tümü"], ["letter", "Mektuplar"], ["spy", "Hafiye"], ["battle", "Savaş"]], _report_filter, func(key: String):
 		_report_filter = key
+		_clear_armed = false
 		_rebuild()))
+	var some := GameState.reports.filter(func(r): return _report_filter == "all" or GameState.report_group(r) == _report_filter).size()
+	if some > 0:
+		var all := _button("Emin misin? %d kayıt silinecek" % some if _clear_armed else {"letter": "Bütün mektupları sil", "spy": "Bütün hafiye raporlarını sil", "battle": "Bütün savaş raporlarını sil"}.get(_report_filter, "Hepsini sil"), _clear_armed)
+		all.name = "ClearAll"
+		all.custom_minimum_size = Vector2(0, 58)
+		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		all.pressed.connect(func():
+			_clear_armed = not _clear_armed
+			if not _clear_armed:
+				notice.emit("%d kayıt silindi" % GameState.clear_reports(_report_filter), false)
+			_rebuild())
+		body.add_child(all)
 	var count := 0
 	for i in range(GameState.reports.size()):
 		var r: Dictionary = GameState.reports[i]
-		var category := String(r.get("kind", ""))
-		if not category in ["letter", "spy"]:
-			category = "battle"
+		var category: String = GameState.report_group(r)
 		if _report_filter != "all" and _report_filter != category:
 			continue
 		count += 1
@@ -2050,7 +2064,7 @@ static func army_text(result: int, unit_id := "") -> String:
 		GameState.Army.NEEDS_RESEARCH:
 			return "%s araştırması gerekir" % GameData.research_def(u.get("research", "")).get("name", "")
 		GameState.Army.BUSY:
-			return "Önce süren talim bitmeli"
+			return "Sıra dolu; önce süren talim bitmeli" if GameState.berat_active() else "Önce süren talim bitmeli. Hünkâr Beratı ile sıraya eklersin"
 		GameState.Army.NOT_ENOUGH:
 			return "Kaynak yetmiyor"
 		GameState.Army.NO_PEOPLE:

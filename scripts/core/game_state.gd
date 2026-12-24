@@ -57,6 +57,7 @@ const MAX_NEWS := 60
 ## The four advisors, as in the top right corner of the screen.
 const ADVISORS := ["kethuda", "serasker", "muderris", "reisulkuttap"]
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
+const TRAIN_LINE := 4   # batches that may wait behind the one at drill, with the Berat
 const QUEUE_SLOTS := 1
 ## Longest step used when integrating offline time; population growth and
 ## storage caps stay accurate without simulating every second.
@@ -79,7 +80,7 @@ var clock_offset := 0.0
 ## Each city: {"id", "name", "island", "spot", "plots", "queue", "resources", "population", "workers"}.
 ## plots: plot_id -> {"building", "level"}; queue: [{"plot", "building", "target_level", "start", "finish", "cost"}];
 ## workers: site resource or "ilim" -> count; units: unit_id -> count at home;
-## training: [{"building", "unit", "count", "start", "finish", "cost", "people"}], one batch per building.
+## training: [{"building", "unit", "count", "start", "finish", "cost", "people"}], in each building one after another.
 var cities: Array[Dictionary] = []
 ## Index of the city the screens show; the city API below works on it.
 var current := 0
@@ -1627,10 +1628,16 @@ func training(index := -1) -> Array:
 	return c.get("training", [])
 
 func training_in(building_id: String) -> Dictionary:
-	for batch in training():
-		if batch["building"] == building_id:
-			return batch
-	return {}
+	var line := training_line(building_id)
+	return line[0] if not line.is_empty() else {}
+
+## The batch at drill and those that wait behind it, in their order.
+func training_line(building_id: String) -> Array:
+	return training().filter(func(b): return b["building"] == building_id)
+
+## Batches a building takes at once: one, and with the Berat more that wait in line.
+func training_slots() -> int:
+	return 1 + (TRAIN_LINE if berat_active() else 0)
 
 ## Akçe per hour the current city pays for its soldiers and ships, wherever they are.
 func upkeep() -> float:
@@ -1707,7 +1714,7 @@ func check_train(unit_id: String, n: int) -> Army:
 		return available
 	if n < 1:
 		return Army.BAD_COUNT
-	if not training_in(GameData.unit(unit_id)["building"]).is_empty():
+	if training_line(GameData.unit(unit_id)["building"]).size() >= training_slots():
 		return Army.BUSY
 	if GameData.unit(unit_id).get("kind", "") == "spy" and spies_total() + n > spy_cap():
 		return Army.FULL
@@ -1730,6 +1737,8 @@ func train(unit_id: String, n: int) -> Army:
 	_add_graft(graft_of_draft(people))
 	population -= float(people)
 	var t := now()
+	for waiting in training_line(GameData.unit(unit_id)["building"]):
+		t = maxf(t, float(waiting["finish"]))
 	training().append({
 		"building": GameData.unit(unit_id)["building"], "unit": unit_id, "count": n,
 		"start": t, "finish": t + train_seconds(unit_id, n), "cost": cost, "people": people,
@@ -1741,12 +1750,18 @@ func train(unit_id: String, n: int) -> Army:
 	training_started.emit(unit_id)
 	return Army.OK
 
-## Stops a batch and gives back its goods and people.
-func cancel_training(building_id: String) -> bool:
+## Stops a batch (the one at drill, or one that waits) and gives back its goods and
+## people; those behind it move up.
+func cancel_training(building_id: String, index := 0) -> bool:
 	advance()
-	var batch := training_in(building_id)
-	if batch.is_empty():
+	var line := training_line(building_id)
+	if index < 0 or index >= line.size():
 		return false
+	var batch: Dictionary = line[index]
+	var spared := float(batch["finish"]) - maxf(now(), float(batch["start"]))
+	for later in line.slice(index + 1):
+		later["start"] = float(later["start"]) - spared
+		later["finish"] = float(later["finish"]) - spared
 	training().erase(batch)
 	for res in batch.get("cost", {}):
 		resources[res] = float(resources.get(res, 0.0)) + float(batch["cost"][res])
@@ -2230,6 +2245,29 @@ func mark_report_read(report_id: String) -> void:
 			r["read"] = true
 			_dirty = true
 			reports_changed.emit()
+
+## Throws reports away: all, or one kind ("letter", "spy", "battle"). Returns how many.
+func clear_reports(filter := "all") -> int:
+	var keep := reports.filter(func(r): return filter != "all" and report_group(r) != filter)
+	var gone := reports.size() - keep.size()
+	if gone > 0:
+		reports.assign(keep)
+		_dirty = true
+		reports_changed.emit()
+	return gone
+
+func delete_report(report_id: String) -> bool:
+	for r in reports:
+		if r["id"] == report_id:
+			reports.erase(r)
+			_dirty = true
+			reports_changed.emit()
+			return true
+	return false
+
+static func report_group(r: Dictionary) -> String:
+	var kind := String(r.get("kind", ""))
+	return kind if kind in ["letter", "spy"] else "battle"
 
 # --- Vezir advice (quest chain) ----------------------------------------------
 
@@ -2901,8 +2939,7 @@ func spies_total() -> int:
 	for s in spies:
 		if s["from"] == city.get("id", ""):
 			total += 1
-	var batch := training_in("hafiyehane")
-	if not batch.is_empty():
+	for batch in training_line("hafiyehane"):
 		total += int(batch["count"])
 	return total
 

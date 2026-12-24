@@ -101,6 +101,7 @@ func _berat(body: VBoxContainer) -> void:
 		[UiTheme.icon("sure"), "1 saatlik inşaat", "60 dk", "%d dk" % roundi(60.0 * (1.0 + float(b["build_time_pct"]) / 100.0))],
 		[UiTheme.icon("git"), "Son 5 dakikayı bitirmek", "1 Tuğra", "Bedava"],
 		[UiTheme.icon("gorev"), "Sırada bekleyen iş", str(int(plans["free"])), str(int(plans["berat"]))],
+		[UiTheme.icon("harp"), "Sırada bekleyen talim", "0", str(gs().TRAIN_LINE)],
 		[UiTheme.icon("kaynaklar"), "Ocak üretimi", "Normal", "+%%%d" % int(b["site_pct"])],
 		[UiTheme.resource_icon("akce"), "Vergi geliri", "Normal", "+%%%d" % int(b["tax_pct"])],
 		[UiTheme.icon("kilit"), "Yağmadan korunan mal", "Normal", "+%%%d" % int(b["safe_pct"])],

@@ -12,9 +12,9 @@ const Sancak := preload("res://scripts/sancak.gd")
 ## [second, words]
 const TALE := [
 	[0.3, "Kıyının son kalesi kuşatma altında."],
-	[3.4, "Surlarda bir avuç asker var. Kimse geri adım atmıyor."],
-	[7.2, "Şafak sökerken düşman çözülüyor…"],
-	[9.6, "Kale ayakta kaldı!"],
+	[4.0, "Surlarda bir avuç asker var. Kimse geri adım atmıyor."],
+	[9.0, "Şafak sökerken düşman çözülüyor…"],
+	[12.0, "Kale ayakta kaldı!"],
 ]
 const SPEECH := [
 	"Hoş geldin! Kale kurtuldu, şimdi bu kıyının bir sahibi olsun istiyoruz. Sultanımız seni sancakbeyi seçti.",
@@ -108,7 +108,7 @@ func _process(delta: float) -> void:
 		_cloth.queue_redraw()
 	if not _film:
 		return
-	_film.advance(delta)
+	_film.advance(delta * 1.15)
 	if not _film:
 		return
 	_time += delta

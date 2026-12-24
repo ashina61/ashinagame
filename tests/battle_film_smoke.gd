@@ -21,7 +21,7 @@ func _run() -> void:
 	root.size = Vector2i(540, 1200)
 	var fights := {
 		"field": [B.fight({"azap": 60, "yeniceri": 40, "kemankes": 40, "tufekci": 20, "sipahi": 12, "topcu": 4, "cerrah": 5}, {"azap": 70, "deli": 14, "humbaraci": 12, "mancinik": 3}), false, false],
-		"breach": [B.fight({"azap": 80, "yeniceri": 90, "kemankes": 40, "topcu": 14, "sahi": 6}, {"azap": 90, "yeniceri": 50, "kemankes": 40, "topcu": 3}, 2, {}, {}, 20), false, false],
+		"breach": [B.fight({"azap": 80, "yeniceri": 90, "kemankes": 40, "topcu": 14, "sahi": 6, "sipahi": 10}, {"azap": 90, "yeniceri": 50, "kemankes": 40, "topcu": 3, "deli": 20}, 2, {}, {}, 20), false, false],
 		"defence": [B.fight({"azap": 60, "mancinik": 14}, {"azap": 60, "kemankes": 50, "asci": 3}, 5), false, true],
 		"sea": [B.fight({"kadirga": 14, "bastarda": 4, "ates_kayigi": 4}, {"cektiri": 10, "mavna": 3, "kalyon": 1}), true, false],
 		"tiny": [B.fight({"azap": 3}, {"kemankes": 1}), false, false],
@@ -55,6 +55,10 @@ func _run() -> void:
 			replay._process(0.05)
 			steps += 1
 			fell = fell or film._down
+			# No horse on a wall, and guns only where there is room for them.
+			if film.siege and film._men.any(func(a): return a.up and a.role == "flank"):
+				check(false, "%s: a rider stands on the wall" % key)
+				break
 			for a in film._men:
 				if film.phase == "round" and not a.gone and not a.hidden and a.falling < 0.0 and not film.on_field(a.pos):
 					check(false, "%s: %s left the field at %s" % [key, a.id, a.pos])
@@ -113,8 +117,10 @@ func _siege_goes_on(gs: Node, gd: Node) -> void:
 	gs._siege_round(m, gs.last_tick)
 	while m.has("battle"):
 		gs._siege_round(m, gs.last_tick)
-	for i in 400:
+	for i in 1600:
 		replay._process(0.1)
+		if replay._ended:
+			break
 	check(not replay.live and replay._ended, "the end of the siege is shown")
 	d.free()
 
