@@ -766,9 +766,13 @@ func _swatch(node_name: String, face: Color, on: bool, tex: Texture2D, does: Cal
 		look.set_content_margin_all(7)
 		b.add_theme_stylebox_override(state, look)
 	if tex:
-		b.icon = tex
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(pic)
+		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	b.pressed.connect(does)
 	return b
 
