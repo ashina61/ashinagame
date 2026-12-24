@@ -180,6 +180,12 @@ ayıklama imzalı APK'yı `Payitaht-apk` adıyla yükler.
 - Yeni oyuncu `scripts/ui/prologue.gd` ile başlar: kuşatma filmi, Vezir, ad ve sancak. Test: `tests/opening_smoke.gd`.
 - Yeni oyuna dönmek için sahne `boot.tscn`'ye çevrilir; `main.tscn` tek başına da açılır (testler böyle kullanır).
 
+## Yönetici paneli (0.46)
+
+- Deneme APK'sında haritanın solunda "Yönetici" düğmesi vardır: mal, Tuğra, Berat, saat ileri alma, inşaat ve talim bitirme, bina seviyeleri, asker, düşman akını, işgal, abluka, yolsuzluk.
+- `scripts/admin/cheats.gd` işi yapar, `scripts/admin/panel.gd` ekranıdır. İlk düğmede oyun `user://yonetici_oncesi.json` içine saklanır, "Eski oyunuma dön" geri getirir.
+- Üç kilidi vardır: yalnız hata ayıklama (debug) derlemesinde açılır, sunucu ayarlıysa kapanır, `Google Play` paketine `scripts/admin/` hiç girmez (`export_presets.cfg`). Test: `tests/admin_smoke.gd`.
+
 ## Resim belleği (0.41)
 
 - Büyük resimler (`city_ground_*`, `map/ada/*`, `world_sea`, `map/sur/*`) "VRAM Compressed" içe alınır (`compress/mode=2`): telefonda sekizde bir yer tutar, APK'da biraz daha büyüktür. Yenisi eklenince aynı ayar verilir.

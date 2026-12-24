@@ -1236,6 +1236,8 @@ func _refresh_profile() -> void:
 		tugra_chip.tooltip_text = "Hünkâr Beratı · %d Tuğra" % GameState.tugra()
 		if chip != tugra_chip.text:
 			tugra_chip.text = chip
+			if _upright:   # four figures must not run into the plus
+				tugra_chip.add_theme_font_size_override("font_size", 20 if chip.length() < 5 else 16)
 			_apply_safe_area.call_deferred()
 	avatar.emblem = GameState.my_banner()["emblem"]
 	avatar.color = GameState.flag_color()

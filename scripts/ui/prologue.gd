@@ -361,6 +361,9 @@ func _key(text: String, color := Paper.GREEN) -> Button:
 		b.add_theme_stylebox_override(state, Paper.key(color, "pressed" if state == "pressed" else "normal"))
 	b.add_theme_font_size_override("font_size", 27)
 	b.add_theme_font_override("font", UiTheme.title_font())
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, Color("fffaf0"))
+	UiTheme.outline(b, 5, Color(0, 0, 0, 0.35))
 	return b
 
 func _any_name() -> String:

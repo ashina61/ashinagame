@@ -38,6 +38,9 @@ func _fit_bars() -> void:
 
 var _leave_at := 0
 var opening: Control      # the cover (scripts/boot.gd), while it is on screen
+## The trial builds' panel for trying things out. The store package has no scripts/admin.
+const ADMIN := "res://scripts/admin/panel.gd"
+var admin: Control
 
 ## Android's back button (and Esc at the desk). It never shuts the game by surprise.
 func _notification(what: int) -> void:
@@ -53,6 +56,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func go_back() -> void:
 	if is_instance_valid(opening):
 		return    # the cover has its own back (scripts/boot.gd)
+	if is_instance_valid(admin) and admin.go_back():
+		return
 	if not ui_hud.has_node("Tutor"):
 		if ui_hud.go_back():
 			return
@@ -129,6 +134,12 @@ func _ready() -> void:
 	Sancak.arma()
 	GameState.city_changed.connect(Sancak.dye)
 	GameState.profile_changed.connect(Sancak.dye)   # a new colour dyes every banner
+	if OS.is_debug_build() and ResourceLoader.exists(ADMIN):
+		admin = load(ADMIN).new()
+		admin.hud = ui_hud
+		ui_hud.get_parent().add_child(admin)
+		camera.blocking_controls.append_array([admin.button, admin.page])
+		camera.soft_controls.append(admin.button)
 
 ## The cover opens on the town from high up; the eye comes down to the Divan.
 func arrive() -> void:
