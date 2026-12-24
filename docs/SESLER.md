@@ -5,7 +5,7 @@ Oyundaki bütün sesler `tools/audio` altındaki betiklerle **hesaplanarak** ür
 
 - `tools/audio/calgi.py`: sazlar (kanun, ud, tanbur, ney, zurna, kudüm, davul, zil, çan) ve taş avlu yankısı.
   Perdeler 53 komalı: Rast, Hicaz ve Uşşak kendi aralıklarıyla çalınır.
-- `tools/audio/efekt.py`: 18 kısa ses ve liman ortam sesi (yaklaşık 8 saniye sürer).
+- `tools/audio/efekt.py`: 25 kısa ses ve liman ortam sesi (yaklaşık 8 saniye sürer).
 - `tools/audio/muzik.py`: üç beste. `saray` (Hicaz, ney ve kanun), `carsi` (Rast, ud ve kudüm),
   `deniz` (Uşşak, ney, tanbur ve su).
 
@@ -41,6 +41,9 @@ dosya koymak yeter; kodda hiçbir şey değişmez. `.wav` ve `.ogg` aynı adla y
 | `muster` | Kışla sayfası açılınca | Kudüm yürüyüşü ve hafif kılıç sesi | 1.5 sn |
 | `court` | Divanhane sayfası açılınca | Üç notalık kanun ve tanbur | 2 sn |
 | `error` | Bir şey yapılamayınca | Kısa, alçak, yumuşak bir "olmaz" sesi. Cezalandırıcı değil | 0.3 sn |
+| `kilic`, `tufek`, `oklar`, `top` | Savaş izlenirken vuruşlarda ve atışlarda | Kılıç çınlaması, tüfek, ok yağmuru, top | 0.3–1.5 sn |
+| `yikim`, `suya` | Sur çökünce; gülle suya düşünce | Taş yığını gürültüsü; su sıçraması | 0.5–2 sn |
+| `nara` | Yürüyüş başlarken ve zaferde | Uzaktan asker narası | 1–2 sn |
 
 ## Ortam sesi (`assets/audio/ambient/`)
 

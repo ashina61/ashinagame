@@ -26,7 +26,7 @@ func _test() -> void:
 	gs.resources["guherchile"] = 5000.0
 	check(gs.forge_cap() == 1, "level 1 forges step 1")
 	var cost: Dictionary = gs.forge_cost("yeniceri", "attack")
-	check(cost["akce"] == 300 + 15 * 15 and cost["guherchile"] == 120, "step 1 price (%s)" % str(cost))
+	check(cost["akce"] == 300 + 15 * int(root.get_node("GameData").unit("yeniceri")["attack"]) and cost["guherchile"] == 120, "step 1 price (%s)" % str(cost))
 	check(gs.start_forge("yeniceri", "attack") == gs.Forge.OK, "forge started")
 	check(gs.amount("akce") == 50000 - int(cost["akce"]), "paid up front")
 	check(gs.check_forge("azap", "armor") == gs.Forge.BUSY, "one job at a time")
@@ -47,7 +47,7 @@ func _test() -> void:
 
 	# Battle effect: upgraded janissaries beat an equal force.
 	var up := {"yeniceri": {"attack": 3, "armor": 3}}
-	check(is_equal_approx(Battle.attack_of("yeniceri", up), 15.0 * 1.3), "attack +30% at step 3")
+	check(is_equal_approx(Battle.attack_of("yeniceri", up), float(root.get_node("GameData").unit("yeniceri")["attack"]) * 1.3), "attack +30% at step 3")
 	check(Battle.armor_of("yeniceri", up) == 7.0, "armour +3 at step 3")
 	var plain := Battle.fight({"yeniceri": 40}, {"yeniceri": 40})
 	var forged := Battle.fight({"yeniceri": 40}, {"yeniceri": 40}, 0, up)

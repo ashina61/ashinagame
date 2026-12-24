@@ -1817,6 +1817,14 @@ func _ai_base(island_id: String, level: int, camp := false) -> Dictionary:
 	var special: String = GameData.island_data(island_id).get("resource", "")
 	if special != "":
 		stock[special] = int(stock.get(special, 0)) + int(per.get("special", 0)) * level
+	# Great towns are more than a sum of levels: both the guard and the prize swell.
+	var late: Dictionary = rule.get("late", {})
+	var over := level - int(late.get("from_level", 99))
+	if over > 0:
+		for part in [garrison, fleet, stock]:
+			var swell := 1.0 + over * float(late["loot_pct_per_level" if part == stock else "pct_per_level"]) / 100.0
+			for id in part:
+				part[id] = roundi(int(part[id]) * swell)
 	return {"units": garrison, "fleet": fleet, "stock": stock}
 
 ## A neighbour town as it stands at time `at`: after a raid it rebuilds over "recover_hours".
@@ -1852,6 +1860,18 @@ func ai_city(island_id: String, spot: String, at := -1.0) -> Dictionary:
 			var now_value := int(saved.get(key, {}).get(id, 0))
 			state[key][id] = mini(full, now_value + floori(full * f))
 	return state
+
+## What the Serasker expects of an attack on the men he knows of: {"won", "lost_pct"}, or {} when
+## nobody has counted the garrison (a camp is watched from the road, a town needs a hafiye).
+func forecast(island_id: String, spot: String, army: Dictionary) -> Dictionary:
+	var town := ai_city(island_id, spot)
+	if town.is_empty() or not Battle.can_fight(army):
+		return {}
+	var known := town if town["camp"] else intel(island_id, spot)
+	if not known.has("units"):
+		return {}
+	var fight := Battle.fight(army, known["units"], int(known.get("wall", town["wall"])), battle_bonus(), {}, int(town["level"]))
+	return {"won": fight["won"], "lost_pct": roundi(100.0 * Battle.count(fight["attacker"]["lost"]) / Battle.count(army))}
 
 ## Land soldiers' ship places ("size") divided by places per şayka.
 func ships_for_troops(army: Dictionary) -> int:
@@ -2276,7 +2296,11 @@ func claim_quest() -> bool:
 		return false
 	var reward: Dictionary = current_quest().get("reward", {})
 	for res in reward:
-		resources[res] = float(resources.get(res, 0.0)) + float(reward[res])
+		if res == "ilim":
+			ilim += float(reward[res])
+			research_changed.emit()
+		else:
+			resources[res] = float(resources.get(res, 0.0)) + float(reward[res])
 	quest_step += 1
 	_dirty = true
 	resources_changed.emit()
@@ -2347,13 +2371,17 @@ const GIFT_EVERY := 1200.0
 const GIFT_MAX := 3
 ## The first bag of a new (or older) save comes quickly, so the player learns it.
 const GIFT_FIRST := 45.0
+## In a new ruler's first half hour the people bring bags much more often: there is
+## always something to pick up, and the "3 bags" quest does not stop the story.
+const GIFT_EARLY_EVERY := 120.0
+const GIFT_EARLY_UNTIL := 1800.0
 ## Chests for a new ruler: [hours after the first day began, what is inside]. Each
 ## waits over the Divanhane until it is opened; the next comes only after it.
 const CHEST := "sandik"
 const CHESTS := [
-	[0.75, {"kereste": 450, "akce": 150}],
-	[2.0, {"kereste": 700, "akce": 300, "mermer": 100}],
-	[4.0, {"kereste": 900, "akce": 450, "mermer": 150}],
+	[0.25, {"kereste": 450, "akce": 150}],
+	[1.0, {"kereste": 700, "akce": 300, "mermer": 100}],
+	[3.0, {"kereste": 900, "akce": 450, "mermer": 150}],
 	[8.0, {"kereste": 1200, "akce": 700, "mermer": 250}],
 	[24.0, {"kereste": 2500, "akce": 1500, "mermer": 500}],
 	[48.0, {"kereste": 4000, "akce": 2500, "kahve": 400}],
@@ -2430,7 +2458,7 @@ func _grow_gifts(t: float) -> bool:
 				if not g.is_empty():
 					list.append(g)
 					grew = true
-			at += GIFT_EVERY
+			at += GIFT_EARLY_EVERY if at < created_at + GIFT_EARLY_UNTIL else GIFT_EVERY
 		c["gift_at"] = at
 	if grew:
 		_dirty = true

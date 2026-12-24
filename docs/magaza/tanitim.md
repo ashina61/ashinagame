@@ -23,7 +23,7 @@ ADALARI KEŞFET
 • Sancaklar kur, malını taşı, pazarda alıp sat
 
 ORDUNU YÖNET
-• Kara ve deniz savaşları, sıra sıra dövüşen birlikler
+• Hareketli kara, kuşatma ve deniz savaşları: askerler çarpışır, sur çöker, gemiler batar
 • Hafiye yolla, limanı ablukaya al, şehirleri kuşat ya da barış yap
 • Yeni başlayanlar koruma altındadır, kimse ilk günlerinde seni rahatsız edemez
 
@@ -35,7 +35,7 @@ ORDUNU YÖNET
 
 İnternet olmadan da oynanır. Reklam yoktur. Oyunun müzikleri kanun, ud ve ney için yazıldı.
 
-## Sürüm notu (0.42.0, ilk sürüm)
+## Sürüm notu (0.44.0, ilk sürüm)
 
 Payitaht ilk kez Google Play'de! Şehrini kur, adalara yelken aç, bize ne düşündüğünü yaz.
 

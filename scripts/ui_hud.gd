@@ -14,6 +14,7 @@ const CityDialog := preload("res://scripts/ui/city_dialog.gd")
 const BuildSheet := preload("res://scripts/ui/build_sheet.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
+const TouchButton := preload("res://scripts/ui/touch_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
 const StatePage := preload("res://scripts/ui/state_page.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
@@ -301,7 +302,8 @@ func _build_chrome() -> void:
 	pv.alignment = BoxContainer.ALIGNMENT_CENTER
 	pv.add_theme_constant_override("separation", 2)
 	ph.add_child(pv)
-	city_badge = Button.new()
+	city_badge = TouchButton.new()
+	city_badge.reach = Vector4(6, 12, 0, 0)
 	city_badge.name = "CityBadge"
 	city_badge.focus_mode = Control.FOCUS_NONE
 	city_badge.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -324,11 +326,13 @@ func _build_chrome() -> void:
 	people_btn = _stat_button("PeopleButton", UiTheme.resource_icon("nufus"), "Nüfus · Divan")
 	people_btn.pressed.connect(func(): dialog.open_divan())
 	people_btn.custom_minimum_size.y = 34
+	people_btn.reach = Vector4(6, 1, 30, 12)
 	people_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	people_btn.custom_minimum_size.x = 153
 	people_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	pv.add_child(people_btn)
-	tugra_chip = Button.new()
+	tugra_chip = TouchButton.new()
+	tugra_chip.reach = Vector4(4, 14, 8, 12)
 	tugra_chip.name = "TugraChip"
 	tugra_chip.focus_mode = Control.FOCUS_NONE
 	tugra_chip.add_theme_font_override("font", UiTheme.bold_font())
@@ -1543,7 +1547,7 @@ static func _flat(b: Button) -> void:
 
 ## A small icon-and-number button on the city panel.
 func _stat_button(node_name: String, tex: Texture2D, tip: String) -> Button:
-	var b := Button.new()
+	var b := TouchButton.new()
 	b.name = node_name
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = tip

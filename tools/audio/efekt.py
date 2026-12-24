@@ -1,4 +1,6 @@
-"""Oyunun kısa sesleri ve liman ortam sesi.  Çalıştırma: python3 tools/audio/efekt.py"""
+"""Oyunun kısa sesleri ve liman ortam sesi.  Çalıştırma: python3 tools/audio/efekt.py [adlar]"""
+import sys
+
 import numpy as np
 
 from calgi import *  # noqa: F403
@@ -225,11 +227,84 @@ def _creak(seed):
     return band(np.convolve(ticks, knock(420, 0.03, 1800, seed))[:len(t)], 300, 1600) * np.sin(np.pi * t / sec)
 
 
+def kilic():
+    """İki palanın çarpışması."""
+    x = buf(0.6)
+    for at, f, v in ((0.0, 2350, 1.0), (0.09, 3100, 0.55)):
+        put(x, metal(f, 0.45, ((1, 1.0, 0.07), (1.47, 0.8, 0.05), (2.09, 0.7, 0.04), (2.83, 0.4, 0.02)), int(f)), at, 0.4 * v)
+        put(x, high(noise(0.03, int(f)), 3500) * np.linspace(1, 0, n_of(0.03)) ** 2, at, 0.6 * v)
+    return room(x, 0.12, 0.5)
+
+
+def boom(sec, lo, seed, v=1.0):
+    t = times(sec)
+    thump = np.sin(2 * np.pi * (lo * t + 40 * (1 - np.exp(-t / 0.04)) * 0.04)) * np.exp(-t / 0.22)
+    return (thump * 1.1 + low(noise(sec, seed), 900) * np.exp(-t / 0.16) * 2.2 + band(noise(sec, seed + 1), 900, 5000) * np.exp(-t / 0.03)) * v
+
+
+def top():
+    x = buf(1.7)
+    put(x, np.tanh(boom(1.2, 52, 61) * 1.6), 0.0, 0.9)
+    return room(x, 0.3, 1.5)
+
+
+def tufek():
+    x = buf(0.9)
+    for at, seed, v in ((0.0, 71, 1.0), (0.05, 73, 0.7), (0.13, 75, 0.8), (0.21, 77, 0.5)):
+        put(x, np.tanh(boom(0.35, 120, seed) * 1.4), at, 0.55 * v)
+    return room(x, 0.22, 0.9)
+
+
+def oklar():
+    """Yayların boşalması, okların havada vınlaması."""
+    x = buf(0.75)
+    for i in range(6):
+        put(x, knock(150 + 18 * i, 0.1, 1500, 80 + i), i * 0.025, 0.35)
+    t = times(0.6)
+    put(x, band(noise(0.6, 88), 1800, 6500) * np.sin(np.pi * t / 0.6) ** 2 * (0.6 + 0.4 * np.sin(2 * np.pi * 27 * t)), 0.05, 0.9)
+    return x
+
+
+def yikim():
+    """Surun çöküşü: gümbürtü, ardından dökülen taşlar."""
+    r = np.random.default_rng(5)
+    x = buf(2.6)
+    put(x, np.tanh(boom(1.6, 38, 91) * 1.8), 0.0, 0.9)
+    t = times(2.2)
+    put(x, low(noise(2.2, 93), 420) * np.exp(-t / 0.7), 0.05, 2.2)
+    for i in range(46):
+        put(x, knock(r.uniform(120, 420), 0.14, 2200, 200 + i), 0.1 + r.beta(1.3, 3) * 2.2, r.uniform(0.15, 0.6))
+    return room(x, 0.25, 1.3)
+
+
+def suya():
+    """Gülle suya düşer."""
+    t = times(0.9)
+    x = band(noise(0.9, 95), 350, 4200) * np.clip(t / 0.02, 0, 1) * np.exp(-t / 0.2)
+    put(x, np.sin(2 * np.pi * (150 * t[:n_of(0.2)] - 260 * t[:n_of(0.2)] ** 2)) * np.exp(-t[:n_of(0.2)] / 0.07), 0.0, 0.7)
+    return x
+
+
+def nara():
+    """Hücum narası: kalabalık bir ağızdan bağırır."""
+    r = np.random.default_rng(12)
+    t = times(1.5)
+    x = np.zeros(len(t))
+    for i in range(26):
+        f = r.uniform(120, 260) * (1 + 0.18 * np.sin(np.pi * np.clip(t / 1.2 + r.uniform(-0.08, 0.08), 0, 1))) * (1 + 0.012 * np.sin(2 * np.pi * r.uniform(4, 7) * t + i))
+        x += (np.mod(np.cumsum(f) / SR + r.uniform(), 1) - 0.5) * np.clip((t - r.uniform(0, 0.16)) / 0.12, 0, 1)
+    x = band(x, 550, 900) * 1.3 + band(x, 1000, 1500) * 0.9 + band(x, 2300, 3100) * 0.35 + band(noise(1.5, 13), 600, 2600) * 0.5
+    return room(x * np.clip((1.45 - t) / 0.6, 0, 1), 0.3, 1.2)
+
+
 if __name__ == "__main__":
     names = {"open": open_}
-    for f in (tap, close, build, build_done, train, research, coins, reward, ship, victory, defeat, alert, notify, error, study, muster, court):
+    for f in (tap, close, build, build_done, train, research, coins, reward, ship, victory, defeat, alert, notify, error, study, muster, court, kilic, top, tufek, oklar, yikim, suya, nara):
         names[f.__name__] = f
-    soft = {"tap": 0.35, "open": 0.35, "close": 0.35, "error": 0.5, "notify": 0.5, "study": 0.55, "court": 0.55, "coins": 0.55}
+    soft = {"tap": 0.35, "open": 0.35, "close": 0.35, "error": 0.5, "notify": 0.5, "study": 0.55, "court": 0.55, "coins": 0.55, "kilic": 0.4, "oklar": 0.4, "suya": 0.5}
     for name, f in names.items():
+        if sys.argv[1:] and name not in sys.argv[1:]:
+            continue
         save_wav("sfx/%s.wav" % name, f(), soft.get(name, 0.72))
-    save_ogg("ambient/liman.ogg", level(liman(), 0.6, 0.09), 2)
+    if not sys.argv[1:]:
+        save_ogg("ambient/liman.ogg", level(liman(), 0.6, 0.09), 2)

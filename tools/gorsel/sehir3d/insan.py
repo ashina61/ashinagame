@@ -7,14 +7,16 @@ out=sys.argv[1]; spp=int(sys.argv[2]) if len(sys.argv)>2 else 40; os.makedirs(ou
 D=os.getcwd()+'/'+os.environ.get('DOKU','s/doku')+'/'
 SKIN=(1.35,.92,.66); BLK=(.09,.075,.065); GREY=(.75,.73,.7); WHITE=(1.7,1.66,1.55); LEA=(.42,.24,.14); GOLDEN=(1.5,1.05,.35)
 def ball(K,x,y,z,r,t,flat=1.,m='bez',n=14): K.lathe(m,x,y,[(r*math.sin(a),z-r*flat*math.cos(a)) for a in [k*math.pi/8 for k in range(9)]],n,t)
-def man(K,coat,trous=(.5,.42,.32),hat=('sarik',WHITE),beard=BLK,sash=None,h=1.,long=False,step=1.,arms=('swing','swing'),woman=False,apron=None,vest=None):
+def man(K,coat,trous=(.5,.42,.32),hat=('sarik',WHITE),beard=BLK,sash=None,h=1.,long=False,step=1.,arms=('swing','swing'),woman=False,apron=None,vest=None,ride=False):
     """Stands at 0,0 and looks along +x; 44 units tall."""
     P=lambda m,a,b,r,t,r1=None:pipe(K,m,tuple(c*h for c in a),tuple(c*h for c in b),r*h,t,None if r1 is None else r1*h,10); L=lambda m,pr,t,x=0,y=0,n=16:K.lathe(m,x*h,y*h,[(r*h,z*h) for r,z in pr],n,t); s=3.6*step
-    if not long:
+    if ride:
+        for sy in(-1,1): P('bez',(0,sy*2.6,18),(6.4,sy*7.6,14),3.2,trous,2.7); P('bez',(6.4,sy*7.6,14),(3.4,sy*8.4,4),2.5,LEA,1.7); P('bez',(2.4,sy*8.4,3.4),(7.2,sy*8.4,3.6),1.5,LEA,1.)
+    elif not long:
         for sy,sx in((-2.4,s),(2.4,-s)): P('bez',(sx*.25,sy*.9,17),(sx*.8,sy,7),3.1,trous,2.6); P('bez',(sx*.8,sy,8),(sx,sy,1.5),1.7,WHITE if hat[0]=='bork' else trous,1.5); P('bez',(sx-1.2,sy,1.2),(sx+3.6,sy,1.0),1.5,LEA,1.)
     else:
         for sy,sx in((-2,s*.7),(2,-s*.7)): P('bez',(sx-1,sy,1.2),(sx+3.6,sy,1.),1.5,LEA,1.)
-    lo=1.8 if long else 13 if hat[0]!='bork' else 9
+    lo=1.8 if long else 14 if ride else 13 if hat[0]!='bork' else 9
     w=1.12 if woman else 1.
     L('bez',[(6.*w if long else 5.6,lo),(5.2*w if long else 5.,lo+(19-lo)*.55),(4.4,19.5),(4.9,25),(5.,28.5),(3.6,31.4),(1.7,32.6),(1.7,34)],coat)
     if vest: L('bez',[(5.1,20),(5.25,25),(5.3,28.3),(3.9,31.3)],vest,-.15)
@@ -36,7 +38,8 @@ def man(K,coat,trous=(.5,.42,.32),hat=('sarik',WHITE),beard=BLK,sash=None,h=1.,l
         for (a,b),(c,d) in zip(Q,Q[1:]): K.box('bez',min(a,c)*h-.5*h,-2.7*h,max(a,c)*h+.5*h,2.7*h,d*h,b*h,(1.55,1.5,1.4))
     for sy,a in zip((-1,1),arms):
         S=(0,sy*4.7,29.4)
-        if a=='swing': E=(sy*-1.6*step,sy*6.1,23.4); H=(sy*-3.2*step+1.6,sy*6.,18.4)
+        if isinstance(a,tuple): E,H=a
+        elif a=='swing': E=(sy*-1.6*step,sy*6.1,23.4); H=(sy*-3.2*step+1.6,sy*6.,18.4)
         elif a=='up': E=(1.5,sy*7.4,34); H=(2.4,sy*6.6,41.5)
         elif a=='fist': E=(3.6,sy*6.6,32.4); H=(5.,sy*5.6,39.4)
         elif a=='front': E=(2.,sy*6.2,23.8); H=(7.,sy*3.,24)
@@ -101,4 +104,5 @@ WORK=[lambda K:(W_(K,('up','front'),.6),mallet(K,(2.4,-6.6,41.5),2.0)), lambda K
  lambda K:(W_(K,('front','front'),1.2,(.32,.42,.22)),hod(K)), lambda K:(W_(K,('front','front'),-1.2,(.32,.42,.22)),hod(K)),
  lambda K:(W_(K,('front','stick'),.7,(.6,.2,.12)),spade(K,(3.,4.,31),(13.,4.6,3))), lambda K:(W_(K,('fist','front'),.7,(.6,.2,.12)),spade(K,(2.,4.6,24),(17.,1.,33)))]
 SHEETS=dict(halk=(FOLK,112,128,8,50),eylem=(CROWD,128,150,8,62),asker=(GUARD,112,144,4,54),isci=(WORK,128,144,8,58),isgalci=(ISGAL,128,168,8,68))
-for n in sys.argv[3:] or SHEETS: sheet(n,*SHEETS[n])
+if __name__=='__main__':
+    for n in sys.argv[3:] or SHEETS: sheet(n,*SHEETS[n])

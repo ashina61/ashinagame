@@ -20,6 +20,9 @@ func _test() -> void:
 	gs.clock_offset += gs.GIFT_FIRST + 1.0
 	gs.advance()
 	check(gs.gifts().size() == 1, "the first gift comes quickly")
+	gs.clock_offset += gs.GIFT_EARLY_EVERY * 2 + 1.0
+	gs.advance()
+	check(gs.gifts().size() == 3, "a new ruler can pick up three bags in the first minutes")
 	gs.clock_offset += gs.GIFT_EVERY * 10
 	gs.advance()
 	check(gs.gifts().size() == gs.GIFT_MAX, "a long absence fills the bags up to the limit")

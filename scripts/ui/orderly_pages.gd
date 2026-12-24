@@ -241,6 +241,8 @@ func raid(body: Control) -> void:
 		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]])
 		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_troops(d._raid_army("land")) * gs.ship_capacity())])
 	p._stats(body, "Sums", sums, sums.size())
+	if kind != "blockade":
+		_forecast(body, isl, spot)
 	_go(body, words[2], words[1], func(): d._send_raid(kind), func():
 		return gs.check_blockade(isl, spot, d._raid_army("sea")) if kind == "blockade" else gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
 	if kind == "blockade":
@@ -249,6 +251,27 @@ func raid(body: Control) -> void:
 	if held.is_empty() and (gs.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp):
 		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
 	p._add(body, p._text(tip, 20, Paper.MUTED))
+
+## The Serasker's word on the army chosen so far; silent until somebody has counted the enemy.
+func _forecast(body: Control, isl: String, spot: String) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var l: Label = p._text("", 21, Paper.INK, true)
+	l.name = "Forecast"
+	p._add(body, l)
+	var seen := {"army": null}
+	p._live(func():
+		var army: Dictionary = d._raid_army("land")
+		if seen["army"] == army:
+			return
+		seen["army"] = army
+		var f: Dictionary = gs.forecast(isl, spot, army)
+		l.visible = not f.is_empty()
+		if f.is_empty():
+			return
+		var easy: bool = f["won"] and f["lost_pct"] <= 25
+		l.text = ("Serasker: Ordumuz üstün. Tahminî kayıp %%%d." if easy else "Serasker: Kazanırız ama çetin geçer. Tahminî kayıp %%%d." if f["won"] else "Serasker: Bu ordu yetmez, daha çok asker gerekir. Tahminî kayıp %%%d.") % f["lost_pct"]
+		l.add_theme_color_override("font_color", Paper.GREEN if easy else Paper.INK if f["won"] else Paper.RED))
 
 func march(body: Control) -> void:
 	var d: Control = p.d
@@ -323,10 +346,11 @@ func report(body: Control) -> bool:
 			var one: HBoxContainer = p._line(goods, 6)
 			one.add_child(p._pic(UiTheme.resource_icon(res), 38))
 			one.add_child(UiTheme.label(gs.format_amount(int(r["loot"][res])), 22, Paper.RED if defense else Paper.INK, UiTheme.bold_font()))
+	var foe: String = "" if r.get("camp", false) else r.get("owner", "")
 	if not r.get("sea", {}).is_empty():
-		_fight(body, r["sea"], true, defense)
+		_fight(body, r["sea"], true, defense, foe)
 	if not r.get("land", {}).is_empty():
-		_fight(body, r["land"], false, defense)
+		_fight(body, r["land"], false, defense, foe)
 	p._add(body, p._btn("Back", "Tüm raporlar", false, d.open_reports))
 	return true
 
@@ -362,7 +386,7 @@ func _verdicts(r: Dictionary, defense: bool) -> Array:
 	return out
 
 ## One battle: what it was, the film of it, and both armies with what they lost.
-func _fight(body: Control, fight: Dictionary, sea: bool, defense: bool) -> void:
+func _fight(body: Control, fight: Dictionary, sea: bool, defense: bool, foe: String) -> void:
 	var d: Control = p.d
 	var v: VBoxContainer = p._card(body, "Sea" if sea else "Land", false, 10)
 	p._head(v, "%s · %d tur" % ["Deniz savaşı" if sea else "Sur önünde savunma" if defense else "Meydan muharebesi", fight["rounds"].size()], 24)
@@ -381,11 +405,8 @@ func _fight(body: Control, fight: Dictionary, sea: bool, defense: bool) -> void:
 	if not facts.is_empty():
 		v.add_child(p._text(" · ".join(facts), 20, Paper.MUTED))
 	if not fight.get("rounds", []).is_empty():
-		v.add_child(p._btn("SeaReplay" if sea else "LandReplay", "Savaşı izle", true, func():
-			d._clear_replay()
-			d._replay = preload("res://scripts/ui/battle_replay.gd").new()
-			d.add_child(d._replay)
-			d._replay.show_rounds(fight, sea, defense)))
+		v.add_child(_ticket(fight, sea, func(): d.watch(fight, sea, defense, foe)))
+		v.add_child(p._btn("SeaReplay" if sea else "LandReplay", "Savaşı izle", true, func(): d.watch(fight, sea, defense, foe)))
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override("separation", 12)
 	v.add_child(sides)
@@ -394,6 +415,37 @@ func _fight(body: Control, fight: Dictionary, sea: bool, defense: bool) -> void:
 	var healed: Dictionary = fight["defender" if defense else "attacker"].get("healed", {})
 	if not healed.is_empty():
 		v.add_child(p._text("Cerrahlar kurtardı: " + d._army_text(healed), 20, Paper.GREEN))
+
+## The field of the battle with a play mark on it.
+func _ticket(fight: Dictionary, sea: bool, on_tap: Callable) -> Control:
+	var pic := TextureRect.new()
+	pic.name = "Ticket"
+	pic.texture = load("res://assets/map/savas/%s.webp" % ("deniz" if sea else ("kusatma" if int(fight.get("wall_start", 0)) > 0 else "meydan")))
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.clip_contents = true
+	pic.custom_minimum_size.y = 170
+	var men: Array = [["kadirga", 1], ["kalyon", 3]] if sea else [["azap", 0], ["yeniceri", 1], ["sipahi", 8]]
+	# Loaded here: a picture first loaded while drawing shows as a white box.
+	var sheets: Array = ["al", "mavi"].map(func(tone): return load("res://assets/map/savas/%s_%s.webp" % ["gemi" if sea else "er", tone]))
+	pic.draw.connect(func():
+		var cell := Vector2(448, 352) if sea else Vector2(176, 168)
+		for side in 2:
+			for i in men.size():
+				var row: int = men[i][1]
+				var tall := 120.0 if sea else 104.0
+				var wide := tall * cell.x / cell.y
+				var x := pic.size.x / 2.0 + (-1.0 if side == 0 else 1.0) * (92.0 + i * (84.0 if not sea else 116.0))
+				var at := Rect2(Vector2(x - wide / 2.0, pic.size.y - tall - 6.0), Vector2(wide, tall))
+				if side == 1:
+					at = Rect2(at.position, Vector2(-wide, tall))
+				pic.draw_texture_rect_region(sheets[side], at, Rect2(Vector2(0 if sea else 4, row) * cell, cell))
+		var c := pic.size / 2.0
+		pic.draw_circle(c, 38, Color(0.05, 0.08, 0.12, 0.82), true, -1.0, true)
+		pic.draw_arc(c, 38, 0, TAU, 48, Color("ffda8a"), 3.0, true)
+		pic.draw_colored_polygon(PackedVector2Array([c + Vector2(-11, -18), c + Vector2(20, 0), c + Vector2(-11, 18)]), Color("ffda8a")))
+	p.tap(pic, on_tap)
+	return pic
 
 func _army(to: Control, title: String, side: Dictionary, color: Color) -> void:
 	var d: Control = p.d
