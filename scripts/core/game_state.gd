@@ -59,6 +59,7 @@ const ADVISORS := ["kethuda", "serasker", "muderris", "reisulkuttap"]
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
 const TRAIN_LINE := 4   # batches that may wait behind the one at drill, with the Berat
 const QUEUE_SLOTS := 1
+const BURN_SECONDS := 3600.0   # a town that was sacked burns this long
 ## Longest step used when integrating offline time; population growth and
 ## storage caps stay accurate without simulating every second.
 const MAX_STEP := 300.0
@@ -942,6 +943,8 @@ func buildable_on(plot_id: String) -> Array[String]:
 	var result: Array[String] = []
 	if building_of(plot_id) != "" or not job_for(plot_id).is_empty():
 		return result
+	if plot_lock(plot_id) != "":
+		return result
 	for building_id in GameData.buildings:
 		var def := GameData.building(building_id)
 		if def.has("requires") and not has_research(def["requires"]):
@@ -981,6 +984,11 @@ func discounted(cost: Dictionary) -> Dictionary:
 
 ## Why a building cannot go up in this city, or "" when it can: capital-only,
 ## colony-only, a site the island lacks, or another building's level.
+## The study that opens this plot and is still missing, or "".
+func plot_lock(plot_id: String) -> String:
+	var needs := String(GameData.plot(plot_id).get("research", ""))
+	return needs if needs != "" and not has_research(needs) else ""
+
 func lock_reason(building_id: String) -> String:
 	var def := GameData.building(building_id)
 	match def.get("city", ""):
@@ -1005,6 +1013,8 @@ func check_upgrade(plot_id: String, building_id := "") -> Result:
 	if not GameData.has_building(target):
 		return Result.NO_BUILDING
 	if current == "":
+		if plot_lock(plot_id) != "":
+			return Result.LOCKED
 		if not GameData.fits_plot(target, plot_id):
 			return Result.WRONG_PLOT
 		if GameData.econ("one_per_city", true) and _built_or_queued(target):
@@ -1278,6 +1288,8 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	c["graft"] = clampf(float(raw.get("graft", 0.0)), 0.0, float(_graft_rule("cap")))
 	c["audit_at"] = float(raw.get("audit_at", 0.0))
 	c["gift_at"] = float(raw.get("gift_at", 0.0))
+	if raw.has("burnt_at"):
+		c["burnt_at"] = float(raw["burnt_at"])
 	Siege.read(c, raw)
 	for g in raw.get("gifts", []):
 		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL + [CHEST]:
@@ -4423,6 +4435,8 @@ func _resolve_defense(m: Dictionary) -> void:
 		"island": m["island"], "spot": m["spot"], "target": c["name"], "owner": m.get("owner", ""),
 		"from": m.get("town", ""), "won": not fight["won"], "land": fight, "loot": {},
 	})
+	if fight["won"]:
+		c["burnt_at"] = float(m["arrive"])
 	if fight["won"] and m.get("goal", "loot") == "occupy" and not siege.occupied(i):
 		siege.seize(i, Siege.TOWN, m.get("owner", ""), fight["attacker"]["end"], int(m.get("level", 1)), float(m["arrive"]))
 		report["mode"] = "occupy"
@@ -4446,6 +4460,11 @@ func _resolve_defense(m: Dictionary) -> void:
 	_add_report(report)
 	army_changed.emit()
 	resources_changed.emit()
+
+## How much of the town still burns after the enemy came in: 1 at once, 0 an hour later.
+func burning(index := -1) -> float:
+	var c: Dictionary = cities[index if index >= 0 else current]
+	return clampf(1.0 - (now() - float(c.get("burnt_at", 0.0))) / BURN_SECONDS, 0.0, 1.0) if c.has("burnt_at") else 0.0
 
 # --- Bedesten (merchant) ----------------------------------------------------
 

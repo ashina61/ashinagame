@@ -262,6 +262,10 @@ func _on_map_tapped(p: Vector2) -> void:
 			if gift_plot != "":
 				ui_hud.show_gift(city_map.collect_gift(gift_plot), p)
 				return
+			if city_map.fire and city_map.fire.tap(p):
+				Audio.play("suya", -6.0)
+				ui_hud.show_toast("Tulumbacılar yetişti, yangın sönüyor.")
+				return
 			city_map.select_at(p)
 
 func _clear_selection() -> void:

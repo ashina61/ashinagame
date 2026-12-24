@@ -342,4 +342,5 @@ func _trouble() -> void:
 		["Free", "Şehri kurtar", func(): Cheats.free_town()]])
 	_card("Yolsuzluk", "Yükselince halk Divanhane önünde toplanır.", [
 		["Graft", "Yolsuzluk %50", func(): Cheats.graft(0.5), PLUM],
-		["Clean", "Sıfırla", func(): Cheats.graft(0.0)]])
+		["Clean", "Sıfırla", func(): Cheats.graft(0.0)],
+		["Fire", "Şehirde yangın", func(): Cheats.burn(), PLUM]])

@@ -15,7 +15,7 @@ func _test() -> void:
 	gs.new_game()
 
 	# Tables and formulas.
-	check(data.plots.size() == 24, "layout has 24 plots")
+	check(data.plots.size() == 25, "layout has 25 plots")
 	check(gs.building_of("slot_01") == "divan" and gs.level_of("slot_01") == 1, "city starts with the Divan")
 	check(gs.building_of("slot_02") == "", "other plots start empty")
 	check(data.build_seconds("palace", 3) > data.build_seconds("palace", 2), "later levels take longer")

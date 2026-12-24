@@ -33,7 +33,7 @@ def ditch(K,c,tree):
         a,b=at(i,-15.2),at(i+1,-15.2); B.pipe(K,'ahsap',(*a,18.5),(*b,18.5),.8,(1.2,.88,.58),None,6)
         if R.random()<.10: tree('cinar',*at(i,R.uniform(26,36)),R.uniform(.14,.28))
 def citywall(K,c,n,new,tree):
-    R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(22,34,54)[st]; TW=(11,17,22)[st]
+    R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(22,34,54)[st]; TW=(19,33,43)[st]
     g=[]                                                          # the line of the wall, smoothed and cut into short lengths
     P=[C.unwarp(*C.gnd(*p)) for p in c['p']]
     for (a,b),(e,d) in zip(P,P[1:]):
@@ -59,7 +59,7 @@ def citywall(K,c,n,new,tree):
         ar=sum(k[j][0]*k[(j+1)%4][1]-k[(j+1)%4][0]*k[j][1] for j in range(4))
         if ar>0: k=k[::-1]
         K.f(mat,k,[(p[0]/sc,p[1]/sc) for p in k],tint)
-    foot=9 if st else 3
+    foot=(5,11,13)[st]
     for i in range(m-1):
         q=tone[i]; W=(q*1.0,q*.94,q*.83); ha,hb=hs[i],hs[i+1]
         for sd in(1,-1):
@@ -72,21 +72,29 @@ def citywall(K,c,n,new,tree):
                     if z<H-9: skin(i,sd*(Lh+.35),sd*(Lh+.35),z,z,z+2.8,z+2.8,'moloz',tuple(b*q*1.12 for b in BR),26.); z+=2.8
                 skin(i,sd*Lh,sd*Lh,z,z,ha,hb,'moloz',W,46.); skin(i,sd*(Lh+1),sd*(Lh+1),H-3,H-3,H-1,H-1,'tas',(q*.95,q*.89,q*.78),40.); flat(i,sd*Lh,sd*(Lh+1),H-1,H-1,'tas',(q,q*.95,q*.85))
             else: skin(i,sd*Lh,sd*Lh,z,z,ha,hb,'moloz',W,46.)
-        flat(i,-Lh,Lh,ha,hb,'kayrak' if st else 'moloz',(q*.92,q*.87,q*.77))
+        flat(i,-Lh,Lh,ha,hb,'kayrak' if st else 'moloz',(q*.80,q*.75,q*.66))
+        if st and i%3==0 and 0<i<m-2:                              # buttresses on the side of the fields
+            (px_,py_),(dx,dy),(nx,ny)=at(i,Lh),T[i],N[i]; zt=ha-13; o_=8 if st==2 else 6; F_=lambda a,b,z:(px_+dx*a+nx*b,py_+dy*a+ny*b,z); w_=5.5; Q=[[F_(-w_,o_+3,0),F_(w_,o_+3,0),F_(w_,o_*.7,zt),F_(-w_,o_*.7,zt)],[F_(-w_,0,0),F_(-w_,o_+3,0),F_(-w_,o_*.7,zt),F_(-w_,0,zt)],[F_(w_,o_+3,0),F_(w_,0,0),F_(w_,0,zt),F_(w_,o_*.7,zt)]]; top_=[F_(-w_,o_*.7,zt),F_(w_,o_*.7,zt),F_(w_,0,zt+7),F_(-w_,0,zt+7)]
+            for k_,uv_ in[(k_,[(0,0),(.25,0),(.25,zt/46),(0,zt/46)]) for k_ in Q]+[(top_,[(0,0),(.25,0),(.25,.2),(0,.2)])]: K.f('moloz',k_ if (s>0)==(k_ is top_) else k_[::-1],uv_,W)
+        if st and R.random()<.34:                                   # what the garrison keeps on the walk
+            e0=at(i,-Lh+7.5); c_=R.random()
+            if c_<.4: K.lathe('ahsap',e0[0],e0[1],[(2.5,ha+.3),(3.2,ha+4),(2.5,ha+7.6),(0,ha+7.6)],10,(1.0,.66,.4))
+            elif c_<.75: [K.lathe('demir',e0[0]+a_,e0[1]+b_,[(0,ha+z_-2),(1.5,ha+z_-1.4),(2,ha+z_),(1.4,ha+z_+1.5),(0,ha+z_+2)],8) for a_,b_,z_ in((-2.1,-1.6,2),(2.1,-1.6,2),(0,2,2),(0,-.3,5.2))]
+            else: K.box('ahsap',e0[0]-3.4,e0[1]-2.6,e0[0]+3.4,e0[1]+2.6,ha+.3,ha+5.4,(1.25,.85,.52),20)
         if st:
             # the parapet to the fields with its teeth; a low kerb on the town side
-            for sd,h,th in((1,4.2,3.4),(-1,2.6,2.2)):
+            for sd,h,th in((1,5.2,4.6),(-1,4.4,3.4)):
                 skin(i,sd*(Lh+.2),sd*(Lh+.2),ha,hb,ha+h,hb+h,'moloz',W,46.); o=sd*(Lh-th); a_,b_=at(i,o),at(i+1,o); k=[(*a_,ha),(*b_,hb),(*b_,hb+h),(*a_,ha+h)]; k=k if (sd>0)!=(s>0) else k[::-1]; K.f('moloz',k,[(0,0),(.5,0),(.5,.1),(0,.1)],W); flat(i,o,sd*(Lh+.2),ha+h,hb+h,'tas',(q,q*.95,q*.85),40.)
-            L=math.hypot(g[i+1][0]-g[i][0],g[i+1][1]-g[i][1]); k=max(1,round(L/13))
+            L=math.hypot(g[i+1][0]-g[i][0],g[i+1][1]-g[i][1]); k=max(1,round(L/15.5))
             gun=st==2 and i%5==2 and i not in(0,m-2)
-            if gun: a_=at(i,-Lh*.05); b_=at(i+1,-Lh*.05); cannon(K,(a_[0]+b_[0])/2,(a_[1]+b_[1])/2,ha+.3,N[i],1.12)
+            if gun: a_=at(i,Lh*.18); b_=at(i+1,Lh*.18); cannon(K,(a_[0]+b_[0])/2,(a_[1]+b_[1])/2,ha+.3,N[i],1.42)
             for j in range(k):
                 if gun and k>1 and abs((j+.5)/k-.5)<.3: continue      # an opening for the gun
                 if R.random()<(.13 if st==1 else .05): continue    # a tooth lost to the years
-                f=(j+.5)/k; cx,cy=[at(i,Lh-1.5)[e]*(1-f)+at(i+1,Lh-1.5)[e]*f for e in(0,1)]; dx,dy=T[i]; nx,ny=N[i]; w,d=3.1,1.7; h=ha+4.2; e_=R.uniform(5.2,6.6)
+                f=(j+.5)/k; cx,cy=[at(i,Lh-2.2)[e]*(1-f)+at(i+1,Lh-2.2)[e]*f for e in(0,1)]; dx,dy=T[i]; nx,ny=N[i]; w,d=4.3,2.2; h=ha+5.2; e_=R.uniform(6.4,7.8)
                 p=[(cx-dx*w-nx*d,cy-dy*w-ny*d),(cx+dx*w-nx*d,cy+dy*w-ny*d),(cx+dx*w+nx*d,cy+dy*w+ny*d),(cx-dx*w+nx*d,cy-dy*w+ny*d)]
                 if s<0: p=p[::-1]
-                for r in range(4): K.f('moloz',[(*p[(r+1)%4],h),(*p[r],h),(*p[r],h+e_),(*p[(r+1)%4],h+e_)],[(0,0),(.13,0),(.13,.13),(0,.13)],W); K.f('tas',[(*p[(r+1)%4],h+e_),(*p[r],h+e_),(cx,cy,h+e_+2.6)],[(0,0),(.1,0),(.05,.05)],(q*1.05,q,q*.9))
+                for r in range(4): K.f('moloz',[(*p[(r+1)%4],h),(*p[r],h),(*p[r],h+e_),(*p[(r+1)%4],h+e_)],[(0,0),(.13,0),(.13,.13),(0,.13)],W); K.f('tas',[(*p[(r+1)%4],h+e_),(*p[r],h+e_),(cx,cy,h+e_+3.2)],[(0,0),(.1,0),(.05,.05)],(q*1.05,q,q*.9))
             if i%4==2:                                             # slits for the archers
                 f=at(i,Lh+.5); dx,dy=T[i]; u=(f[0]+dx*13,f[1]+dy*13); k=[(u[0]-dx,u[1]-dy),(u[0]+dx,u[1]+dy)]; k=k if s>0 else k[::-1]; K.window(k[1],k[0],H*.5,H*.5+8,.4,frame=None); K.window(k[0],k[1],H*.5,H*.5+8,.4,frame=None)
         off+=math.hypot(g[i+1][0]-g[i][0],g[i+1][1]-g[i][1])
@@ -100,8 +108,8 @@ def citywall(K,c,n,new,tree):
     for i in ends+[m//2]: tower(K,g[i],T[i],N[i],s,st,H,R,main=i!=m//2,tree=tree)
 def tower(K,at,t,nn,s,st,H,R,main,tree):
     """Square, eight-sided or round, standing out towards the fields."""
-    kind=R.choice((0,0,1,2)) if main else R.choice((0,1)); r=((0,17,22) if main else (0,12,15))[st]; h=H+((0,15,25) if main else (0,6,10))[st]; q=R.uniform(.86,.98); W=(q,q*.94,q*.83); D=(q*1.02,q*.96,q*.86)
-    x,y=at[0]+nn[0]*r*.35,at[1]+nn[1]*r*.35; w0=K.warp; ca,sa=t; f=lambda a,b:(x+a*ca-b*sa,y+a*sa+b*ca); K.warp=(lambda a,b:w0(*f(a,b))) if w0 else f
+    kind=R.choice((0,0,1,2)) if main else R.choice((0,1)); r=((0,29,38) if main else (0,22,29))[st]; h=H+((0,18,28) if main else (0,8,13))[st]; q=R.uniform(.86,.98); W=(q,q*.94,q*.83); D=(q*1.02,q*.96,q*.86)
+    x,y=at[0]+nn[0]*r*.30,at[1]+nn[1]*r*.30; w0=K.warp; ca,sa=t; f=lambda a,b:(x+a*ca-b*sa,y+a*sa+b*ca); K.warp=(lambda a,b:w0(*f(a,b))) if w0 else f
     if kind==0:
         def ring(k,z0,z1,mat,tint,sc): K.box(mat,-k,-k,k,k,z0,z1,tint,sc,off=.3)
     else:
@@ -115,14 +123,14 @@ def tower(K,at,t,nn,s,st,H,R,main,tree):
     ring(r,z,h,'moloz',W,46.); ring(r+1.8,h-5,h-2.6,'tas',D,40.)
     if kind==0:
         K.f('kayrak',[(-r,r,h+.4),(r,r,h+.4),(r,-r,h+.4),(-r,-r,h+.4)],[(0,0),(.7,0),(.7,.7),(0,.7)],D)
-        k=max(3,round(2*r/11)); C_=[(-r+2*r*(i+.5)/k,o) for i in range(k) for o in(r-1.6,-r+1.6)]+[(o,-r+2*r*(i+.5)/k) for i in range(k) for o in(r-1.6,-r+1.6)]
+        k=max(3,round(2*r/13)); C_=[(-r+2*r*(i+.5)/k,o) for i in range(k) for o in(r-1.6,-r+1.6)]+[(o,-r+2*r*(i+.5)/k) for i in range(k) for o in(r-1.6,-r+1.6)]
         for a,b in C_: hx,hy=(3,1.6) if abs(b)>=abs(a) else (1.6,3); K.box('moloz',a-hx,b-hy,a+hx,b+hy,h,h+8,W,46.); K.lathe('tas',a,b,[(3,h+8),(0,h+10.5)],4,D)
         for sg in(1,-1): K.window((-2,sg*r),(2,sg*r),h*.55,h*.55+9,.5*1,'cam',None) if sg>0 else K.window((2,-r),(-2,-r),h*.55,h*.55+9,.5,'cam',None); K.window((sg*r,2*sg),(sg*r,-2*sg),h*.7,h*.7+9,.5,'cam',None)
     else:
-        K.lathe('kayrak',0,0,[(r*1.07,h),(0,h)],nn_,D); N=8 if r<16 else 12
+        K.lathe('kayrak',0,0,[(r*1.07,h),(0,h)],nn_,D); N=max(8,round(6.283*r/12.5))
         for i in range(N):
             a=2*math.pi*(i+.5)/N; u,v=(r*1.07-1.7)*math.cos(a),(r*1.07-1.7)*math.sin(a); K.lathe('moloz',u,v,[(3.6,h),(3.4,h+8),(0,h+10.5)],4,W,sc=46)
         for i in range(8): a=2*math.pi*(i+.5)/8 if kind==1 else 2*math.pi*i/8; e=r*1.07*(math.cos(math.pi/8) if kind==1 else 1); c_=(e*math.cos(a),e*math.sin(a)); d=(math.sin(a)*1.6,-math.cos(a)*1.6); K.window((c_[0]+d[0],c_[1]+d[1]),(c_[0]-d[0],c_[1]-d[1]),h*.55,h*.55+9,.6,'cam',None)
-    if st==2 and main: cannon(K,0,0,h+.6,(0,1) if (-sa*nn[0]+ca*nn[1])>0 else (0,-1),1.25)
+    if st==2 and main: [cannon(K,a,0,h+.6,(0,1) if (-sa*nn[0]+ca*nn[1])>0 else (0,-1),1.55) for a in(-14,14)]
     K.warp=w0
     for _ in range(4): a=R.uniform(0,6.28); tree('cinar',x+(r+7)*math.cos(a)*1.2,y+(r+7)*math.sin(a)*1.2,R.uniform(.18,.36))

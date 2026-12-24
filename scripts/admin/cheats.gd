@@ -255,3 +255,8 @@ static func free_town() -> void:
 static func graft(share: float) -> void:
 	GameState.city["graft"] = share
 	tell()
+
+## The town burns as after a sack.
+static func burn() -> void:
+	GameState.city["burnt_at"] = GameState.now()
+	tell()

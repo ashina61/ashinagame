@@ -724,7 +724,7 @@ func move_targets(plot_id: String) -> Array:
 	var building: String = gs.building_of(plot_id)
 	var out: Array = []
 	for p in GameData.plots:
-		if p["id"] != plot_id and GameData.fits_plot(building, p["id"]) and gs.building_of(p["id"]) == "" and gs.job_for(p["id"]).is_empty():
+		if p["id"] != plot_id and GameData.fits_plot(building, p["id"]) and gs.building_of(p["id"]) == "" and gs.job_for(p["id"]).is_empty() and gs.plot_lock(p["id"]) == "":
 			out.append(p["id"])
 	return out
 

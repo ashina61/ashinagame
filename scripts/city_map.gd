@@ -17,6 +17,7 @@ var wall: Node2D
 var air: Node2D
 ## Lamps after sunset and the rain.
 var night: Node2D
+var fire: Node2D
 
 func _ready() -> void:
 	if "--greybox" in OS.get_cmdline_user_args():
@@ -34,6 +35,7 @@ func _ready() -> void:
 		wall = _layer("CityWall", preload("res://scripts/city_wall.gd"))
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
+		fire = _layer("CityFire", preload("res://scripts/city_fire.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
 		night = _layer("CityNight", preload("res://scripts/city_night.gd"))
 	_spawn_slots()
@@ -45,6 +47,10 @@ func _ready() -> void:
 	GameState.gifts_changed.connect(_refresh_gifts)
 	GameState.city_changed.connect(_refresh_gifts)
 	GameState.plot_changed.connect(func(_p): _refresh_gifts())
+	# A study may open a plot.
+	GameState.research_changed.connect(func():
+		for id in _slots:
+			_slots[id].queue_redraw())
 	_refresh_gifts()
 
 func _layer(id: String, script: Script) -> Node2D:

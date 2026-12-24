@@ -1926,6 +1926,11 @@ func show_slot_info(slot: Node2D) -> void:
 	_island_info = {}
 	_active_slot = slot
 	_switching = true
+	if slot.building_id == "" and GameState.plot_lock(slot.slot_id) != "":
+		_close_context()
+		_switching = false
+		show_toast("Bu arsa %s ilmiyle açılır. Medrese'de öğrenebilirsin." % GameData.research_def(GameState.plot_lock(slot.slot_id)).get("name", ""))
+		return
 	# An empty plot goes straight to the picture cards of what can be built on it.
 	if slot.building_id == "" and GameState.job_for(slot.slot_id).is_empty() and not GameState.buildable_on(slot.slot_id).is_empty():
 		_close_context()

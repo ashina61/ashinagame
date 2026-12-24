@@ -45,7 +45,8 @@ static func plate(on: CanvasItem, at: Vector2, title: String, sub: String, seal:
 	return box
 
 ## A builder's stake with a "+" disc: something can be founded here.
-static func stake(on: CanvasItem, at: Vector2, g := 1.0) -> void:
+## locked: a padlock in place of the plus.
+static func stake(on: CanvasItem, at: Vector2, g := 1.0, locked := false) -> void:
 	on.draw_set_transform(at, 0.0, Vector2.ONE * g)
 	on.draw_line(Vector2(0, 2), Vector2(0, -22), Color("#00000040"), 6.0, true)
 	on.draw_line(Vector2(0, 0), Vector2(0, -22), Color("#7a5232"), 4.0, true)
@@ -53,6 +54,12 @@ static func stake(on: CanvasItem, at: Vector2, g := 1.0) -> void:
 	on.draw_circle(c + Vector2(0, 2), 14, Color("#00000050"), true, -1.0, true)
 	on.draw_circle(c, 13, _lit(GOLD), true, -1.0, true)
 	on.draw_circle(c, 11, Color("#13233f"), true, -1.0, true)
+	if locked:
+		on.draw_arc(c + Vector2(0, -1.5), 3.8, PI, TAU, 12, _lit(Color("#d8dde6")), 2.2, true)
+		on.draw_rect(Rect2(c + Vector2(-5.5, -1.5), Vector2(11, 8)), _lit(Color("#d8dde6")))
+		on.draw_circle(c + Vector2(0, 2.2), 1.6, Color("#13233f"), true, -1.0, true)
+		on.draw_set_transform(Vector2.ZERO)
+		return
 	on.draw_line(c + Vector2(-5.5, 0), c + Vector2(5.5, 0), _lit(Color("#f3d58a")), 3.0, true)
 	on.draw_line(c + Vector2(0, -5.5), c + Vector2(0, 5.5), _lit(Color("#f3d58a")), 3.0, true)
 	on.draw_set_transform(Vector2.ZERO)

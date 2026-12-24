@@ -73,7 +73,7 @@ func _test() -> void:
 	await frames()
 	viewport_size = root.get_visible_rect().size
 	print("Viewport ",root.size," / ",viewport_size)
-	check(slots.size() == 24, "number of slots")
+	check(slots.size() == 25, "number of slots")
 	var selected_count := 0
 	for slot in slots:
 		camera.position = slot.position
