@@ -75,7 +75,7 @@ func _test() -> void:
 	camera.position = slots[0].position + Vector2(0,-25)
 	camera.force_update_scroll()
 	await process_frame
-	var roof_position := art.get_global_transform_with_canvas() * Vector2(256,230)
+	var roof_position := art.get_global_transform_with_canvas() * (Vector2(0.5, 0.45) * art.texture.get_width())
 	check(not slots[0].hit_base(roof_position) and slots[0].hit_art(roof_position), "roof clickable outside base")
 	click(roof_position, true)
 	check(not panel.visible, "does not select before release")

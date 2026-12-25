@@ -29,7 +29,12 @@ betiğin yanındaki `.uid` dosyaları 4.4+ gereğidir, depoda kalır). Android'd
 - İşler Unix zaman damgasıyla saklanır; oyun kapalıyken geçen süre açılışta işlenir.
 - Kayıt `user://payitaht_save.json` dosyasına, önce `.tmp` dosyasına yazılıp
   yeniden adlandırılarak yapılır. Uygulama arka plana geçince ve kapanınca da kaydedilir.
-- Bozuk ya da eski sürüm kayıt yeni oyunla değiştirilir.
+- İki yedek durur: `.yedek` (son sağlam kayıt, 10 dakikada bir) ve `.yedek2` (bir önceki). Bozuk kayıt `.bozuk`
+  adıyla saklanır, oyun yedekten açılır ve Vezir hangi zamana dönüldüğünü söyler. Üçü de okunmazsa yeni oyun başlar.
+- Saat: telefonun saati geri alınırsa kayıttaki bütün anlar geri kayar. Şehrin fazladan yaşadığı süre `time_debt`
+  içinde borç kalır; oyuncu yokken şehir o kadar üretmeden bekler. İleri-geri oynamak kazandırmaz (`tests/fair_smoke.gd`).
+- Süreli bonuslar (Berat, ferman, bayram) `GameState.clock()` ile sorulur ve bitişlerinde hesap bölünür; oyun kapalıyken
+  de son saniyesine kadar işler. İnşaat ve talim, bitince sayılır; iptal edilen iş görev ve ödül saymaz.
 
 ## Ekonomi (Aşama 1)
 
