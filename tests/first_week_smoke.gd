@@ -85,8 +85,8 @@ func _run() -> void:
 		d.state.open("menu")
 		await frames()
 		count.append(d.body.find_children("Menu_*", "Button", true, false).size())
-		check((d.body.find_child("NextDoors", true, false) != null) == (level < 8), "what comes next at level %d" % level)
-	check(count[0] <= 6 and count[1] > count[0] and count[2] == 22, "the menu grows: %s" % [count])
+		check((d.body.find_child("NextDoors", true, false) != null) == (level < 7), "what comes next at level %d" % level)
+	check(count[0] <= 6 and count[1] > count[0] and count[2] == 18, "the menu grows: %s" % [count])
 	d.close()
 
 	# A clock that ran a month ahead and was put right does not freeze the town.

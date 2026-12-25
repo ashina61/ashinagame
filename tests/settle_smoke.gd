@@ -23,6 +23,7 @@ func _run() -> void:
 	var ready := func() -> void:
 		for res in gs.resources:
 			gs.resources[res] = 9000.0
+		gs.resources["akce"] = 60000.0
 		gs.plots["slot_06"] = {"building": "ambar", "level": 20}
 		gs.plots["slot_23"] = {"building": "iskele", "level": 5}
 		gs.population = 200.0
@@ -31,7 +32,7 @@ func _run() -> void:
 	check(not gs.buildable_on("slot_05").has("palace"), "the palace waits for its research")
 	check(not st.needs().any(func(n): return n["id"] in ["study", "palace"] and n["ok"]), "nothing is ready on the first day")
 	gs.researched.append_array(["kalafatcilik", "sancak_nizami"])
-	gs.plots["slot_05"] = {"building": "palace", "level": 2}
+	gs.plots["slot_05"] = {"building": "palace", "level": 5}
 	ready.call()
 	check(st.needs().all(func(n): return n["ok"]), "everything is ready: " + str(st.needs().filter(func(n): return not n["ok"])))
 	# Where: the nearest island of every good, the missing ones first.
@@ -61,6 +62,13 @@ func _run() -> void:
 	check(gs.news.any(func(n): return n["text"].contains("Yeni Kale") and int(n["city"]) == 1), "the news leads to it")
 	gs.advance(float(trip["back"]) + 1.0)
 	check(gs.ships_free() == 12, "the ships are home")
+	# Each sancak asks for a greater Saray and several times the akçe of the last.
+	check(st.colonies() == 1 and st.cost()["akce"] == 12000 and st.cost()["kereste"] == 2000 and st.cost(4)["akce"] == 768000, "prices climb: " + str(st.cost(4)))
+	check(st.held_by(4) == 1 and st.held_by(5) == 2 and st.held_by(20) == 5 and st.held_by(25) == 5, "five sancaks at most")
+	gs.plots["slot_05"]["level"] = 4
+	check(st.next_palace() == 5 and gs.check_colony(to["island"], st.free_spots(to["island"])[0]) == gs.Mission.MAX_CITIES, "the second waits for Saray 5")
+	gs.plots["slot_05"]["level"] = 5
+	check(gs.realm.check_demolish("slot_05") == "", "a Saray above what it holds can shrink")
 	# Someone else was faster: everything comes back.
 	ready.call()
 	var next: Dictionary = st.places()[0]
@@ -71,7 +79,7 @@ func _run() -> void:
 	gs.advance(float(second["arrive"]) + 1.0)
 	check(gs.cities.size() == 3 and second["turned"], "no town on a full spot")
 	gs.advance(float(second["back"]) + 1.0)
-	check(gs.amount("cini") == 9000 and gs.population >= people + 50.0, "goods and people are home again")
+	check(gs.amount("akce") >= 60000 and gs.amount("cini") == 9000 and gs.population >= people + 50.0, "goods and people are home again")
 	gs.cities.pop_back()
 	# A new capital.
 	gs.switch_city(1)
@@ -101,7 +109,7 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	ready.call()
-	gs.plots["slot_05"] = {"building": "palace", "level": 3}
+	gs.plots["slot_05"] = {"building": "palace", "level": 10}
 	var hud: Control = game.get_node("UI/UiHud")
 	var d: Control = hud.dialog
 	d.open_cities()
@@ -136,6 +144,18 @@ func _run() -> void:
 	hud.celebration.town_card.find_child("GoTown", true, false).pressed.emit()
 	await process_frame
 	check(gs.city["name"] == "Gül Limanı" and not hud.celebration.town_card.visible, "and the player goes there")
+	# A save from before the limit keeps all its towns and simply founds no more.
+	var crowd: Dictionary = gs.to_dict()
+	while crowd["cities"].size() < 9:
+		crowd["cities"].append(crowd["cities"][1].duplicate(true))
+	gs.from_dict(JSON.parse_string(JSON.stringify(crowd)))
+	check(gs.cities.size() == 9 and st.colonies() == 8, "nine old towns stay: %d" % gs.cities.size())
+	gs.plots["slot_05"] = {"building": "palace", "level": 25}
+	var free_place: Dictionary = st.places()[0]
+	check(gs.check_colony(free_place["island"], free_place["spots"][0]) == gs.Mission.MAX_CITIES and st.next_palace() == 0, "no tenth")
+	d.open_places()
+	await process_frame
+	check(d._mode == "places", "the page opens with too many towns")
 	game.queue_free()
 	await process_frame
 	gs.delete_save()

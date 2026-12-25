@@ -10,8 +10,8 @@ ilerleyiş. Sayılar bizimdir; Ikariam'ın tablolarından alınmadı.
 | Bina türü | Büyüme | Örnek |
 | --- | --- | --- |
 | 30 seviyeli (Divan, Ambar) | 1,34 | Divan: Sv.10 ≈ 14 dk, Sv.20 ≈ 4,3 sa, Sv.30 ≈ 3,3 gün |
-| 25 seviyeli (tasarruf binaları) | 1,36 | Neccarhane Sv.25 ≈ 1,3 gün |
-| 20 seviyeli (diğerleri) | 1,38 | Saray: Sv.10 ≈ 18 dk, Sv.15 ≈ 1,5 sa, Sv.20 ≈ 7,5 sa |
+| 25 seviyeli tasarruf binaları | 1,36 | Neccarhane Sv.25 ≈ 1,3 gün |
+| Diğerleri (0.60'tan beri 25 seviye; Kışla, Tersane, Tophane, Surlar 20) | 1,38 | Saray: Sv.10 ≈ 18 dk, Sv.15 ≈ 1,5 sa, Sv.20 ≈ 7,5 sa, Sv.25 ≈ 1,6 gün |
 | Korsan Kalesi | 1,30 | değişmedi |
 
 İlk 3–4 seviye hâlâ birkaç dakikadır; Vezir'in öğretici görevleri yavaşlamaz.
@@ -103,3 +103,26 @@ Sunucu kuralları (`server/src/rules.ts`) aynı eğriyi kullanır.
 - `ai.late`: 10. seviyenin üstündeki her seviye şehrin askerine %5, ganimetine %9 ekler;
   büyük şehirlerde topçu, tüfekçi, baştarda ve kalyon da vardır.
 - Sefer sayfasında Serasker'in tahmini: eşkıyada hep, şehirde hafiye garnizonu saydıysa.
+
+## Akçenin yeri, sancak merdiveni ve uzun oyun (0.60.0)
+
+Sorun: akçe birikip harcanacak yer bulamıyordu (ordu besleyen oyuncuda 30. günde 571 bin) ve tek şehirde
+40. günden sonra yapılacak iş azalıyordu.
+
+- **Usta yevmiyesi** (`economy.json` → `wage`): 7. seviyeden başlayarak her yükseltme akçe de ister:
+  `580 × 1,25^(seviye − 7)`. Sv.10 ≈ 1.140, Sv.15 ≈ 3.460, Sv.20 ≈ 10.550, Sv.25 ≈ 32.200. Yıkımda geri dönmez.
+- **Bedesten fiyatı oynar** (`market`): bir maldan ilk "en çok" kadarı liste fiyatıyla gider; sonra her tam yük
+  alışı %50 pahalılaştırır (en çok 4 kat), satışı %30 ucuzlatır (en az 0,4 kat). Tüccar 8 saatte bir yükü unutur.
+- **Sancaklar** (`colony`): başkent dışında en çok 5. Saray 1, 5, 10, 15 ve 20. seviyede birer sancak tutar.
+  Akçe bedeli her seferinde 4 katı: 3.000, 12.000, 48.000, 192.000, 768.000; kereste 2 katı.
+  Sık giren, akçesini buna saklayan oyuncunun benzetiminde kuruluş günleri: 1., 1,5., 6., 16., 36.
+  Bu sınırdan önce daha çok şehir kurmuş kayıtlar şehirlerini korur, yenisini kuramaz.
+- Çoğu binanın sınırı 20'den 25'e çıktı; Berat'sız sıraya artık 3 iş girer (Berat'la 5).
+- Bir dalın bütün ilmi bitince o dalın **Kemal** basamağı Medrese sayfasında da görünür (sonu yoktur).
+- Akında topçu, şahi topu, tüfekçi, humbaracı, cerrah ve aşçı güçlendi, deli biraz indi. Aynı bedelli orduda
+  dörtte bir şahi: 12. seviye şehirde yıkım %40 → %78, 16. seviyede %62 → %79.
+
+30 günlük benzetimde eldeki akçe: ordulu 571 bin → 47 bin, ordusuz 360 bin → 299 bin (akçe ikinci örnekte
+sancaklara kalır). Divan 30. günde yine 21-22.
+
+Sunucu şimdilik şehir sayısını 20 ile sınırlar (`keep_cities`); sunucu hazırlığında 6'ya indirilecek.

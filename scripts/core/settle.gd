@@ -1,6 +1,7 @@
 extends RefCounted
 ## Founding a sancak and ruling several cities, after the classic island games:
-##  - Sancak Nizamı (research) opens the Saray; each of its levels holds one sancak more;
+##  - Sancak Nizamı (research) opens the Saray; five sancaks at most, each asking for a
+##    greater Saray than the last ("palace_levels") and several times its price ("cost_growth");
 ##  - settlers, timber, akçe and a few şayka leave from the city on screen, and goods for
 ##    the new town may sail along, as much as its bare store can take, in ships of their own;
 ##  - the spot is kept from the moment the ships load; the town starts with a Divanhane;
@@ -22,8 +23,32 @@ func rule(key: String, fallback: Variant = 0) -> Variant:
 func people() -> int:
 	return int(rule("population", 50))
 
-func cost() -> Dictionary:
-	return rule("cost", {})
+## The Saray level each sancak asks for, in the order they are founded.
+func palace_levels() -> Array:
+	return rule("palace_levels", [1])
+
+func most_colonies() -> int:
+	return palace_levels().size()
+
+## Sancaks a Saray of this level can hold.
+func held_by(palace_level: int) -> int:
+	return palace_levels().filter(func(need): return palace_level >= int(need)).size()
+
+## Sancaks founded or on their way.
+func colonies() -> int:
+	return maxi(0, gs.cities.size() - 1) + on_the_way()
+
+## The Saray level the next sancak asks for, 0 when no more can be founded.
+func next_palace() -> int:
+	return int(palace_levels()[colonies()]) if colonies() < most_colonies() else 0
+
+## Price of the next sancak: each one costs several times the one before.
+func cost(nth := -1) -> Dictionary:
+	var out := {}
+	var step := mini(colonies() if nth < 0 else nth, most_colonies() - 1)
+	for res in rule("cost", {}):
+		out[res] = roundi(float(rule("cost", {})[res]) * pow(float(rule("cost_growth", {}).get(res, 1.0)), step))
+	return out
 
 ## Ships that settlers and their goods need.
 func ships_needed(cargo := {}) -> int:
@@ -60,7 +85,7 @@ func needs(cargo := {}) -> Array:
 	var add := func(id: String, name: String, have: int, need: int) -> void:
 		out.append({"id": id, "name": name, "have": have, "need": need, "ok": have >= need})
 	add.call("study", "%s araştırması" % GameData.research_def(STUDY).get("name", ""), int(gs.has_research(STUDY)), 1)
-	add.call("palace", "Payitaht Sarayı seviyesi", gs.building_level("palace", 0), gs.cities.size() + on_the_way())
+	add.call("palace", "Payitaht Sarayı seviyesi", gs.building_level("palace", 0), next_palace() if next_palace() > 0 else 99)
 	add.call("ships", "Boşta şayka", gs.ships_free(), ships_needed(cargo))
 	add.call("people", "İşsiz halk", idle_people(), people())
 	for res in cost():
@@ -118,12 +143,14 @@ func sail(island_id: String, spot: String, cargo := {}, city_name := "", city_id
 	var result := check(island_id, spot, goods)
 	if result != gs.Mission.OK:
 		return result
-	for bill in [cost(), goods]:
+	var price := cost()
+	for bill in [price, goods]:
 		for res in bill:
 			gs.resources[res] -= float(bill[res])
 	gs.population -= float(people())
 	gs._launch("colonize", island_id, spot, goods, ships_needed(goods), "")
 	var m: Dictionary = gs.missions[-1]
+	m["bill"] = price
 	m["city_id"] = city_id if city_id != "" else gs.reserve_city_id()
 	m["name"] = gs._clean_name(city_name)
 	return gs.Mission.OK
@@ -133,8 +160,9 @@ func land(m: Dictionary) -> void:
 	if not gs.city_at(m["island"], m["spot"]).is_empty():
 		m["turned"] = true
 		m["people"] = people()
-		for res in cost():
-			m["cargo"][res] = int(m["cargo"].get(res, 0)) + int(cost()[res])
+		var paid: Dictionary = m.get("bill", rule("cost", {}))
+		for res in paid:
+			m["cargo"][res] = int(m["cargo"].get(res, 0)) + int(paid[res])
 		gs.add_news("kethuda", "Yerleşim yeri doluydu, yerleşimciler dönüyor.", float(m["arrive"]))
 		return
 	var name := String(m.get("name", ""))
@@ -209,7 +237,7 @@ func check_seat() -> String:
 		return "Önce konağın inşaatı bitmeli."
 	var needed: int = gs.cities.size() - 1 + on_the_way()
 	if level < needed:
-		return "Konak %d. seviye olmalı: her sancak bir saray seviyesi ister." % needed
+		return "Konak en az %d. seviye olmalı: başkent konağı sancak sayından küçük kalamaz." % needed
 	if gs.with_city(0, func(): return gs.plot_with("palace") != "" and not gs.job_for(gs.plot_with("palace")).is_empty()):
 		return "Önce eski Saray'ın inşaatı bitmeli."
 	if gs.siege.occupied() or gs.siege.occupied(0):

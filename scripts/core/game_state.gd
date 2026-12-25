@@ -933,6 +933,8 @@ func _simulate_city(hours: float) -> void:
 		resources[res] = maxf(value, 0.0) if res == "akce" else clampf(value, 0.0, maxf(cap, resources[res]))
 	ilim += rate_per_hour("ilim") * hours
 	city["graft"] = maxf(0.0, graft() - float(_graft_rule("fades_per_hour")) * hours)
+	if city.has("market"):
+		_calm_market(hours)
 	_unpaid_army(hours)
 	var grown := population + growth_per_hour() * hours
 	population = clampf(grown, 0.0, maxf(housing_cap(), population))
@@ -1378,6 +1380,11 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	c["graft"] = clampf(float(raw.get("graft", 0.0)), 0.0, float(_graft_rule("cap")))
 	c["audit_at"] = float(raw.get("audit_at", 0.0))
 	c["gift_at"] = float(raw.get("gift_at", 0.0))
+	if typeof(raw.get("market")) == TYPE_DICTIONARY:
+		c["market"] = {}
+		for res in raw["market"]:
+			if buy_price(res) > 0 and typeof(raw["market"][res]) in [TYPE_FLOAT, TYPE_INT]:
+				c["market"][res] = float(raw["market"][res])
 	if raw.has("burnt_at"):
 		c["burnt_at"] = float(raw["burnt_at"])
 	if typeof(raw.get("sacks")) == TYPE_ARRAY:
@@ -1628,9 +1635,9 @@ func _hand_over_gift(m: Dictionary) -> void:
 	_letter(owner, "Hediyeleriniz ulaştı", "%s halkı gönderdiklerinizi konuşuyor. Eski hesapları kapattık; kapımız size açık." % n.get("city", "") if calm
 		else "Gönderdikleriniz gönlümüzü biraz aldı. Yine de olanları unutmak için zaman gerek.")
 
-## Most cities the empire may hold: the capital plus one per Payitaht Sarayı level.
+## Most cities the empire may hold now: the capital plus the sancaks its Payitaht Sarayı can rule.
 func max_cities() -> int:
-	return 1 + int(cities[0]["plots"].values().reduce(func(acc, p): return acc + (int(p["level"]) if p["building"] == "palace" else 0), 0))
+	return 1 + settle.held_by(building_level("palace", 0))
 
 func colony_cost() -> Dictionary:
 	return settle.cost()
@@ -3037,7 +3044,7 @@ const ACHIEVEMENTS := [
 	{"id": "research_50", "text": "50 araştırma bitir", "kind": "research", "need": 50, "title": "Allâme", "reward": {"kereste": 9000, "mermer": 4000}},
 	{"id": "colony", "text": "İkinci şehrini kur", "kind": "cities", "need": 2, "reward": {"akce": 2000, "kereste": 1000}},
 	{"id": "cities_4", "text": "Dört şehrin olsun", "kind": "cities", "need": 4, "title": "Sancak Beyi", "reward": {"akce": 8000, "kereste": 4000}},
-	{"id": "cities_8", "text": "Sekiz şehrin olsun", "kind": "cities", "need": 8, "title": "Beylerbeyi", "reward": {"akce": 20000, "kereste": 12000}},
+	{"id": "cities_8", "text": "Altı şehrin olsun", "kind": "cities", "need": 6, "title": "Beylerbeyi", "reward": {"akce": 20000, "kereste": 12000}},
 	{"id": "victory", "text": "İlk zaferini kazan", "kind": "raids_won", "need": 1, "reward": {"akce": 1000}},
 	{"id": "victory_10", "text": "10 zafer kazan", "kind": "raids_won", "need": 10, "title": "Gazi", "reward": {"akce": 5000}},
 	{"id": "victory_40", "text": "40 zafer kazan", "kind": "raids_won", "need": 40, "title": "Serdar", "reward": {"akce": 15000}},
@@ -4886,19 +4893,62 @@ func burning(index := -1) -> float:
 func market_limit() -> int:
 	return building_level("bedesten") * int(GameData.econ("market", {}).get("units_per_level", 250))
 
+## The listed price of one unit, before the crowd moves it.
 func buy_price(res: String) -> int:
 	return int(GameData.econ("market", {}).get("buy_price", {}).get(res, 0))
 
 func sell_price(res: String) -> float:
 	return buy_price(res) * float(GameData.econ("market", {}).get("sell_ratio", 0.6))
 
+## What has been bought (+) or sold (-) of a good here lately; the merchant forgets it by the hour.
+func market_heat(res: String) -> float:
+	return float(city.get("market", {}).get(res, 0.0))
+
+## The merchant's price moves with the crowd: the first full load of a good goes at the
+## listed price, then each load more makes it dearer to buy or cheaper to sell.
+## `units` > 0 is the price to buy them all, `units` < 0 what selling them all brings.
+func trade_price(res: String, units: int) -> int:
+	if units == 0:
+		return 0
+	var rule: Dictionary = GameData.econ("market", {})
+	var load := float(maxi(1, market_limit()))
+	var from := maxf(0.0, market_heat(res) * signf(units))
+	var total := 0.0
+	const PARTS := 24
+	for i in PARTS:
+		var over := maxf(0.0, (from + absi(units) * (i + 0.5) / PARTS) / load - 1.0)
+		total += minf(1.0 + over * float(rule.get("climb", 0.0)), float(rule.get("climb_max", 4.0))) if units > 0 \
+			else maxf(1.0 - over * float(rule.get("sag", 0.0)), float(rule.get("sag_min", 0.4)))
+	total = total / PARTS * absi(units)
+	return ceili(total * buy_price(res) - 0.001) if units > 0 else floori(total * sell_price(res) + 0.001)
+
+## How the next unit's price stands against the listed one: 1 calm, 1.5 half dearer.
+func market_mood(res: String, buying := true) -> float:
+	var rule: Dictionary = GameData.econ("market", {})
+	var over := maxf(0.0, maxf(0.0, market_heat(res) * (1.0 if buying else -1.0)) / maxf(1.0, market_limit()) - 1.0)
+	return minf(1.0 + over * float(rule.get("climb", 0.0)), float(rule.get("climb_max", 4.0))) if buying \
+		else maxf(1.0 - over * float(rule.get("sag", 0.0)), float(rule.get("sag_min", 0.4)))
+
+## Seconds until the price of a good is back to the listed one.
+func market_calm_seconds(res: String) -> int:
+	var over := absf(market_heat(res)) / maxf(1.0, market_limit()) - 1.0
+	return ceili(maxf(0.0, over) * float(GameData.econ("market", {}).get("calm_hours_per_limit", 8)) * 3600.0)
+
+func _calm_market(hours: float) -> void:
+	var market: Dictionary = city.get("market", {})
+	var back := hours * market_limit() / maxf(0.1, float(GameData.econ("market", {}).get("calm_hours_per_limit", 8)))
+	for res in market.keys():
+		market[res] = move_toward(float(market[res]), 0.0, back)
+		if market[res] == 0.0:
+			market.erase(res)
+
 ## Buys (units > 0) or sells (units < 0) goods for akçe at the Bedesten.
 func trade(res: String, units: int) -> bool:
 	advance()
 	if buy_price(res) <= 0 or units == 0 or absi(units) > market_limit() or siege.port_shut():
 		return false
+	var price := trade_price(res, units)
 	if units > 0:
-		var price := units * buy_price(res)
 		if amount("akce") < price:
 			return false
 		_add_graft(graft_of_spending(price))
@@ -4908,7 +4958,10 @@ func trade(res: String, units: int) -> bool:
 		if amount(res) < -units:
 			return false
 		resources[res] += units
-		resources["akce"] += floorf(-units * sell_price(res))
+		resources["akce"] += price
+	if not city.has("market"):
+		city["market"] = {}
+	city["market"][res] = market_heat(res) + units
 	_count("trades")
 	_dirty = true
 	resources_changed.emit()

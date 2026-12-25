@@ -148,7 +148,17 @@ func build_cost(building_id: String, target_level: int) -> Dictionary:
 		if target_level >= from:
 			amount = ceili(float(rule["base"]) * pow(float(rule["growth"]), target_level - from) / 5.0) * 5
 		cost[res] = amount
+	var wage := build_wage(target_level)
+	if wage > 0:
+		cost["akce"] = int(cost.get("akce", 0)) + wage
 	return cost
+
+## Usta yevmiyesi: from level 9 on the builders also want akçe, the same for every building.
+func build_wage(target_level: int) -> int:
+	var rule: Dictionary = econ("wage", {})
+	if rule.is_empty() or target_level < int(rule["from_level"]):
+		return 0
+	return ceili(float(rule["base"]) * pow(float(rule["growth"]), target_level - int(rule["from_level"])) / 10.0) * 10
 
 ## Value of a building effect at a level: base + per_level * (level - 1), or with a
 ## third number base + per_level * (level - 1)^curve so later levels give more;

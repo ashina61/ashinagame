@@ -28,6 +28,10 @@ var mark := 1.0:
 		mark = v
 		_place_plate()
 
+## How far the names of the buildings are rolled out, 0..1: city_map.gd rolls them in
+## when nobody has touched the town for a while, so that the view stays clear.
+static var names := 1.0
+
 func _init() -> void:
 	_plate = Node2D.new()
 	_plate.name = "Plate"
@@ -49,4 +53,4 @@ func setup(new_level: int, footprint: Vector2) -> void:
 
 func _draw_plate() -> void:
 	if level > 0:
-		Sign.plate(_plate, Vector2(0, -10), title, "", str(level), false, 0.86, Color("2f9150") if ready_up else GOLD)
+		Sign.plate(_plate, Vector2(0, -10), title, "", str(level), false, 0.86, Color("2f9150") if ready_up else GOLD, names)

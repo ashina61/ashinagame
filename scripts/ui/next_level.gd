@@ -85,7 +85,11 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 				if int(c.get("level", 0)) == up:
 					out.append({"icon": "gemi", "fresh": true, "text": "Yeni korsan seferi: %s" % c.get("name", "")})
 		"palace":
-			out.append({"icon": "sancak", "fresh": true, "text": "Toplam %d sancak kurabilirsin (şimdi %d)" % [up, level]})
+			var hold: int = gs.settle.held_by(up)
+			if hold > gs.settle.held_by(level):
+				out.append({"icon": "sancak", "fresh": true, "text": "%d. sancağını kurabilirsin" % hold})
+			elif hold < gs.settle.most_colonies():
+				out.append({"icon": "sancak", "text": "%d. sancak %d. seviyede açılır" % [hold + 1, int(gs.settle.palace_levels()[hold])]})
 	if GameData.tier_for_level(up) > GameData.tier_for_level(level):
 		out.append({"icon": "yukselt", "fresh": true, "text": "Bina yeni bir görünüm kazanır"})
 	return out

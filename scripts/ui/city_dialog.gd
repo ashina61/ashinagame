@@ -721,14 +721,31 @@ func _research_picture(r: Dictionary) -> Texture2D:
 			return _art(10, "bombard")
 	return UiTheme.icon(r.branch)
 
+var _known_open := false
+
 ## Upright: one list to scroll with the thumb; what can be studied now on top,
 ## each with its own button, then what waits, then what is done.
 func _research_list(rows: Array) -> void:
 	var heads := ["Şimdi araştırılabilir", "Sırada bekleyen", "Tamamlanan"]
 	var at := -1
+	if GameState.realm.branch_done(_branch):
+		body.add_child(UiTheme.label("Sonu olmayan ilim", 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+		state.mastery_row(body, _branch)
 	for r in rows:
 		var rank := _research_rank(r)
-		if rank != at:
+		if rank == 2 and at != 2:
+			# What is known stands behind one line.
+			at = rank
+			var known := rows.filter(func(x): return _research_rank(x) == 2).size()
+			var show := _button("Tamamlanan %d ilim  %s" % [known, "▲" if _known_open else "▼"], false)
+			show.name = "Known"
+			show.pressed.connect(func():
+				_known_open = not _known_open
+				_rebuild())
+			body.add_child(show)
+			if not _known_open:
+				return
+		elif rank != at:
 			at = rank
 			body.add_child(UiTheme.label(heads[rank], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
 		var id: String = r.id
@@ -1307,8 +1324,8 @@ func _refresh_sea() -> void:
 					if GameState.market_limit() > 0 else "Bedesten kurulunca alım satım açılır · Akçe: %s" % GameState.format_amount(GameState.amount("akce"))
 				for res in ["kereste", "mermer", "kahve", "cini", "guherchile"]:
 					_live_labels["price_" + res].text = "100 adet · Al %d / Sat %d akçe · Stok %s" % [
-						100 * GameState.buy_price(res), floori(100 * GameState.sell_price(res)), GameState.format_amount(GameState.amount(res))]
-					_live_labels["Buy_" + res].disabled = GameState.market_limit() < 100 or GameState.amount("akce") < 100 * GameState.buy_price(res)
+						GameState.trade_price(res, 100), GameState.trade_price(res, -100), GameState.format_amount(GameState.amount(res))]
+					_live_labels["Buy_" + res].disabled = GameState.market_limit() < 100 or GameState.amount("akce") < GameState.trade_price(res, 100)
 					_live_labels["Sell_" + res].disabled = GameState.market_limit() < 100 or GameState.amount(res) < 100
 		"transport":
 			if _live_labels.has("voyage"):
@@ -1348,7 +1365,7 @@ static func mission_text(result: int) -> String:
 		GameState.Mission.BAD_TARGET: "Bu hedefe gidilemez",
 		GameState.Mission.SPOT_TAKEN: "Bu yer dolu",
 		GameState.Mission.NO_PALACE: "Önce başkentte Payitaht Sarayı kur",
-		GameState.Mission.MAX_CITIES: "Daha çok şehir için Payitaht Sarayı'nı yükselt",
+		GameState.Mission.MAX_CITIES: "Başkent dışında en çok %d sancak kurulur" % GameState.settle.most_colonies() if GameState.settle.next_palace() == 0 else "Bu sancak için Payitaht Sarayı %d. seviye olmalı" % GameState.settle.next_palace(),
 		GameState.Mission.NO_POPULATION: "Yeterli işsiz halk yok (%d kişi gerekir)" % GameState.settle.people(),
 		GameState.Mission.TOO_MUCH: "Yeni şehrin ambarı bu kadar mal almaz",
 		GameState.Mission.NO_TROOPS: "Savaşacak asker seç",
@@ -2129,13 +2146,13 @@ const EFFECT_NAMES := {
 
 const DayLight := preload("res://scripts/day_light.gd")
 const GUIDE := [
-	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider."],
+	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider. Bir binayı 7. seviyeye ve üstüne çıkarırken ustalar yevmiye olarak akçe de ister."],
 	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 5. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
 	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
 	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür. Ada haritasındaki Meydan düğmesinden komşularla konuşur, konu açar, cevap yazarsın."],
 	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],
-	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın."],
-	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Saray'ın her seviyesi bir sancak daha tutar. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Saray ve Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
+	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın: aynı maldan art arda çok alırsan fiyatı yükselir, birkaç saatte eski hâline döner."],
+	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Başkent dışında en çok 5 sancak kurulur; Saray 1, 5, 10, 15 ve 20. seviyede birer sancak daha tutar. Her yeni sancak öncekinden kat kat pahalıdır, akçeni ona göre biriktir. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Eşkıyalarla çarpışma birkaç dakikada biter. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
 	["Akın", "Yağmaya iki türlü gidilir: Serasker yönetir ya da sen. Sen yönetirsen ordun obanın ya da şehrin önünde 10 dakika seni bekler. Önce otağını uzakça bir yere kur: çadırlar dikilir, mehter çalmaya başlar. Sonra askerini diz (“Orduyu diz” hepsini saf tutturur), siper için metris, toplar için tabya yerleştir. Düzenini de seç: düz saf her işe yarar, kama surun tek noktasına yüklenir, hilal iki yandan sarar, üç kol burçların ateşini böler. “Hücum!” deyince süren başlar: obada 2,5, şehirde 3 dakika. Otağ kurmadan asker bırakırsan savaş hemen başlar. Ordugâhın varken askerin mehterle biraz daha hızlı ve güçlüdür, yaralılar yavaş yavaş toparlanır. Sağlam surların önünde hendek vardır: içinden geçen yavaşlar, merdiven geç dayanır, su doluysa lağımcının barutu da zayıflar; kapıların önündeki köprüler düz yoldur. Limanı deniz burçları ve zincir kapatır, oradan girilmez. Lağımcı çiti ve suru patlatır, yeniçeri ile azap sura merdiven dayar, surun üstünde vuruşup burçları ele geçirir ve kapıyı içeriden açar, taş merdivenlerden şehre iner, topçu kuleleri yıkar, kemankeş adam vurur, sipahi ambara, deli reisin otağına ya da Divanhane'ye koşar. Şehirde parmağınla kaydır, iki parmakla yaklaştır; burçlardan ok ve gülle yağar. Top yağmuru, hücum borusu ve cerrahlar emrindedir; “Sancak dik” dersen herkes o noktada toplanır. Gece baskınında okçular ve burçlar yakını görür, yağmurda tüfek ve top yavaşlar. Hedefin %40, %70 ve tamamı yıkılınca birer hilal kazanırsın; ne kadar yıkarsan o kadar ganimet alırsın. Sahaya sürmediğin asker zarar görmez; işler kötüyse Bitir de, kalanlar eve dönsün. İşgal ordusunu hep Serasker yönetir."],
@@ -2927,6 +2944,21 @@ func _fill_tasks() -> void:
 		_feast_shop.fill_rest(body)
 		return
 	if _tasks_tab == "basari":
+		var ready := GameState.achievement_list().filter(func(a): return a["done"] and not a["claimed"])
+		if ready.size() > 1:
+			var all := _button("Hepsini al · %d ödül" % ready.size(), true)
+			all.name = "ClaimAll"
+			all.custom_minimum_size.y = 64
+			all.pressed.connect(func():
+				var sum := {}
+				for a in ready:
+					var got := GameState.claim_achievement(a["id"])
+					for res in got:
+						sum[res] = int(sum.get(res, 0)) + int(got[res])
+				Audio.play("reward")
+				notice.emit("Başarı ödülleri: " + cost_text(sum), false)
+				_rebuild())
+			body.add_child(all)
 		for a in GameState.achievement_list():
 			body.add_child(_goal_row("Ach_" + a["id"], _medal(a["id"]), a["text"], a["have"], a["need"], a["reward"],
 				"claimed" if a["claimed"] else ("ready" if a["done"] else "open"), func():

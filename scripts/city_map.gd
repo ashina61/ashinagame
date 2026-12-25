@@ -76,7 +76,27 @@ func _scale_marks() -> void:
 	for plot_id in _slots:
 		_slots[plot_id].set_mark_scale(clampf(0.95 / z, 0.7, 2.1))
 
-func _process(_delta: float) -> void:
+const NAMES_FOR := 6.0
+const Dress := preload("res://scripts/building_dress.gd")
+var _names_left := NAMES_FOR
+
+## A finger on the town rolls the names of the buildings out again.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton:
+		_names_left = NAMES_FOR
+
+func _roll_names(delta: float) -> void:
+	if not is_visible_in_tree():
+		_names_left = NAMES_FOR
+	_names_left -= delta
+	var to := 1.0 if _names_left > 0.0 else 0.0
+	if Dress.names != to:
+		Dress.names = move_toward(Dress.names, to, delta * 5.0)
+		for plot_id in _slots:
+			_slots[plot_id].redraw_name()
+
+func _process(delta: float) -> void:
+	_roll_names(delta)
 	_scale_marks()
 	_refresh_progress()
 	if Engine.get_process_frames() % 30 == 0:

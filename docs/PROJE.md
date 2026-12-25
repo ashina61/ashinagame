@@ -203,6 +203,10 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Adil oyun ve sağlam kayıt (0.57): iptal edilen iş ödül saymaz, Berat ve ferman oyun kapalıyken de son saniyesine kadar işler, saat oynamak kazandırmaz, iki nesil yedek, okunamayan bulut kaydının üstüne yazılmaz, kendiliğinden yeniden bağlanma
 - [x] İlk oturum (0.58): isteğe bağlı talim akını (ödünç asker, adım adım yol gösteren Serasker, bir kerelik hediye), Savaş provası menüsü Divanhane 2'de açılır, 3-6. seviye şehirlerde daha dirençli muhafızlar (`scripts/ui/akin_coach.gd`, `scripts/ui/practice_card.gd`, `data/akin.json` → `zeal`)
 - [x] Etkinlik süsleri (0.59): Kış Panayırı'nda "Kış Şehri", yeni Fetih Şenliği'nde "Altın Otağ"; Tuğra ile bir kez alınır, almadan şehirde denenir; kilitli Bayram Sandığı; bedava Tuğra azaldı (docs/VIP.md)
+- [x] Denge ve sade sayfalar (0.60): usta yevmiyesi, oynayan Bedesten fiyatı, en çok 5 sancak ve katlanan bedel, 25 seviye, güçlenen toplar; derli toplu menü, kısa bina sayfası, "Hepsini al", kendiliğinden toplanan bina adları (docs/EKONOMI.md)
+- [ ] Paşalar (0.61): savaştıkça seviye atlayan komutanlar
+- [ ] Ulu eserler ve şehir olayları (0.62)
+- [ ] Fetih seferi: bölüm bölüm hikâyeli savaşlar (0.63)
 - [ ] Ramazan/Kurban, Nevruz/Hıdırellez, Deniz Şenliği ve Bağ Bozumu süsleri
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)

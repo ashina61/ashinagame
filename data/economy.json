@@ -135,6 +135,8 @@
 		"per_tile_seconds": 420
 	},
 	"colony": {
+		"palace_levels": [1, 5, 10, 15, 20],
+		"cost_growth": {"akce": 4, "kereste": 2},
 		"population": 50,
 		"cost": {
 			"kereste": 1000,
@@ -157,7 +159,7 @@
 			"guherchile": 7
 		},
 		"sell_ratio": 0.5,
-		"units_per_level": 250
+		"units_per_level": 250, "climb": 0.5, "climb_max": 4.0, "sag": 0.3, "sag_min": 0.4, "calm_hours_per_limit": 8
 	},
 	"diplomacy": {
 		"treaty_happiness": 12,
@@ -182,6 +184,7 @@
 		"audit_clears": 0.05,
 		"audit_hours": 6
 	},
+	"wage": {"from_level": 7, "base": 580, "growth": 1.25},
 	"max_discount_pct": 50,
 	"daily": {
 		"scale_per_divan_level": 0.2,

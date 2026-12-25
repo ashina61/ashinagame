@@ -73,7 +73,7 @@ betiğin yanındaki `.uid` dosyaları 4.4+ gereğidir, depoda kalır). Android'd
   - **Başkent taşıma:** Konağı sancak sayısı kadar yüksek olan şehir 10.000 akçeyle başkent olur; Konak Saray'a döner,
     eski Saray yıkılır, eski başkent sancak kalır. Başkent her zaman `cities[0]`'dır.
   - Başkent dışındaki şehir terk edilebilir (`Realm.abandon`); yolda seferi, içeride hafiyesi ya da düşmanı varken edilemez.
-- Bedesten: kaynak alım ve satımı; satış fiyatı alışın `sell_ratio` katı, işlem sınırı seviyeye bağlı.
+- Bedesten: kaynak alım ve satımı; satış fiyatı alışın `sell_ratio` katı, işlem sınırı seviyeye bağlı. Aynı maldan art arda alınca fiyat yükselir, satınca düşer (`trade_price`, `economy.json` → `market`).
 - Kayıt sürümü 5: birden çok şehir, gemiler ve seferler. Eski kayıtlar (v1–4) tek şehir olarak taşınır.
 
 ## Ordu ve savaş (Aşama 5)
