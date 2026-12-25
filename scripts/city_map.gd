@@ -41,6 +41,7 @@ func _ready() -> void:
 		_layer("CityTroop", preload("res://scripts/city_troop.gd"))
 		works = _layer("CityWorks", preload("res://scripts/city_works.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
+		_layer("CityOrnament", preload("res://scripts/city_ornament.gd"))
 		fire = _layer("CityFire", preload("res://scripts/city_fire.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
 		night = _layer("CityNight", preload("res://scripts/city_night.gd"))

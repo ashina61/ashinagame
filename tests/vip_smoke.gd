@@ -19,7 +19,8 @@ func _test() -> void:
 
 	# The phone and the server sell at the same prices.
 	var sql := FileAccess.get_file_as_string("res://supabase/migrations/0003_wallet.sql") \
-		+ FileAccess.get_file_as_string("res://supabase/migrations/0010_lighthouse_and_swap.sql")
+		+ FileAccess.get_file_as_string("res://supabase/migrations/0010_lighthouse_and_swap.sql") \
+		+ FileAccess.get_file_as_string("res://supabase/migrations/0015_ornaments.sql")
 	for item in gs.SHOP:
 		check(sql.contains("('%s', %d, %d)" % [item, gs.SHOP[item]["cost"], gs.SHOP[item]["days"]]), "server price of " + item)
 	for i in range(gs.VIP_RANKS.size()):
@@ -75,8 +76,9 @@ func _test() -> void:
 	check(gs.tugra() == money - price, "the speed-up price is taken")
 	check(await vip.speed_up("slot_01") != "", "nothing to speed up")
 
-	# Chest Tuğra doubles with the Berat.
-	check(gs.chest_tugra() == gs.CHEST_TUGRA * 2, "the Berat doubles the chest")
+	# The chest pays the same with and without the Berat; the server gives as much for a level.
+	check(gs.chest_tugra() == gs.CHEST_TUGRA, "the Berat does not pay for itself")
+	check(sql.contains("(p_level - w.reward_level) * %d," % gs.TUGRA_PER_LEVEL), "level Tuğra on the server")
 	for t in gs.day_tasks():
 		gs._count(t["id"], int(t["need"]))
 	money = gs.tugra()

@@ -244,7 +244,10 @@ static func art(battle: RefCounted) -> PackedStringArray:
 	var out := PackedStringArray()
 	var in_town: bool = not battle.town.is_empty()
 	for key: String in GameData.akin["sprites"]:
-		out.append(DIR + key + ".webp")
+		if not key.ends_with("_altin") or Camp.mine() == "altin":
+			out.append(DIR + key + ".webp")
+	if Camp.mine() == "altin":
+		out.append(Film.DIR + "mehter_altin.webp")
 	for tone in ["al", "mavi" if in_town else "eskiya"]:
 		for kind in ["er", "agir"]:
 			out.append(Film.DIR + "%s_%s.webp" % [kind, tone])
@@ -532,7 +535,7 @@ func _band_at_home() -> void:
 		for off in [Vector2.ZERO, Vector2(-34, 0), Vector2(34, 0), Vector2(0, -15), Vector2(0, 15), Vector2(-24, -12), Vector2(24, 12), Vector2(-24, 12), Vector2(24, -12)]:
 			free = free and sim.yol.open(at + off) and sim.inside(at + off)
 		if free:
-			_camp.play(at, 1.0, "al")
+			_camp.play(at, 1.0, Camp.mine())
 			return
 
 func _tell_hour() -> void:
@@ -940,7 +943,7 @@ func _hear() -> void:
 					_shout("Merdivenler dayandı!")
 					_sound("nara", -8.0)
 			"ordugah":
-				_camp.pitch(sim.camp, "al", GameState.my_banner(), _replaying)
+				_camp.pitch(sim.camp, Camp.mine(), GameState.my_banner(), _replaying)
 				for p in sim.camp["parts"]:
 					for i in 5:
 						_air.puff((p["at"] as Vector2) + Vector2(randf_range(-0.7, 0.7) * float(p["r"]), 4), Vector2(randf_range(-26, 26), -10), 9, 34, Color(0.72, 0.62, 0.48, 0.5), 1.0)
@@ -1663,7 +1666,7 @@ func _draw_tool(b: Button, key: String) -> void:
 	var chosen := picked == key and armed == ""
 	var r := Rect2(1, 1 if chosen else 9, b.size.x - 2.0, 119)
 	b.draw_style_box(UI.box(Color("5e3a2b") if chosen else Color("42291f"), GOLD if chosen else Color("8a6a40"), 3 if chosen else 2, 12), r)
-	var pic: String = {"!ordugah": "ordu_ota_al", "!metris": "ordu_metris_1", "!tabya": "ordu_tabya_1"}[key]
+	var pic: String = {"!ordugah": "ordu_ota_" + Camp.mine(), "!metris": "ordu_metris_1", "!tabya": "ordu_tabya_1"}[key]
 	var p: Array = GameData.akin["sprites"][pic]
 	var k := minf((r.size.x - 6.0) / float(p[0]), 66.0 / float(p[1]))
 	b.draw_texture_rect(_pictures[pic], Rect2(r.position + Vector2(r.size.x / 2.0, 40) - Vector2(p[0], p[1]) * k / 2.0, Vector2(p[0], p[1]) * k), false)

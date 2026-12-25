@@ -52,14 +52,21 @@ select pg_temp.fails($$select public.wallet_speedup(5)$$, 'not enough tugra');
 -- Earning: each level once, the chest once a day.
 do $$ declare w jsonb; begin
 	w := public.wallet_claim_level(5);
-	if (w->>'tugra')::int <> 20 then raise exception 'level reward wrong: %', w; end if;
+	if (w->>'tugra')::int <> 8 then raise exception 'level reward wrong: %', w; end if;
 	w := public.wallet_claim_level(5);
-	if (w->>'tugra')::int <> 20 then raise exception 'level reward paid twice'; end if;
+	if (w->>'tugra')::int <> 8 then raise exception 'level reward paid twice'; end if;
 	w := public.wallet_claim_chest();
-	if (w->>'tugra')::int <> 22 then raise exception 'chest wrong: %', w; end if;
+	if (w->>'tugra')::int <> 10 then raise exception 'chest wrong: %', w; end if;
+	w := public.wallet_claim_feast('kis');
+	if (w->>'tugra')::int <> 16 then raise exception 'feast prize wrong: %', w; end if;
 end $$;
 select pg_temp.fails($$select public.wallet_claim_chest()$$, 'chest already opened');
 select pg_temp.fails($$select public.wallet_claim_level(500)$$, 'bad level');
+select pg_temp.fails($$select public.wallet_claim_feast('kis')$$, 'feast already paid');
+select pg_temp.fails($$select public.wallet_claim_feast('yok')$$, 'no such feast');
+select pg_temp.fails($$select public.wallet_buy('sus_kis')$$, 'not enough tugra');
+select pg_temp.fails($$select public.grant_feast_chest('00000000-0000-0000-0000-0000000000e1', 'kis', 'tok')$$,
+	'permission denied for function grant_feast_chest');
 
 -- A verified purchase (by the server function) is credited once per receipt.
 reset role;
@@ -71,12 +78,39 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', false);
 do $$ declare w jsonb; begin
 	w := public.wallet_buy('berat_7');
-	if (w->>'tugra')::int <> 82 or (w->>'berat_until')::double precision < extract(epoch from now()) + 6.9 * 86400 then raise exception 'berat wrong: %', w; end if;
+	if (w->>'tugra')::int <> 76 or (w->>'berat_until')::double precision < extract(epoch from now()) + 6.9 * 86400 then raise exception 'berat wrong: %', w; end if;
 	-- The Berat includes the Defter.
 	perform pg_temp.fails($q$select public.wallet_buy('ledger_7')$q$, 'already active');
 	if (select count(*) from public.wallet_log) < 6 then raise exception 'history missing'; end if;
 	if public.vip_rank((w->>'vip_points')::int) <> 1 then raise exception 'rank wrong'; end if;
 end $$;
+
+-- An ornament is bought once and kept; the chest of a feast brings the other one.
+reset role;
+do $$ begin
+	if not public.grant_purchase('00000000-0000-0000-0000-0000000000e1', 'kese_100', 'receipt-2', 100) then raise exception 'grant failed'; end if;
+end $$;
+set role authenticated;
+do $$ declare w jsonb; begin
+	w := public.wallet_buy('sus_kis');
+	if (w->>'tugra')::int <> 96 or w->'ornaments' <> '["kis"]' then raise exception 'ornament wrong: %', w; end if;
+	perform pg_temp.fails($q$select public.wallet_buy('sus_kis')$q$, 'already owned');
+end $$;
+reset role;
+do $$ begin
+	if not public.grant_feast_chest('00000000-0000-0000-0000-0000000000e1', 'fetih', 'receipt-3') then raise exception 'chest not granted'; end if;
+	if public.grant_feast_chest('00000000-0000-0000-0000-0000000000e1', 'fetih', 'receipt-3') then raise exception 'chest granted twice'; end if;
+end $$;
+set role authenticated;
+do $$ declare w jsonb := public.wallet_state(); begin
+	if (w->>'tugra')::int <> 196 or w->'ornaments' <> '["kis", "fetih"]' or (w->>'berat_until')::double precision < extract(epoch from now()) + 9.9 * 86400 then raise exception 'feast chest wrong: %', w; end if;
+end $$;
+reset role;
+do $$ begin
+	perform public.grant_feast_chest('00000000-0000-0000-0000-0000000000e1', 'fetih', 'receipt-4');
+	if (select tugra from public.wallets where user_id = '00000000-0000-0000-0000-0000000000e1') <> 376 then raise exception 'owned ornament not paid back'; end if;
+end $$;
+set role authenticated;
 
 -- Another player sees nothing of it.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);

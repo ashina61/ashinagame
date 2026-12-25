@@ -158,6 +158,7 @@ func _ready() -> void:
 	ui_hud.sea_chart.cell_wanted.connect(go_to_cell)
 	world_map.centre_changed.connect(ui_hud.sea_chart.show_centre)
 	ui_hud.focus_plot_requested.connect(focus_plot)
+	ui_hud.look_requested.connect(func(at: Vector2): _glide(at))
 	GameState.city_changed.connect(_on_city_changed)
 	Sancak.arma()
 	GameState.city_changed.connect(Sancak.dye)

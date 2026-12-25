@@ -1,8 +1,8 @@
-# The band that plays while the army fights: b3/bin/python v40/mehter.py <out dir> [spp] [mehter_al mehter_mavi]
+# The band that plays while the army fights: b3/bin/python v40/mehter.py <out dir> [spp] [mehter_al mehter_mavi mehter_altin]
 # one row per player, six moments of two beats: mehterbaşı, davul, zurna, boru, nakkare, zil, çevgân, kös, tuğ (sancak: not in the game, there the player's own flag flies)
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from savas import *
-GILT=(1.1,.95,.8)
+GILT=(1.1,.95,.8); GALA=((1.12,.60,.10),(.40,.05,.045),(.70,.07,.06))      # the feast's band: coats of gold cloth, crimson beside them
 def crescent(K,x,y,z,r):
     """A gilt crescent standing on its back at the end of a pole."""
     n=12; P=[(x,y+r*math.cos(a),z+r+r*math.sin(a)) for a in [math.pi*(.75+1.5*i/n) for i in range(n+1)]]; tube(K,'altin',P,[.12*r+.34*r*math.sin(math.pi*i/n) for i in range(n+1)],GILT,8,.6,(0,0,1),2)
@@ -13,7 +13,7 @@ def bells(K,x,y,z,w,s):
     for j in(-1,1): tube(K,'tuy',[(x,y+j*w,z+2.),(x+s*.8,y+j*(w+.5),z-3),(x+s*1.8,y+j*(w+.3),z-8.5)],[.6,1.3,.25],(.75,.10,.07),9,.7)
 def player(T,who,f):
     ph=2*math.pi*f/6; b=math.sin(ph); c=math.cos(ph); hit=(1.,.45,0.,.35,.8,.05)[f]; alt=(.05,.8,.35,0.,.45,1.)[f]        # hit, alt: how high the one and the other stick is
-    coat,dark,trim=T; other=(.12,.20,.42) if T is RED else (.40,.44,.50)
+    coat,dark,trim=T; other=(.12,.20,.42) if T is RED else (.66,.06,.05) if T is GALA else (.40,.44,.50)
     cloak=lambda K,t,hat,arms,beard=BLK,sash=None,st=.5: man(K,t,dark,hat,beard,sash or (1.3,1.0,.45),long=True,arms=arms,step=st,trim=GOLDEN)
     KAV=('sarik',WHITE)
     def basi(K):
@@ -56,7 +56,7 @@ def player(T,who,f):
                 t=mul(t,1.+.28*math.cos(ph-i*.38)); K.f('bez',q,None,t); K.f('bez',q[::-1],None,t)
     return {'basi':basi,'davul':davul,'zurna':zurna,'boru':boru,'nakkare':nakkare,'zil':zil,'cevgan':cevgan,'kos':kos,'tug':tug,'sancak':sancak}[who]
 BAND=os.environ.get('WHO','').split() or ['basi','davul','zurna','boru','nakkare','zil','cevgan','kos','tug']
-for tn,T in(('al',RED),('mavi',BLUE)):
+for tn,T in(('al',RED),('mavi',BLUE),('altin',GALA)):
     SETS['mehter_'+tn]=lambda n,T=T:sheet2(n,[(player(T,w,f),None) for w in BAND for f in range(6)],CW,CH+22,6,TALL,42,30.,px=PX)
 if __name__=='__main__':
     for n in sys.argv[3:] or ('mehter_al','mehter_mavi'): SETS[n](n)

@@ -18,6 +18,7 @@ var _time := 0.0
 var _drops: Node2D
 var _wait := 0.0
 var _feast_air: Node2D
+var _dressed := "-"
 var _next_look := 0.0
 var _next_show := 8.0
 ## [starts at, bursts at, number]
@@ -37,20 +38,26 @@ func _ready() -> void:
 	_feast_air = Feast.new()
 	_feast_air.z_index = 2
 	add_child(_feast_air)
-	_dress()
+	dress()
 	GameState.plot_changed.connect(func(_p): refresh())
 	GameState.city_changed.connect(refresh)
 	GameState.job_finished.connect(_feast)
 	refresh()
 
 ## The town wears what the feast of these days brings: snow, petals, leaves, lanterns.
-func _dress() -> void:
+## An ornament bought at the winter fair keeps the snow all year (scripts/city_ornament.gd).
+func dress() -> void:
 	var decor: String = GameState.season().get("decor", "")
-	if decor == _feast_air.kind:
+	var ornament := get_parent().get_node_or_null("CityOrnament")
+	var worn: String = ornament.kind if ornament else ""
+	if decor + worn == _dressed:
 		return
+	_dressed = decor + worn
+	if decor == "" and worn == "kis":
+		decor = "kar"
 	_feast_air.kind = decor
 	_feast_air.queue_redraw()
-	var snow := 1.0 if decor == "kar" else 0.0
+	var snow := 1.0 if decor == "kar" or worn == "kis" else 0.0
 	Sancak.dye().set_shader_parameter("snow", snow)
 	var growth := get_parent().get_node_or_null("CityGrowth")
 	if growth:
@@ -82,6 +89,9 @@ func refresh() -> void:
 		_lamps.append(Vector3(at.x - 48.0 * big, at.y + 26.0 * big, 30.0))
 		_lamps.append(Vector3(at.x + 48.0 * big, at.y + 26.0 * big, 30.0))
 		_lamps.append(Vector3(at.x, at.y - 34.0 * big, 44.0 * big))
+	var ornament := get_parent().get_node_or_null("CityOrnament")
+	if ornament:
+		_lamps.append_array(ornament.lamps)
 
 ## A new storey on the Divan is feasted with rockets over its roofs.
 func _feast(job: Dictionary) -> void:
@@ -123,7 +133,7 @@ func _process(delta: float) -> void:
 	_next_look -= delta
 	if _next_look <= 0.0:
 		_next_look = 5.0
-		_dress()
+		dress()
 	# On feast nights a few rockets go up now and then.
 	if _feast_air.kind == "senlik" and DayLight.dusk() > 0.5:
 		_next_show -= delta

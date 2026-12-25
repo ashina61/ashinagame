@@ -7,6 +7,7 @@ signal akin_wanted(mission_id: String)
 ## An exercise on the walls against an enemy so many times as strong as the garrison.
 signal drill_wanted(times: float)
 signal practice_wanted
+signal ornament_tried(id: String)
 signal akin_film(fight: Dictionary)
 signal closed
 signal notice(text: String, warn: bool)
@@ -2865,9 +2866,11 @@ func open_alliance(tab := "") -> void:
 
 # --- Görevler: günün üç işi ve başarılar ------------------------------------
 
+var _feast_shop := preload("res://scripts/ui/feast_shop.gd").new(self)
 var _tasks_tab := "gunluk"
 
 func open_tasks(tab := "") -> void:
+	_feast_shop.armed = ""
 	if tab != "":
 		_tasks_tab = tab
 	elif GameState.can_claim_tasks() or GameState.rewards_waiting() == 0 or not GameState.tasks_done():
@@ -2921,6 +2924,7 @@ func _fill_tasks() -> void:
 				if GameState.claim_festival(event.week, tier):
 					Audio.play("reward")
 				_rebuild()))
+		_feast_shop.fill_rest(body)
 		return
 	if _tasks_tab == "basari":
 		for a in GameState.achievement_list():
@@ -3007,7 +3011,14 @@ func _season_card() -> void:
 	body.add_child(_goal_row("SeasonGift", preload("res://assets/ui/iznik_07/sandik.webp"), "%s: her gün bir tane" % s["gift"], 1 if state["taken"] else 0, 1,
 		GameState.season_gift(), "claimed" if state["taken"] else "ready", func(): _take_season(GameState.claim_season(), s["gift"])))
 	body.add_child(_goal_row("SeasonPrize", preload("res://assets/ui/iznik_07/hazine.webp"), "%d gün uğra  ·  +%d Tuğra" % [int(s["days"]), int(s["tugra"])], mini(state["days"], int(s["days"])), int(s["days"]),
-		GameState.season_prize(), "claimed" if state["prize"] else ("ready" if GameState.can_claim_season_prize() else "open"), func(): _take_season(GameState.claim_season_prize(), s["name"])))
+		GameState.season_prize(), "claimed" if state["prize"] else ("ready" if GameState.can_claim_season_prize() else "open"), func(): _take_prize(s)))
+	_feast_shop.fill(body)
+
+func _take_prize(s: Dictionary) -> void:
+	var got := GameState.claim_season_prize()
+	if not got.is_empty():
+		Vip.feast_prize(s["id"])
+	_take_season(got, s["name"])
 
 func _take_season(got: Dictionary, what: String) -> void:
 	if not got.is_empty():
@@ -3177,7 +3188,7 @@ func _fill_settings() -> void:
 	who.add_child(tiles)
 	for entry in [["divan", "Binalar", score["buildings"]], ["ilim", "İlim", score["research"]], ["harp", "Ordu", score["army"]], ["sancak", "Şehirler", score["cities"]]]:
 		tiles.add_child(_stat_tile(entry[0], entry[1], GameState.format_amount(int(entry[2]))))
-	var progress := _label("Her yeni seviyede 5 Tuğra kazanırsın. 5. ve 10. seviyelerde Başarılar bölümünde ayrıca kaynak ödülü açılır.", 19, C_TEXT)
+	var progress := _label("Her yeni seviyede %d Tuğra kazanırsın. 5. ve 10. seviyelerde Başarılar bölümünde ayrıca kaynak ödülü açılır." % GameState.TUGRA_PER_LEVEL, 19, C_TEXT)
 	progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(progress)
 	var reward := _button("Ödülü al · %d Tuğra" % GameState.pending_tugra() if GameState.pending_tugra() > 0 else "Seviye ödülleri alındı", true)

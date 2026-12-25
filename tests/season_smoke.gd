@@ -72,7 +72,7 @@ func _run() -> void:
 	var dye: ShaderMaterial = load("res://scripts/sancak.gd").dye()
 	for pair in [["kis", "kar", 1.0], ["nevruz", "cicek", 0.0], ["yok", "", 0.0]]:
 		season.fixed = pair[0]
-		night._dress()
+		night.dress()
 		await frames()
 		check(night._feast_air.kind == pair[1] and float(dye.get_shader_parameter("snow")) == pair[2], "%s dress" % pair[0])
 	season.fixed = ""

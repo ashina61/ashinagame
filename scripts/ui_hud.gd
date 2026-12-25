@@ -8,6 +8,7 @@ extends Control
 signal selection_closed
 signal view_requested(view: String)
 signal focus_plot_requested(plot_id: String)
+signal look_requested(at: Vector2)
 signal island_requested(island_id: String)
 signal visit_requested(island_id: String, spot: String)
 
@@ -129,6 +130,7 @@ func _ready() -> void:
 	dialog.akin_wanted.connect(open_akin)
 	dialog.drill_wanted.connect(func(times: float): show_akin(GameState.drill_defense(times)))
 	dialog.practice_wanted.connect(open_practice)
+	dialog.ornament_tried.connect(_try_ornament)
 	dialog.closed.connect(func(): _offer_practice.call_deferred())
 	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))
 	dialog.notice.connect(show_toast)
@@ -1871,6 +1873,29 @@ func _behind_curtain(paths: PackedStringArray) -> Array:
 			out.append(ResourceLoader.load_threaded_get(p))
 	curtain.queue_free()
 	return out
+
+## An ornament of a feast stands in the town for a look, before it is bought.
+func _try_ornament(id: String) -> void:
+	close_panel()
+	view_requested.emit("city")
+	GameState.try_ornament(id)
+	var o := GameState.ornament_def(id)
+	look_requested.emit(Vector2(o["look"][0], o["look"][1]))
+	if has_node("TryBar"):
+		get_node("TryBar").free()
+	var bar: PanelContainer = preload("res://scripts/ui/try_bar.gd").new()
+	bar.setup(o["name"])
+	add_child(bar)
+	bar.watch = func(): return _view == "city" and not dialog.visible and not build_sheet.visible and not city_sheet.visible and not is_instance_valid(raid_page)
+	bar.left.connect(_stop_trying)
+	bar.done.connect(func():
+		_stop_trying()
+		dialog.open_tasks("festival"))
+
+func _stop_trying() -> void:
+	if has_node("TryBar"):
+		get_node("TryBar").queue_free()
+		GameState.try_ornament("")
 
 func close_panel() -> void:
 	_on_close_pressed()

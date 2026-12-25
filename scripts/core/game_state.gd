@@ -3,6 +3,7 @@ extends Node
 ## sites, research, ships and sea missions. Everything is plain data with Unix timestamps so the
 ## same state can later move to a server without being rewritten.
 
+signal ornament_changed
 signal plot_changed(plot_id: String)
 signal queue_changed
 signal resources_changed
@@ -1293,6 +1294,9 @@ func _load_empire(data: Dictionary) -> void:
 			for key in p["boosts"]:
 				if FERMANS.has(key):
 					profile["boosts"][key] = maxi(0, int(p["boosts"][key]))
+		if typeof(p.get("ornaments")) == TYPE_ARRAY:
+			profile["ornaments"] = _known_ornaments(p["ornaments"])
+			profile["ornament"] = String(p.get("ornament", "")) if String(p.get("ornament", "")) in profile["ornaments"] else ""
 		if typeof(p.get("tugra_log")) == TYPE_ARRAY:
 			for line in p["tugra_log"]:
 				if typeof(line) == TYPE_DICTIONARY:
@@ -4180,7 +4184,7 @@ func _city_name(city_id: String) -> String:
 # --- Profile -----------------------------------------------------------------
 
 func _default_profile() -> Dictionary:
-	return {"tugra": 20, "reward_level": 1, "ledger_until": 0, "berat_until": 0, "boosts": {}, "vip_points": 0, "tugra_log": [],
+	return {"tugra": 20, "reward_level": 1, "ledger_until": 0, "berat_until": 0, "boosts": {}, "vip_points": 0, "tugra_log": [], "ornaments": [], "ornament": "",
 		"name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
 
 ## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
@@ -4336,7 +4340,7 @@ func player_level() -> Dictionary:
 	return {"level": level, "have": total, "need": hi, "progress": clampf(float(total - lo) / maxf(1.0, float(hi - lo)), 0.0, 1.0)}
 
 # Local playtest currency only. Real purchases require server-side entitlements.
-const TUGRA_PER_LEVEL := 5
+const TUGRA_PER_LEVEL := 2
 const LEDGER_COST := 20
 const LEDGER_SECONDS := 7 * 86400
 
@@ -4376,6 +4380,9 @@ const SHOP := {
 	"ferman_akce": {"cost": 10, "days": 7, "name": "Hazine Fermanı"},
 	"fener": {"cost": 40, "days": 14, "name": "Deniz Feneri · 14 gün"},
 	"takas": {"cost": 5, "days": 1, "name": "Sarraf takası"},
+	# Ornaments of the feasts: sold while the feast lasts, kept for good (data/ornaments.json).
+	"sus_kis": {"cost": 80, "days": 0, "name": "Kış Şehri"},
+	"sus_fetih": {"cost": 80, "days": 0, "name": "Altın Otağ"},
 }
 ## Production fermans: +25 % of one kind for seven days.
 const FERMANS := {
@@ -4451,9 +4458,9 @@ func queue_slots() -> int:
 func gift_max() -> int:
 	return GIFT_MAX + (1 if vip_rank() >= 1 else 0)
 
-## Tuğra from the day's chest: doubled by the Berat, more at the Vezir rank.
+## Tuğra from the day's chest: more at the Vezir rank.
 func chest_tugra() -> int:
-	return CHEST_TUGRA * (2 if berat_active() else 1) + (2 if vip_rank() >= 4 else 0)
+	return CHEST_TUGRA + (2 if vip_rank() >= 4 else 0)
 
 ## What the Berat, the fermans and the rank add to one bonus key.
 func vip_bonus(key: String) -> float:
@@ -4480,6 +4487,12 @@ func speedup_cost(job: Dictionary) -> int:
 func shop_check(item: String) -> String:
 	if not SHOP.has(item):
 		return "Böyle bir şey satılmıyor."
+	if item.begins_with("sus_"):
+		var o := ornament_def(item.trim_prefix("sus_"))
+		if owns_ornament(o["id"]):
+			return "Bu süs zaten senin."
+		if season().get("id", "") != o["season"]:
+			return "Bu süs yalnız %s sürerken satılır." % Season.def(o["season"])["name"]
 	if tugra() < int(SHOP[item]["cost"]):
 		return "Yetersiz Tuğra: %d gerekiyor." % int(SHOP[item]["cost"])
 	if item == "ledger_7" and ledger_active():
@@ -4511,6 +4524,8 @@ func apply_item(item: String) -> void:
 		_add_graft(float(_graft_rule("per_ferman")))
 	elif item == "fener":
 		realm.light(city["island"], seconds)
+	elif item.begins_with("sus_"):
+		give_ornament(item.trim_prefix("sus_"))
 	resources_changed.emit()
 
 ## Finishes a building at once for Tuğra (or free, see speedup_cost).
@@ -4531,6 +4546,44 @@ func speed_up(plot_id: String) -> String:
 		return "Kayıt yazılamadı."
 	advance()
 	return ""
+
+# --- Ornaments of the feasts (data/ornaments.json, scripts/city_ornament.gd) -------------------
+
+func ornament_def(id: String) -> Dictionary:
+	for o in GameData.ornaments["list"]:
+		if o["id"] == id:
+			return o
+	return {}
+
+func owns_ornament(id: String) -> bool:
+	return id in profile.get("ornaments", [])
+
+## Bought or found in a chest: it is put up at once.
+func give_ornament(id: String) -> void:
+	if ornament_def(id).is_empty() or owns_ornament(id):
+		return
+	profile["ornaments"] = profile.get("ornaments", []) + [id]
+	wear_ornament(id)
+
+## "" takes it down. Only what is owned can be worn.
+func wear_ornament(id: String) -> void:
+	if id != "" and not owns_ornament(id):
+		return
+	profile["ornament"] = id
+	_tried = ""
+	_dirty = true
+	profile_changed.emit()
+	ornament_changed.emit()
+
+var _tried := ""        # shown for a short while before it is bought; never saved
+
+## The ornament that stands in the town now: the one being looked at, or the one worn.
+func ornament() -> String:
+	return _tried if _tried != "" else String(profile.get("ornament", ""))
+
+func try_ornament(id: String) -> void:
+	_tried = id if id == "" or not ornament_def(id).is_empty() else ""
+	ornament_changed.emit()
 
 ## Ends a job now without charging (the server already took the Tuğra).
 func finish_now(plot_id: String) -> void:
@@ -4553,9 +4606,17 @@ func set_wallet(w: Dictionary) -> void:
 			if FERMANS.has(key):
 				b[key] = int(w["boosts"][key])
 		profile["boosts"] = b
+	if typeof(w.get("ornaments")) == TYPE_ARRAY:
+		profile["ornaments"] = _known_ornaments(w["ornaments"])
+		if not owns_ornament(String(profile.get("ornament", ""))):
+			profile["ornament"] = ""
+		ornament_changed.emit()
 	_dirty = true
 	profile_changed.emit()
 	resources_changed.emit()
+
+func _known_ornaments(list: Array) -> Array:
+	return GameData.ornaments["list"].map(func(o): return o["id"]).filter(func(id): return id in list)
 
 func _spend(amount: int, why: String) -> void:
 	profile["tugra"] = tugra() - amount
