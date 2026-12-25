@@ -1801,6 +1801,7 @@ func show_akin(battle: RefCounted, mission_id := "", orders := []) -> void:
 	add_child(raid_page)
 	raid_page.setup(battle, mission_id, orders)
 	raid_page.closed.connect(func(): raid_page = null)
+	raid_page.waited_out.connect(func(): show_toast("Bekleme süresi doldu: savaşı Serasker yönetti. Sonuç raporlarda.", true))
 	if mission_id != "":
 		close_panel()
 

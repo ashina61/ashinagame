@@ -10,6 +10,8 @@ extends Control
 ## enemy before them, and opens the battle himself.
 
 signal closed
+## The time to prepare ran out before a camp stood: the Serasker has fought alone.
+signal waited_out
 
 const UI := preload("res://scripts/ui/ui_theme.gd")
 const Akin := preload("res://scripts/core/akin.gd")
@@ -124,6 +126,14 @@ var _camp := Camp.new()
 var _marches := {}            # {Man: [from, when, how long]}: he comes out of the camp to his place
 var _hour: Button
 var _told := {}
+## What is to be seen, sorted from the back to the front once for every picture, for each side of the
+## wall (_side_of; without a town all lies in the first list).
+var _seen: Array = []
+var _order: Array = []         # [PackedInt64Array]: place in the picture and number in _seen
+var _under: Array = []         # [[what lies under them all: [draw, what]]]
+var _sides := {}               # {house or tent: its side}: they do not walk
+var _far_line := 0.0
+var _mid_line := 0.0
 
 func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	name = "AkinPage"
@@ -136,6 +146,9 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	clip_contents = true
 	_air.most = 380 if not _show.lean() else 200
 	_town = not sim.town.is_empty()
+	if _town:
+		_far_line = sim.from_town(Vector2(0, -900)).y
+		_mid_line = sim.from_town(Vector2(0, -200)).y
 	_man = TOWN_MAN if _town else MAN
 	_part_of = _man / DRAWN
 	_stride = pow(_part_of, 0.6)
@@ -275,18 +288,24 @@ func _build_panel() -> void:
 		_cards[id] = _card(row, id, pick.bind(id), _draw_card)
 	# While everything is being made ready the captain has no orders to give: the way to the battle
 	# itself lies in their place.
-	_start = UI.button("Savunma hazır, başlat!" if sim.defend else "Hücum!", true)
+	_start = UI.button("Savaşı başlat!" if sim.defend else "Hücum!", true)
 	_start.name = "Start"
-	_start.position = Vector2(12, 12) if sim.defend else Vector2(306, 12)
-	_start.size = Vector2(576 if sim.defend else 282, 62)
+	_start.position = Vector2(306, 12)
+	_start.size = Vector2(282, 62)
 	_start.pressed.connect(_on_start)
 	_panel.add_child(_start)
+	_line = UI.button("", false)
+	_line.name = "Line"
+	_line.position = Vector2(12, 12)
+	_line.size = Vector2(282, 62)
+	_line.pressed.connect(_on_line)
+	_panel.add_child(_line)
 	_finish.text = "Çık"
 	if sim.defend:
 		if not _cards.is_empty():
 			pick(_cards.keys()[0])
 		_ready_row()
-		_say("Düşman surların önünde. Askerini seç, şehrin içinde tutacağı yere dokun; hazır olunca başlat.")
+		_say("Düşman surların önünde. Askerini seç, tutacağı yere dokun ya da Garnizonu diz; hazır olunca başlat.")
 		return
 	_hour = UI.button("", false)
 	_hour.name = "Hour"
@@ -300,12 +319,6 @@ func _build_panel() -> void:
 		_say("Gece baskını: burçlar da okçuların da daha az görür. Yakın dövüşen kazanır." if sim.night else "Gün ışığı: herkes uzağı görür."))
 	_top.add_child(_hour)
 	_tell_hour()
-	_line = UI.button("", false)
-	_line.name = "Line"
-	_line.position = Vector2(12, 12)
-	_line.size = Vector2(282, 62)
-	_line.pressed.connect(_on_line)
-	_panel.add_child(_line)
 	pick("!ordugah")
 	_say("Önce otağını kur: %s uzakta, açık bir yere dokun.%s" % (["surlardan", " Şehri parmağınla kaydırabilirsin."] if _town else ["çitten", ""]))
 
@@ -332,10 +345,12 @@ func _ready_row() -> void:
 	_start.visible = before and (sim.defend or not sim.camp.is_empty())
 	if _line:
 		_line.visible = before
-		_line.text = "Otağı benim yerime kur" if sim.camp.is_empty() else "Orduyu diz"
-		_line.size.x = 576 if sim.camp.is_empty() else 282
-		_line.disabled = not sim.camp.is_empty() and _left_to_set() == 0
-		_hour.visible = before
+		var pitched := sim.defend or not sim.camp.is_empty()
+		_line.text = "Garnizonu diz" if sim.defend else "Orduyu diz" if pitched else "Otağı benim yerime kur"
+		_line.size.x = 282 if pitched else 576
+		_line.disabled = pitched and _left_to_set() == 0
+		if _hour:
+			_hour.visible = before
 	for key in _tools:
 		_tools[key].visible = before and (sim.camp.is_empty() == (key == "!ordugah")) and _tools_left(key) > 0
 
@@ -346,10 +361,16 @@ func _tools_left(key: String) -> int:
 func _left_to_set() -> int:
 	var n := 0
 	for id in sim.hand:
-		n += int(sim.hand[id]) if not id in ["sipahi", "deli"] else 0
+		n += int(sim.hand[id]) if sim.defend or not id in ["sipahi", "deli"] else 0
 	return n
 
 func _on_line() -> void:
+	if sim.defend:
+		if sim.line_up() > 0:
+			_sound("muster", -5.0)
+			_next_card()
+		_refresh_panel()
+		return
 	if sim.camp.is_empty():
 		var at := sim.best_pitch()
 		if at == Vector2.INF or not _pitch(at):
@@ -650,6 +671,7 @@ func _process(delta: float) -> void:
 		m["t"] += delta
 	_marks = _marks.filter(func(m): return m["t"] < 14.0).slice(-80)
 	_world.position = _home + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 7.0 * _world.scale.x
+	_gather()
 	_stage.queue_redraw()
 	_near.queue_redraw()
 	_flames.queue_redraw()
@@ -662,10 +684,30 @@ func _process(delta: float) -> void:
 	if _asked > 0.25:
 		_asked = 0.0
 		_refresh_panel()
-		if mission != "" and report.is_empty() and not GameState.akin_waits(mission):
-			# The army waited too long: the Serasker has led it himself.
-			mission = ""
-			_leave()
+		_watch_wait()
+
+## The army does not wait for ever. The last minute is counted down; when it runs out with a camp
+## standing, or at the player's own walls, the battle begins with him, not behind his back.
+const LAST_CALL := 60.0
+var _patience := INF
+
+func _watch_wait() -> void:
+	if mission == "" or not report.is_empty():
+		return
+	_patience = GameState.akin_left(mission) if not sim.begun else INF
+	if _patience < 3.0 and not sim.over and GameState.akin_waits(mission) and (sim.defend or not sim.camp.is_empty()):
+		if sim.hand.values().any(func(n): return int(n) > 0) and (sim.defend or sim.men.all(func(m): return m.side != sim.mine)):
+			sim.line_up()
+		_on_start()
+		if sim.begun:
+			_patience = INF
+			_say("Bekleme doldu, savaş başladı. Komut sende!")
+			return
+	if not GameState.akin_waits(mission):
+		# The army waited too long: the Serasker has led it himself.
+		mission = ""
+		waited_out.emit()
+		_leave()
 
 func _orders_due() -> void:
 	if not _replaying:
@@ -1261,7 +1303,7 @@ func _lift() -> void:
 func _side_of(at: Vector2) -> int:
 	if sim.inside(at):
 		return 1
-	return 0 if at.y < sim.from_town(Vector2(0, -900)).y else 2
+	return 0 if at.y < _far_line else 2
 
 func _draw_layer(on: Control, which: int) -> void:
 	var stage := _stage
@@ -1292,13 +1334,13 @@ func _draw_pennants(near: bool) -> void:
 	var high := float(GameData.akin["town"]["high"][look])
 	if look >= 2:
 		for h in sim.fence:
-			if h.opened and h.up() and (h.pos.y > sim.from_town(Vector2(0, -200)).y) == near:
+			if h.opened and h.up() and (h.pos.y > _mid_line) == near:
 				var mark: Vector2 = Sancak.pole(_stage, h.pos - Vector2(0, high), 24.0, 1.8)
 				Sancak.fly(_stage, mark + Vector2(0, 2), 20.0, 12.0, _time * 5.0, _stormers()["color"])
 	if look < 2:
 		return
 	for h in sim.fence:
-		if h.rule.has("shot") and h.up() and (h.pos.y > sim.from_town(Vector2(0, -200)).y) == near:
+		if h.rule.has("shot") and h.up() and (h.pos.y > _mid_line) == near and _view.has_point(h.pos):
 			var top: Vector2 = Sancak.pole(_stage, h.pos - Vector2(0, high + 6.0), 26.0, 1.8)
 			Sancak.fly(_stage, top + Vector2(0, 2), 19.0, 11.0, _time * 5.0 + h.pos.x, _stormers()["color"] if h.taken else _colour["color"])
 
@@ -1372,6 +1414,9 @@ func _draw_top() -> void:
 			if at.y > 90.0 and at.y < size.y / (size.x / WIDE) - LOW:
 				_top.draw_colored_polygon(PackedVector2Array([at + Vector2(-13, 8), at + Vector2(13, 8), at + Vector2(0, 26)]), Color("d8432f"))
 				_text(_top, Vector2(clampf(at.x, 76.0, WIDE - 76.0), at.y), "%d düşman" % c[1], 23, Color("ffc2b0"), true)
+	if _patience < LAST_CALL and not sim.begun and not sim.over:
+		var call_ := "%d saniye sonra %s" % [ceili(_patience), "savaş başlar" if sim.defend or not sim.camp.is_empty() else "Serasker sensiz başlar"]
+		_text(_top, Vector2(WIDE / 2, 214), call_, 26, Color("ff8a70") if fmod(_time, 1.0) < 0.6 else Color.WHITE, true)
 	if sim.defend:
 		_text(_top, Vector2(24, 128), "Yıkılan", 18, PALE)
 		_text(_top, Vector2(444, 128), "Düşman %d" % _foes(), 20, Color("9cc4ee"))
@@ -1442,61 +1487,90 @@ func _draw_stage() -> void:
 ## On which side of the wall a man is drawn: those up on it stand before its far half and over its near one.
 func _side_of_man(m: Object) -> int:
 	if m.top or m.seat != null:
-		return 1 if m.pos.y < sim.from_town(Vector2(0, -200)).y else 2
+		return 1 if m.pos.y < _mid_line else 2
 	return _side_of(m.pos)
+
+## The part of the field the finger has brought into the picture, with a border as wide as a building.
+var _view := Rect2()
+
+## What stands in the picture and in which order. Whatever lies outside the screen is left out.
+func _gather() -> void:
+	_view = _in_sight().grow(150.0)
+	_view.size.y += 60.0
+	_show.view = _view
+	_air.view = _view
+	_seen.clear()
+	_order = [PackedInt64Array(), PackedInt64Array(), PackedInt64Array()]
+	_under = [[], [], []]
+	for h in sim.houses:
+		if not _view.has_point(h.pos):
+			continue
+		var side := _side_of_house(h)
+		if h.up() or _show.gone(h) < 1.0:
+			if not h.up():
+				_under[side].append([_draw_ruin.bind(_show.gone(h)), h])
+			_stand(side, h.pos.y, h)
+		else:
+			_under[side].append([_draw_ruin.bind(1.0), h])
+	for h in sim.fence:
+		if h.ladder > 0.0 and h.up() and _view.has_point(h.pos):
+			_under[_side_of(h.pos - h.inward * 24.0) if _town else 0].append([_draw_ladder, h])
+	for w in sim._waves:
+		if _view.has_point(w[3]):
+			_stand(_side_of(w[3]) if _town else 0, w[3].y, w)
+	if not sim.flag.is_empty() and sim.time < float(sim.flag["until"]):
+		_stand(_side_of(sim.flag["at"]) if _town else 0, sim.flag["at"].y, sim.flag)
+	for s in _show.folk:
+		if _view.has_point(s.pos):
+			_stand(1 if _town else 0, s.pos.y, s)
+	for t in _camp.things:
+		if _view.has_point(t.pos):
+			if not _sides.has(t):
+				_sides[t] = _side_of(t.pos) if _town else 0
+			_stand(_sides[t], t.pos.y, t)
+	for m in sim.men:
+		if not _view.has_point(m.pos) and not _marches.has(m) and not sim.routed:
+			continue
+		var side := _side_of_man(m) if _town else 0
+		if m.out >= 0.0:
+			if sim.time - m.out + maxf(0.0, _over_t) < 9.0:
+				_under[side].append([_draw_man, m])
+		elif not m.seat:
+			_stand(side, m.pos.y, m)
+			if m.climb < 0.0:
+				_under[side].append([_draw_shade, m])
+		elif _town and int(sim.town["look"]) >= 2:
+			# Those who keep the towers are seen on them.
+			_stand(side, m.pos.y, m)
+	for o in _order:
+		o.sort()
+
+func _stand(side: int, y: float, what: Variant) -> void:
+	_order[side].append(int(y * 10.0) * 10000 + _seen.size())
+	_seen.append(what)
+
+func _side_of_house(h: Object) -> int:
+	if not _town or h.rule.has("fence"):
+		return 1 if _town else 0
+	if not _sides.has(h):
+		_sides[h] = _side_of(h.pos)
+	return _sides[h]
+
+func _draw_shade(m: Object) -> void:
+	var r := Vector2(15, 6) if not m.unit in Film.GUNS else Vector2(40, 12)
+	_stage.draw_texture_rect(_blot, Rect2(_at(m) - Vector2(0, sim.rise(m)) + (Vector2(5, -1) - r) * _part_of, r * 2.0 * _part_of), false, Color(0.05, 0.04, 0.02, 0.6))
 
 ## Everything that stands, from the back to the front; at a town only one side of its wall (which).
 func _draw_things(which: int) -> void:
-	var seen: Array = []
+	if _order.is_empty():
+		_gather()
+	var side := maxi(0, which)
 	if _town and which > 0:
 		_draw_pennants(which == 2)
-	var order := PackedInt64Array()
-	for h in sim.houses:
-		if which >= 0 and which != (1 if h.rule.has("fence") else _side_of(h.pos)):
-			continue
-		if h.up() or _show.gone(h) < 1.0:
-			if not h.up():
-				_draw_ruin(h, _show.gone(h))
-			order.append(int(h.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(h)
-		else:
-			_draw_ruin(h, 1.0)
-	for h in sim.fence:
-		if h.ladder > 0.0 and h.up() and which == _side_of(h.pos - h.inward * 24.0):
-			_draw_ladder(h)
-	for w in sim._waves:
-		if which < 0 or which == _side_of(w[3]):
-			order.append(int(w[3].y * 10.0) * 1000 + seen.size())
-			seen.append(w)
-	if not sim.flag.is_empty() and sim.time < float(sim.flag["until"]) and (which < 0 or which == _side_of(sim.flag["at"])):
-		order.append(int(sim.flag["at"].y * 10.0) * 1000 + seen.size())
-		seen.append(sim.flag)
-	if which == 1 or which == -1:
-		for s in _show.folk:
-			order.append(int(s.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(s)
-	for t in _camp.things:
-		if which < 0 or which == _side_of(t.pos):
-			order.append(int(t.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(t)
-	for m in sim.men:
-		if which >= 0 and which != _side_of_man(m):
-			continue
-		if m.out >= 0.0:
-			_draw_man(m)
-		elif not m.seat:
-			order.append(int(m.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(m)
-			var r := Vector2(15, 6) if not m.unit in Film.GUNS else Vector2(40, 12)
-			if m.climb < 0.0:
-				_stage.draw_texture_rect(_blot, Rect2(_at(m) - Vector2(0, sim.rise(m)) + (Vector2(5, -1) - r) * _part_of, r * 2.0 * _part_of), false, Color(0.05, 0.04, 0.02, 0.6))
-		elif _town and int(sim.town["look"]) >= 2:
-			# Those who keep the towers are seen on them.
-			order.append(int(m.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(m)
-	order.sort()
-	for key in order:
-		var o: Variant = seen[posmod(key, 1000)]
+	for u in _under[side]:
+		u[0].call(u[1])
+	for key in _order[side]:
+		var o: Variant = _seen[posmod(key, 10000)]
 		if o is Array:
 			_draw_waiting(o)
 		elif o is Dictionary:
@@ -1516,11 +1590,11 @@ func _draw_things(which: int) -> void:
 func _draw_sky() -> void:
 	_show.draw_sky(_stage)
 	for h in sim.houses:
-		if h.up() and h.hp < h.full and h.kind != "ates" and (h.worth_a_bar() or sim.time - h.hurt < 2.0):
+		if h.hp < h.full and h.up() and h.kind != "ates" and _view.has_point(h.pos) and (h.worth_a_bar() or sim.time - h.hurt < 2.0):
 			var high: float = {"kule": 156.0, "otag": 116.0, "ambar": 80.0, "cadir": 56.0, "divan": 150.0}.get(h.kind, 44.0 if not _town or h.rule.has("fence") else 74.0)
 			_bar(h.pos + Vector2(0, -high), 52.0 if not h.rule.has("fence") else 34.0, h.hp / h.full, Color("e4715a"))
 	for m in sim.men:
-		if m.out < 0.0 and not m.seat and m.hp < m.full * 0.6:
+		if m.out < 0.0 and m.hp < m.full * 0.6 and not m.seat and _view.has_point(m.pos):
 			_bar(_at(m) + Vector2(0, -54.0 * _part_of - 3.0 - sim.rise(m)), 18.0 * sqrt(_part_of), m.hp / m.full, Color("58d68a") if m.side == sim.mine else Color("e4715a"))
 	for s in sim.shots:
 		if float(s["t"]) + _part * Akin.STEP >= 0.0:
@@ -1613,7 +1687,7 @@ func _draw_ruin(h: Object, much: float) -> void:
 	_stage.draw_texture_rect(_pictures[key], Rect2(h.pos - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1, 1, 1, much))
 
 func _draw_building(h: Object) -> void:
-	var gate: bool = h.kind == "surkapi" and h.pos.y < sim.from_town(Vector2(0, -900)).y
+	var gate: bool = h.kind == "surkapi" and h.pos.y < _far_line
 	var plot: String = h.plot
 	if gate:
 		plot = "slot_08"

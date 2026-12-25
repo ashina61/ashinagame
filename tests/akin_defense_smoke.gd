@@ -163,8 +163,14 @@ func _at_the_gate() -> void:
 	root.add_child(page)
 	page.setup(a, m["id"])
 	await process_frame
-	set_men(a)
-	page._on_start()
+	page._on_line()
+	check(a.hand.values().all(func(n): return int(n) == 0) and a.men.filter(func(m): return m.side == a.mine).all(func(m): return a.inside(m.pos) or a.wall_at(m.pos) >= 0.0), "the garrison takes its places by itself")
+	gs.clock_offset += gs.akin_left(m["id"]) - 30.0
+	page._watch_wait()
+	check(not a.begun and page._patience < 31.0, "the last minute is counted down")
+	gs.clock_offset += 28.0
+	page._watch_wait()
+	check(a.begun and gs.akin_left(m["id"]) > 100.0, "when the time is up the battle begins with the player")
 	check(gs.akin_waiting().is_empty() and gs.open_akin(m["id"]) == null, "no second try once begun")
 	page.go_back()
 	check(is_instance_valid(page) and not page.is_queued_for_deletion(), "nobody leaves his own walls")

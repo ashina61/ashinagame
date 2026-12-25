@@ -1,6 +1,7 @@
 {
 	"_note": "Giriş ekranındaki duyurular, en yenisi başta.",
 	"news": [
+		{"id": "0.55", "date": "25 Aralık", "tag": "Bakım", "title": "Genel bakım", "text": "Kalabalık savaşlar daha akıcı. Savunmada Garnizonu diz düğmesi askerini kapıya dayananın karşısına kendiliğinden dizer. Hazırlık süren biterken geri sayım çıkar, savaş sen yokken değil seninle başlar."},
 		{"id": "0.54", "date": "25 Aralık", "tag": "Savaş", "title": "Otağ kuruldu, mehter çalıyor", "text": "Akından önce otağını kur, orduyu saf saf diz, metris ve tabya yerleştir; hazır olunca Hücum! Surlar genişledi: asker surun üstünde vuruşur, burçları alır, kapıyı içeriden açar."},
 		{"id": "0.53", "date": "25 Aralık", "tag": "Savaş", "title": "Şehrini kendin savun", "text": "Düşman artık surlarının önünde bekler: garnizonunu diz, savunmayı sen yönet. Gece baskını, meşaleler, yağmur ve sis geldi; asker sura merdiven dayar, sancağın altında toplanır, mehter çalar."},
 		{"id": "0.52", "date": "25 Aralık", "tag": "Savaş", "title": "Sokak sokak akın", "text": "Askerler artık evlerin üstünden değil sokaklardan yürür, şehre gedikten ya da kapıdan girer. Surların dışı genişledi: orduna yer bol. Kamera şehre daha çok yaklaşır."},

@@ -39,6 +39,7 @@ var _state: ImageTexture
 var _bytes := PackedByteArray()
 var _look := 0.0
 var _live: Array[Hut] = []     # whose picture still changes
+var burnt: Array[Hut] = []     # all that ever caught fire
 var _due: Array = []           # [seconds left, hut, how hard]
 
 func setup(battle: Akin, stage: int) -> void:
@@ -80,6 +81,8 @@ func light(h: Hut) -> void:
 		h.fire = 0.0
 		h.last = randf_range(5.0, 10.0)
 		_live.append(h)
+		if not h in burnt:
+			burnt.append(h)
 		lit.emit(h)
 
 func hit(h: Hut, hard: float) -> void:
@@ -96,6 +99,8 @@ func _fall(h: Hut) -> void:
 	fallen += 1
 	if not h in _live:
 		_live.append(h)
+		if not h in burnt:
+			burnt.append(h)
 	down.emit(h)
 
 ## A shell or a keg of powder; r: as far as it reaches on the field.

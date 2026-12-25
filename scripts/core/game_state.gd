@@ -2204,6 +2204,11 @@ func akin_waiting() -> Dictionary:
 func akin_waits(mission_id: String) -> bool:
 	return not _akin_mission(mission_id).is_empty()
 
+## How long the army, or the enemy at the gate, still waits for the player.
+func akin_left(mission_id: String) -> float:
+	var m := _akin_mission(mission_id)
+	return 0.0 if m.is_empty() else maxf(0.0, float(m["next_round"]) - now())
+
 func _akin_mission(mission_id: String) -> Dictionary:
 	for m in missions:
 		if m["id"] == mission_id and (m["phase"] == "gate" or m["phase"] == "siege" and m.get("akin", false)):
@@ -2258,7 +2263,8 @@ func _open_defense(m: Dictionary) -> Akin:
 	if i < 0:
 		return null
 	m["stood"] = _garrison_of(i)
-	return _defense(m["units"], allies.joined(i, m["stood"], now()), i, m.get("owner", ""), hash(m["id"]) % 100000)
+	m["stood_at"] = now()
+	return _defense(m["units"], allies.joined(i, m["stood"], m["stood_at"]), i, m.get("owner", ""), hash(m["id"]) % 100000)
 
 func _defense(foe: Dictionary, garrison: Dictionary, i: int, owner: String, seed_: int) -> Akin:
 	var a := Akin.new()
@@ -2307,7 +2313,7 @@ func finish_akin(mission_id: String, a: Akin) -> Dictionary:
 	m["led"] = a.result()
 	m["led"]["akin"]["orders"] = a.orders.duplicate(true)
 	m["led"]["akin"]["seed"] = hash(m["id"]) % 100000
-	m["led"]["akin"]["up"] = battle_bonus()
+	m["led"]["akin"]["up"] = a.bonus_used()
 	if m["phase"] == "gate":
 		_resolve_defense(m, now())
 		missions.erase(m)
@@ -4654,7 +4660,8 @@ func _resolve_defense(m: Dictionary, t: float) -> void:
 	if fight.is_empty():
 		var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
 		fight = Battle.fight(m["units"], allies.joined(i, defenders, t), wall, {}, battle_bonus())
-	var rest := allies.shared(i, defenders, fight["defender"]["end"], t)
+	# The friends who were there when the men were set out, not those who came since.
+	var rest := allies.shared(i, defenders, fight["defender"]["end"], float(m["stood_at"]) if m.has("led") else t)
 	for unit_id in defenders:
 		# Who left the drill ground while the battle went on is not among the fallen.
 		var left := int(home.get(unit_id, 0)) - (int(defenders[unit_id]) - int(rest.get(unit_id, 0)))
