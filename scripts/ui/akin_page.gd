@@ -1260,7 +1260,9 @@ func _striking(m: Object, since: float) -> int:
 func _draw_colours() -> void:
 	for h in sim.houses:
 		if h.rule.has("chief"):
-			var up := clampf(sim.time - h.out + maxf(0.0, _over_t), 0.0, 1.0)
+			var up := clampf(sim.time - h.out + maxf(0.0, _over_t) - 1.4, 0.0, 1.0)
+			if up <= 0.0:
+				return   # first the dust has to settle
 			var flag: Dictionary = GameState.my_banner()
 			var top: Vector2 = Sancak.pole(_stage, h.pos + Vector2(0, 6), 120.0, 3.0)
 			Sancak.fly(_stage, top + Vector2(0, 4 + 70.0 * (1.0 - up)), 60.0, 36.0, _time * 5.0, flag["color"], Sancak.arma(flag.get("emblem", "hilal")))

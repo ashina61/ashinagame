@@ -264,11 +264,27 @@ func gone(h: Object) -> float:
 func draw_sinking(on: CanvasItem, tex: Texture2D, r: Rect2, h: Object) -> void:
 	var u := gone(h)
 	var keep := 1.0 - 0.92 * u * u
-	var sz := tex.get_size()
 	# It goes down into its own middle, not over its doorstep.
 	var foot := lerpf(r.end.y, h.pos.y + r.size.y * 0.06, u)
 	on.draw_set_transform(Vector2(r.get_center().x + sin(_t * 63.0) * 1.8 * (1.0 - u), foot), 0.13 * u * u * (1.0 if h.n % 2 else -1.0))
-	on.draw_texture_rect_region(tex, Rect2(-r.size.x * 0.5, -r.size.y * keep, r.size.x, r.size.y * keep), Rect2(0, 0, sz.x, sz.y * keep), Color(0.66, 0.62, 0.58, clampf((1.0 - u) * 3.0, 0.0, 1.0)))
+	# The ground swallows it along the lines of its own footing, and the edge is soft.
+	var w := r.size.x * 0.5
+	var top := -r.size.y * keep
+	var side := maxf(top, -w * 0.56)
+	var soft := minf(16.0, r.size.x * 0.08) * minf(1.0, u * 8.0)
+	var tone := Color(0.66, 0.62, 0.58, clampf((1.0 - u) * 3.0, 0.0, 1.0))
+	var none := Color(tone, 0.0)
+	var uv := func(p: Vector2) -> Vector2: return Vector2(p.x / r.size.x + 0.5, clampf((p.y - top) / r.size.y, 0.0, 1.0))
+	var body := PackedVector2Array([Vector2(-w, top), Vector2(w, top), Vector2(w, side - soft), Vector2(0, -soft), Vector2(-w, side - soft)])
+	var parts := [[body, [tone, tone, tone, tone, tone]]]
+	if soft > 0.5:
+		for x: float in [-w, w]:
+			parts.append([PackedVector2Array([Vector2(x, side - soft), Vector2(0, -soft), Vector2.ZERO, Vector2(x, side)]), [tone, tone, none, none]])
+	for part in parts:
+		var map := PackedVector2Array()
+		for p in part[0]:
+			map.append(uv.call(p))
+		on.draw_polygon(part[0], PackedColorArray(part[1]), map, tex)
 	on.draw_set_transform(Vector2.ZERO)
 
 ## Where a man thrown by a shell is now: [offset, turn].
