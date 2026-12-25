@@ -1,0 +1,50 @@
+{
+	"divan": 4, "hilal_share": [1.6, 1.0, 1.4], "boss": 2.5, "sea_hilal": [25, 55], "purse_hours": 16, "rebel": {"from": 5, "hours": [70, 130], "prize": 0.5, "quiet_hours": 48}, "tribute_per_level": 5,
+	"lands": [
+		{"id": "kizilyar", "name": "Kızılyar", "art": "cini", "lord": "Kör Boğa", "text": "Kervanları soyan Kör Boğa'nın çeteleri bu kızıl yarların arasında saklanıyor. Yolu aç, seferin ilk sancağını dik.", "done": {"loot_pct": 5}, "march_hours": 2, "stops": [
+			{"kind": "oba", "name": "Pusu Boğazı", "level": 3, "text": "Kervanı yolda bekleyen üç beş çadır."},
+			{"kind": "oba", "name": "Kesik Köprü", "level": 4, "text": "Köprüyü tutmuşlar, geçenden kelle parası alıyorlar."},
+			{"kind": "kale", "name": "Kızıltepe", "level": 4, "text": "Kör Boğa'nın buğday ambarı bu küçük kasabada."},
+			{"kind": "oba", "name": "Yelkıran", "level": 5, "text": "Rüzgârın dinmediği sırtta kalabalık bir oba."},
+			{"kind": "kale", "name": "Çömlekçi", "level": 5, "text": "Çanak çömlek kasabası; surunun ardında çeteye silah saklanıyor."},
+			{"kind": "oba", "name": "Kuru Dere", "level": 6, "text": "Dere yatağına inen iki yandan ateş altında kalır."},
+			{"kind": "kale", "name": "Taşkapı", "level": 6, "text": "Boğa'nın sağ kolu taş kapının ardında."},
+			{"kind": "kale", "name": "Boğa Yatağı", "level": 7, "text": "Kör Boğa son adamlarıyla burada. Diyarın anahtarı onun belinde."}]},
+		{"id": "tuzlu", "name": "Tuzlu Diyar", "art": "guherchile", "lord": "Tuz Beyi", "text": "Toprağı bembeyaz, suyu acı. Tuz Beyi güherçile ocaklarının üstünde oturur; barutu boldur, merhameti kıt.", "done": {"site_pct": 4}, "march_hours": 6, "stops": [
+			{"kind": "deniz", "name": "Acı Su Geçidi", "level": 8, "text": "Karaya çıkmak için önce bu kadırgaları savuşturmalısın."},
+			{"kind": "oba", "name": "Beyaz Ova", "level": 8, "text": "Saklanacak tek ağaç yok; onlar da seni görür, sen de onları."},
+			{"kind": "kale", "name": "Tuzhan", "level": 9, "text": "Tuz kervanlarının toplandığı surlu han."},
+			{"kind": "oba", "name": "Güherçile Ocağı", "level": 10, "text": "Ocakçılar silahlanmış. Dikkat: her yer barut."},
+			{"kind": "kale", "name": "Akşehirlik", "level": 10, "text": "Beyaz kerpiçten evler, beyaz kerpiçten sur."},
+			{"kind": "deniz", "name": "Kırık Fener", "level": 11, "text": "Fenerin dibinde ikinci bir filo demirli."},
+			{"kind": "kale", "name": "Çatlak Kale", "level": 12, "text": "Suru çatlak ama garnizonu değil."},
+			{"kind": "kale", "name": "Tuz Sarayı", "level": 13, "text": "Tuz Beyi'nin sarayı. Mahzeninde on yılın vergisi yatıyor."}]},
+		{"id": "sisli", "name": "Sisli Orman", "art": "kahve", "lord": "Dumanlı Hatun", "text": "Bu ormana giren yolunu, uzun kalan aklını yitirir derler. Dumanlı Hatun'un okçuları ağaçla birdir.", "done": {"growth_pct": 10, "happiness": 20}, "march_hours": 14, "stops": [
+			{"kind": "deniz", "name": "Yosunlu Koy", "level": 14, "text": "Sisin içinden önce kürek sesi gelir, sonra gülle."},
+			{"kind": "kale", "name": "Kökbaşı", "level": 14, "text": "Bin yıllık bir ağacın köklerine kurulmuş kasaba."},
+			{"kind": "oba", "name": "Fısıltı Vadisi", "level": 15, "text": "Vadi konuşur derler; konuşan gözcülerdir."},
+			{"kind": "kale", "name": "Kahve Yamacı", "level": 16, "text": "Ormanın en zengin tarlası, en kalın duvarı."},
+			{"kind": "oba", "name": "Kurtlu Geçit", "level": 17, "text": "Geceyi ulumalar tutar. Çadırlar sık, nöbet sıkı."},
+			{"kind": "kale", "name": "Eğri Kule", "level": 18, "text": "Eğri durur ama yıkan çıkmamış."},
+			{"kind": "deniz", "name": "Batık Orman", "level": 18, "text": "Suyun altından dallar çıkar; filoları oraya çeker."},
+			{"kind": "kale", "name": "Duman Konağı", "level": 20, "text": "Dumanlı Hatun sislerin üstündeki konağında bekliyor."}]},
+		{"id": "demirtas", "name": "Demirtaş", "art": "mermer", "lord": "Demir Ağa", "text": "Dağ demir, insanı demir. Demir Ağa'nın dökümhaneleri bütün diyarlara top satar; şimdi hepsi sana dönük.", "done": {"attack_pct": 3}, "march_hours": 26, "stops": [
+			{"kind": "deniz", "name": "Çelik Körfez", "level": 21, "text": "Kalyonların bordası yamalı değil, demir kaplı."},
+			{"kind": "kale", "name": "Örsbaşı", "level": 21, "text": "Her evi bir demirci. Çekiç sesi kesildiyse silah kuşanmışlardır."},
+			{"kind": "kale", "name": "Cüruf Tepesi", "level": 22, "text": "Yanmış toprağın üstünde kara surlar."},
+			{"kind": "oba", "name": "Körük Yurdu", "level": 23, "text": "Demir Ağa'nın paralı askerleri burada kışlar."},
+			{"kind": "kale", "name": "Yedi Baca", "level": 24, "text": "Yedi ocak gece gündüz top döker."},
+			{"kind": "deniz", "name": "Zincirli Boğaz", "level": 25, "text": "Boğaz zincirli, zincirin ardı filo."},
+			{"kind": "kale", "name": "Kara Mermer", "level": 26, "text": "Yamaca oyulmuş; tek yolu var, o da dik."},
+			{"kind": "kale", "name": "Demirkale", "level": 28, "text": "Hiç düşmedi derler. Demir Ağa da öyle inanıyor."}]},
+		{"id": "karatac", "name": "Kara Taç", "art": "kahve", "lord": "Kara Taç", "text": "Beş diyarı birbirine düşüren gölge. Yüzünü gören yok; tahtını gören de dönmedi. Sefer burada biter.", "done": {"tax_pct": 5, "morale": 5}, "march_hours": 40, "stops": [
+			{"kind": "deniz", "name": "Ölü Sular", "level": 28, "text": "Martı uçmaz, dalga vurmaz. Yalnız kara yelkenler."},
+			{"kind": "kale", "name": "Küllük", "level": 29, "text": "Her sokağı bir kez yanmış, her seferinde daha sağlam örülmüş."},
+			{"kind": "oba", "name": "Kuzgun Sırtı", "level": 30, "text": "Beş diyardan kaçanlar burada toplanmış."},
+			{"kind": "kale", "name": "Suskun Şehir", "level": 31, "text": "Çan yok, ezan yok, ses yok. Surda yüzlerce göz var."},
+			{"kind": "deniz", "name": "Kara Donanma", "level": 32, "text": "Şimdiye kadar gördüklerinin hepsi bir arada."},
+			{"kind": "kale", "name": "Gece Kapısı", "level": 33, "text": "Kapının ardında bir kapı daha var."},
+			{"kind": "kale", "name": "Son Hisar", "level": 35, "text": "Kara Taç'ın muhafızları burada yemin eder."},
+			{"kind": "kale", "name": "Karataht", "level": 38, "text": "Beş diyarın tahtı. Ya sen oturacaksın, ya kimse."}]}
+	]
+}

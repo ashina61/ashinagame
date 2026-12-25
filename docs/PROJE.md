@@ -204,9 +204,12 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] İlk oturum (0.58): isteğe bağlı talim akını (ödünç asker, adım adım yol gösteren Serasker, bir kerelik hediye), Savaş provası menüsü Divanhane 2'de açılır, 3-6. seviye şehirlerde daha dirençli muhafızlar (`scripts/ui/akin_coach.gd`, `scripts/ui/practice_card.gd`, `data/akin.json` → `zeal`)
 - [x] Etkinlik süsleri (0.59): Kış Panayırı'nda "Kış Şehri", yeni Fetih Şenliği'nde "Altın Otağ"; Tuğra ile bir kez alınır, almadan şehirde denenir; kilitli Bayram Sandığı; bedava Tuğra azaldı (docs/VIP.md)
 - [x] Denge ve sade sayfalar (0.60): usta yevmiyesi, oynayan Bedesten fiyatı, en çok 5 sancak ve katlanan bedel, 25 seviye, güçlenen toplar; derli toplu menü, kısa bina sayfası, "Hepsini al", kendiliğinden toplanan bina adları (docs/EKONOMI.md)
-- [ ] Paşalar (0.61): savaştıkça seviye atlayan komutanlar
-- [ ] Ulu eserler ve şehir olayları (0.62)
-- [ ] Fetih seferi: bölüm bölüm hikâyeli savaşlar (0.63)
+- [x] Aylar süren oyun (0.61): uzun inşaat ve araştırma süreleri, barutluların vuruşunu artıran Fişekhane, ittifakta makamlar, davet, "şehrine git", ittifak görevleri, pazarda satış (gerçek oyuncu satışı sunucu gelince)
+- [x] Canlı deniz cengi (0.61): gemileri rüzgâra göre sürme, borda ateşi, rampa, gemi ele geçirme; Savaş provası'nda deniz talimi
+- [x] Paşalar (0.61): hizmete alınan, savaştıkça seviye atlayan, hüner öğrenen, orduya ya da şehre komuta eden 12 paşa
+- [x] Ulu eserler (0.62): surların dışında aylar süren, aşama aşama yükselen beş büyük yapı; her aşama bütün devlete kalıcı fayda
+- [x] Şehir olayları (0.62): iki günde bir gelen, karar isteyen 18 küçük hikâye
+- [x] Fetih seferi (0.63): 5 diyar, 40 hedef; akın ve deniz cengiyle alınır, haraç öder, arada ayaklanır
 - [ ] Ramazan/Kurban, Nevruz/Hıdırellez, Deniz Şenliği ve Bağ Bozumu süsleri
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)

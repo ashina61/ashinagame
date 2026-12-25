@@ -170,7 +170,7 @@ func _city_name(id: String) -> String:
 ## The Divanhane level that opens each entry of the menu; those not named are open
 ## from the first day. A new ruler is not met by twenty doors at once.
 const OPENS := {"Sıralama": 2, "Savaş provası": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Ada meydanı": 3, "Şehirlerim": 3, "Unvanlar": 3,
-	"Nizam": 4, "Anlaşmalar": 4, "Paşalar": 5, "Abide": 5, "Loncalar": 5, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7}
+	"Fetih seferi": 4, "Nizam": 4, "Anlaşmalar": 4, "Paşalar": 5, "Abide": 5, "Loncalar": 5, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Ulu eserler": 8}
 
 ## What the menu gains when the Divanhane reaches this level.
 static func opened_at(level: int) -> Array:
@@ -186,9 +186,10 @@ func _menu(body: VBoxContainer) -> void:
 			["Şehirlerim", "sehir", d.open_cities], ["Genel bakış", "kaynaklar", func(): d.open_empire()],
 			["İnşaat sırası", "insa", func(): open("plan")], ["Düzenli sefer", "gemi", func(): open("routes")],
 			["Loncalar", "artis", func(): open("guilds")], ["Sarraf", "iktisat", func(): open("swap")],
+			["Ulu eserler", "eser", func(): d.open_works()],
 		]],
 		["Devlet ve komşular", [
-			["Paşalar", "piyade", func(): d.open_pashas()],
+			["Fetih seferi", "harp", func(): d.open_conquest()], ["Paşalar", "piyade", func(): d.open_pashas()],
 			["Nizam", "divan", func(): open("state", "nizam")], ["Anlaşmalar", "anlasma", d.open_treaties],
 			["Ada meydanı", "mektup", func(): d.open_square(gs().city["island"])], ["Abide", "destek", d.open_abide],
 			["Sıralama", "kupa", func(): open("state", "sira")], ["Unvanlar", "sancak", func(): open("titles")],

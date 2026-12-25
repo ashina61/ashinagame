@@ -504,7 +504,7 @@ func report(body: Control) -> bool:
 	if defense:
 		c.add_child(p._text("%s, müttefikin %s şehrine saldırdı." % [r.get("owner", ""), r["target"]] if r.get("mode", "") == "support" else "%s, garnizonuna karşı ayaklandı." % r.get("owner", "") if r.get("mode", "") == "rising" else "%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]], 20, Paper.INK))
 	else:
-		var mode: String = {"occupy": "İşgal seferi", "blockade": "Liman ablukası", "revolt": "Ayaklanma", "harbour": "Limanı kurtarma"}.get(r.get("mode", "raid"), "Eşkıya baskını" if r.get("camp", false) else "Yağma seferi")
+		var mode: String = {"occupy": "İşgal seferi", "blockade": "Liman ablukası", "revolt": "Ayaklanma", "harbour": "Limanı kurtarma", "fetih": "Fetih seferi"}.get(r.get("mode", "raid"), "Eşkıya baskını" if r.get("camp", false) else "Yağma seferi")
 		c.add_child(p._text("%s: %s → %s" % [mode, r.get("from", ""), r["target"]], 20, Paper.INK))
 		c.add_child(p._text("%s · seviye %d" % ["Eşkıyalar" if r.get("camp", false) else r.get("owner", ""), int(r.get("level", 1))], 20, Paper.MUTED))
 	for line in _verdicts(r, defense):
@@ -556,7 +556,7 @@ func _verdicts(r: Dictionary, defense: bool) -> Array:
 		out.append(["Abluka kırıldı; gemilerin geri dönüyor.", Paper.RED])
 	if not r.get("landed", true) and mode != "blockade":
 		out.append(["Düşman donanması geçit vermedi; askerler karaya çıkamadan döndü.", Paper.RED])
-	if r["loot"].is_empty() and r["won"] and not mode in ["blockade", "revolt", "harbour"]:
+	if r["loot"].is_empty() and r["won"] and not mode in ["blockade", "revolt", "harbour", "fetih"]:
 		out.append(["Şehrin ambarında alınacak mal kalmamıştı.", Paper.MUTED])
 	if r.get("occupied", false):
 		out.append(["Askerlerin şehirde kaldı: haraç topluyorlar. Seferler ekranından geri çağırabilirsin.", Paper.GREEN])

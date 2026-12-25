@@ -82,9 +82,12 @@ static func of_governor(island: String, spot: String) -> Dictionary:
 	var n: Dictionary = GameState.neighbor_at(island, spot)
 	if n.is_empty() or n.get("camp", false):
 		return {}
-	var level := int(n["level"])
+	return {"island": island, "spot": spot, "name": n["city"], "owner": n["owner"], "level": n["level"], "plots": plots_of("%s:%s" % [island, spot], int(n["level"]))}
+
+## The buildings of a town of this level: {plot: [building, level]}; the same key, the same town.
+static func plots_of(key_: String, level: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s:%s" % [island, spot])
+	rng.seed = hash(key_)
 	var plots := {}
 	var first := {"divan": "slot_01", "surlar": "slot_08", "iskele": "slot_04", "tersane": "slot_23"}
 	for id in first:
@@ -104,7 +107,7 @@ static func of_governor(island: String, spot: String) -> Dictionary:
 		free[j] = swap
 	for i in mini(mini(4 + level, works.size()), free.size()):
 		plots[free[i]] = [works[i], clampi(level - rng.randi_range(0, 3), 1, GameData.max_level(works[i]))]
-	return {"island": island, "spot": spot, "name": n["city"], "owner": n["owner"], "level": level, "plots": plots}
+	return plots
 
 ## The same town as the battle of an akın needs it (core/akin.gd): its plots and the look of its wall.
 static func for_akin(island: String, spot: String) -> Dictionary:

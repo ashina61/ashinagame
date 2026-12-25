@@ -266,6 +266,8 @@ func _on_start() -> void:
 		return
 	if mission != "":
 		GameState.begin_akin(mission)
+	elif settle.is_valid():
+		GameState.campaign.begin()
 	sim.start()
 	_shout("Cenk başladı!")
 	Audio.play("nara", -3.0)
@@ -608,6 +610,8 @@ func _show_end() -> void:
 func _what_next() -> String:
 	if practice:
 		return "Talimdi: gemiler ödünçtü, kimse batmadı. Menü › Savaş provası'nda yine deneyebilirsin."
+	if report.has("words"):
+		return report["words"]
 	if settle.is_valid():
 		return "Liman yeniden açık." if sim.victory() else "Düşman hâlâ liman ağzında. Tersane'de yeni gemi yap ya da fidye öde."
 	if sim.mine == 1:

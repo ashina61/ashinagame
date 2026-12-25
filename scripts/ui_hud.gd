@@ -133,6 +133,7 @@ func _ready() -> void:
 	dialog.practice_wanted.connect(open_practice)
 	dialog.sea_practice_wanted.connect(func(): show_akin(GameState.naval.practice(), "", [], true))
 	dialog.sea_strike_wanted.connect(func(): show_akin(GameState.naval.open_strike(), "", [], false, func(d: RefCounted) -> Dictionary: return GameState.siege.strike("port", d.result())))
+	dialog.conquest_wanted.connect(_go_conquer)
 	dialog.ornament_tried.connect(_try_ornament)
 	dialog.closed.connect(func(): _offer_practice.call_deferred())
 	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))
@@ -181,6 +182,8 @@ func _ready() -> void:
 	GameState.mission_arrived.connect(_on_mission_arrived)
 	GameState.reports_changed.connect(_refresh_nav)
 	GameState.news_changed.connect(_refresh_advisors)
+	GameState.tale_changed.connect(_on_tale)
+	GameState.work_risen.connect(_on_work_risen)
 	GameState.city_renamed.connect(func(_i): _refresh_nav())
 	GameState.report_added.connect(_on_report_added)
 	GameState.cruise_finished.connect(func(c: Dictionary):
@@ -605,6 +608,7 @@ var menu_btn: IconButton
 var daily_btn: IconButton
 var festival_btn: IconButton
 var shield_btn: IconButton
+var tale_btn: IconButton
 var _was_shielded := false
 var rest_cover: ColorRect
 var _rest_text: Label
@@ -627,8 +631,11 @@ func _build_quick() -> void:
 	shield_btn = IconButton.make("ShieldButton", "bar:kalkan", "Himaye", Vector2(64, 84))
 	shield_btn.tone = "dark"
 	shield_btn.pressed.connect(func(): dialog.open_shield())
+	tale_btn = IconButton.make("TaleButton", "bar:rapor", "Olay", Vector2(64, 84))
+	tale_btn.tone = "dark"
+	tale_btn.pressed.connect(func(): dialog.open_tale())
 	_was_shielded = GameState.shielded()
-	for b in [menu_btn, daily_btn, festival_btn, shield_btn]:
+	for b in [menu_btn, tale_btn, daily_btn, festival_btn, shield_btn]:
 		quick_bar.add_child(b)
 
 ## Once a second: what waits for the player, and the cover while he rests.
@@ -646,6 +653,9 @@ func _refresh_quick() -> void:
 		festival_btn.caption = "%d gün" % maxi(1, ceili(GameState.week_left() / 86400.0))
 		festival_btn.attention = not GameState.season().is_empty() and not GameState.season_state()["taken"]
 		festival_btn.badge = "!" if festival_btn.attention else ""
+		tale_btn.visible = not GameState.tales.waiting().is_empty()
+		tale_btn.attention = tale_btn.visible
+		tale_btn.badge = "!"
 		quick_bar.reset_size()
 	if GameState.realm.resting():
 		if rest_cover == null:
@@ -1380,6 +1390,18 @@ func _on_report_added(r: Dictionary) -> void:
 				show_toast("Sefer kaybedildi: %s" % r["target"], true)
 	_refresh_nav()
 
+func _on_tale() -> void:
+	_refresh_quick()
+	var now: Dictionary = GameState.tales.waiting()
+	if not now.is_empty() and is_visible_in_tree():
+		show_toast("%s: %s" % [GameState.cities[GameState.city_index(now["city"])]["name"], GameState.tales.def(now["id"])["name"]])
+
+func _on_work_risen(id: String, stage: int) -> void:
+	var w: RefCounted = GameState.works
+	var done: bool = stage >= w.stages()
+	celebration.banner("%s tamamlandı!" % w.def(id)["name"] if done else "%s yükseliyor" % w.def(id)["name"], load("res://assets/map/eser/%s_%d.webp" % [id, w.look(id)]),
+		"Adın taşına kazındı paşam." if done else "%s bitti." % w.rules["stage_names"][stage - 1])
+
 func _on_job_finished(job: Dictionary) -> void:
 	var name := GameData.building_name(job["building"])
 	var level := int(job["target_level"])
@@ -1832,6 +1854,17 @@ func _offer_practice() -> void:
 			open_practice()
 		else:
 			show_toast("Talim akını Menü › Savaş provası'nda bekliyor"))
+
+## A stronghold of the campaign; the map opens again when the battle is over.
+func _go_conquer(stop: int, army: Dictionary, pasha: String) -> void:
+	var battle: RefCounted = GameState.campaign.start(stop, army, pasha)
+	if battle == null:
+		return
+	await show_akin(battle, "", [], false, func(sim: RefCounted) -> Dictionary: return GameState.campaign.finish(sim))
+	if is_instance_valid(raid_page):
+		raid_page.closed.connect(func():
+			if is_inside_tree():
+				dialog.open_conquest())
 
 func show_akin(battle: RefCounted, mission_id := "", orders := [], practice := false, settle_ := Callable()) -> void:
 	if battle == null or is_instance_valid(raid_page):

@@ -60,6 +60,7 @@ var armed := ""               # a command waiting for its place
 var _replay: Array = []
 var _replaying := false
 var _gift := {}               # for the first practice won
+var settle := Callable()       # what comes of a battle that is no mission: (sim) -> report
 var practice := false          # the first raid, with lent men: the Serasker stands by (akin_coach.gd)
 var _speed := 1.0
 var _part := 0.0              # how far into the next step
@@ -553,6 +554,8 @@ func _on_start() -> void:
 		return
 	if mission != "":
 		GameState.begin_akin(mission)
+	elif settle.is_valid():
+		GameState.campaign.begin()
 	sim.start()
 	_say("")
 	_shout("Hücum ediyorlar!" if sim.defend else "Hücum!")
@@ -696,6 +699,8 @@ func touch_field(at: Vector2) -> void:
 		_finish.text = "Bitir"
 		if mission != "":
 			GameState.begin_akin(mission)
+		elif settle.is_valid():
+			GameState.campaign.begin()
 		Audio.play("nara", -5.0)
 	sim.drop(picked, at)
 	_sound("train", -14.0, 0.2)
@@ -1079,6 +1084,8 @@ func _ended() -> void:
 	if mission != "":
 		report = GameState.finish_akin(mission, sim)
 		mission = ""
+	elif settle.is_valid():
+		report = settle.call(sim)
 	elif practice:
 		_gift = GameState.finish_practice(sim)
 	Audio.battle(false)
@@ -1126,8 +1133,12 @@ func _show_end() -> void:
 	line.call({0: "Oba dayandı" if not _town else "Şehir dayandı", 1: "Akın başarılı", 2: "Büyük zafer!", 3: "Oba yerle bir!" if not _town else "%s düştü!" % sim.town["name"]}[int(fight["akin"]["hilal"])], 40, GOLD if won else Color("ff9b7d"), UI.title_font())
 	line.call("%s %%%d kadarı yıkıldı  ·  Kaybımız %d  ·  %s kaybı %d" % ["Şehrin" if _town else "Obanın", fight["akin"]["pct"], Battle.count(fight["attacker"]["lost"]), "Düşman" if _town else "Eşkıya", Battle.count(fight["defender"]["lost"])], 20, PALE)
 	var loot: Dictionary = report.get("loot", {})
+	if report.has("words"):
+		line.call(report["words"], 21, Color("e8dcc0"))
 	if not loot.is_empty():
 		_goods(v, loot)
+	elif report.has("words"):
+		pass
 	elif not _gift.is_empty():
 		line.call("İlk zaferinin hediyesi:", 20, Color("d8c8a8"))
 		_goods(v, _gift)
@@ -1135,7 +1146,7 @@ func _show_end() -> void:
 		line.call("Talimdi, kimse ölmedi. Savaş provasından istediğin kadar deneyebilirsin.", 20, Color("d8c8a8"))
 	else:
 		line.call("Ganimet almak için %s en az %%%d kadarını yık." % ["şehrin" if _town else "obanın", int(GameData.akin["hilal"][0])] if not won else "Taşınacak mal kalmamıştı." if not report.is_empty() else "Deneme akınıydı: ordun da ambarın da olduğu gibi duruyor.", 20, Color("d8c8a8"))
-	_go_home(v, "Ganimetle dön" if not loot.is_empty() else "Şehre dön" if practice else "Orduyu geri çek")
+	_go_home(v, "Ganimetle dön" if not loot.is_empty() else "Şehre dön" if practice or won and settle.is_valid() else "Orduyu geri çek")
 
 ## The end of a defence: what they carried off, or what they left before the walls.
 func _last_word(v: VBoxContainer, line: Callable, won: bool) -> void:

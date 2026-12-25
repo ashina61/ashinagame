@@ -24,6 +24,8 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
    - `supabase/migrations/0013_alliance_banner.sql` (ittifak sancağı ve vekillerin yetkileri)
    - `supabase/migrations/0014_island_square.sql` (ada meydanı; kilitli gelir)
    - `supabase/migrations/0015_ornaments.sql` (etkinlik süsleri, Bayram Sandığı, etkinlik ödülü; seviye başına 2 Tuğra, Berat sandığı katlamaz)
+   - `supabase/migrations/0016_alliance_invites.sql` (ittifaka davet, makamlar)
+   - `supabase/migrations/0017_market_prices.sql` (oyuncu pazarında fiyat sınırları)
    - `supabase/seed_world.sql` (dünya değişirse `python3 tools/make_world_seed.py` ile yeniden üret)
 4. Project Settings → API'den **Project URL** ve **anon public** anahtarını `data/online.json`
    dosyasına yaz. Anon anahtar herkese açık olacak şekilde tasarlanmıştır; güvenliği satır

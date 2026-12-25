@@ -7,6 +7,8 @@ signal akin_wanted(mission_id: String)
 ## Lead the ships in an exercise / against the fleet that shuts the harbour.
 signal sea_practice_wanted
 signal sea_strike_wanted
+## A stronghold of the campaign, the army that goes there and its paşa.
+signal conquest_wanted(stop: int, army: Dictionary, pasha: String)
 ## An exercise on the walls against an enemy so many times as strong as the garrison.
 signal drill_wanted(times: float)
 signal practice_wanted
@@ -1124,6 +1126,12 @@ func _fill_missions() -> void:
 	standing.custom_minimum_size = Vector2(300, 52)
 	standing.pressed.connect(func(): state.open("routes"))
 	body.add_child(standing)
+	if GameState.campaign.open():
+		var war := _button("Fetih seferi", true)
+		war.name = "Conquest"
+		war.custom_minimum_size = Vector2(300, 60)
+		war.pressed.connect(open_conquest)
+		body.add_child(war)
 	if GameState.missions.is_empty():
 		_empty_state("res://assets/ui/iznik_08/rota.webp", "Denizde gemin yok",
 			"Boştaki şayka: %d · Hamle: %d / %d. Adada bir komşuya dokun: yağma, hafiye, diplomasi ya da sancak kurmak için sefer buradan izlenir." % [
@@ -1864,6 +1872,8 @@ static func report_title(r: Dictionary) -> String:
 		return ("Şehir kurtuldu · %s" if r["won"] else "Ayaklanma bastırıldı · %s") % r["target"]
 	if r.get("mode", "") == "harbour":
 		return ("Liman kurtarıldı · %s" if r["won"] else "Abluka yarılamadı · %s") % r["target"]
+	if r.get("mode", "") == "fetih":
+		return ("Fetih · %s" if r["won"] else "Fetih: %s dayandı") % r["target"]
 	if r.get("mode", "") == "blockade":
 		return ("Abluka kuruldu · %s" if r["won"] else "Abluka kırıldı · %s") % r["target"]
 	if r.get("occupied", false):
@@ -2773,6 +2783,21 @@ func open_governor(mission_id: String) -> void:
 func open_pashas(id := "") -> void:
 	_upright.pasha.show_one(id)
 	_open("pashas")
+
+## The great works outside the walls.
+func open_works() -> void:
+	_open("works")
+
+## The campaign of conquest: the land under way.
+func open_conquest() -> void:
+	_raid = {}
+	_raid_counts.clear()
+	_upright.conquest.show_land()
+	_open("conquest")
+
+## What happened in one of the towns and waits for a word.
+func open_tale() -> void:
+	_open("tale")
 
 ## The square of an island and its topics.
 func open_square(island_id: String) -> void:
@@ -4318,7 +4343,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4723,7 +4748,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4902,7 +4927,7 @@ func _hero_id() -> String:
 				"spy":
 					return "hafiye"
 			return "serasker"
-		"raid", "deploy", "tophane", "drill", "pashas":
+		"raid", "deploy", "tophane", "drill", "pashas", "conquest":
 			return "serasker"
 		"pirate":
 			return "kaptan"
@@ -4910,7 +4935,7 @@ func _hero_id() -> String:
 			return "tuccar"
 		"blackmarket":
 			return "hafiye"
-		"plan":
+		"plan", "works", "tale":
 			return "kethuda"
 		"diplomacy", "treaties", "alliance", "letter", "ally", "square":
 			return "reisulkuttap"
@@ -4946,6 +4971,9 @@ const HERO_LINES := {
 	"siege": "Emret paşam, düşmanı söküp atalım!",
 	"governor": "Vali emrini bekler paşam.",
 	"pashas": "Paşasız ordu, dümensiz gemidir.",
+	"conquest": "Beş diyar, tek sancak paşam!",
+	"works": "Taş üstüne taş, ad üstüne ad paşam.",
+	"tale": "Kapıda haber var paşam, söz senin.",
 	"shield": "Sultanımızın gölgesi üstümüzde.",
 	"diplomacy": "Dostluk kılıçtan ucuzdur paşam.",
 	"treaties": "Anlaşmalar ticaretin yoludur.",

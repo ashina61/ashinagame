@@ -146,3 +146,13 @@ Oyuncunun bir ayda her şeyi bitirmemesi için:
   sancak kuruluşları 1.; 2.-5.; 12.-18.; 56.-65.; 174.-179. gün.
 - **Fişekhane** artık barutla vuran birliklerin (tüfekçi, humbaracı, topçu, şahi, ateş kayığı, baştarda, mavna, kalyon)
   vuruşunu da artırır: seviye başına %1,5 (25. seviyede %38). Bütün devlet için en yüksek Fişekhane geçerlidir.
+
+## Paşalar, ulu eserler, olaylar ve fetih (0.61.0 – 0.63.0)
+
+- **Paşa bedeli** her yeni paşada katlanır: 2.500, 20.000, 120.000, 600.000, 2,5 milyon akçe; saatlik ulufe 6 + 4 × seviye.
+- **Ulu eserler**: ilk eser toplam 660 bin kereste, 775 bin mermer ve 45 gün usta işi ister; sonrakiler 1,35 – 1,8 – 2,4 – 3,2 kat
+  pahalı. Beş şehirli geç oyunda günlük mermer yaklaşık 120 bin; beş eserin beşi 7-10 ay sürer.
+- **Şehir olayları** iki günde bir gelir; en büyüğü bile deponun %5'i kadardır.
+- **Fetih seferi**: hedefler arası keşif süresi 2, 6, 14, 26, 40 saat (beş diyarda), asıl engel ordunun gücüdür. Ödüller hilâl başına bir
+  kez verilir. Haraç: seviye × 5 akçe/saat (üç hilâlde), kese 16 saatte dolar; kırk hedefin hepsinde yaklaşık 3.500 akçe/saat.
+  İsyan bastırmak ilk ödülün yarısını verir, 3-5 günde bir olur.

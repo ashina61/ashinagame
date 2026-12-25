@@ -365,6 +365,10 @@ func _on_map_tapped(p: Vector2) -> void:
 				Audio.play("suya", -6.0)
 				ui_hud.show_toast("Tulumbacılar yetişti, yangın sönüyor.")
 				return
+			var great: String = city_map.great.hit(p) if city_map.great else ""
+			if great != "" and city_map.plot_at(p) == "":
+				ui_hud.dialog.open_works()
+				return
 			city_map.select_at(p)
 
 func _clear_selection() -> void:

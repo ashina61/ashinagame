@@ -23,6 +23,8 @@ var meydan: RefCounted = preload("res://scripts/ui/meydan_page.gd").new(self)
 var bazaar: RefCounted = preload("res://scripts/ui/bazaar_page.gd").new(self)
 var ally: RefCounted = preload("res://scripts/ui/ally_page.gd").new(self)
 var pasha: RefCounted = preload("res://scripts/ui/pasa_page.gd").new(self)
+var great: RefCounted = preload("res://scripts/ui/eser_page.gd").new(self)
+var conquest: RefCounted = preload("res://scripts/ui/fetih_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var market_tab := "tuccar"
 var _amount := 0          # which step of the market amounts
@@ -79,6 +81,9 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"ally": ally.fill(body)
 		"square": meydan.fill(body)
 		"pashas": pasha.fill(body)
+		"works": great.works(body)
+		"tale": great.tale(body)
+		"conquest": conquest.fill(body)
 		"report": return orderly.report(body)
 		"shield": siege.shield(body)
 		_: return false

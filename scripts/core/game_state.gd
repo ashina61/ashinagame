@@ -28,6 +28,10 @@ signal shield_changed
 const ME := "*"
 signal pirate_changed
 signal abide_changed(island_id: String)
+signal works_changed
+signal work_risen(id: String, stage: int)
+signal tale_changed
+signal conquest_changed
 signal forge_finished(job: Dictionary)
 signal cruise_finished(cruise: Dictionary)
 signal spies_changed
@@ -59,6 +63,9 @@ const Akin := preload("res://scripts/core/akin.gd")
 const Allies := preload("res://scripts/core/allies.gd")
 const Pazar := preload("res://scripts/core/pazar.gd")
 const Pasa := preload("res://scripts/core/pasa.gd")
+const Eser := preload("res://scripts/core/eser.gd")
+const Olay := preload("res://scripts/core/olay.gd")
+const Fetih := preload("res://scripts/core/fetih.gd")
 const Naval := preload("res://scripts/core/naval.gd")
 const Settle := preload("res://scripts/core/settle.gd")
 const MAX_REPORTS := 30
@@ -155,6 +162,9 @@ var meydan: Meydan = Meydan.new(self)
 var allies: Allies = Allies.new(self)
 var bazaar: Pazar = Pazar.new(self)
 var pashas: Pasa = Pasa.new(self)
+var works: Eser = Eser.new(self)
+var tales: Olay = Olay.new(self)
+var campaign: Fetih = Fetih.new(self)
 var naval: Naval = Naval.new(self)
 ## Our offers on the rulers' market; scripts/core/pazar.gd.
 var pazar: Dictionary = bazaar.fresh()
@@ -251,6 +261,9 @@ func new_game() -> void:
 	alliance = {}
 	pazar = bazaar.fresh()
 	pashas.read([])
+	works.read({})
+	tales.read({})
+	campaign.read({})
 	square = {}
 	realm.reset()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
@@ -426,7 +439,7 @@ func storage_cap() -> float:
 	return cap * (1.0 + bonus("storage_pct") / 100.0)
 
 func housing_cap() -> float:
-	return float(GameData.econ("base_housing", 0)) + GameData.effect("divan", "housing", building_level("divan"))
+	return float(GameData.econ("base_housing", 0)) + GameData.effect("divan", "housing", building_level("divan")) + bonus("housing")
 
 func happiness() -> float:
 	var total := float(GameData.econ("base_happiness", 150)) + bonus("happiness")
@@ -670,7 +683,7 @@ func bonus(key: String) -> float:
 	return _memo[memo]
 
 func _bonus_now(key: String) -> float:
-	return _research_bonus(key) + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key) + pashas.bonus(key) + float(season().get("effects", {}).get(key, 0.0))
+	return _research_bonus(key) + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key) + pashas.bonus(key) + works.bonus(key) + tales.bonus(key) + campaign.bonus(key) + float(season().get("effects", {}).get(key, 0.0))
 
 func _research_bonus(key: String) -> float:
 	var known := researched.hash()
@@ -703,7 +716,7 @@ func powder_bonus() -> float:
 	var best := 0.0
 	for i in cities.size():
 		best = maxf(best, GameData.effect("fisekhane", "powder_pct", building_level("fisekhane", i)))
-	return best
+	return best + bonus("powder_pct")
 
 ## Construction time after research bonuses.
 func build_time(building_id: String, target_level: int) -> int:
@@ -877,7 +890,7 @@ func _next_event_after(t: float) -> float:
 		if float(until) > t:
 			next = minf(next, float(until))
 	next = minf(next, Season.edge(t))
-	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(realm.next_event(t), pashas.next_event(t))))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(works.next_event(t), minf(tales.next_event(t), campaign.next_event(t))))))
 
 func _handle_events(t: float) -> void:
 	var before := _catching
@@ -922,6 +935,9 @@ func _events(t: float) -> void:
 	allies.tick(t)
 	bazaar.tick(t)
 	pashas.tick(t)
+	works.tick(t)
+	tales.tick(t)
+	campaign.tick(t)
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
@@ -1158,7 +1174,7 @@ func to_dict() -> Dictionary:
 		"time_debt": time_debt.duplicate(), "game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "campaign": campaign.to_dict(),
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
@@ -1299,6 +1315,9 @@ func _load_empire(data: Dictionary) -> void:
 	square = meydan.read(data.get("square"))
 	pazar = bazaar.read(data.get("pazar"))
 	pashas.read(data.get("pashas"))
+	works.read(data.get("works"))
+	tales.read(data.get("tales"))
+	campaign.read(data.get("campaign"))
 	realm.from_dict(data.get("realm"))
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:
@@ -4251,6 +4270,8 @@ func _report_news(r: Dictionary) -> String:
 		return ("%s ayaklandı ve kurtuldu!" if r["won"] else "%s: ayaklanma bastırıldı.") % r.get("target", "")
 	if r.get("mode", "") == "harbour":
 		return ("%s limanı kurtarıldı!" if r["won"] else "%s: donanma ablukayı yaramadı.") % r.get("target", "")
+	if r.get("mode", "") == "fetih":
+		return ("Fetih seferi: %s düştü!" if r["won"] else "Fetih seferi: %s dayandı.") % r.get("target", "")
 	if r.get("mode", "") == "blockade":
 		return ("Abluka kuruldu: %s" if r["won"] else "Abluka kırıldı: %s") % r.get("target", "")
 	return ("Zafer: %s" if r["won"] else "Yenilgi: %s") % r.get("target", "")
