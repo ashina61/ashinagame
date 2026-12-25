@@ -44,9 +44,9 @@ func open(m: Dictionary) -> Deniz:
 		m["stood"] = gs.siege._home(i, "sea")
 		if not Battle.can_fight(m["stood"]):
 			return null
-		d.setup(m["fleet"], m["stood"], gs.battle_bonus(), dice, {"mine": 1, "foe": m.get("owner", "")})
+		d.setup(m["fleet"], m["stood"], gs.battle_bonus(gs.pashas.seated(gs.city_index(m["to"])), true), dice, {"mine": 1, "foe": m.get("owner", "")})
 	else:
-		d.setup(m["fleet"], m["foe"], gs.battle_bonus(), dice, {"foe": gs.neighbor_at(m["island"], m["spot"]).get("owner", "")})
+		d.setup(m["fleet"], m["foe"], gs.battle_bonus(gs.pashas.leader(m)), dice, {"foe": gs.neighbor_at(m["island"], m["spot"]).get("owner", "")})
 	return d
 
 ## The battle is over: led by the player (fight), or nobody came and the Serasker fought it.
@@ -62,7 +62,7 @@ func settle(m: Dictionary, t: float, fight := {}) -> void:
 	m.erase("foe")
 	if fight.is_empty():
 		gs.add_news("serasker", "Donanma seni bekledi; vakit dolunca deniz cengini ben başlattım.", t, gs.city_index(m["from"]))
-		fight = Battle.fight(m["fleet"], foe, 0, gs.battle_bonus())
+		fight = Battle.fight(m["fleet"], foe, 0, gs.battle_bonus(gs.pashas.leader(m)))
 	if m["kind"] == "blockade":
 		gs._blockade_fought(m, t, fight)
 	else:
@@ -74,7 +74,7 @@ func open_strike() -> Deniz:
 	if gs.siege.check_strike("port") != "":
 		return null
 	var d := Deniz.new()
-	d.setup(gs.siege._home(gs.current, "sea"), gs.siege.force("port"), gs.battle_bonus(), randi() % 100000, {"top": 0, "foe": gs.siege.holder("port")})
+	d.setup(gs.siege._home(gs.current, "sea"), gs.siege.force("port"), gs.battle_bonus(gs.pashas.seated(gs.current)), randi() % 100000, {"top": 0, "foe": gs.siege.holder("port")})
 	return d
 
 ## An exercise with lent ships: nobody is lost.

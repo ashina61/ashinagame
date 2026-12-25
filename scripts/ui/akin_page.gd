@@ -49,6 +49,7 @@ const MOST_HOUSES := 12
 const CROWD := 60              # so many figures are a crowd
 const WORKS := ["karakol", "tabya"]
 const POUR := 0.13            # seconds between two men of a held finger
+const Pasa := preload("res://scripts/core/pasa.gd")
 const FACES := {"yagmur": "topcu", "boru": "saldir", "sancak": "sancak", "halk": "memnuniyet"}
 
 var sim: Akin
@@ -306,15 +307,16 @@ func _build_panel() -> void:
 		_finish.text = "Kapat"
 		return
 	var x := 11.0
+	var wide: float = 584.0 / sim.commands().size()
 	for id in sim.commands():
 		var b := UI.button("", false)
 		b.name = "Command_" + id
 		b.position = Vector2(x, 14)
-		b.size = Vector2(140, 60)
-		x += 146.0
+		b.size = Vector2(wide - 6.0, 60)
+		x += wide
 		b.pressed.connect(_on_command.bind(id))
 		_panel.add_child(b)
-		_faces["!" + id] = UI.icon(FACES[id]) if FACES.has(id) else load("res://scripts/ui/city_dialog.gd").unit_picture(id)
+		_faces["!" + id] = Pasa.face(sim.pasha()) if id == "pasa" else UI.icon(FACES[id]) if FACES.has(id) else load("res://scripts/ui/city_dialog.gd").unit_picture(id)
 		var on := Control.new()
 		on.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		on.mouse_filter = MOUSE_FILTER_IGNORE
@@ -598,10 +600,12 @@ func _refresh_panel() -> void:
 		_spells[id][1].queue_redraw()
 
 func _on_command(id: String) -> void:
-	if id == "boru":
+	if id in ["boru", "pasa"]:
 		if sim.command(id):
 			Audio.play("nara", -2.0)
-			_shout("Hücum!")
+			_shout("Hücum!" if id == "boru" else "Dayanın yiğitlerim!")
+			if id == "pasa":
+				_say("%s öne çıktı: askerin kısa süre yarı yara alır." % GameData.pashas["who"][sim.pasha()]["name"])
 			for m in sim.men:
 				if m.side == sim.mine and m.out < 0.0 and m.n % 3 == 0:
 					_show.ring(m.pos, 6.0, 46.0, Color(1.0, 0.84, 0.45, 0.6), 0.5)
@@ -1659,7 +1663,7 @@ func _draw_command(on: Control, id: String) -> void:
 	var words: Array = String(GameData.akin["commands"][id]["name"]).split(" ")
 	for i in words.size():
 		_text(on, Vector2(44, 36 if words.size() == 1 else 27 + i * 19), words[i], 16, Color(PALE, tone.a))
-	_text(on, Vector2(125, 19), "×%d" % int(sim.uses[id]), 16, Color(GOLD, tone.a), true)
+	_text(on, Vector2(on.size.x - 14.0, 19), "×%d" % int(sim.uses[id]), 16, Color(GOLD, tone.a), true)
 
 ## A card of the camp: the pavilion, a breastwork, a battery.
 func _draw_tool(b: Button, key: String) -> void:

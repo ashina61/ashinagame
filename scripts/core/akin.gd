@@ -145,6 +145,7 @@ var ticks := 0
 var over := false
 var begun := false
 var broken := 0.0                  # share of the camp destroyed, 0..1
+var stand := -9.0                  # until when the paşa's shout steels the men
 var horn := -9.0                   # until when the charge horn drives the men
 var chief_down := false
 var _worth := 0.0
@@ -238,9 +239,13 @@ func bonus_used() -> Dictionary:
 func own() -> Dictionary:
 	return _guard if defend else _army
 
-## The four orders the player can give in this battle.
+## The four orders the player can give in this battle; a fifth when a paşa leads the men.
 func commands() -> Array:
-	return rules()["orders_in" if defend else "orders_out"]
+	var all: Array = rules()["orders_in" if defend else "orders_out"]
+	return all + ["pasa"] if pasha() != "" else all
+
+func pasha() -> String:
+	return String(_up.get("_bonus", {}).get("pasha", ""))
 
 ## How many men one figure stands for, and how many figures there are.
 func _share(all: Dictionary, each: Dictionary, count: Dictionary) -> void:
@@ -833,6 +838,11 @@ func command(id: String, at := Vector2.ZERO) -> bool:
 				events.append({"k": "drop", "at": spot, "m": m})
 		"boru":
 			horn = time + float(c["seconds"])
+		"pasa":
+			stand = time + float(c["seconds"])
+			for m in men:
+				if m.side == mine and m.out < 0.0:
+					m.hp = minf(m.full, m.hp + m.full * float(c["heal"]))
 		"cerrah":
 			spells.append({"k": id, "at": at, "t": 0.0, "life": float(c["seconds"]), "r": float(c["radius"])})
 		"yagmur":
@@ -2077,6 +2087,8 @@ func _hurt(o: Object, damage: float, by: Man) -> void:
 		return
 	if o is House and not town.is_empty() and float(o.rule["worth"]) > 0.0:
 		damage = _borne(o, damage)
+	if o is Man and o.side == mine and time < stand:
+		damage *= float(rules()["commands"]["pasa"]["guard"])
 	o.hp -= damage
 	o.hurt = time
 	if o is Man and by and o.side == 1 and o.target == null:

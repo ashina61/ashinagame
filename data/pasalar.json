@@ -1,0 +1,42 @@
+{
+	"slots": [5, 10, 15, 20, 25],
+	"candidates": 3,
+	"refresh_days": 7,
+	"max_level": 20,
+	"hire": [2500, 20000, 120000, 600000, 2500000],
+	"pay_hour": [6, 4],
+	"xp": {"first": 100, "power": 1.6, "per_force": 0.35, "lost_share": 0.4, "post_hour": 4, "most_per_battle": 1.5},
+	"wound_hours": [8, 0.8],
+	"reset_akce": 400,
+	"max_rank": 5,
+	"city_keys": ["tax_pct", "site_pct", "happiness", "corruption_pct", "science_pct", "growth_pct", "train_time_pct"],
+	"war_keys": ["attack_pct", "armor", "morale", "wall_damage_pct", "powder_pct", "naval_attack_pct", "naval_armor"],
+	"way_keys": ["travel_pct", "loot_pct"],
+	"branches": [["kara", "Kara cengi", "harp"], ["deniz", "Deniz cengi", "denizcilik"], ["idare", "Şehir idaresi", "divan"]],
+	"skills": {
+		"hucum": {"branch": "kara", "name": "Hücum", "icon": "saldir", "about": "Yönettiği ordu daha sert vurur.", "effects": {"attack_pct": 3}},
+		"cephe": {"branch": "kara", "name": "Cephe düzeni", "icon": "piyade", "about": "Askerin maneviyatı kolay kırılmaz.", "effects": {"morale": 4}},
+		"kale": {"branch": "kara", "name": "Kale döven", "icon": "topcu", "about": "Toplar ve lağımlar suru daha çabuk yıkar.", "effects": {"wall_damage_pct": 6, "powder_pct": 2}},
+		"bekci": {"branch": "kara", "name": "Sur bekçisi", "icon": "okcu", "about": "Oturduğu şehir saldırıya uğrarsa garnizon daha sert döğüşür.", "guard": {"attack_pct": 5}},
+		"borda": {"branch": "deniz", "name": "Borda ateşi", "icon": "denizcilik", "about": "Yönettiği donanma daha sert vurur.", "effects": {"naval_attack_pct": 4}},
+		"ruzgar": {"branch": "deniz", "name": "Rüzgâr bilgisi", "icon": "gemi", "about": "Seferi daha kısa sürer.", "effects": {"travel_pct": -4}},
+		"ganimet": {"branch": "deniz", "name": "Ganimet payı", "icon": "odul", "about": "Şaykalara daha çok ganimet sığdırır.", "effects": {"loot_pct": 5}},
+		"hazine": {"branch": "idare", "name": "Hazinedar", "icon": "iktisat", "about": "Oturduğu şehrin vergisi artar.", "effects": {"tax_pct": 3}},
+		"ocak": {"branch": "idare", "name": "Ocak nazırı", "icon": "kaynaklar", "about": "Oturduğu şehrin ocakları daha çok üretir.", "effects": {"site_pct": 3}},
+		"adalet": {"branch": "idare", "name": "Adalet", "icon": "anlasma", "about": "Oturduğu şehirde halk memnun olur, rüşvet azalır.", "effects": {"happiness": 12, "corruption_pct": -4}}
+	},
+	"who": {
+		"kartal": {"name": "Kartal Bora Paşa", "trait": "Kale kuşatan", "about": "Hangi surun nereden çökeceğini bir bakışta anlar.", "effects": {"wall_damage_pct": 12}},
+		"poyraz": {"name": "Poyraz Alp Paşa", "trait": "Deniz kurdu", "about": "Ömrü güvertede geçti; yüzündeki iz bir rampadan kalma.", "effects": {"naval_attack_pct": 8}},
+		"demirdoven": {"name": "Demirdöven Satılmış Paşa", "trait": "Topçu ustası", "about": "Dökümhanede büyüdü, topun dilinden anlar.", "effects": {"powder_pct": 8}},
+		"kaplan": {"name": "Kaplan Duran Paşa", "trait": "Akıncı", "about": "Bir girer, ambarı boşaltmadan çıkmaz.", "effects": {"loot_pct": 12, "attack_pct": 2}},
+		"barut": {"name": "Barut Şahin Paşa", "trait": "Gözü kara", "about": "En önde o koşar, asker de arkasından.", "effects": {"attack_pct": 5}},
+		"sessiz": {"name": "Sessiz İdris Paşa", "trait": "Gece yürüyüşçüsü", "about": "Ordusunun geldiğini kimse duymaz.", "effects": {"travel_pct": -12}},
+		"molla": {"name": "Molla Sadık Paşa", "trait": "Medreseli", "about": "Kitabı kılıçtan üstün tutar.", "effects": {"science_pct": 8}},
+		"kalem": {"name": "Kalem Zeki Paşa", "trait": "Adil", "about": "Kapısı herkese açıktır, rüşvet yiyen barınamaz.", "effects": {"happiness": 25, "corruption_pct": -8}},
+		"celik": {"name": "Çelik Turan Paşa", "trait": "Sarsılmaz", "about": "Saf bozulmaz, sancak düşmez.", "effects": {"morale": 10}},
+		"aksakal": {"name": "Aksakal Nuh Paşa", "trait": "Baba", "about": "Gittiği yer şenlenir, göçen aile geri döner.", "effects": {"growth_pct": 12, "happiness": 10}},
+		"tuglu": {"name": "Tuğlu Doğan Paşa", "trait": "Talimci", "about": "Acemiyi iki ayda yeniçeri eder.", "effects": {"train_time_pct": -10, "morale": 4}},
+		"defter": {"name": "Defterli Nazif Paşa", "trait": "Hesap adamı", "about": "Kaybolan bir akçenin peşine bir hafta düşer.", "effects": {"tax_pct": 6}}
+	}
+}

@@ -86,6 +86,7 @@
 		"boru": {"name": "Hücum borusu", "uses": 1, "seconds": 9.0, "speed": 1.5, "power": 1.4, "about": "Kısa süre herkes daha hızlı koşar, daha sert vurur."},
 		"cerrah": {"name": "Cerrahlar", "uses": 1, "radius": 115, "seconds": 9.0, "heal_pct": 6, "about": "Dokunduğun yerdeki yaralılar toparlanır."},
 		"sancak": {"name": "Sancak dik", "uses": 3, "seconds": 13.0, "about": "Bütün ordu sancağın dikildiği yere yürür, oradakine vurur.", "about_in": "Sokaktaki bütün askerin sancağın dibinde toplanır."},
+		"pasa": {"name": "Paşa narası", "uses": 1, "seconds": 12.0, "guard": 0.5, "heal": 0.15, "about": "Paşa öne çıkar: asker toparlanır, kısa süre yarı yara alır."},
 		"halk": {"name": "Halkı çağır", "uses": 2, "figures": 5, "men": 0.8, "men_level": 0.13, "about": "Mahalleli sopasını kapıp dokunduğun yere koşar."}
 	},
 	"camps": [

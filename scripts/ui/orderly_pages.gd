@@ -385,7 +385,9 @@ func raid(body: Control) -> void:
 	if not d._fill_unit_sliders(["sea"] if kind == "blockade" else ["land", "sea"]):
 		_nobody(body, "tersane" if kind == "blockade" else "kisla", "Limanda savaş gemisi yok" if kind == "blockade" else "Şehirde asker yok")
 		return
-	var sums := [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.march_seconds(isl, spot))]]
+	p.pasha.pick(body)
+	var led: String = d._raid.get("pasha", "")
+	var sums := [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(int(gs.pashas.way(gs.march_seconds(isl, spot), led)) if led != "" else gs.march_seconds(isl, spot))]]
 	if kind != "blockade":
 		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]])
 		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_troops(d._raid_army("land")) * gs.ship_capacity())])
@@ -434,7 +436,7 @@ func _forecast(body: Control, isl: String, spot: String) -> void:
 		if seen["army"] == army:
 			return
 		seen["army"] = army
-		var f: Dictionary = gs.forecast(isl, spot, army)
+		var f: Dictionary = gs.forecast(isl, spot, army, d._raid.get("pasha", ""))
 		l.visible = not f.is_empty()
 		if f.is_empty():
 			return
@@ -507,6 +509,7 @@ func report(body: Control) -> bool:
 		c.add_child(p._text("%s · seviye %d" % ["Eşkıyalar" if r.get("camp", false) else r.get("owner", ""), int(r.get("level", 1))], 20, Paper.MUTED))
 	for line in _verdicts(r, defense):
 		head.add_child(p._text(line[0], 20, line[1]))
+	p.pasha.mention(head, r)
 	if not r["loot"].is_empty():
 		var loot: VBoxContainer = p._card(body, "Loot")
 		p._head(loot, "Kaybedilen mal" if defense else "Ganimet", 24)

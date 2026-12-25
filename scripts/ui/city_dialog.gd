@@ -1651,9 +1651,9 @@ func _send_raid(kind: String, lead := false) -> void:
 	if kind == "support":
 		result = GameState.allies.send_support(_raid["island"], _raid["spot"], _raid_army("land"))
 	elif kind == "blockade":
-		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"), lead)
+		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"), lead, _raid.get("pasha", ""))
 	else:
-		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind, lead)
+		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind, lead, _raid.get("pasha", ""))
 	if result == GameState.Mission.OK:
 		notice.emit({"raid": "Ordu yola çıktı", "occupy": "İşgal ordusu yola çıktı", "blockade": "Donanma abluka için yola çıktı", "support": "Destek askerin yola çıktı"}[kind], false)
 		close()
@@ -2768,6 +2768,11 @@ func open_siege() -> void:
 func open_governor(mission_id: String) -> void:
 	_upright.vali.show_town(mission_id)
 	_open("governor")
+
+## The commanders in our service; one of them, or all.
+func open_pashas(id := "") -> void:
+	_upright.pasha.show_one(id)
+	_open("pashas")
 
 ## The square of an island and its topics.
 func open_square(island_id: String) -> void:
@@ -4313,7 +4318,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4718,7 +4723,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4897,7 +4902,7 @@ func _hero_id() -> String:
 				"spy":
 					return "hafiye"
 			return "serasker"
-		"raid", "deploy", "tophane", "drill":
+		"raid", "deploy", "tophane", "drill", "pashas":
 			return "serasker"
 		"pirate":
 			return "kaptan"
@@ -4940,6 +4945,7 @@ const HERO_LINES := {
 	"letter": "Kâğıt hazır, kalem sizde paşam.",
 	"siege": "Emret paşam, düşmanı söküp atalım!",
 	"governor": "Vali emrini bekler paşam.",
+	"pashas": "Paşasız ordu, dümensiz gemidir.",
 	"shield": "Sultanımızın gölgesi üstümüzde.",
 	"diplomacy": "Dostluk kılıçtan ucuzdur paşam.",
 	"treaties": "Anlaşmalar ticaretin yoludur.",

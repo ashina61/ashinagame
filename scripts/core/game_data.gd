@@ -54,6 +54,7 @@ var square: Dictionary = {}
 ## What allies do for each other (scripts/core/allies.gd).
 var allies: Dictionary = {}
 var pazar: Dictionary = {}
+var pashas: Dictionary = {}
 var ornaments: Dictionary = {}  # what the feasts sell for the town (data/ornaments.json)
 var akin: Dictionary = {}       # the raid led by the player, scripts/core/akin.gd
 var deniz: Dictionary = {}      # the sea battle led by the player, scripts/core/deniz.gd
@@ -101,6 +102,7 @@ func _init() -> void:
 	square = _read_json("res://data/meydan.json")
 	allies = _read_json("res://data/yardim.json")
 	pazar = _read_json("res://data/pazar.json")
+	pashas = _read_json("res://data/pasalar.json")
 	akin = _read_json("res://data/akin.json")
 	deniz = _read_json("res://data/deniz.json")
 	ornaments = _read_json("res://data/ornaments.json")

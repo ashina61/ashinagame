@@ -22,6 +22,7 @@ var settle: RefCounted = preload("res://scripts/ui/settle_page.gd").new(self)
 var meydan: RefCounted = preload("res://scripts/ui/meydan_page.gd").new(self)
 var bazaar: RefCounted = preload("res://scripts/ui/bazaar_page.gd").new(self)
 var ally: RefCounted = preload("res://scripts/ui/ally_page.gd").new(self)
+var pasha: RefCounted = preload("res://scripts/ui/pasa_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var market_tab := "tuccar"
 var _amount := 0          # which step of the market amounts
@@ -77,6 +78,7 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"governor": vali.fill(body)
 		"ally": ally.fill(body)
 		"square": meydan.fill(body)
+		"pashas": pasha.fill(body)
 		"report": return orderly.report(body)
 		"shield": siege.shield(body)
 		_: return false

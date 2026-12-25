@@ -150,7 +150,7 @@ func resolve_blockade(m: Dictionary, t := -1.0, led := {}) -> void:
 	})
 	var left: Dictionary = m["fleet"]
 	if Battle.can_fight(home):
-		var sea: Dictionary = Battle.fight(m["fleet"], home, 0, {}, gs.battle_bonus()) if led.is_empty() else led
+		var sea: Dictionary = Battle.fight(m["fleet"], home, 0, {}, gs.battle_bonus(gs.pashas.seated(i), true)) if led.is_empty() else led
 		report["sea"] = sea
 		report["won"] = not sea["won"]
 		_settle(i, home, sea["defender"]["end"])
@@ -158,6 +158,7 @@ func resolve_blockade(m: Dictionary, t := -1.0, led := {}) -> void:
 	if not report["won"]:
 		seize(i, PORT, m.get("owner", ""), left, int(m.get("level", 1)), t)
 	m["report"] = report["id"]
+	gs.pashas.fought(report, gs.pashas.seated(i))
 	gs._add_report(report)
 	gs.army_changed.emit()
 
@@ -218,7 +219,7 @@ func strike(side: String, led := {}) -> Dictionary:
 	var c := _city(i)
 	var ours := _home(i, "land" if side == TOWN else "sea")
 	var owner := holder(side)
-	var fight: Dictionary = Battle.fight(_strikers(side), force(side), 0, gs.battle_bonus()) if led.is_empty() else led
+	var fight: Dictionary = Battle.fight(_strikers(side), force(side), 0, gs.battle_bonus(gs.pashas.seated(i))) if led.is_empty() else led
 	_settle(i, ours, gs.allies.shared(i, ours, fight["attacker"]["end"], gs.now()) if side == TOWN else fight["attacker"]["end"])
 	var report: Dictionary = gs._new_report("raid", gs.now(), {
 		"island": c["island"], "spot": c["spot"], "target": c["name"], "owner": owner, "level": int(c[side + "_level"]), "from": c["name"],
@@ -230,6 +231,7 @@ func strike(side: String, led := {}) -> Dictionary:
 	else:
 		c[force_key(side)] = fight["defender"]["end"]
 		_changed()
+	gs.pashas.fought(report, gs.pashas.seated(i))
 	gs._add_report(report)
 	gs.army_changed.emit()
 	return report
