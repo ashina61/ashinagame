@@ -35,6 +35,22 @@ P_,B_,ST_=196,206,40                               # building site, block of hou
 T=B_+ST_; O=E.DIVAN[1]/K/Q2-B_-ST_/2
 at=lambda i:O+i*T
 RANGE=range(-9,11)
+def course(c):
+    """The line of one length of the wall cut into short pieces: on the ground, and the same points in the picture."""
+    g=[]; q=[]; P=[unwarp(*gnd(*p)) for p in c['p']]
+    for (a,b),(e,d),(x,y),(z,w) in zip(P,P[1:],c['p'],c['p'][1:]):
+        k=max(1,round(math.hypot(e-a,d-b)/26)); g+=[(a+(e-a)*i/k,b+(d-b)*i/k) for i in range(k)]; q+=[(x+(z-x)*i/k,y+(w-y)*i/k) for i in range(k)]
+    return g+[P[-1]],q+[tuple(c['p'][-1])]
+def stairs(c):
+    """The piece of this length with the head of the stairs on the town side (they go down along the wall behind it), None at the water."""
+    return None if c['p'][-1][1]>1000 or c['p'][0][1]>1000 else len(course(c)[0])//2+2
+def stair_ends(c,H=54):
+    """Head and foot of the stairs on the middle line of the wall, in the picture."""
+    i=stairs(c)
+    if i is None: return None
+    g,q=course(c); at=lambda d:next(((q[k][0]+(q[k+1][0]-q[k][0])*(d-a)/l,q[k][1]+(q[k+1][1]-q[k][1])*(d-a)/l) for k,a,l in L if a<=d<=a+l),q[-1]); L=[]; a=0.
+    for k in range(i,len(g)-1): l=math.dist(g[k],g[k+1]); L.append((k,a,l)); a+=l
+    return at(13),at(26+H)
 # The town is seen at seven moments; between two of them a few blocks change with every level of the Divan.
 SPAN=[(1,1),(2,4),(5,8),(9,12),(13,16),(17,20),(21,24)]
 def make():

@@ -88,13 +88,11 @@ def moat(K,full):
         for sg in(-1,1):
             slab('ahsap',sg*wide-1.1,sg*wide+1.1,a0,a1,3.2,4.6,(.9,.7,.5)); slab('ahsap',sg*wide-.7,sg*wide+.7,a0+4,a1-4,10,11.4,(1.15,.88,.6))
             for j in range(6): o=a0+4+j*(a1-a0-8)/5; slab('ahsap',sg*wide-.9,sg*wide+.9,o-.9,o+.9,3,12.4,(1.,.78,.55))
+STEP_,WIDE=3.7,17.                                               # one step of the stairs up to the walk, and how broad they are
 def citywall(K,c,n,new,tree):
     R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(22,34,54)[st]; TW=(22,58,74)[st]; OUT=(0,9,11)[st]   # wide enough for men to fight on; most of it was gained from the fields
-    g=[]                                                          # the line of the wall, smoothed and cut into short lengths
-    P=[C.unwarp(*C.gnd(*p)) for p in c['p']]
-    for (a,b),(e,d) in zip(P,P[1:]):
-        k=max(1,round(math.hypot(e-a,d-b)/26)); g+=[(a+(e-a)*i/k,b+(d-b)*i/k) for i in range(k)]
-    g.append(P[-1]); m=len(g); T=[]; near=lambda q,e:q and (lambda r,l:(e[0]+(r[0]-e[0])*26/l,e[1]+(r[1]-e[1])*26/l))(C.unwarp(*C.gnd(*q)),math.dist(C.unwarp(*C.gnd(*q)),e) or 1); before,after=near(c.get('before'),P[0]),near(c.get('after'),P[-1])
+    P=[C.unwarp(*C.gnd(*p)) for p in c['p']]; g,_=C.course(c); i_=C.stairs(c) if st else None      # the line of the wall, cut into short lengths
+    m=len(g); T=[]; near=lambda q,e:q and (lambda r,l:(e[0]+(r[0]-e[0])*26/l,e[1]+(r[1]-e[1])*26/l))(C.unwarp(*C.gnd(*q)),math.dist(C.unwarp(*C.gnd(*q)),e) or 1); before,after=near(c.get('before'),P[0]),near(c.get('after'),P[-1])
     for i in range(m):
         a,b=g[i-1] if i else before or g[0],g[i+1] if i<m-1 else after or g[-1]; L=math.hypot(b[0]-a[0],b[1]-a[1]) or 1; T.append(((b[0]-a[0])/L,(b[1]-a[1])/L))
     mid=g[m//2]; t=T[m//2]; s=1 if -t[1]*mid[0]+t[0]*mid[1]>0 else -1    # s: which side looks out to the fields
@@ -132,7 +130,7 @@ def citywall(K,c,n,new,tree):
         if st and i%3==0 and 0<i<m-2:                              # buttresses on the side of the fields
             (px_,py_),(dx,dy),(nx,ny)=at(i,Lh),T[i],N[i]; zt=ha-13; o_=8 if st==2 else 6; F_=lambda a,b,z:(px_+dx*a+nx*b,py_+dy*a+ny*b,z); w_=5.5; Q=[[F_(-w_,o_+3,0),F_(w_,o_+3,0),F_(w_,o_*.7,zt),F_(-w_,o_*.7,zt)],[F_(-w_,0,0),F_(-w_,o_+3,0),F_(-w_,o_*.7,zt),F_(-w_,0,zt)],[F_(w_,o_+3,0),F_(w_,0,0),F_(w_,0,zt),F_(w_,o_*.7,zt)]]; top_=[F_(-w_,o_*.7,zt),F_(w_,o_*.7,zt),F_(w_,0,zt+7),F_(-w_,0,zt+7)]
             for k_,uv_ in[(k_,[(0,0),(.25,0),(.25,zt/46),(0,zt/46)]) for k_ in Q]+[(top_,[(0,0),(.25,0),(.25,.2),(0,.2)])]: K.f('moloz',k_ if (s>0)==(k_ is top_) else k_[::-1],uv_,W)
-        if st and R.random()<.34:                                   # what the garrison keeps on the walk
+        if st and R.random()<.34 and i!=i_:                         # what the garrison keeps on the walk
             e0=at(i,-Lh+7.5); c_=R.random()
             if c_<.4: K.lathe('ahsap',e0[0],e0[1],[(2.5,ha+.3),(3.2,ha+4),(2.5,ha+7.6),(0,ha+7.6)],10,(1.0,.66,.4))
             elif c_<.75: [K.lathe('demir',e0[0]+a_,e0[1]+b_,[(0,ha+z_-2),(1.5,ha+z_-1.4),(2,ha+z_),(1.4,ha+z_+1.5),(0,ha+z_+2)],8) for a_,b_,z_ in((-2.1,-1.6,2),(2.1,-1.6,2),(0,2,2),(0,-.3,5.2))]
@@ -140,6 +138,7 @@ def citywall(K,c,n,new,tree):
         if st:
             # the parapet to the fields with its teeth; a low kerb on the town side
             for sd,h,th in((1,5.2,4.6),(-1,4.4,3.4)):
+                if sd<0 and i==i_: continue                        # here the stairs come up
                 skin(i,sd*(Lh+.2),sd*(Lh+.2),ha,hb,ha+h,hb+h,'moloz',W,46.); o=sd*(Lh-th); a_,b_=at(i,o),at(i+1,o); k=[(*a_,ha),(*b_,hb),(*b_,hb+h),(*a_,ha+h)]; k=k if (sd>0)!=(s>0) else k[::-1]; K.f('moloz',k,[(0,0),(.5,0),(.5,.1),(0,.1)],W); flat(i,o,sd*(Lh+.2),ha+h,hb+h,'tas',(q,q*.95,q*.85),40.)
             L=math.hypot(g[i+1][0]-g[i][0],g[i+1][1]-g[i][1]); k=max(1,round(L/15.5))
             gun=st==2 and i%5==2 and i not in(0,m-2)
@@ -154,6 +153,26 @@ def citywall(K,c,n,new,tree):
             if i%4==2:                                             # slits for the archers
                 f=at(i,Lh+.5); dx,dy=T[i]; u=(f[0]+dx*13,f[1]+dy*13); k=[(u[0]-dx,u[1]-dy),(u[0]+dx,u[1]+dy)]; k=k if s>0 else k[::-1]; K.window(k[1],k[0],H*.5,H*.5+8,.4,frame=None); K.window(k[0],k[1],H*.5,H*.5+8,.4,frame=None)
         off+=math.hypot(g[i+1][0]-g[i][0],g[i+1][1]-g[i][1])
+    if i_ is not None:                                             # stone stairs up to the walk, along the wall on the town side
+        D_=[0]
+        for i in range(i_,m-1): D_.append(D_[-1]+math.dist(g[i],g[i+1]))
+        def on(d,o,z):
+            k=min(max(j for j in range(len(D_)) if D_[j]<=d+1e-6),len(D_)-2); f=(d-D_[k])/(D_[k+1]-D_[k]); a,b=at(i_+k,o),at(i_+k+1,o); return (a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,z)
+        def face(k,to,mat,tint,uv):
+            u,v=[[k[e][j]-k[0][j] for j in range(3)] for e in(1,2)]; n_=(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
+            if sum(a*b for a,b in zip(n_,to))>0: k,uv=k[::-1],uv[::-1]
+            K.f(mat,k,uv,tint)
+        o0,o1=-Lh+.4,-Lh-WIDE; N_=max(1,round(H/STEP_)); d0,d1=2.,D_[1]; run=[(d0,d1,H)]+[(d1+H*j/N_,d1+H*(j+1)/N_,H*(N_-1-j)/N_) for j in range(N_-1)]; tn=T[i_]; nn=N[i_]
+        for j,(a,b,z) in enumerate(run):
+            q=R.uniform(.86,1.02); W=(q*.95,q*.90,q*.79); lip=.7
+            face([on(a,o0,z),on(b+lip,o0,z),on(b+lip,o1,z),on(a,o1,z)],(0,0,1),'tas',(q*1.02,q*.97,q*.86),[(a/40,0),(b/40,0),(b/40,.42),(a/40,.42)])
+            face([on(a,o1,0),on(b,o1,0),on(b,o1,z-1.2),on(a,o1,z-1.2)],(-nn[0],-nn[1],0),'moloz',W,[(a/46,0),(b/46,0),(b/46,z/46),(a/46,z/46)])
+            face([on(a,o1-.5,z-1.2),on(b+lip,o1-.5,z-1.2),on(b+lip,o1-.5,z),on(a,o1-.5,z)],(-nn[0],-nn[1],0),'tas',(q,q*.95,q*.84),[(a/40,0),(b/40,0),(b/40,.03),(a/40,.03)])
+            zl=run[j+1][2] if j+1<len(run) else 0; face([on(b,o0,zl),on(b,o1,zl),on(b,o1,z),on(b,o0,z)],(tn[0],tn[1],0),'moloz',(q*.80,q*.76,q*.66),[(0,0),(.36,0),(.36,.08),(0,.08)])
+        face([on(d0,o0,0),on(d0,o1,0),on(d0,o1,H),on(d0,o0,H)],(-tn[0],-tn[1],0),'moloz',(.85,.8,.7),[(0,0),(.36,0),(.36,H/46),(0,H/46)])
+        for a in(d0+2,d1-2):                                        # two posts at the landing
+            x,y,_=on(a,o1+2.4,0); K.box('moloz',x-2,y-2,x+2,y+2,H,H+7.5,(.92,.87,.77),46.); K.lathe('tas',x,y,[(2.9,H+7.5),(0,H+10)],4,(1.,.95,.85))
+        a,b=[on(a,o1+2.4,H+6) for a in(d0+2,d1-2)]; B.pipe(K,'demir',a,b,.7,(1.2,1.1,1.),None,6)
     # what gathers at the foot of an old wall: brush, ivy, a fallen stone
     for i in range(1,m-1):
         for sd in(1,-1):

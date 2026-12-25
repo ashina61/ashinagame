@@ -28,6 +28,12 @@ void fragment() {
 		vec2 uv = (floor(at) + 0.5) * step;
 		there = mix(mix(built(uv), built(uv + vec2(step.x, 0.0)), f.x),
 			mix(built(uv + vec2(0.0, step.y)), built(uv + step), f.x), f.y);
+		// Grass does not end as if cut with a knife where new ground begins.
+		vec2 far = step * 3.0;
+		float round_ = built(UV + vec2(far.x, 0.0)) + built(UV - vec2(far.x, 0.0)) + built(UV + vec2(0.0, far.y)) + built(UV - vec2(0.0, far.y));
+		vec2 near = step * 1.6;
+		round_ += built(UV + near) + built(UV - near) + built(UV + vec2(near.x, -near.y)) + built(UV + vec2(-near.x, near.y));
+		there = there * 0.2 + round_ * 0.1;
 	}
 	// What moves in the picture: the sea, and the leaves in the wind.
 	vec4 still = grows ? mix(texture(bare, UV), texture(TEXTURE, UV), there) : texture(TEXTURE, UV);

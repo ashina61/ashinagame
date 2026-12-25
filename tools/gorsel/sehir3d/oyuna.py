@@ -45,7 +45,7 @@ def plan():
         p=c['p'][-1]
         if p[1]>1000: T.append([p[0],round(p[1]-66,1),min(c['kb'],5)])
     ring=[p for w in C.E.WALL_S[:1]+C.E.WALL_E[:1]+C.E.WALL_N[:1] for p in w[::-1]]+[p for w in C.E.WALL_N[1:]+C.E.WALL_E[1:]+C.E.WALL_S[1:] for p in w]; ring=[r(p) for i,p in enumerate(ring) if i==0 or math.dist(p,ring[i-1])>1]
-    d['life']=dict(streets=st,piers=[[-430,q+44],[430,q+44],[735,q+52]],sea_lane=[[-1420,1440],[1420,1440]],towers=T,patrols=patrols(),wall=ring,gates=[[0,-1117],[-1094,C.E.SEA_ROAD],[1094,C.E.SEA_ROAD]])
+    d['life']=dict(streets=st,piers=[[-430,q+44],[430,q+44],[735,q+52]],sea_lane=[[-1420,1440],[1420,1440]],towers=T,patrols=patrols(),stairs=[[r(p) for p in(*C.stair_ends(c,34),C.stair_ends(c)[1])] for c in J['wall'] if C.stairs(c) is not None],wall=ring,gates=[[0,-1117],[-1094,C.E.SEA_ROAD],[1094,C.E.SEA_ROAD]])
     g=[]
     for h in J['houses']:
         if C.under_wall(h['u'],h['v']): continue
@@ -62,11 +62,15 @@ def plan():
         else: o.append(' %s: %s%s'%(K(k),K(v),e))
     open(path,'w').write('\n'.join(o)+'\n}\n'); print('streets',len(st),'growth',len(g),{q['id']:q['pos'] for q in d['plots']})
 PX=C.E.PX*1.34; X0,Y0,X1,Y1=-1240,-1170,1240,1070; Wt,Ht=round((X1-X0)*PX),round((Y1-Y0)*PX)
+def straw(a):
+    """Ripe corn is the colour of straw, not of a lemon: the strongest yellows are drawn back."""
+    R_,G_,B_=a[...,0],a[...,1],a[...,2]; t=(np.clip((.40-B_/np.maximum(R_,1))/.16,0,1)*np.clip((R_-85)/40,0,1)*np.clip((G_/np.maximum(R_,1)-.70)/.1,0,1)*.55)[...,None]; L_=a@np.array([.3,.59,.11],np.float32)
+    return a*(1-t)+L_[...,None]*np.array([1.20,.98,.56],np.float32)*t
 def join(parts,px,w,h,y0,kind=''):
     """Strips over each other as one picture; neighbours melt into each other over their overlap."""
     out=np.zeros((h,w,3),np.float32)
     for f,a in parts:
-        im=np.asarray(Image.open(f'r/yer/{f}.png').convert('RGB')).astype(np.float32); y=round((a-y0)*px); q=min(im.shape[0],h-y); im=im[:q,:w]
+        im=np.asarray(Image.open(f'r/yer/{f}.png').convert('RGB')).astype(np.float32); im=im if kind=='sev' else straw(im); y=round((a-y0)*px); q=min(im.shape[0],h-y); im=im[:q,:w]
         if im.shape[1]<w: im=np.pad(im,((0,0),(0,w-im.shape[1]),(0,0)),'edge')
         if kind=='sev' or y==0: out[y:y+q]=im; continue
         k=round(20*px)-2; m=np.clip(np.arange(q)/k,0,1)[:,None,None]; out[y:y+q]=out[y:y+q]*(1-m)+im*m

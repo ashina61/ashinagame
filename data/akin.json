@@ -185,7 +185,9 @@
 		"ships": [[-960, 1230, 1], [-470, 1390, 4], [60, 1240, 1], [-840, 1640, 2], [-150, 1720, 4], [430, 1650, 1], [1040, 1660, 2]],
 		"walk": [[0, 0, 0], [0, 0, 0], [14, 20, 9], [22, 27, 11]],
 		"_moat": "Hendek: surun kaçıncı seviyesinde kuru, kaçıncısında sulu (levels). from-to: sur çizgisinden ne kadar dışarıda (şehir birimi); bridge: kapı köprüsünün yarı eni (alan birimi). speed: içinden geçenin hızı, ladder: merdiven dayama işi, mine: lağım barutunun gücü [kuru, sulu].",
-		"moat": {"levels": [10, 16], "from": 84, "to": 116, "bridge": 17, "weight": 3.0, "speed": [0.55, 0.4], "ladder": [1.25, 1.5], "mine": [1.0, 0.7]}
+		"moat": {"levels": [10, 16], "from": 84, "to": 116, "bridge": 17, "weight": 3.0, "speed": [0.55, 0.4], "ladder": [1.25, 1.5], "mine": [1.0, 0.7]},
+		"_stairs": "Surun iç yüzündeki taş merdivenler (sur görünümü 2 ve 3). at: [başı, görünüm 2'de dibi, görünüm 3'te dibi], surun kaçıncı parçasında (akin_sehir.py yazar); lane: surun yürüyüş yolunun ortasından ne kadar içeride (şehir birimi); flat: üst sahanlığın payı; seconds: inme çıkma süresi; gap: iki asker arası.",
+		"stairs": {"at": [[25.334, 24.924, 24.749], [22.386, 21.978, 21.803], [19.19, 18.823, 18.673], [17.016, 16.758, 16.678], [29.776, 30.193, 30.37], [32.653, 33.066, 33.24], [35.616, 35.978, 36.129], [37.856, 38.123, 38.181], [14.587, 14.341, 14.237], [10.878, 10.641, 10.54], [7.449, 7.204, 7.101], [4.247, 4.001, 3.893], [40.356, 40.593, 40.693], [44.058, 44.304, 44.409], [47.77, 48.006, 48.106], [50.861, 51.111, 51.219], [2.005, 1.764, 1.661], [52.991, 53.234, 53.336]], "lane": [0, 0, 37.5, 45.5], "flat": [0, 0, 0.28, 0.2], "seconds": 2.0, "gap": 0.3}
 	},
 	"wall_sight": 1.12,
 	"wall_cover": 0.7,

@@ -242,8 +242,15 @@ func _on_the_wall() -> void:
 			a.drop("yeniceri", spot + Vector2(-4, i * 37 % 120 - 60))
 		var seen := {}
 		var fell := 0
+		var stairs := {}
 		while not a.over and a.time < 90.0:
 			a.step()
+			for m in a.men:
+				if m.climb >= 0.6 and m.side == 0 and m.rung > 0.0:
+					stairs[m.n] = m.stair >= 0
+					if m.stair >= 0:
+						var up: float = a.rise(m)
+						check(up >= 0.0 and up <= a._walk_high() + 0.01 and a.far(m.pos, m.from) < 9.0, "step by step down the stairs")
 			for e in a.events:
 				seen[e["k"]] = true
 				if e["k"] == "burc":
@@ -256,6 +263,9 @@ func _on_the_wall() -> void:
 					fell += int(m.side == 0)
 		check(seen.has("ust0") and fell > 40, "they fight up there (%d)" % fell)
 		check(seen.has("burc"), "a tower is taken")
+		var down := stairs.values().count(true)
+		print("stairs %d of %d" % [down, stairs.size()])
+		check(down > 5, "they come down by the stone stairs (%d of %d)" % [down, stairs.size()])
 		# A gate opened from within lets everybody in.
 		var gate: Object = a.fence.filter(func(h): return h.kind == "surkapi" and h.up())[0] if a.fence.any(func(h): return h.kind == "surkapi" and h.up()) else null
 		if gate:

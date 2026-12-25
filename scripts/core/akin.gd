@@ -78,6 +78,7 @@ class Man:
 	var s := 0.0
 	var post_s := -1.0
 	var rung := 1.0        # which way he goes on the ladder or the stairs
+	var stair := -1        # the stone stairs he makes for or is on; -1 none
 	var up_since := 0.0
 	var tempo := 1.0       # wet powder takes longer
 	var folk := false      # a townsman with a pole: he stands in no muster roll
@@ -164,6 +165,7 @@ var works: Array[Dictionary] = []  # {"k": "metris" or "tabya", "at", "way" (0-7
 var tools := {}                    # {kind: how many can still be dug}
 var moat := 0                      # 0 none, 1 a dry one with stakes, 2 full of water
 var _moat := PackedByteArray()     # by cell of the ways: 1 where one has to wade
+var _stair_at := PackedFloat32Array()  # when somebody last set foot on each of the stairs
 var _outs := PackedVector2Array()  # at every corner of the ring: one step out of the town
 var _waves: Array = []             # [tick, unit, men, place], the first one first
 var _army := {}
@@ -1064,6 +1066,7 @@ func _raise_ladder(m: Man, h: House) -> void:
 	if time - h.rung < rule("ladder_gap"):
 		return
 	h.rung = time
+	m.stair = -1
 	m.climb = 0.0
 	m.rung = 1.0
 	m.foot = m.pos
@@ -1078,16 +1081,23 @@ func _go_over(m: Man) -> void:
 	var before := m.climb
 	m.from = m.pos
 	m.moving = true
-	m.climb += STEP / rule("climb_seconds") * m.rung
+	m.climb += STEP / rule("climb_seconds") * m.rung if m.stair < 0 else STEP * 0.4 / float(_stairs()["seconds"]) * m.rung
 	var crest := _on_wall(m.s, m.lane)
-	m.pos = m.foot.lerp(crest, m.climb / 0.5) if m.climb < 0.5 else crest.lerp(m.down, clampf((m.climb - 0.6) / 0.4, 0.0, 1.0))
+	if m.stair >= 0:
+		m.pos = _on_stairs(m, crest)
+		if absf(m.pos.x - m.from.x) > 0.3:
+			m.face = signf(m.pos.x - m.from.x)
+	else:
+		m.pos = m.foot.lerp(crest, m.climb / 0.5) if m.climb < 0.5 else crest.lerp(m.down, clampf((m.climb - 0.6) / 0.4, 0.0, 1.0))
 	if m.rung > 0.0 and m.climb >= 1.0:
 		m.climb = -1.0
+		m.stair = -1
 		m.via = null
 		m.bound = Vector2.INF
 		m.think = 0.0
 	elif _walk_high() > 0.0 and fence[_piece(m.s)].up() and (m.rung > 0.0 and before < 0.5 and m.climb >= 0.5 and not inside(m.foot) or m.rung < 0.0 and m.climb <= 0.6):
 		m.climb = -1.0
+		m.stair = -1
 		m.via = null
 		m.target = null
 		m.think = 0.0
@@ -1219,6 +1229,8 @@ func _live_top(m: Man) -> void:
 				m.target = null
 		else:
 			_grip(m, goal)
+	elif m.stair >= 0:
+		_to_stairs(m)
 	elif m.post_s >= 0.0 and absf(m.s - m.post_s) > 0.05:
 		if not _run_along(m, m.post_s):
 			m.post_s = m.s
@@ -1226,6 +1238,7 @@ func _live_top(m: Man) -> void:
 ## Whom, or what, he goes for up there; when nothing is left to do he comes down into the town.
 func _look_along(m: Man) -> void:
 	m.target = null
+	m.stair = -1
 	var foe: Man = null
 	if m.reach < 60.0:
 		var least := WALL_RUN if m.side == 1 else 8.0
@@ -1297,15 +1310,86 @@ func _grip(m: Man, h: House) -> void:
 	h.taken = m.side == 0
 	events.append({"k": "burc" if h.taken else "burc_geri", "at": h.pos, "h": h})
 
+## Down into the town by the nearest stairs; where a breach cuts him off from them, over the rubble.
 func _go_down(m: Man) -> void:
+	m.target = null
+	m.stair = _stairs_near(m.s)
+	if m.stair >= 0:
+		return
 	var h := fence[_piece(m.s)]
 	m.top = false
 	_weather(m)
-	m.target = null
 	m.climb = 0.6
 	m.rung = 1.0
 	m.down = yol.way_out(_on_wall(m.s, 0.0) + h.inward * 24.0, h.inward)
 	m.post = m.down
+
+# The stone stairs inside the broad walls run down along the wall, one after every second tower.
+
+func _stairs() -> Dictionary:
+	return rules()["town"]["stairs"]
+
+## Head (0) or foot (1) of these stairs, as a place along the ring.
+func _stair_end(i: int, end: int) -> float:
+	return float(_stairs()["at"][i][0 if end == 0 else int(town["look"]) - 1])
+
+## The stairs one can come to along the wall from here, the nearest first; -1 when there are none.
+func _stairs_near(s: float) -> int:
+	if _walk_high() <= 0.0:
+		return -1
+	var best := -1
+	var least := WALL_RUN
+	for i in _stairs()["at"].size():
+		if fence[_piece(_stair_end(i, 1))].up():
+			var way := absf(_wall_way(s, _stair_end(i, 0)))
+			if way < least:
+				least = way
+				best = i
+	return best
+
+## Only one at a time sets foot on them.
+func _stairs_free(i: int) -> bool:
+	if _stair_at.is_empty():
+		_stair_at.resize(_stairs()["at"].size())
+		_stair_at.fill(-9.0)
+	if time - _stair_at[i] < float(_stairs()["gap"]):
+		return false
+	_stair_at[i] = time
+	return true
+
+func _to_stairs(m: Man) -> void:
+	var head := _stair_end(m.stair, 0)
+	var way := absf(_wall_way(m.s, head))
+	if way > 0.16:
+		if not _run_along(m, head):
+			m.stair = -1
+			m.think = 0.0
+		return
+	if not _stairs_free(m.stair):
+		return
+	m.top = false
+	_weather(m)
+	m.climb = 0.6
+	m.rung = 1.0
+	m.down = _stair_foot(m.stair)
+	m.post = m.down
+
+func _stair_foot(i: int) -> Vector2:
+	var s := _stair_end(i, 1)
+	var inward: Vector2 = fence[_piece(s)].inward
+	return yol.way_out(_on_wall(s, -float(_stairs()["lane"][int(town["look"])])) + inward * 5.0, inward)
+
+## From the walk over the landing, down the steps along the wall, and off into the street; two go abreast.
+func _on_stairs(m: Man, crest: Vector2) -> Vector2:
+	var t := clampf((m.climb - 0.6) / 0.4, 0.0, 1.0)
+	var lane := -float(_stairs()["lane"][int(town["look"])]) + (3.5 if m.n % 2 else -3.5)
+	var head := _stair_end(m.stair, 0)
+	if t < 0.2:
+		return crest.lerp(_on_wall(head, lane), t / 0.2)
+	var foot := _stair_end(m.stair, 1)
+	if t < 0.88:
+		return _on_wall(lerpf(head, foot, (t - 0.2) / 0.68), lane)
+	return _on_wall(foot, lane).lerp(m.down, (t - 0.88) / 0.12)
 
 ## From the street up the stairs to the one who stands on the wall.
 func _go_up_to(m: Man, goal: Man) -> void:
@@ -1313,11 +1397,15 @@ func _go_up_to(m: Man, goal: Man) -> void:
 	if not h.up() or not inside(m.pos):
 		m.target = null
 		return
-	var foot := yol.way_out(_on_wall(goal.s, 0.0) + h.inward * 24.0, h.inward)
+	var i := _stairs_near(goal.s)
+	var foot := _stair_foot(i) if i >= 0 else yol.way_out(_on_wall(goal.s, 0.0) + h.inward * 24.0, h.inward)
 	if far(m.pos, foot) > 16.0:
 		_walk(m, foot)
 		return
-	m.s = goal.s
+	if i >= 0 and not _stairs_free(i):
+		return
+	m.stair = i
+	m.s = _stair_end(i, 0) if i >= 0 else goal.s
 	m.down = m.pos
 	m.climb = 1.0
 	m.rung = -1.0
@@ -1332,6 +1420,9 @@ func rise(m: Man) -> float:
 		return high + _step_up(m.s) if fence[_piece(m.s)].up() else 0.0
 	if m.climb < 0.0:
 		return 0.0
+	if m.stair >= 0:
+		var flat := float(_stairs()["flat"][int(town["look"])])
+		return high * (1.0 - clampf((((m.climb - 0.6) / 0.4 - 0.2) / 0.68 - flat) / (1.0 - flat), 0.0, 1.0))
 	return high * (m.climb / 0.5 if m.climb < 0.5 else (1.0 if m.climb < 0.6 else 1.0 - (m.climb - 0.6) / 0.4))
 
 ## The platform of a tower lies higher than the walk beside it.

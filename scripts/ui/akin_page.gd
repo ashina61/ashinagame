@@ -1679,7 +1679,7 @@ func _draw_stage() -> void:
 
 ## On which side of the wall a man is drawn: those up on it stand before its far half and over its near one.
 func _side_of_man(m: Object) -> int:
-	if m.top or m.seat != null:
+	if m.top or m.seat != null or m.stair >= 0 and m.climb >= 0.0:
 		return 1 if m.pos.y < _mid_line else 2
 	return _side_of(m.pos)
 

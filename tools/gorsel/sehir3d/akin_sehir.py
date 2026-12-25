@@ -41,7 +41,20 @@ for n, (a, b) in enumerate(zip(ends, ends[1:])):
 middle = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(ring, ring[1:])]
 gates = [min(range(len(middle)), key=lambda i: math.dist(middle[i], path[g])) for g in doors]
 towers = sorted({min(range(len(middle)), key=lambda i: math.dist(middle[i], (t[0], t[1] + 66))) for t in life["towers"]})
+
+
+def place(p):
+    """Where along the ring this point lies: the number of the piece and how far along it."""
+    best = (1e9, 0.0)
+    for i, (a, b) in enumerate(zip(ring, ring[1:])):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+        best = min(best, (math.dist(p, (a[0] + dx * t, a[1] + dy * t)), i + t))
+    return round(best[1], 3)
+
+
 d = json.load(open(game + "/data/akin.json"))
+d["town"].setdefault("stairs", {})["at"] = [[place(p) for p in s] for s in life["stairs"]]
 d["town"].update(ring=ring, towers=[t for t in towers if t not in gates], gates=gates)
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from duzen import write
