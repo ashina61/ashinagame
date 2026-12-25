@@ -39,11 +39,15 @@ var _bands := {}
 var _t := 0.0
 var _blot: Texture2D = preload("res://scripts/city_air.gd").blot()
 
+## The colour of the player's own camp: gold cloth when the ornament of the Fetih is worn.
+static func mine() -> String:
+	return "altin" if GameState.ornament() == "fetih" else "al"
+
 func setup(sim: Akin, pictures: Dictionary, man: float) -> void:
 	_scale = sim.camp_scale() * DRAWN
 	_man = man
 	_pictures = pictures
-	for tone in ["al", "mavi"]:
+	for tone in ["al", "mavi"] + (["altin"] if mine() == "altin" else []):
 		_bands[tone] = load("res://assets/map/savas/mehter_%s.webp" % tone)
 
 ## The tents go up one after the other, the greatest first.

@@ -31,11 +31,11 @@ ORDUNU YÖNET
 • İktisat, ilim, denizcilik ve harp dallarında 80'den fazla araştırma
 
 ŞENLİKLERE KATIL
-• Bayramlar, Nevruz, Hıdırellez, bağ bozumu ve kış panayırı kendi günlerinde şehre gelir
+• Bayramlar, Nevruz, Hıdırellez, Fetih Şenliği, bağ bozumu ve kış panayırı kendi günlerinde şehre gelir
 
 İnternet olmadan da oynanır. Reklam yoktur. Oyunun müzikleri kanun, ud ve ney için yazıldı.
 
-## Sürüm notu (0.58.0, ilk sürüm)
+## Sürüm notu (0.59.0, ilk sürüm)
 
 Payitaht ilk kez Google Play'de! Şehrini kur, adalara yelken aç, bize ne düşündüğünü yaz.
 

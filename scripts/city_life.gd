@@ -46,6 +46,8 @@ var crowd: Array[Sprite2D] = []
 var cause := ""
 const Works := preload("res://scripts/city_works.gd")
 const Akin := preload("res://scripts/core/akin.gd")
+## Where a big tent of a feast hides people (scripts/city_ornament.gd).
+var behind := PackedVector2Array()
 var _posts := PackedVector2Array()   # the guard posts in the streets: people walk round them
 var _streets: Array = []     # Array of PackedVector2Array
 var _lengths: Array = []     # total length per street
@@ -168,6 +170,7 @@ func _process(delta: float) -> void:
 ## Whoever is out of sight takes one long step every tenth frame.
 func _walk(w: Dictionary, delta: float) -> void:
 	var node: Sprite2D = w["node"]
+	node.visible = behind.is_empty() or not Geometry2D.is_point_in_polygon(node.position, behind)
 	if node.position != Vector2.ZERO and not _seen.has_point(node.position):
 		w["owed"] = w.get("owed", 0.0) + delta
 		if (Engine.get_process_frames() + node.get_index()) % 10 != 0:

@@ -242,6 +242,8 @@ def zemin():
         if d>1.2 or R.random()<.12: K.put(); z=R.uniform(2,6); MK.rock(K,*at(x,y),z,z*R.uniform(.7,1.1),R,(.42,.38,.31),-2)
     K.build(); sahne(S,.35); camera(S,-W_/2,-H_/2,W_/2,H_/2,PX,f'{out}/zemin.png',spp,int(os.environ.get('THR','4'))); t=time.time(); bpy.ops.render.render(write_still=True); print('oldu zemin',round(time.time()-t),flush=True)
 ALL=[*SIZE]+[f'cit_{i}{e}' for i in range(8) for e in('','_y')]+['zemin']
-for n in sys.argv[3:] or ALL:
-    try: zemin() if n=='zemin' else sprite(n)
-    except Exception: import traceback; print('HATA',n,traceback.format_exc()[-900:],flush=True)
+def hepsi(names):
+    for n in names:
+        try: zemin() if n=='zemin' else sprite(n)
+        except Exception: import traceback; print('HATA',n,traceback.format_exc()[-900:],flush=True)
+if __name__=='__main__': hepsi(sys.argv[3:] or ALL)

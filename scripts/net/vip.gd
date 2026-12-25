@@ -22,6 +22,8 @@ const ERRORS := {
 	"already active": "Bu zaten açık.",
 	"chest already opened": "Bugünün sandığı açıldı.",
 	"no such item": "Böyle bir şey satılmıyor.",
+	"already owned": "Bu süs zaten senin.",
+	"feast already paid": "Bu etkinliğin ödülü alındı.",
 }
 
 var force_local := false
@@ -50,6 +52,8 @@ func buy(item: String) -> String:
 		err = await _call("wallet_buy", {"p_item": item})
 		if err == "" and item == "fener":
 			gs.apply_item(item)   # burns in the town's own save, not in the wallet
+		elif err == "" and item.begins_with("sus_"):
+			gs.wear_ornament(item.trim_prefix("sus_"))
 	else:
 		err = gs.buy(item)
 	if err == "":
@@ -90,6 +94,11 @@ func claim_level() -> String:
 func chest_opened() -> void:
 	if remote():
 		await _call("wallet_claim_chest", {})
+
+## Called after the prize of a feast is taken: online, the server pays its Tuğra.
+func feast_prize(id: String) -> void:
+	if remote():
+		await _call("wallet_claim_feast", {"p_feast": id})
 
 ## Online: the server's wallet and history replace the phone's.
 func sync() -> String:

@@ -104,6 +104,30 @@
 			}
 		},
 		{
+			"id": "fetih",
+			"name": "Fetih Şenliği",
+			"every": [
+				"05-27",
+				"06-02"
+			],
+			"decor": "senlik",
+			"text": "İstanbul'un fethinin yıl dönümü. Şenlik topları atılıyor, geceleri gökyüzü fişeklerle aydınlanıyor.",
+			"gift": "Fetih sofrası",
+			"daily": {
+				"akce": 500,
+				"mermer": 120
+			},
+			"days": 4,
+			"prize": {
+				"akce": 3000,
+				"mermer": 800
+			},
+			"tugra": 5,
+			"effects": {
+				"happiness": 25
+			}
+		},
+		{
 			"id": "deniz",
 			"name": "Deniz Şenliği",
 			"every": [
