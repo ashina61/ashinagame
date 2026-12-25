@@ -127,6 +127,7 @@ func _ready() -> void:
 	dialog.name = "Dialog"
 	add_child(dialog)
 	dialog.akin_wanted.connect(open_akin)
+	dialog.drill_wanted.connect(func(times: float): show_akin(GameState.drill_defense(times)))
 	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))
 	dialog.notice.connect(show_toast)
 	dialog.map_target.connect(func(id: String): island_requested.emit(id))
@@ -1192,7 +1193,7 @@ func _refresh_siege() -> void:
 	if not siege_strip.visible:
 		return
 	if not waiting.is_empty():
-		_siege_words.text = "%s!\nAkını yönet · %s" % [GameState.akin_word(waiting), GameState.format_duration(maxi(0, ceili(float(waiting["next_round"]) - GameState.now())))]
+		_siege_words.text = "%s!\n%s · %s" % [GameState.akin_word(waiting), "Savunmayı yönet" if waiting["phase"] == "gate" else "Akını yönet", GameState.format_duration(maxi(0, ceili(float(waiting["next_round"]) - GameState.now())))]
 		siege_strip.self_modulate = Color.WHITE.lerp(Color(1.45, 1.25, 1.1), 0.5 + 0.5 * sin(_time * 5.0))
 		return
 	_siege_words.text = "%s\n%s · %s" % ["Şehir işgalde, liman ablukada" if town != "" and port != "" else "Şehir işgal altında" if town != "" else "Liman ablukada",
@@ -1305,6 +1306,11 @@ func _on_city_changed() -> void:
 func _on_mission_arrived(m: Dictionary) -> void:
 	if m.get("akin", false) and m["phase"] == "siege":
 		show_toast(GameState.akin_word(m) + ": akını yönet!")
+		return
+	if m["phase"] == "gate":
+		var home := GameState.city_index(m["to"])
+		show_toast("Düşman %s surlarının önünde! Savunmayı yönet!" % (GameState.cities[home]["name"] if home >= 0 else ""), true)
+		_refresh_nav()
 		return
 	if m["kind"] == "colonize":
 		var i := GameState.city_index(String(m.get("city_id", "")))

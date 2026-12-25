@@ -117,8 +117,8 @@ static func end_training() -> int:
 static func end_trips() -> int:
 	var n := 0
 	for m in GameState.missions:
-		var key: String = {"out": "arrive", "back": "back", "siege": "next_round"}.get(m["phase"], "")
-		if key != "" and not GameState.akin_waits(m["id"]):
+		var key: String = {"out": "arrive", "back": "back", "siege": "next_round", "gate": "next_round"}.get(m["phase"], "")
+		if key != "" and (m["phase"] == "gate" or not GameState.akin_waits(m["id"])):
 			m[key] = minf(float(m[key]), GameState.now())
 			if m["kind"] == "attack_in":
 				m["back"] = m[key]
@@ -225,6 +225,15 @@ static func try_akin(level: int, town := false) -> RefCounted:
 			army[one[0]] = maxi(3 if one[0] != "topcu" else 1, roundi(men * float(one[1])))
 	var a := GameState.Akin.new()
 	a.setup(army, guard, level, GameState.battle_bonus(), randi() % 100000, place)
+	return a
+
+## The player's own town under a storm; sky: "gece", or "yagmur" for a night of rain and thunder.
+static func try_defense(times: float, sky := "") -> RefCounted:
+	var a: RefCounted = GameState.drill_defense(times)
+	if sky != "":
+		a.night = true
+		a.air = sky if sky != "gece" else ""
+		a._look_up()
 	return a
 
 # --- Trouble -------------------------------------------------------------------------------------

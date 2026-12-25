@@ -45,10 +45,25 @@ func _free(body: Control) -> void:
 		[UiTheme.icon("harp"), "Asker", func(): return GameState.format_amount(GameState.Battle.count(GameState.siege._home(GameState.current, "land")))],
 		[UiTheme.icon("gemi"), "Savaş gemisi", func(): return GameState.format_amount(GameState.Battle.count(GameState.siege._home(GameState.current, "sea")))],
 	])
+	_exercise(body)
 	p._link(body, "Train_held", UiTheme.icon("harp"), "Kışla'da asker yetiştir", "Şehri karadan koru", func(): d.open_army("kisla"))
 	p._link(body, "Train_port", UiTheme.icon("gemi"), "Tersane'de gemi yap", "Limanı denizden koru", func(): d.open_army("tersane"))
 	_flight(body)
 	p._card(body, "Hint").add_child(p._text("Şehrin işgal edilirse askerin çıkamaz ve haraç verirsin; liman ablukaya girerse gemi ve ticaret durur. İkisinde de üretim sürer.", 20, Paper.MUTED))
+
+## The defence tried out on the town's own streets; nobody is lost.
+func _exercise(body: Control) -> void:
+	var v: VBoxContainer = p._card(body, "Exercise")
+	var h: HBoxContainer = p._line(v, 12)
+	h.add_child(p._pic(UiTheme.icon("harp"), 60))
+	var c: VBoxContainer = p._column(h, 2)
+	p._head(c, "Şehrini savun: tatbikat", 24)
+	c.add_child(p._text("Düşman surlarının önüne gelmiş gibi, kendi şehrinde. Garnizonunu diz, savaşı yönet; kimse ölmez, bir şey yıkılmaz.", 19, Paper.INK))
+	var row: HBoxContainer = p._line(v, 8)
+	for one in [["Easy", "Akıncı", 0.7], ["Even", "Denk ordu", 1.2], ["Hard", "Büyük ordu", 2.0]]:
+		var b: Button = p._btn("Drill" + one[0], one[1], one[0] == "Even", func(): p.d.drill_wanted.emit(one[2]))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
 
 ## Sacked again and again: the people may leave for a far island with all they have.
 func _flight(body: Control) -> void:

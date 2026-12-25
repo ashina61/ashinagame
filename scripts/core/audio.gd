@@ -81,6 +81,53 @@ func play(sound: String, volume_db := 0.0) -> void:
 	p.volume_db = volume_db
 	p.play()
 
+# --- The band of a battle -------------------------------------------------------------------------
+
+const BAND := "res://assets/audio/savas/"
+var _drums: AudioStreamPlayer
+var _pipes: AudioStreamPlayer
+var _fade: Tween
+
+## The mehter plays while a raid is fought, and the music of the town is silent. The drums are
+## there from the start, the pipes come in when it gets hot; both run side by side, bar for bar.
+func battle(on: bool) -> void:
+	if _drums == null:
+		if not on:
+			return
+		_drums = AudioStreamPlayer.new()
+		_pipes = AudioStreamPlayer.new()
+		for pair in [[_drums, "davul"], [_pipes, "mehter"]]:
+			add_child(pair[0])
+			var s := _stream(BAND + pair[1] + ".ogg")
+			if s is AudioStreamOggVorbis:
+				s.loop = true
+			pair[0].stream = s
+	if _fade:
+		_fade.kill()
+	_music.stream_paused = on
+	_ambient.stream_paused = on
+	if on and music_on and _drums.stream and _pipes.stream:
+		_drums.volume_db = -9.0
+		_pipes.volume_db = -60.0
+		_drums.play()
+		_pipes.play()
+	elif not on and _drums.playing:
+		_fade = create_tween().set_parallel()
+		_fade.tween_property(_drums, "volume_db", -50.0, 1.2)
+		_fade.tween_property(_pipes, "volume_db", -50.0, 1.2)
+		_fade.chain().tween_callback(func():
+			_drums.stop()
+			_pipes.stop())
+
+## 0: only the drums, 1: the whole band.
+func battle_heat(much: float) -> void:
+	if _pipes == null or not _pipes.playing:
+		return
+	if _fade:
+		_fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(_pipes, "volume_db", lerpf(-60.0, -8.0, much), 1.5)
+
 func set_sfx(on: bool) -> void:
 	sfx_on = on
 	_save_settings()

@@ -132,6 +132,8 @@ func _trouble() -> void:
 	await tab("zaman")
 	var n: int = gs.reports.size()
 	press("Trips")
+	check(gs.akin_waiting().get("phase", "") == "gate", "he waits before the walls")
+	press("Trips")
 	check(gs.incoming_attacks().is_empty() and gs.reports.size() == n + 1, "he came and there is a report")
 	await tab("olay")
 	press("Held")

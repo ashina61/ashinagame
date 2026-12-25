@@ -75,6 +75,9 @@ static func _serasker(gs: Node) -> Array:
 			out.append(_w("%s limanı ablukada: %s." % [gs.cities[i]["name"], gs.siege.holder("port", i)], true, i, "siege"))
 	for m in gs.incoming_attacks():
 		var i: int = gs.city_index(m["to"])
+		if m["phase"] == "gate":
+			out.append(_w("%s askeri %s surlarının önünde: savunmayı sen yönet!" % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else ""], true, i, "missions"))
+			continue
 		out.append(_w("%s, %s şehrine saldırıyor: %s sonra varacak." % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else "",
 			gs.format_duration(maxi(0, int(float(m["arrive"]) - gs.now())))], true, i, "missions"))
 	for m in gs.missions:

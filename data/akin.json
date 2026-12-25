@@ -2,6 +2,8 @@
 	"_note": "Akın: oyuncunun kendi yönettiği baskın (scripts/core/akin.gd). Alan 860x1436 birim; oba yerleri merkeze göre [tür, x, y]. ring: 22.5 derecelik sekiz yöndeki çit parçası sayısı.",
 	"seconds": 150,
 	"wait_seconds": 600,
+	"gate_seconds": 600,
+	"spoils": 12,
 	"started_seconds": 240,
 	"centre": [430, 700],
 	"hilal": [40, 70, 100],
@@ -10,9 +12,20 @@
 	"wounded_share": 0.5,
 	"hp_level": 0.54,
 	"drop_gap": 40,
+	"hilal_in": [40, 25, 10],
+	"rout": 0.34,
+	"orders_out": ["yagmur", "sancak", "boru", "cerrah"],
+	"orders_in": ["yagmur", "sancak", "halk", "cerrah"],
+	"ladder_work": 9.0,
+	"ladder_gap": 0.5,
+	"climb_seconds": 2.0,
+	"air": {"_note": "night, fog: uzağa atanların menzili ve burçların görüşü bu kadarına iner. powder: yağmurda barutlu silah bu kadar ağır dolar.", "night": 0.78, "fog": 0.75, "powder": 1.35},
+	"storm_hp": 1.7,
+	"storm_hit": 1.6,
+	"storm": {"_note": "Oyuncunun şehrine saldıranlar: birlik -> [kaçıncı saniyede, surdan ne kadar uzakta].", "_": [5, 14], "topcu": [0, 60], "sahi": [0, 70], "mancinik": [0, 60], "kemankes": [5, 34], "tufekci": [6, 34], "humbaraci": [8, 26], "lagimci": [12, 6], "cerrah": [11, 46], "asci": [9, 40], "sipahi": [26, 24], "deli": [22, 24]},
 	"units": {
-		"azap": {"wants": "any", "speed": 62, "range": 22, "tempo": 1.2, "power": 1.0, "wall": 0.6, "house": 1.0, "figures": 24, "job": "Önüne ne gelirse ona vurur; kalabalık yürür."},
-		"yeniceri": {"wants": "any", "speed": 58, "range": 22, "tempo": 1.2, "power": 1.0, "wall": 0.6, "house": 1.0, "figures": 20, "job": "Dayanıklıdır, önden girer ve okları üstüne çeker."},
+		"azap": {"wants": "any", "speed": 62, "range": 22, "tempo": 1.2, "power": 1.0, "wall": 0.6, "house": 1.0, "figures": 24, "climb": true, "job": "Önüne ne gelirse ona vurur; kalabalık yürür."},
+		"yeniceri": {"wants": "any", "speed": 58, "range": 22, "tempo": 1.2, "power": 1.0, "wall": 0.6, "house": 1.0, "figures": 20, "climb": true, "job": "Dayanıklıdır, önden girer ve okları üstüne çeker."},
 		"kemankes": {"wants": "men", "speed": 60, "range": 175, "tempo": 1.7, "power": 0.75, "wall": 0.2, "house": 0.5, "figures": 18, "job": "Kuledeki ve meydandaki eşkıyayı uzaktan vurur.", "job_town": "Burçtaki ve sokaktaki düşmanı uzaktan vurur."},
 		"tufekci": {"wants": "men", "speed": 54, "range": 165, "tempo": 2.6, "power": 1.0, "wall": 0.25, "house": 0.5, "figures": 16, "job": "Yavaş doldurur, tek atışta adam düşürür."},
 		"humbaraci": {"wants": "house", "speed": 56, "range": 120, "tempo": 2.6, "power": 0.9, "wall": 0.8, "house": 1.5, "splash": 42, "figures": 12, "job": "Humbara atar: çadırlara ve kalabalığa birden vurur.", "job_town": "Humbara atar: binalara ve kalabalığa birden vurur."},
@@ -52,7 +65,9 @@
 	"commands": {
 		"yagmur": {"name": "Top yağmuru", "uses": 2, "radius": 80, "shells": 8, "blast": 40, "seconds": 3.0, "tail": 6.0, "about": "Dokunduğun yere toplar yağar."},
 		"boru": {"name": "Hücum borusu", "uses": 1, "seconds": 9.0, "speed": 1.5, "power": 1.4, "about": "Kısa süre herkes daha hızlı koşar, daha sert vurur."},
-		"cerrah": {"name": "Cerrahlar", "uses": 1, "radius": 115, "seconds": 9.0, "heal_pct": 6, "about": "Dokunduğun yerdeki yaralılar toparlanır."}
+		"cerrah": {"name": "Cerrahlar", "uses": 1, "radius": 115, "seconds": 9.0, "heal_pct": 6, "about": "Dokunduğun yerdeki yaralılar toparlanır."},
+		"sancak": {"name": "Sancak dik", "uses": 3, "seconds": 13.0, "about": "Bütün ordu sancağın dikildiği yere yürür, oradakine vurur.", "about_in": "Sokaktaki bütün askerin sancağın dibinde toplanır."},
+		"halk": {"name": "Halkı çağır", "uses": 2, "figures": 5, "men": 0.8, "men_level": 0.13, "about": "Mahalleli sopasını kapıp dokunduğun yere koşar."}
 	},
 	"camps": [
 		{"from": 1, "ring": [4, 1, 1, 1, 6, 1, 1, 1], "houses": [["otag", 0, -52], ["ambar", -118, 34], ["cadir", 104, 22], ["cadir", -112, -72], ["kule", 116, -62], ["ates", 6, 58], ["barut", 62, 82]]},

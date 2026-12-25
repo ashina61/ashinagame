@@ -53,6 +53,7 @@ const Season := preload("res://scripts/core/season.gd")
 const Siege := preload("res://scripts/core/siege.gd")
 const Vali := preload("res://scripts/core/vali.gd")
 const Meydan := preload("res://scripts/core/meydan.gd")
+const DayLight := preload("res://scripts/day_light.gd")
 const Akin := preload("res://scripts/core/akin.gd")
 const Allies := preload("res://scripts/core/allies.gd")
 const Settle := preload("res://scripts/core/settle.gd")
@@ -827,7 +828,7 @@ func _next_event_after(t: float) -> float:
 				next = minf(next, maxf(float(m["arrive"]), t))
 			"back":
 				next = minf(next, maxf(float(m["back"]), t))
-			"siege":
+			"siege", "gate":
 				next = minf(next, maxf(float(m["next_round"]), t))
 	if not forge_job.is_empty():
 		next = minf(next, maxf(float(forge_job["finish"]), t))
@@ -1454,6 +1455,8 @@ func army_under_way(island_id := "", spot := "") -> Dictionary:
 
 ## Where the army waits for its captain.
 func akin_word(m: Dictionary) -> String:
+	if m["kind"] == "attack_in":
+		return "Düşman kapıda"
 	return "Ordun %s önünde" % ("obanın" if is_camp(m["spot"]) else "surların")
 
 ## "Ordu yolda 0:45", "Savaşta · tur 3" or "Ordu dönüyor 1:10".
@@ -1603,6 +1606,11 @@ func _process_missions(t: float) -> void:
 				# The spy stays in the town (or was caught); nobody sails home.
 				missions.erase(m)
 				continue
+		if m["phase"] == "gate" and float(m["next_round"]) <= t:
+			_resolve_defense(m, float(m["next_round"]))
+			m["phase"] = "back"
+			m["back"] = m["next_round"]
+			changed = true
 		while m["phase"] == "siege" and float(m["next_round"]) <= t:
 			_siege_round(m, float(m["next_round"]))
 			changed = true
@@ -1642,7 +1650,8 @@ func _arrive(m: Dictionary) -> void:
 	elif m["kind"] == "spy":
 		_resolve_spy(m)
 	elif m["kind"] == "attack_in":
-		_resolve_defense(m)
+		if not _wait_at_gate(m):
+			_resolve_defense(m, float(m["arrive"]))
 	elif m["kind"] == "deploy":
 		var i := city_index(m["to"])
 		if i < 0:
@@ -2182,20 +2191,34 @@ func _resolve_raid(m: Dictionary) -> void:
 # --- Akın: the raid the player leads (core/akin.gd, ui/akin_page.gd) ----------------------------
 
 ## The army that stands before a camp or a town and waits for the player, or {}.
+## An enemy before the player's own walls comes first.
 func akin_waiting() -> Dictionary:
+	for m in missions:
+		if m["phase"] == "gate" and not m.get("akin_begun", false):
+			return m
 	for m in missions:
 		if m["phase"] == "siege" and m.get("akin", false) and not m.get("akin_begun", false):
 			return m
 	return {}
 
 func akin_waits(mission_id: String) -> bool:
-	return missions.any(func(m): return m["id"] == mission_id and m["phase"] == "siege" and m.get("akin", false))
+	return not _akin_mission(mission_id).is_empty()
 
 func _akin_mission(mission_id: String) -> Dictionary:
 	for m in missions:
-		if m["id"] == mission_id and m["phase"] == "siege" and m.get("akin", false):
+		if m["id"] == mission_id and (m["phase"] == "gate" or m["phase"] == "siege" and m.get("akin", false)):
 			return m
 	return {}
+
+## The sky a battle is fought under: the hour of the phone's clock and the rain over the town.
+static func battle_sky(key: String) -> Dictionary:
+	var hour := DayLight.hour()
+	var out := {"night": DayLight.dusk(hour) > 0.5, "air": ""}
+	if DayLight.wet():
+		out["air"] = "yagmur"
+	elif hour >= 4.5 and hour < 9.0 and absi(hash(key)) % 3 == 0:
+		out["air"] = "sis"
+	return out
 
 ## The battle ready to be played, nobody set down yet; null when it is too late.
 func open_akin(mission_id: String) -> Akin:
@@ -2203,10 +2226,67 @@ func open_akin(mission_id: String) -> Akin:
 	var m := _akin_mission(mission_id)
 	if m.is_empty() or m.get("akin_begun", false):
 		return null
+	if m["phase"] == "gate":
+		return _open_defense(m)
 	var a := Akin.new()
 	a.setup(m["units"], m["battle"]["def"], int(neighbor_at(m["island"], m["spot"]).get("level", 1)), battle_bonus(), hash(m["id"]) % 100000,
-		{} if is_camp(m["spot"]) else load("res://scripts/town_view.gd").for_akin(m["island"], m["spot"]))
+		{} if is_camp(m["spot"]) else load("res://scripts/town_view.gd").for_akin(m["island"], m["spot"]), battle_sky(m["id"]))
 	return a
+
+# --- The player's own town under attack ---------------------------------------------------------
+
+## The enemy camps before the walls for a while, so that the player can lead the defence.
+func _wait_at_gate(m: Dictionary) -> bool:
+	var i := city_index(m["to"])
+	if i < 0 or m.get("goal", "loot") == "blockade" or siege.occupied(i) or allies.is_ally(m.get("owner", "")):
+		return false
+	m["phase"] = "gate"
+	m["next_round"] = float(m["arrive"]) + Akin.rule("gate_seconds")
+	add_news("serasker", "%s askerleri %s surlarının önünde! Savunmayı sen yönet; %s sonra hücum başlar, gelmezsen garnizona ben komuta ederim." % [
+		m.get("owner", ""), cities[i]["name"], format_duration(int(Akin.rule("gate_seconds")))], float(m["arrive"]), i)
+	return true
+
+func _garrison_of(i: int) -> Dictionary:
+	var out := {}
+	for unit_id in cities[i]["units"]:
+		if GameData.unit(unit_id).get("kind", "") == "land" and int(cities[i]["units"][unit_id]) > 0:
+			out[unit_id] = int(cities[i]["units"][unit_id])
+	return out
+
+func _open_defense(m: Dictionary) -> Akin:
+	var i := city_index(m["to"])
+	if i < 0:
+		return null
+	m["stood"] = _garrison_of(i)
+	return _defense(m["units"], allies.joined(i, m["stood"], now()), i, m.get("owner", ""), hash(m["id"]) % 100000)
+
+func _defense(foe: Dictionary, garrison: Dictionary, i: int, owner: String, seed_: int) -> Akin:
+	var a := Akin.new()
+	a.setup(foe, garrison, maxi(1, building_level("divan", i)), battle_bonus(), seed_,
+		load("res://scripts/town_view.gd").for_home(i, owner), battle_sky(str(seed_)).merged({"defend": true}))
+	return a
+
+## Only an exercise: the garrison against an enemy so many times as strong; nobody is lost.
+## A town without soldiers borrows some for it.
+func drill_defense(times: float, index := -1) -> Akin:
+	var i := current if index < 0 else index
+	var level := maxi(2, building_level("divan", i))
+	var foe: Dictionary = _ai_base(cities[i]["island"], level)["units"]
+	var garrison := _garrison_of(i)
+	if Battle.count(garrison) < 6:
+		garrison = foe.duplicate()
+	var ratio := times * _force(garrison) / maxf(1.0, _force(foe))
+	for unit_id in foe:
+		foe[unit_id] = maxi(1, roundi(int(foe[unit_id]) * ratio))
+	return _defense(foe, garrison, i, "", randi() % 100000)
+
+static func _force(army: Dictionary) -> float:
+	var hit := 0.0
+	var stand := 0.0
+	for id in army:
+		hit += int(army[id]) * Battle.attack_of(id, {})
+		stand += int(army[id]) * float(Battle._gd().unit(id)["hp"])
+	return sqrt(hit * stand)
 
 ## The first man is down: from here there is no second try. If the player walks away in the
 ## middle of it, the Serasker fights the battle when the time is up.
@@ -2228,7 +2308,12 @@ func finish_akin(mission_id: String, a: Akin) -> Dictionary:
 	m["led"]["akin"]["orders"] = a.orders.duplicate(true)
 	m["led"]["akin"]["seed"] = hash(m["id"]) % 100000
 	m["led"]["akin"]["up"] = battle_bonus()
-	_finish_raid(m, now())
+	if m["phase"] == "gate":
+		_resolve_defense(m, now())
+		missions.erase(m)
+		missions_changed.emit()
+	else:
+		_finish_raid(m, now())
 	_dirty = true
 	army_changed.emit()
 	for r in reports:
@@ -2239,7 +2324,7 @@ func finish_akin(mission_id: String, a: Akin) -> Dictionary:
 ## An akın of a report, to be watched again.
 static func akin_again(fight: Dictionary) -> Akin:
 	var a := Akin.new()
-	a.setup(fight["attacker"]["start"], fight["defender"]["start"], int(fight["akin"]["level"]), fight["akin"].get("up", {}), int(fight["akin"]["seed"]), fight["akin"].get("town", {}))
+	a.setup(fight["attacker"]["start"], fight["defender"]["start"], int(fight["akin"]["level"]), fight["akin"].get("up", {}), int(fight["akin"]["seed"]), fight["akin"].get("town", {}), fight["akin"])
 	return a
 
 func _reinforce(m: Dictionary, t: float) -> void:
@@ -4550,10 +4635,11 @@ func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: 
 	attack_incoming.emit(missions[-1])
 	return arrive
 
-## The governor's men meet the garrison and walls of the city they came for.
-func _resolve_defense(m: Dictionary) -> void:
+## The governor's men meet the garrison and walls of the city they came for, or the player has
+## led the defence himself ("led").
+func _resolve_defense(m: Dictionary, t: float) -> void:
 	if allies.is_ally(m.get("owner", "")):
-		add_news("serasker", "%s artık müttefikin; askerlerini geri çevirdi." % m["owner"], float(m["arrive"]), city_index(m["to"]))
+		add_news("serasker", "%s artık müttefikin; askerlerini geri çevirdi." % m["owner"], t, city_index(m["to"]))
 		return
 	if m.get("goal", "loot") == "blockade":
 		siege.resolve_blockade(m)
@@ -4563,31 +4649,40 @@ func _resolve_defense(m: Dictionary) -> void:
 		return
 	var c: Dictionary = cities[i]
 	var home: Dictionary = c["units"]
-	var defenders := {}
-	for unit_id in home:
-		if GameData.unit(unit_id).get("kind", "") == "land":
-			defenders[unit_id] = int(home[unit_id])
-	var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
-	var fight := Battle.fight(m["units"], allies.joined(i, defenders, float(m["arrive"])), wall, {}, battle_bonus())
-	var rest := allies.shared(i, defenders, fight["defender"]["end"], float(m["arrive"]))
+	var fight: Dictionary = m.get("led", {})
+	var defenders: Dictionary = m["stood"] if not fight.is_empty() else _garrison_of(i)
+	if fight.is_empty():
+		var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
+		fight = Battle.fight(m["units"], allies.joined(i, defenders, t), wall, {}, battle_bonus())
+	var rest := allies.shared(i, defenders, fight["defender"]["end"], t)
 	for unit_id in defenders:
-		var left := int(rest.get(unit_id, 0))
+		# Who left the drill ground while the battle went on is not among the fallen.
+		var left := int(home.get(unit_id, 0)) - (int(defenders[unit_id]) - int(rest.get(unit_id, 0)))
 		if left > 0:
 			home[unit_id] = left
 		else:
 			home.erase(unit_id)
-	var report := _new_report("defense", float(m["arrive"]), {
+	var report := _new_report("defense", t, {
 		"island": m["island"], "spot": m["spot"], "target": c["name"], "owner": m.get("owner", ""),
 		"from": m.get("town", ""), "won": not fight["won"], "land": fight, "loot": {},
 	})
+	if m.has("led") and not fight["won"]:
+		# The field before the walls is gleaned: mail, blades, powder.
+		var gleaned := roundi(Battle.count(fight["attacker"]["lost"]) * Akin.rule("spoils") * int(fight["akin"]["hilal"]) / 3.0)
+		if gleaned > 0:
+			report["spoils"] = gleaned
+			c["resources"]["akce"] = float(c["resources"].get("akce", 0.0)) + gleaned
 	if fight["won"]:
-		c["burnt_at"] = float(m["arrive"])
-		siege.count_sack(i, float(m["arrive"]))
-	if fight["won"] and m.get("goal", "loot") == "occupy" and not siege.occupied(i):
-		siege.seize(i, Siege.TOWN, m.get("owner", ""), fight["attacker"]["end"], int(m.get("level", 1)), float(m["arrive"]))
+		c["burnt_at"] = t
+		siege.count_sack(i, t)
+	if fight["won"] and m.get("goal", "loot") == "occupy" and not siege.occupied(i) and Battle.count(fight["attacker"]["end"]) > 0:
+		siege.seize(i, Siege.TOWN, m.get("owner", ""), fight["attacker"]["end"], int(m.get("level", 1)), t)
 		report["mode"] = "occupy"
 	elif fight["won"]:
 		var capacity := Battle.count(fight["attacker"]["end"]) * int(GameData.army.get("ai", {}).get("revenge", {}).get("loot_per_soldier", 15))
+		if m.has("led"):
+			# They carry off what lay in the part of the town they took.
+			capacity = roundi(capacity * int(fight["akin"]["pct"]) / 100.0)
 		var safe := safe_amount(i)
 		var open := {}
 		var total := 0
@@ -4603,6 +4698,7 @@ func _resolve_defense(m: Dictionary) -> void:
 				if take > 0:
 					report["loot"][res] = take
 					c["resources"][res] -= float(take)
+	m["report"] = report["id"]
 	_add_report(report)
 	army_changed.emit()
 	resources_changed.emit()

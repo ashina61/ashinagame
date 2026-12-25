@@ -4,6 +4,8 @@ extends Control
 
 ## The player leads an army that waits before a camp / watches a raid of his again.
 signal akin_wanted(mission_id: String)
+## An exercise on the walls against an enemy so many times as strong as the garrison.
+signal drill_wanted(times: float)
 signal akin_film(fight: Dictionary)
 signal closed
 signal notice(text: String, warn: bool)
@@ -1156,6 +1158,8 @@ func _fill_missions() -> void:
 			var sea: bool = m.get("goal", "") == "blockade"
 			text = "%s · %s → %s · %d %s" % [{"occupy": "İşgale geliyorlar", "blockade": "Ablukaya geliyorlar"}.get(m.get("goal", ""), "Düşman saldırısı"), m.get("owner", ""),
 				GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["fleet"] if sea else m["units"]), "gemi" if sea else "asker"]
+			if m["phase"] == "gate":
+				text = "Düşman kapıda · %s → %s · %d asker" % [m.get("owner", ""), GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["units"])]
 			color = C_WARN
 		var l := UiTheme.label(text, 21, color, UiTheme.bold_font())
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1174,7 +1178,7 @@ func _fill_missions() -> void:
 			else:
 				row.add_child(action)
 		if GameState.akin_waits(m["id"]):
-			var lead := _button("Akını yönet", true)
+			var lead := _button("Akını yönet" if m["phase"] != "gate" else "Savunmayı yönet", true)
 			lead.name = "Lead"
 			lead.custom_minimum_size.y = 62
 			lead.pressed.connect(func(): akin_wanted.emit(m["id"]))
@@ -1325,6 +1329,8 @@ func _refresh_sea() -> void:
 					match m["phase"]:
 						"siege":
 							_live_labels[key].text = ("Bekliyor " if m.get("akin", false) else "Sonraki tur ") + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
+						"gate":
+							_live_labels[key].text = "Hücuma " + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
 						"station":
 							_live_labels[key].text = "Nöbette" if m["kind"] == "support" else ("Haraç %s" if m["kind"] == "occupy" else "Gümrük %s") % GameState.format_amount(GameState.tribute_of(m))
 						_:
@@ -2130,7 +2136,8 @@ const GUIDE := [
 	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Saray'ın her seviyesi bir sancak daha tutar. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Saray ve Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Eşkıyalarla çarpışma birkaç dakikada biter. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
-	["Akın", "Yağmaya iki türlü gidilir: Serasker yönetir ya da sen. Sen yönetirsen ordun obanın ya da şehrin önünde 10 dakika seni bekler. Aşağıdan askerini seç, çitin ya da surların dışına dokun; basılı tutarsan peş peşe gelirler. İlk asker inince süren başlar: obada 2,5, şehirde 3 dakika. Lağımcı çiti ve suru patlatır, topçu kuleleri yıkar, kemankeş adam vurur, sipahi ambara, deli reisin otağına ya da Divanhane'ye koşar. Şehirde parmağınla kaydır, iki parmakla yaklaştır; burçlardan ok ve gülle yağar. Top yağmuru, hücum borusu ve cerrahlar emrindedir. Hedefin %40, %70 ve tamamı yıkılınca birer hilal kazanırsın; ne kadar yıkarsan o kadar ganimet alırsın. Sahaya sürmediğin asker zarar görmez; işler kötüyse Bitir de, kalanlar eve dönsün. İşgal ordusunu hep Serasker yönetir."],
+	["Akın", "Yağmaya iki türlü gidilir: Serasker yönetir ya da sen. Sen yönetirsen ordun obanın ya da şehrin önünde 10 dakika seni bekler. Aşağıdan askerini seç, çitin ya da surların dışına dokun; basılı tutarsan peş peşe gelirler. İlk asker inince süren başlar: obada 2,5, şehirde 3 dakika. Lağımcı çiti ve suru patlatır, yeniçeri ile azap sura merdiven dayar, topçu kuleleri yıkar, kemankeş adam vurur, sipahi ambara, deli reisin otağına ya da Divanhane'ye koşar. Şehirde parmağınla kaydır, iki parmakla yaklaştır; burçlardan ok ve gülle yağar. Top yağmuru, hücum borusu ve cerrahlar emrindedir; “Sancak dik” dersen herkes o noktada toplanır. Gece baskınında okçular ve burçlar yakını görür, yağmurda tüfek ve top yavaşlar. Hedefin %40, %70 ve tamamı yıkılınca birer hilal kazanırsın; ne kadar yıkarsan o kadar ganimet alırsın. Sahaya sürmediğin asker zarar görmez; işler kötüyse Bitir de, kalanlar eve dönsün. İşgal ordusunu hep Serasker yönetir."],
+	["Savunma", "Üstüne gelen düşman surlarının önünde 10 dakika bekler. “Savunmayı yönet” dersen garnizonunu şehrin içine kendin dizersin, hazır olunca başlatırsın. Okçular burçlara kendiliğinden çıkar. “Halkı çağır” eli sopalı ahaliyi toplar; onlar kayıp sayılmaz. Şehrin ne kadar az yıkılırsa o kadar çok hilal kazanırsın, düşmanın bıraktığı silahlardan akçe toplanır. Gelmezsen savunmayı Serasker yönetir. Abluka denizde karşılanır, beklemez. Kuşatma sayfasındaki tatbikatla kayıpsız deneyebilirsin."],
 	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır ve gümrük toplar. Aynı şehrin hem limanını hem kendisini tutabilirsin. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
 	["Vali atama", "İşgal ettiğin şehre vali gönderebilirsin: Defterdar haracı artırır, Muhafız asileri zayıflatır, Kadı halkı yatıştırır. Vali sayfasından vergiyi ve yönetim biçimini değiştirir, şehri sokak sokak gezersin. Halkın huzursuzluğu yüze varırsa isyan çıkar; ağır vergi bunu hızlandırır."],
 	["Ağır yağma", "İki gün içinde üç kez yağmalanan şehir halkıyla birlikte uzak, sakin bir adaya göç edebilir. Göç zorunlu değildir; Kuşatma sayfasında sana sorulur."],

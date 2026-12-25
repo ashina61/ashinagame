@@ -657,6 +657,7 @@ func _drill(body: VBoxContainer) -> void:
 	var foe: Dictionary = g._ai_base(g.city["island"], _foe_level)
 	var wall := floori(_foe_level * float(GameData.army.get("ai", {}).get("wall_per_level", 0.5)))
 	body.add_child(_note("Ordunu göndermeden dene: kimse ölmez, bir şey harcanmaz. Tophane ve ilim artıların hesaba katılır. Yalnız kara savaşı denenir."))
+	_row(body, "Defend", UiTheme.icon("harp"), "Şehrini savun", "Kendi şehrinde, kendi garnizonunla canlı savunma tatbikatı.", _press("DrillEven", "Başla", true, func(): d.drill_wanted.emit(1.2)))
 	body.add_child(_head("Düşman: %d. seviye vali" % _foe_level))
 	body.add_child(_stepper("FoeLevel", "Sv. %d · Sur %d" % [_foe_level, wall], [-5, -1, 1, 5], func(step: int):
 		_foe_level = clampi(_foe_level + step, 1, 40)

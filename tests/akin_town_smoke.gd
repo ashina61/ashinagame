@@ -46,7 +46,7 @@ func storm(a: RefCounted) -> void:
 				a.drop(id, at + Vector2(-6, (a.hand[id] * 37) % 160 - 80))
 		a.step()
 		for m in a.men:
-			if m.out < 0.0 and not m.seat and not a.yol.open(m.pos):
+			if m.out < 0.0 and not m.seat and m.climb < 0.0 and not a.yol.open(m.pos):
 				on_roofs += 1
 
 func _town_battle() -> void:

@@ -20,7 +20,11 @@ const APART := 23.0
 ## In streets they walk closer.
 const APART_IN_TOWN := 13.0
 ## Goes up when the same orders would end another way: older raids cannot be played again.
-const RULES := 2
+const RULES := 3
+const POWDER := ["tufekci", "topcu", "sahi", "humbaraci", "lagimci"]
+const GUNS := ["topcu", "sahi", "mancinik"]
+## Walls a ladder can lean on.
+const LADDER_WALLS := ["duvar", "sur"]
 const Yol := preload("res://scripts/core/akin_yol.gd")
 ## So many new ways are looked for in one step; the others wait their turn.
 const MOST_WAYS := 6
@@ -32,7 +36,7 @@ const FLAT := 0.58
 
 class Man:
 	var n: int
-	var side: int          # 0 the player's, 1 bandits
+	var side: int          # 0 those who storm, 1 those who hold the place
 	var unit: String
 	var rule: Dictionary
 	var men: int           # soldiers this figure stands for
@@ -58,6 +62,11 @@ class Man:
 	var way := PackedVector2Array()   # the points still to walk to
 	var leg := 0
 	var bound := Vector2.INF           # where that way leads
+	var climb := -1.0      # how far he is over the wall, 0..1
+	var foot := Vector2.ZERO           # where he set his foot on the ladder, and where he comes down
+	var down := Vector2.ZERO
+	var tempo := 1.0       # wet powder takes longer
+	var folk := false      # a townsman with a pole: he stands in no muster roll
 
 class House:
 	var n: int
@@ -79,6 +88,11 @@ class House:
 	var ends: Array = []   # of a stretch of the wall
 	var yard := 0.0        # half the width of a building on its plot; 0: round, "radius"
 	var quay := false
+	var ladder := 0.0      # how far a ladder against it stands, 0..1
+	var side := 0.0        # where along the wall it leans
+	var rung := -9.0       # when the last man set his foot on it
+	var range := 0.0
+	var tempo := 1.0
 	func up() -> bool: return out < 0.0
 	func worth_a_bar() -> bool: return float(rule["worth"]) > 0.0
 
@@ -108,6 +122,15 @@ var horn := -9.0                   # until when the charge horn drives the men
 var chief_down := false
 var _worth := 0.0
 var _dice := RandomNumberGenerator.new()
+## The player holds the town; those who storm it come by themselves (_waves).
+var defend := false
+var mine := 0
+var night := false
+## "", "yagmur" (powder is slow) or "sis" (nobody sees far).
+var air := ""
+## Where the player's sancak stands: {"at", "until"}.
+var flag := {}
+var _waves: Array = []             # [tick, unit, men, place], the first one first
 var _army := {}
 var _guard := {}
 var _up := {}
@@ -125,34 +148,154 @@ static func rule(key: String) -> float:
 static func far(a: Vector2, b: Vector2) -> float:
 	return Vector2(a.x - b.x, (a.y - b.y) * DEEP).length()
 
-## army: {unit: men} of the player; guard: the bandits; up: Tophane and research.
-func setup(army: Dictionary, guard: Dictionary, camp_level: int, up := {}, seed_ := 1, town_ := {}) -> void:
+## army: {unit: men} of those who storm the place; guard: those who hold it; up: Tophane and
+## research of the player. extra: {"defend": true} when he is the one inside, "night", "air".
+func setup(army: Dictionary, guard: Dictionary, camp_level: int, up := {}, seed_ := 1, town_ := {}, extra := {}) -> void:
 	_dice.seed = seed_
 	level = maxi(1, camp_level)
 	_up = up
 	town = town_
+	defend = bool(extra.get("defend", false))
+	mine = 1 if defend else 0
+	night = bool(extra.get("night", false))
+	air = String(extra.get("air", ""))
 	seconds = float(rules()["town"]["seconds"]) if not town.is_empty() else rule("seconds")
 	_army = _fighters(army)
 	_guard = _fighters(guard)
-	var all := 0
-	for id in _army:
-		per[id] = _share_out(int(_army[id]), int(_rule_of(id)["figures"]))
-		all += ceili(float(_army[id]) / per[id])
-	# A great host stands in fewer figures, each for more men.
-	var crowd := maxf(1.0, all / rule("most_figures"))
-	for id in _army:
-		if crowd > 1.0:
-			per[id] = ceili(per[id] * crowd)
-		hand[id] = ceili(float(_army[id]) / per[id])
-		_strength += int(_army[id]) * Battle.attack_of(id, up) * float(_rule_of(id)["power"]) / float(_rule_of(id)["tempo"])
-	for id in rules()["commands"]:
+	_share(own(), per, hand)
+	for id in own():
+		_strength += int(own()[id]) * Battle.attack_of(id, up) * float(_rule_of(id)["power"]) / float(_rule_of(id)["tempo"])
+	for id in commands():
 		uses[id] = int(rules()["commands"][id]["uses"])
 	if town.is_empty():
 		_build_camp()
 	else:
 		_build_town()
 	_lay_ways()
-	_post_guard()
+	if defend:
+		_man_towers()
+		_plan_storm()
+	else:
+		_post_guard()
+	_look_up()
+
+## The player's men, whole as they came.
+func own() -> Dictionary:
+	return _guard if defend else _army
+
+## The four orders the player can give in this battle.
+func commands() -> Array:
+	return rules()["orders_in" if defend else "orders_out"]
+
+## How many men one figure stands for, and how many figures there are.
+func _share(all: Dictionary, each: Dictionary, count: Dictionary) -> void:
+	var sum := 0
+	for id in all:
+		each[id] = _share_out(int(all[id]), int(_rule_of(id)["figures"]))
+		sum += ceili(float(all[id]) / each[id])
+	# A great host stands in fewer figures, each for more men.
+	var crowd := maxf(1.0, sum / rule("most_figures"))
+	for id in all:
+		if crowd > 1.0:
+			each[id] = ceili(each[id] * crowd)
+		count[id] = ceili(float(all[id]) / each[id])
+
+## Night and weather: how far one sees and how the powder burns.
+func _look_up() -> void:
+	for m in men:
+		_weather(m)
+	for h in houses:
+		h.range = float(h.rule.get("range", 0.0)) * _sight()
+		h.tempo = float(rules()["air"]["powder"]) if air == "yagmur" and not h.rule.has("arrow") else 1.0
+
+func _sight() -> float:
+	return (float(rules()["air"]["night"]) if night else 1.0) * (float(rules()["air"]["fog"]) if air == "sis" else 1.0)
+
+func _weather(m: Man) -> void:
+	m.reach = float(m.rule["range"]) * (_sight() if float(m.rule["range"]) > 100.0 and m.damage > 0.0 else 1.0)
+	m.tempo = float(rules()["air"]["powder"]) if air == "yagmur" and m.unit in POWDER else 1.0
+
+## Only before the first man is down: the raid by day or by night.
+func set_night(on: bool) -> void:
+	if begun or over or defend or on == night:
+		return
+	night = on
+	_look_up()
+
+# --- Those who storm the player's town ------------------------------------------------------------
+
+## The garrison's archers go up to the towers by themselves; all others wait for a word.
+func _man_towers() -> void:
+	var towers := houses.filter(func(h): return h.kind in ["burc", "toplu_burc"])
+	var seat := 0
+	for id in ["kemankes", "tufekci"]:
+		while seat < mini(towers.size(), 14) and int(hand.get(id, 0)) > 0:
+			var tower: House = towers[seat * 7 % towers.size()]
+			seat += 1
+			hand[id] = int(hand[id]) - 1
+			var top := tower.pos + Vector2(-7 if seat % 2 else 7, -float(rules()["town"]["high"][int(town["look"])]))
+			var m := _man(1, id, _next_men(id), top)
+			m.seat = tower
+			m.pos = tower.pos
+			m.from = m.pos
+
+## Men of this kind still to be drawn, at most one figure of them.
+func _next_men(id: String) -> int:
+	var gone := 0
+	for m in men:
+		if m.side == mine and m.unit == id and not m.folk:
+			gone += m.men
+	return mini(int(per[id]), int((_guard if defend else _army)[id]) - gone)
+
+## Guns and shields before one stretch of the wall, then the others; a third of them goes round
+## to another side, the riders wait for a way in.
+func _plan_storm() -> void:
+	var each := {}
+	var count := {}
+	_share(_army, each, count)
+	var first := _dice.randf() * TAU
+	var second := first + (1.0 if _dice.randf() < 0.5 else -1.0) * _dice.randf_range(1.5, 2.6)
+	var places := [_before_wall(first), _before_wall(second)]
+	var plan: Dictionary = rules()["storm"]
+	for id in _army:
+		var left := int(_army[id])
+		for i in int(count[id]):
+			var n := mini(int(each[id]), left)
+			left -= n
+			var when: Array = plan.get(id, plan["_"])
+			var late: bool = i % 3 == 2 and count[id] > 2 and not id in GUNS
+			var spot: Array = places[1 if late else 0]
+			var along: Vector2 = (spot[1] as Vector2).orthogonal()
+			var at := Vector2.ZERO
+			for go in 12:
+				at = (spot[0] as Vector2) + along * _dice.randf_range(-95, 95) + (spot[1] as Vector2) * (float(when[1]) + _dice.randf_range(0, 22) + go * 6.0)
+				if can_land(at):
+					break
+			if not can_land(at):
+				at = yol.nearest(spot[0])
+			_waves.append([roundi((float(when[0]) + (28.0 if late else 0.0) + i * 0.25) * 10.0), id, n, at.round()])
+	# Sorted by hand on whole numbers: the same battle must come out in the same order.
+	var order := range(_waves.size())
+	order.sort_custom(func(a, b): return _waves[a][0] * 1000 + a < _waves[b][0] * 1000 + b)
+	_waves = order.map(func(i): return _waves[i])
+
+## A place where an army can stand before the wall in this direction, and the way out from there.
+func _before_wall(angle: float) -> Array:
+	for turn in 24:
+		var way := Vector2.from_angle(angle + turn * 0.26)
+		var at := from_town(Vector2(0, -170))
+		for i in 200:
+			at += way * 6.0
+			if can_land(at) and can_land(at + way * 40.0):
+				return [at, way]
+	return [yol.nearest(Vector2(60, field.y / 2.0)), Vector2.LEFT]
+
+func _storm() -> void:
+	while not _waves.is_empty() and int(_waves[0][0]) <= ticks:
+		var w: Array = _waves.pop_front()
+		var m := _man(0, w[1], w[2], w[3])
+		_weather(m)
+		events.append({"k": "drop", "at": w[3], "m": m, "foe": true})
 
 static func _rule_of(unit_id: String) -> Dictionary:
 	return rules()["units"].get(unit_id, {})
@@ -357,7 +500,7 @@ func _man(side: int, id: String, count: int, at: Vector2) -> Man:
 	m.unit = id
 	m.rule = _rule_of(id)
 	m.men = count
-	var up := _up if side == 0 else {}
+	var up := _up if side == mine else {}
 	var scale := float(Battle._rule("armor_scale", 10))
 	m.full = count * float(Battle._gd().unit(id)["hp"]) * (scale + Battle.armor_of(id, up)) / scale
 	m.hp = m.full
@@ -366,6 +509,11 @@ func _man(side: int, id: String, count: int, at: Vector2) -> Man:
 	m.goal = at
 	m.post = at
 	m.damage = count * Battle.attack_of(id, up) * float(m.rule["power"])
+	if defend and side == 0:
+		# They have come to storm a town and are picked men.
+		m.full *= rule("storm_hp")
+		m.hp = m.full
+		m.damage *= rule("storm_hit")
 	m.reach = float(m.rule["range"])
 	m.speed = float(m.rule["speed"])
 	m.cool = _dice.randf() * 0.6
@@ -379,8 +527,14 @@ func _man(side: int, id: String, count: int, at: Vector2) -> Man:
 func inside(at: Vector2) -> bool:
 	return Geometry2D.is_point_in_polygon(at, ring)
 
-## Men can be set down anywhere round the camp, a little away from the palisade.
+## Outside the wall, or inside it for him who holds the town.
 func can_drop(at: Vector2) -> bool:
+	if defend:
+		return inside(at) and yol.open(at) and _nearest_man(at, 0, 60.0) == null
+	return can_land(at)
+
+## Anywhere round the camp, a little away from the palisade.
+func can_land(at: Vector2) -> bool:
 	if at.x < 24 or at.x > field.x - 24 or at.y < (90 if town.is_empty() else 40) or at.y > field.y - 24 or inside(at):
 		return false
 	if not town.is_empty():
@@ -409,16 +563,42 @@ func drop(id: String, at: Vector2) -> bool:
 		return false
 	at = at.round()
 	orders.append([ticks, id, int(at.x), int(at.y)])
-	var gone := men.filter(func(m): return m.side == 0 and m.unit == id).size()
-	var count := mini(int(per[id]), int(_army[id]) - gone * int(per[id]))
+	var count := _next_men(id)
 	hand[id] = int(hand[id]) - 1
-	begun = true
-	var m := _man(0, id, count, at)
+	# He who holds the town sets his men first and then opens the battle himself.
+	begun = begun or not defend
+	var m := _man(mine, id, count, at)
+	_weather(m)
 	events.append({"k": "drop", "at": at, "m": m})
 	return true
 
+## The garrison is ready: the enemy comes on.
+func start() -> void:
+	if defend and not begun and not over:
+		orders.append([ticks, "!basla", 0, 0])
+		begun = true
+
+## The places before the wall where the enemy gathers: [[place, men], ...], the greater host first.
+func camps() -> Array:
+	var out := []
+	for w in _waves:
+		var near := out.filter(func(c): return far(c[0], w[3]) < 260.0)
+		if near.is_empty():
+			out.append([w[3], int(w[2])])
+		else:
+			near[0][1] += int(w[2])
+	out.sort_custom(func(a, b): return a[1] > b[1])
+	return out
+
+## One of many places round this one, on the same side of the wall.
+func _beside(at: Vector2, n: int, r: float) -> Vector2:
+	var spot := yol.nearest(at + Vector2.from_angle(n * 2.4) * Vector2(1.0, 0.6) * r)
+	return spot if inside(spot) == inside(at) else at
+
 func command(id: String, at := Vector2.ZERO) -> bool:
 	if over or not begun or int(uses.get(id, 0)) <= 0:
+		return false
+	if defend and id in ["sancak", "halk"] and not (inside(at) and inside(yol.nearest(at))):
 		return false
 	at = at.round()
 	orders.append([ticks, "!" + id, int(at.x), int(at.y)])
@@ -426,6 +606,20 @@ func command(id: String, at := Vector2.ZERO) -> bool:
 	var c: Dictionary = rules()["commands"][id]
 	events.append({"k": id, "at": at})
 	match id:
+		"sancak":
+			flag = {"at": yol.nearest(at), "until": time + float(c["seconds"])}
+			for m in men:
+				if m.side == mine and m.out < 0.0 and m.seat == null:
+					m.think = 0.0
+					if defend:
+						m.post = _beside(flag["at"], m.n, 14.0 + m.n % 5 * 12.0)
+		"halk":
+			for i in int(c["figures"]):
+				var spot := _beside(yol.nearest(at), i, 10.0 + i * 5.0)
+				var m := _man(mine, "azap", maxi(1, roundi(float(c["men"]) * (1.0 + (level - 1) * float(c["men_level"])))), spot)
+				m.folk = true
+				_weather(m)
+				events.append({"k": "drop", "at": spot, "m": m})
 		"boru":
 			horn = time + float(c["seconds"])
 		"cerrah":
@@ -438,19 +632,24 @@ func command(id: String, at := Vector2.ZERO) -> bool:
 				var to := at + Vector2(cos(a) * r, sin(a) * r / DEEP)
 				var from := to + Vector2(-260, -820)
 				var tail := float(c["tail"])
-				if not town.is_empty():
+				if defend:
+					# The guns on the wall and before the Tophane.
+					var guns := houses.filter(func(h): return h.up() and h.kind in ["toplu_burc", "burc", "tophane", "divan"])
+					from = (guns[i * 5 % guns.size()].pos if not guns.is_empty() else from_town(Vector2.ZERO)) + Vector2(0, -26)
+					tail = float(rules()["town"]["tail"]) * 1.4
+				elif not town.is_empty():
 					# At a town it is the fleet before the harbour that speaks.
 					var ships: Array = rules()["town"]["ships"]
 					from = from_town(Vector2(ships[i % ships.size()][0], float(ships[i % ships.size()][1]) - 60.0))
 					tail = float(rules()["town"]["tail"])
 				var late := 0.7 + float(c["seconds"]) * i / n
-				shots.append({"from": from, "to": to, "t": -late, "life": 0.55, "kind": "yagmur", "side": 0,
+				shots.append({"from": from, "to": to, "t": -late, "life": 0.55, "kind": "yagmur", "side": mine,
 					"damage": _strength * tail / n * 2.0, "splash": float(c["blast"]), "wall": 0.8, "house": 1.3})
 	return true
 
-## The player calls the raid off; those still standing walk home.
+## The player calls the raid off; those still standing walk home. A town cannot be called off.
 func finish() -> void:
-	if not over:
+	if not over and not defend:
 		orders.append([ticks, "!bitir", 0, 0])
 		_end()
 
@@ -463,15 +662,21 @@ func replay(all: Array) -> void:
 	var i := 0
 	while not over:
 		while i < all.size() and int(all[i][0]) <= ticks:
-			var o: Array = all[i]
+			obey(all[i])
 			i += 1
-			if o[1] == "!bitir":
-				finish()
-			elif String(o[1]).begins_with("!"):
-				command(String(o[1]).substr(1), Vector2(o[2], o[3]))
-			else:
-				drop(o[1], Vector2(o[2], o[3]))
 		step()
+
+## One order as it stands in "orders".
+func obey(o: Array) -> void:
+	match String(o[1]):
+		"!bitir":
+			finish()
+		"!basla":
+			start()
+		_ when String(o[1]).begins_with("!"):
+			command(String(o[1]).substr(1), Vector2(o[2], o[3]))
+		_:
+			drop(o[1], Vector2(o[2], o[3]))
 
 # --- One step ----------------------------------------------------------------------------------
 
@@ -487,6 +692,8 @@ func step() -> void:
 		return
 	time += STEP
 	_sought = 0
+	if defend:
+		_storm()
 	for m in men:
 		if m.out < 0.0:
 			_live(m)
@@ -503,6 +710,9 @@ func _live(m: Man) -> void:
 	m.moving = false
 	m.cool -= STEP
 	m.think -= STEP
+	if m.climb >= 0.0:
+		_go_over(m)
+		return
 	if m.think <= 0.0 or not _stands(m.target) or (m.via and not _useful(m)):
 		_look_round(m)
 		m.think = 0.5 + _dice.randf() * 0.4
@@ -510,13 +720,16 @@ func _live(m: Man) -> void:
 		if m.target and m.cool <= 0.0:
 			_strike(m, m.target)
 		return
-	match String(m.rule["wants"]) if m.side == 0 else "any":
+	match String(m.rule["wants"]) if m.side == mine or m.side == 0 else "any":
 		"heal", "follow":
 			_tend(m)
 			return
 	var goal: Object = m.via if m.via else m.target
 	if goal == null:
-		if far(m.pos, m.post) > 8.0 and m.side == 1:
+		if _under_flag(m) and m.side == 0:
+			if far(m.pos, flag["at"]) > 40.0:
+				_walk(m, flag["at"])
+		elif far(m.pos, m.post) > 8.0 and m.side == 1:
 			_walk(m, m.post)
 		return
 	# A breach is walked through, not struck at.
@@ -527,6 +740,9 @@ func _live(m: Man) -> void:
 	if _gap(goal, m.pos) <= m.reach:
 		if absf(goal.pos.x - m.pos.x) > 3.0:
 			m.face = signf(goal.pos.x - m.pos.x)
+		if goal == m.via and _climbs(m, goal):
+			_raise_ladder(m, goal)
+			return
 		if m.cool <= 0.0:
 			_strike(m, goal)
 	else:
@@ -538,7 +754,42 @@ static func _stands(o: Object) -> bool:
 ## Still the right thing in the way: a standing palisade, or a breach not yet passed.
 func _useful(m: Man) -> bool:
 	var h: House = m.via
-	return h.up() or inside(m.pos) != inside(m.target.pos)
+	return inside(m.pos) != inside(m.target.pos)
+
+# --- Over the wall ---------------------------------------------------------------------------------
+
+func _climbs(m: Man, h: House) -> bool:
+	return m.side == 0 and m.rule.has("climb") and h.up() and h.kind in LADDER_WALLS
+
+## Some hold the ladder, one after the other goes up.
+func _raise_ladder(m: Man, h: House) -> void:
+	if h.ladder < 1.0:
+		if h.ladder <= 0.0:
+			events.append({"k": "ladder", "at": h.pos, "h": h})
+			h.side = float(m.n % 5 - 2) * 5.0
+		h.ladder = minf(1.0, h.ladder + STEP / (rule("ladder_work") * (0.5 + 0.5 * int(town["look"]))))
+		return
+	if time - h.rung < rule("ladder_gap"):
+		return
+	h.rung = time
+	m.climb = 0.0
+	m.foot = m.pos
+	var in_ := -1.0 if inside(m.pos) else 1.0
+	m.down = yol.way_out(h.pos + h.inward * in_ * 14.0, h.inward * in_)
+
+func _go_over(m: Man) -> void:
+	m.from = m.pos
+	m.moving = true
+	m.climb += STEP / rule("climb_seconds")
+	m.pos = m.foot.lerp(m.down, clampf(m.climb, 0.0, 1.0))
+	if m.climb >= 1.0:
+		m.climb = -1.0
+		m.via = null
+		m.bound = Vector2.INF
+		m.think = 0.0
+
+func _under_flag(m: Man) -> bool:
+	return not flag.is_empty() and time < float(flag["until"]) and m.side == mine and m.seat == null and m.damage > 0.0 and not m.unit in GUNS
 
 func _walk(m: Man, to: Vector2, goal: Object = null) -> void:
 	to = _next_step(m, to, goal)
@@ -546,7 +797,7 @@ func _walk(m: Man, to: Vector2, goal: Object = null) -> void:
 	var d := Vector2(way.x, way.y * DEEP).length()
 	if d < 1.0:
 		return
-	var go := m.speed * STEP * (float(rules()["commands"]["boru"]["speed"]) if m.side == 0 and time < horn else 1.0)
+	var go := m.speed * STEP * (float(rules()["commands"]["boru"]["speed"]) if m.side == mine and time < horn else 1.0)
 	var on := m.pos + way * minf(1.0, go / d)
 	if not yol.open(on) and yol.open(m.pos):
 		# Along the house front instead of into it.
@@ -570,6 +821,9 @@ func _next_step(m: Man, to: Vector2, goal: Object) -> Vector2:
 		there = yol.way_out(to, (m.pos - to).rotated((m.n % 7 - 3) * 0.16))
 	elif goal is House:
 		there = yol.way_out(to, goal.inward * (1.0 if inside(m.pos) else -1.0))
+	elif goal is Man and goal.climb >= 0.0:
+		# He will be met where he comes down, or waited for at the wall.
+		there = goal.down if inside(goal.down) == inside(m.pos) else m.pos
 	elif not yol.open(to):
 		there = yol.nearest(to)
 	if m.bound == Vector2.INF or far(there, m.bound) > (60.0 if goal is House else 16.0):
@@ -597,11 +851,11 @@ func _make_room() -> void:
 	var n := men.size()
 	for i in n:
 		var a := men[i]
-		if a.out >= 0.0 or a.seat:
+		if a.out >= 0.0 or a.seat or a.climb >= 0.0:
 			continue
 		for j in range(i + 1, n):
 			var b := men[j]
-			if b.out >= 0.0 or b.seat:
+			if b.out >= 0.0 or b.seat or b.climb >= 0.0:
 				continue
 			var dx := b.pos.x - a.pos.x
 			if dx > _apart or dx < -_apart:
@@ -623,17 +877,30 @@ func _make_room() -> void:
 
 # --- Choosing whom to strike ----------------------------------------------------------------
 
+func _intruder(from: Vector2) -> Man:
+	var best: Man = null
+	var least := INF
+	for f in men:
+		if f.side == 0 and f.out < 0.0 and f.climb < 0.0 and far(from, f.pos) < least and inside(f.pos):
+			least = far(from, f.pos)
+			best = f
+	return best
+
 func _look_round(m: Man) -> void:
 	m.via = null
 	if m.side == 1:
-		m.target = _nearest_man(m.pos, 0, 215.0 if m.seat else 250.0)
-		if m.target and not m.seat and far(m.target.pos, m.post) > 380.0:
+		# In his own town he knows every street and comes from farther.
+		m.target = _nearest_man(m.pos, 0, 215.0 if m.seat else (440.0 if defend else 250.0))
+		if m.target and not m.seat and far(m.target.pos, m.post) > (600.0 if defend else 380.0):
 			m.target = null
+		if defend and m.target == null and not m.seat and not _under_flag(m):
+			# Nobody near him, but the enemy is in the streets: he runs to where they are.
+			m.target = _intruder(m.pos)
 	else:
 		var before: Object = m.target
 		m.target = _choose(m)
 		# The way there may lead past something nearer: he stays with what he set out for.
-		if before is House and m.target is House and before != m.target and before.up() and not before.rule.has("fence") and not m.target.rule.has("fence") and _gap(before, m.pos) < _gap(m.target, m.pos) + 70.0:
+		if not _under_flag(m) and before is House and m.target is House and before != m.target and before.up() and not before.rule.has("fence") and not m.target.rule.has("fence") and _gap(before, m.pos) < _gap(m.target, m.pos) + 70.0:
 			m.target = before
 	if m.target == null or m.seat:
 		return
@@ -646,33 +913,49 @@ func _look_round(m: Man) -> void:
 	var best: House = null
 	var least := far(m.pos, m.target.pos) + (260.0 if m.side == 0 else 1e9)
 	for h in fence:
-		if not h.up():
-			var d := far(m.pos, h.pos) + far(h.pos, m.target.pos)
+		if not h.up() or h.ladder >= 1.0 and _climbs(m, h):
+			var d := far(m.pos, h.pos) + far(h.pos, m.target.pos) + (90.0 if h.up() else 0.0)
 			if d < least:
 				least = d
 				best = h
 	if best == null and m.side == 0:
-		best = _in_the_way(m.pos, m.target.pos)
+		best = _in_the_way(m.pos, m.target.pos, m.rule.has("climb"))
 	if best == null and m.side == 1:
 		# No way out yet: he waits behind the wood for those who come close.
 		var near := _nearest_man(m.pos, 0, 60.0)
-		m.target = near
+		m.target = near if near and _gap(near, m.pos) <= m.reach else null
 		return
 	m.via = best
 
-func _in_the_way(a: Vector2, b: Vector2) -> House:
+func _in_the_way(a: Vector2, b: Vector2, climbs := false) -> House:
 	var best: House = null
 	var least := INF
 	for h in fence:
 		if not h.up():
 			continue
 		var d := far(h.pos, Geometry2D.get_closest_point_to_segment(h.pos, a, b)) * 3.0 + far(a, h.pos) + (90.0 if h.rule.has("shot") else 0.0)
+		if climbs and h.kind in LADDER_WALLS:
+			d -= 60.0 + 120.0 * h.ladder
 		if d < least:
 			least = d
 			best = h
 	return best
 
 func _choose(m: Man) -> Object:
+	if _under_flag(m):
+		var foe := _nearest_man(m.pos, 1, maxf(60.0, m.reach))
+		if foe and inside(foe.pos) == inside(m.pos):
+			return foe
+		var goal: House = null
+		var close := 230.0
+		for i in range(fence.size() if inside(flag["at"]) == inside(m.pos) or m.reach < 100.0 else 0, houses.size()):
+			var h := houses[i]
+			if h.up() and h.kind != "ates":
+				var d := far(flag["at"], h.pos)
+				if d < close:
+					close = d
+					goal = h
+		return goal if goal else _nearest_man(flag["at"], 1, 200.0)
 	var near := _nearest_man(m.pos, 1, 120.0 if m.reach < 60.0 else m.reach + 60.0)
 	if near and m.reach < 60.0 and inside(near.pos) != inside(m.pos):
 		near = null
@@ -761,26 +1044,26 @@ func _nearest_house(at: Vector2, kinds := []) -> House:
 func _might(m: Man) -> float:
 	# A thinned company strikes weaker, but never below half.
 	var k := 0.5 + 0.5 * m.hp / m.full
-	if m.side == 0:
-		if time < horn:
-			k *= float(rules()["commands"]["boru"]["power"])
+	if m.side == mine and time < horn:
+		k *= float(rules()["commands"]["boru"]["power"])
+	if m.side == mine or m.side == 0:
 		for c in men:
-			if c.side == 0 and c.out < 0.0 and c.rule.has("cheer") and far(c.pos, m.pos) < c.reach:
+			if c.side == m.side and c.out < 0.0 and c.rule.has("cheer") and far(c.pos, m.pos) < c.reach:
 				k *= 1.0 + float(c.rule["cheer"])
 				break
-	elif chief_down:
+	if m.side == 1 and chief_down:
 		k *= 0.65
 	return m.damage * k
 
 func _strike(m: Man, goal: Object) -> void:
-	m.cool = float(m.rule["tempo"])
+	m.cool = float(m.rule["tempo"]) * m.tempo
 	m.struck = time
 	var might := _might(m)
 	if m.rule.has("blast"):
 		# The sapper lays his keg and steps back: it goes up a moment later.
 		var u: Dictionary = Battle._gd().unit(m.unit)
 		shots.append({"from": goal.pos, "to": goal.pos, "t": 0.0, "life": 1.3, "kind": "fici", "side": m.side,
-			"damage": m.men * float(u["wall_damage"]) * float(m.rule["blast"]) * (1.0 + float(_up.get("_bonus", {}).get("wall_damage_pct", 0)) / 100.0),
+			"damage": m.men * float(u["wall_damage"]) * float(m.rule["blast"]) * (1.0 + (float(_up.get("_bonus", {}).get("wall_damage_pct", 0)) if m.side == mine else 0.0) / 100.0),
 			"splash": float(m.rule["splash"]), "wall": 1.0, "house": float(m.rule["house"])})
 		return
 	if m.reach < 60.0:
@@ -809,7 +1092,7 @@ func _gun_pit(h: House) -> void:
 	if h.cool > 0.0:
 		return
 	var goal: Man = null
-	var least := float(h.rule["range"])
+	var least := h.range
 	for m in men:
 		if m.side == 0 and m.out < 0.0:
 			var d := far(h.pos, m.pos)
@@ -818,7 +1101,7 @@ func _gun_pit(h: House) -> void:
 				goal = m
 	if goal == null:
 		return
-	h.cool = float(h.rule["tempo"])
+	h.cool = float(h.rule["tempo"]) * h.tempo
 	h.struck = time
 	h.aim = goal.pos
 	if h.rule.has("arrow"):
@@ -848,7 +1131,7 @@ func _fly() -> void:
 	for s in spells:
 		s["t"] += STEP
 		for m in men:
-			if m.side == 0 and m.out < 0.0 and far(m.pos, s["at"]) < float(s["r"]):
+			if m.side == mine and m.out < 0.0 and far(m.pos, s["at"]) < float(s["r"]):
 				m.hp = minf(m.full, m.hp + m.full * float(c["heal_pct"]) / 100.0 * STEP)
 	spells = spells.filter(func(s): return s["t"] < s["life"])
 
@@ -923,7 +1206,7 @@ func _tend(m: Man) -> void:
 	var friend: Man = null
 	var worst := 1.0 if m.rule.has("heal") else INF
 	for f in men:
-		if f.side != 0 or f.out >= 0.0 or f == m or f.rule["wants"] in ["heal", "follow"]:
+		if f.side != m.side or f.seat or f.out >= 0.0 or f == m or f.rule["wants"] in ["heal", "follow"]:
 			continue
 		if m.rule.has("heal"):
 			var share := f.hp / f.full + far(f.pos, m.pos) / 2400.0
@@ -947,12 +1230,33 @@ func _tend(m: Man) -> void:
 
 # --- The end -----------------------------------------------------------------------------------
 
+## For him who holds the town: the less has fallen, the more.
 func hilals() -> int:
+	if defend:
+		return rules()["hilal_in"].filter(func(p): return broken * 100.0 < float(p)).size()
 	return rules()["hilal"].filter(func(p): return broken * 100.0 >= float(p) - 0.001).size()
 
 func _check_end() -> void:
 	if broken >= 0.9999 or time >= seconds - 0.001:
 		_end()
+		return
+	if defend:
+		if not _waves.is_empty():
+			return
+		var all := 0
+		var left: Array[Man] = []
+		for m in men:
+			if m.side == 0:
+				all += 1
+				if m.out < 0.0:
+					left.append(m)
+		if left.is_empty() or not left.any(func(m): return m.damage > 0.0 or m.rule.has("blast")):
+			if shots.is_empty():
+				_end()
+		elif left.size() <= all * rule("rout") and not left.any(func(m): return m.climb >= 0.0 or inside(m.pos)):
+			# Few are left and none got in: they turn and run.
+			routed = true
+			_end()
 		return
 	for id in hand:
 		if int(hand[id]) > 0:
@@ -962,6 +1266,9 @@ func _check_end() -> void:
 			return
 	if shots.is_empty():
 		_end()
+
+## In a defence: the last of them ran away.
+var routed := false
 
 func _end() -> void:
 	over = true
@@ -984,11 +1291,18 @@ func let_go() -> void:
 func result() -> Dictionary:
 	var ends := [_army.duplicate(), _guard.duplicate()]
 	for m in men:
+		if m.folk:
+			continue
 		var lost := m.men if m.out >= 0.0 else floori(m.men * (1.0 - m.hp / m.full) * rule("wounded_share"))
 		ends[m.side][m.unit] = int(ends[m.side][m.unit]) - lost
 	var extra := {"town": town} if not town.is_empty() else {}
+	for key in {"defend": defend, "night": night}:
+		if get(key):
+			extra[key] = true
+	if air != "":
+		extra["air"] = air
 	return {
-		"won": hilals() > 0, "rounds": [], "fled": "", "width": 0,
+		"won": (hilals() > 0) != defend, "rounds": [], "fled": "", "width": 0,
 		"attacker": Battle.ledger(_army, ends[0]), "defender": Battle.ledger(_guard, ends[1]),
 		"wall_start": 0, "wall_end": 0,
 		"akin": {"pct": floori(broken * 100.0 + 0.001), "hilal": hilals(), "seconds": roundi(time), "level": level, "rules": RULES}.merged(extra),

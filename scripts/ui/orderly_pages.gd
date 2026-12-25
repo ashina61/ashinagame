@@ -534,6 +534,8 @@ func _verdicts(r: Dictionary, defense: bool) -> Array:
 			out.append(["Gemilerin limanı korudu.", Paper.GREEN] if r["won"] else ["Liman kapandı: gemi girip çıkamıyor. Donanmanla ablukayı yar ya da fidye öde.", Paper.RED])
 		elif r["won"]:
 			out.append(["Askerlerin şehri korudu.", Paper.GREEN])
+			if int(r.get("spoils", 0)) > 0:
+				out.append(["Meydanda kalan silah ve zırhtan %s akçe geldi." % gs.format_amount(int(r["spoils"])), Paper.GREEN])
 		elif mode == "occupy":
 			out.append(["Düşman askeri şehre yerleşti. Ayaklan, fidye öde ya da çekilmelerini bekle.", Paper.RED])
 		elif not r["loot"].is_empty():
@@ -602,10 +604,10 @@ func _akin(v: VBoxContainer, fight: Dictionary) -> void:
 			preload("res://scripts/ui/akin_page.gd").hilal(moons, Vector2(22 + i * 44, 22), 17.0, Color("e0a030") if i < int(a["hilal"]) else Color(0.4, 0.3, 0.2, 0.25)))
 	h.add_child(moons)
 	var c: VBoxContainer = p._column(h, 0)
-	p._head(c, "Akını sen yönettin", 24)
-	c.add_child(p._text("%s %%%d kadarı yıkıldı · %d:%02d sürdü" % ["Şehrin" if a.has("town") else "Obanın", int(a["pct"]), int(a["seconds"]) / 60, int(a["seconds"]) % 60], 20, Paper.MUTED))
+	p._head(c, "Akını sen yönettin" if not a.get("defend", false) else "Savunmayı sen yönettin", 24)
+	c.add_child(p._text("%s %%%d kadarı yıkıldı · %d:%02d sürdü" % ["Şehrin" if a.has("town") else "Obanın", int(a["pct"]), int(a["seconds"]) / 60, int(a["seconds"]) % 60] + (" · gece" if a.get("night", false) else ""), 20, Paper.MUTED))
 	if GameState.Akin.can_replay(a):
-		v.add_child(p._btn("AkinReplay", "Akını yeniden izle", true, func(): p.d.akin_film.emit(fight)))
+		v.add_child(p._btn("AkinReplay", "Akını yeniden izle" if not a.get("defend", false) else "Savunmayı yeniden izle", true, func(): p.d.akin_film.emit(fight)))
 
 ## The field of the battle with a play mark on it.
 func _ticket(fight: Dictionary, sea: bool, on_tap: Callable) -> Control:

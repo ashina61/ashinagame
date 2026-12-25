@@ -297,9 +297,20 @@ def nara():
     return room(x * np.clip((1.45 - t) / 0.6, 0, 1), 0.3, 1.2)
 
 
+def gok():
+    """Gök gürültüsü: yakında çatlar, uzağa yuvarlanır."""
+    r = np.random.default_rng(33)
+    t = times(3.6)
+    x = low(noise(3.6, 101), 260) * np.exp(-t / 1.1) * 3.0
+    for i in range(9):
+        put(x, low(noise(0.9, 110 + i), r.uniform(120, 420)) * np.exp(-times(0.9) / 0.25), 0.05 + i * 0.27 + r.uniform(0, 0.15), r.uniform(1.0, 2.6) * (1 - i / 11))
+    put(x, band(noise(0.5, 131), 500, 3800) * np.exp(-times(0.5) / 0.07), 0.0, 0.7)
+    return room(np.tanh(x * 1.2) * np.clip((3.6 - t) / 0.8, 0, 1), 0.3, 1.8)
+
+
 if __name__ == "__main__":
     names = {"open": open_}
-    for f in (tap, close, build, build_done, train, research, coins, reward, ship, victory, defeat, alert, notify, error, study, muster, court, kilic, top, tufek, oklar, yikim, suya, nara):
+    for f in (tap, close, build, build_done, train, research, coins, reward, ship, victory, defeat, alert, notify, error, study, muster, court, kilic, top, tufek, oklar, yikim, suya, nara, gok):
         names[f.__name__] = f
     soft = {"tap": 0.35, "open": 0.35, "close": 0.35, "error": 0.5, "notify": 0.5, "study": 0.55, "court": 0.55, "coins": 0.55, "kilic": 0.4, "oklar": 0.4, "suya": 0.5}
     for name, f in names.items():

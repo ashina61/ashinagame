@@ -343,6 +343,18 @@ func _trouble() -> void:
 		hud.show_akin(Cheats.try_akin(level, town))
 		go_back()
 		return ""
+	var hold := func(times: float, sky := "") -> String:
+		var hud: Node = get_tree().root.find_child("UiHud", true, false)
+		if hud == null:
+			return "Önce oyuna gir."
+		hud.show_akin(Cheats.try_defense(times, sky))
+		go_back()
+		return ""
+	_card("Şehrini savun", "Düşman kendi surlarının önünde. Yalnız deneme: kimse ölmez, bir şey yıkılmaz.", [
+		["DefendEven", "Denk ordu", func(): return hold.call(1.2)],
+		["DefendHard", "Büyük ordu", func(): return hold.call(2.0)],
+		["DefendNight", "Gece hücumu", func(): return hold.call(1.2, "gece")],
+		["DefendRain", "Fırtınada gece", func(): return hold.call(1.2, "yagmur")]], Paper.RED)
 	_card("Şehre akın dene", "Hazır orduyla gerçek bir şehre baskın. Yalnız deneme: asker eksilmez, ganimet gelmez.", [
 		["Town2", "Hendekli köy · sv. 1", func(): return try_.call(1, true)],
 		["Town5", "Küçük şehir · sv. 5", func(): return try_.call(5, true)],
