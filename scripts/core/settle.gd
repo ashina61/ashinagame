@@ -1,7 +1,7 @@
 extends RefCounted
 ## Founding a sancak and ruling several cities, after the classic island games:
 ##  - Sancak Nizamı (research) opens the Saray; five sancaks at most, each asking for a
-##    greater Saray than the last ("palace_levels") and several times its price ("cost_growth");
+##    greater Saray than the last ("palace_levels") and many times its price ("cost"); the fifth is the work of months;
 ##  - settlers, timber, akçe and a few şayka leave from the city on screen, and goods for
 ##    the new town may sail along, as much as its bare store can take, in ships of their own;
 ##  - the spot is kept from the moment the ships load; the town starts with a Divanhane;
@@ -42,12 +42,12 @@ func colonies() -> int:
 func next_palace() -> int:
 	return int(palace_levels()[colonies()]) if colonies() < most_colonies() else 0
 
-## Price of the next sancak: each one costs several times the one before.
+## Price of the next sancak: every one costs many times the one before (`cost`: a price per sancak).
 func cost(nth := -1) -> Dictionary:
 	var out := {}
 	var step := mini(colonies() if nth < 0 else nth, most_colonies() - 1)
 	for res in rule("cost", {}):
-		out[res] = roundi(float(rule("cost", {})[res]) * pow(float(rule("cost_growth", {}).get(res, 1.0)), step))
+		out[res] = int(rule("cost", {})[res][step])
 	return out
 
 ## Ships that settlers and their goods need.
@@ -160,7 +160,7 @@ func land(m: Dictionary) -> void:
 	if not gs.city_at(m["island"], m["spot"]).is_empty():
 		m["turned"] = true
 		m["people"] = people()
-		var paid: Dictionary = m.get("bill", rule("cost", {}))
+		var paid: Dictionary = m.get("bill", cost(0))
 		for res in paid:
 			m["cargo"][res] = int(m["cargo"].get(res, 0)) + int(paid[res])
 		gs.add_news("kethuda", "Yerleşim yeri doluydu, yerleşimciler dönüyor.", float(m["arrive"]))

@@ -63,11 +63,11 @@ func _run() -> void:
 	gs.advance(float(trip["back"]) + 1.0)
 	check(gs.ships_free() == 12, "the ships are home")
 	# Each sancak asks for a greater Saray and several times the akçe of the last.
-	check(st.colonies() == 1 and st.cost()["akce"] == 12000 and st.cost()["kereste"] == 2000 and st.cost(4)["akce"] == 768000, "prices climb: " + str(st.cost(4)))
-	check(st.held_by(4) == 1 and st.held_by(5) == 2 and st.held_by(20) == 5 and st.held_by(25) == 5, "five sancaks at most")
-	gs.plots["slot_05"]["level"] = 4
-	check(st.next_palace() == 5 and gs.check_colony(to["island"], st.free_spots(to["island"])[0]) == gs.Mission.MAX_CITIES, "the second waits for Saray 5")
-	gs.plots["slot_05"]["level"] = 5
+	check(st.colonies() == 1 and st.cost()["akce"] == 25000 and st.cost()["kereste"] == 4000 and st.cost(4)["akce"] == 10000000, "prices climb: " + str(st.cost(4)))
+	check(st.held_by(7) == 1 and st.held_by(8) == 2 and st.held_by(22) == 4 and st.held_by(23) == 5 and st.held_by(25) == 5, "five sancaks at most")
+	gs.plots["slot_05"]["level"] = 7
+	check(st.next_palace() == 8 and gs.check_colony(to["island"], st.free_spots(to["island"])[0]) == gs.Mission.MAX_CITIES, "the second waits for Saray 8")
+	gs.plots["slot_05"]["level"] = 9
 	check(gs.realm.check_demolish("slot_05") == "", "a Saray above what it holds can shrink")
 	# Someone else was faster: everything comes back.
 	ready.call()

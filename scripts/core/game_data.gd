@@ -135,7 +135,10 @@ func build_seconds(building_id: String, target_level: int) -> int:
 		return 0
 	var base := float(def.get("base_seconds", 30))
 	var growth := float(def.get("time_growth", 1.3))
-	return maxi(1, roundi(base * pow(growth, target_level - 1)))
+	# The last levels are the work of days: the town should last for months, not weeks.
+	var late: Dictionary = econ("late", {})
+	var steps := maxi(0, mini(target_level, int(late.get("to_level", 99))) - int(late.get("from_level", 99)))
+	return maxi(1, roundi(base * pow(growth, target_level - 1) * pow(float(late.get("time", 1.0)), steps)))
 
 ## Resources needed to reach target_level, e.g. {"kereste": 92, "mermer": 0}.
 ## Every value is rounded up to a multiple of 5 so prices read cleanly.
@@ -153,7 +156,7 @@ func build_cost(building_id: String, target_level: int) -> Dictionary:
 		cost["akce"] = int(cost.get("akce", 0)) + wage
 	return cost
 
-## Usta yevmiyesi: from level 9 on the builders also want akçe, the same for every building.
+## Usta yevmiyesi: from `wage.from_level` on the builders also want akçe, the same for every building.
 func build_wage(target_level: int) -> int:
 	var rule: Dictionary = econ("wage", {})
 	if rule.is_empty() or target_level < int(rule["from_level"]):

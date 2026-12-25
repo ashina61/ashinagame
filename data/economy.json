@@ -134,13 +134,13 @@
 		"base_seconds": 480,
 		"per_tile_seconds": 420
 	},
+	"late": {"from_level": 12, "to_level": 18, "time": 1.17},
 	"colony": {
-		"palace_levels": [1, 5, 10, 15, 20],
-		"cost_growth": {"akce": 4, "kereste": 2},
+		"palace_levels": [1, 8, 14, 19, 23],
 		"population": 50,
 		"cost": {
-			"kereste": 1000,
-			"akce": 3000
+			"kereste": [1000, 4000, 12000, 40000, 100000],
+			"akce": [3000, 25000, 250000, 3000000, 10000000]
 		},
 		"ships": 2,
 		"stock": {

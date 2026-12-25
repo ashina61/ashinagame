@@ -19,6 +19,7 @@ func _test() -> void:
 	check(gs.building_of("slot_01") == "divan" and gs.level_of("slot_01") == 1, "city starts with the Divan")
 	check(gs.building_of("slot_02") == "", "other plots start empty")
 	check(data.build_seconds("palace", 3) > data.build_seconds("palace", 2), "later levels take longer")
+	check(data.build_seconds("palace", 20) > 18 * 3600 and data.build_seconds("palace", 12) < 3600, "the last levels are the work of days")
 	check(data.build_cost("divan", 2)["kereste"] > data.build_cost("divan", 1)["kereste"], "later levels cost more")
 	check(data.build_cost("divan", 3)["mermer"] == 0 and data.build_cost("divan", 4)["mermer"] > 0, "marble from level 4")
 	check(data.build_cost("ambar", 1)["kereste"] % 5 == 0, "prices are multiples of 5")

@@ -280,7 +280,7 @@ func _time() -> void:
 
 func _town() -> void:
 	var levels := []
-	for n in [1, 5, 10, 15, 20]:
+	for n in [1, 5, 10, 15, 20, 25]:
 		var level: int = n
 		levels.append(["Level%d" % level, "Hepsi %d. seviye" % level, func(): Cheats.level_all(level)])
 	levels.push_front(["BuildAll", "Boş arsaları doldur", func(): return "%d bina kuruldu." % Cheats.build_all(), PLUM])

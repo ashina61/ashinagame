@@ -45,7 +45,7 @@
 					15
 				]
 			},
-			"summary": "Başkent sarayı. Halkın gönlünü kazanır; 1, 5, 10, 15 ve 20. seviyede birer sancak daha kurmanı sağlar.",
+			"summary": "Başkent sarayı. Halkın gönlünü kazanır; 1, 8, 14, 19 ve 23. seviyede birer sancak daha kurmanı sağlar.",
 			"city": "capital",
 			"requires": "sancak_nizami"
 		},
