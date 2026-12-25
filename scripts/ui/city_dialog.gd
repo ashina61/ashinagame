@@ -2,6 +2,9 @@ extends Control
 ## Modal card over the city: the build menu for an empty plot and the Divan
 ## (population, tax, workers). Built in code so it follows GameData.
 
+## The player leads an army that waits before a camp / watches a raid of his again.
+signal akin_wanted(mission_id: String)
+signal akin_film(fight: Dictionary)
 signal closed
 signal notice(text: String, warn: bool)
 ## Asks the HUD to show the city, island or world.
@@ -1118,6 +1121,8 @@ func _fill_missions() -> void:
 			var b: Dictionary = m["battle"]
 			var morale: Array = b["morale"]
 			text = "Kuşatma · %s · tur %d / %d · moral %d–%d" % [target_name, b["rounds"].size(), int(GameData.battle_rule("max_rounds", 12)), roundi(morale[0]), roundi(morale[1])]
+			if m.get("akin", false):
+				text = "Akın · %s · ordun seni bekliyor" % target_name
 			color = UiTheme.C_ACCENT
 			action = _button("Geri çekil", false)
 			action.name = "Retreat"
@@ -1168,6 +1173,12 @@ func _fill_missions() -> void:
 				row.add_child(two)
 			else:
 				row.add_child(action)
+		if GameState.akin_waits(m["id"]):
+			var lead := _button("Akını yönet", true)
+			lead.name = "Lead"
+			lead.custom_minimum_size.y = 62
+			lead.pressed.connect(func(): akin_wanted.emit(m["id"]))
+			body.add_child(lead)
 		if m["phase"] == "siege" and not m["battle"]["rounds"].is_empty():
 			var see := _button("Savaşı izle", true)
 			see.name = "Watch"
@@ -1313,7 +1324,7 @@ func _refresh_sea() -> void:
 				if _live_labels.has(key):
 					match m["phase"]:
 						"siege":
-							_live_labels[key].text = "Sonraki tur " + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
+							_live_labels[key].text = ("Bekliyor " if m.get("akin", false) else "Sonraki tur ") + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
 						"station":
 							_live_labels[key].text = "Nöbette" if m["kind"] == "support" else ("Haraç %s" if m["kind"] == "occupy" else "Gümrük %s") % GameState.format_amount(GameState.tribute_of(m))
 						_:
@@ -1599,14 +1610,14 @@ func _fill_raid() -> void:
 	body.add_child(go)
 	_live_labels["raid"] = go
 
-func _send_raid(kind: String) -> void:
+func _send_raid(kind: String, lead := false) -> void:
 	var result: int
 	if kind == "support":
 		result = GameState.allies.send_support(_raid["island"], _raid["spot"], _raid_army("land"))
 	elif kind == "blockade":
 		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"))
 	else:
-		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind)
+		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind, lead)
 	if result == GameState.Mission.OK:
 		notice.emit({"raid": "Ordu yola çıktı", "occupy": "İşgal ordusu yola çıktı", "blockade": "Donanma abluka için yola çıktı", "support": "Destek askerin yola çıktı"}[kind], false)
 		close()
@@ -2119,6 +2130,7 @@ const GUIDE := [
 	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Saray'ın her seviyesi bir sancak daha tutar. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Saray ve Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Eşkıyalarla çarpışma birkaç dakikada biter. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
+	["Akın", "Eşkıya Yatağı'na iki türlü gidilir: Serasker yönetir ya da sen. Sen yönetirsen ordun obanın önünde 10 dakika seni bekler. Aşağıdan askerini seç, çitin dışına dokun; basılı tutarsan peş peşe gelirler. İlk asker inince 2,5 dakikan başlar. Lağımcı çiti patlatır, topçu kuleleri yıkar, kemankeş adam vurur, sipahi ambara, deli reisin otağına koşar. Top yağmuru, hücum borusu ve cerrahlar emrindedir. Obanın %40, %70 ve tamamı yıkılınca birer hilal kazanırsın; ne kadar yıkarsan o kadar ganimet alırsın. Sahaya sürmediğin asker zarar görmez; işler kötüyse Bitir de, kalanlar eve dönsün."],
 	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır ve gümrük toplar. Aynı şehrin hem limanını hem kendisini tutabilirsin. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
 	["Vali atama", "İşgal ettiğin şehre vali gönderebilirsin: Defterdar haracı artırır, Muhafız asileri zayıflatır, Kadı halkı yatıştırır. Vali sayfasından vergiyi ve yönetim biçimini değiştirir, şehri sokak sokak gezersin. Halkın huzursuzluğu yüze varırsa isyan çıkar; ağır vergi bunu hızlandırır."],
 	["Ağır yağma", "İki gün içinde üç kez yağmalanan şehir halkıyla birlikte uzak, sakin bir adaya göç edebilir. Göç zorunlu değildir; Kuşatma sayfasında sana sorulur."],

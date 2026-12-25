@@ -101,7 +101,7 @@ var clock := 0.0
 var _report: Dictionary
 var _men: Array = []
 var _shots: Array = []
-var _puffs: Array = []
+var _air := preload("res://scripts/ui/war_air.gd").new()
 var _marks: Array = []      # what stays on the ground: arrows, holes, planks on the water
 var _words: Array = []
 var _sheets: Dictionary = {}
@@ -470,7 +470,7 @@ func seek(index: int) -> void:
 
 func _reset(index: int) -> void:
 	_shots.clear()
-	_puffs.clear()
+	_air.clear()
 	_marks.clear()
 	_words.clear()
 	_poles = [Vector2.INF, Vector2.INF]
@@ -706,9 +706,7 @@ func _fly(delta: float) -> void:
 		if s["t"] >= s["life"]:
 			_land(s)
 	_shots = _shots.filter(func(s): return s["t"] < s["life"])
-	for p in _puffs:
-		p["t"] += delta
-	_puffs = _puffs.filter(func(p): return p["t"] < p["life"])
+	_air.step(delta)
 	for m in _marks:
 		m["t"] += delta
 	_marks = _marks.filter(func(m): return m["t"] < 11.0).slice(-90)
@@ -762,27 +760,16 @@ func _land(s: Dictionary) -> void:
 					_shots.append({"kind": "ball", "from": at, "to": at + on, "t": 0.0, "life": 0.3, "arc": 13.0, "size": s["size"], "skips": true})
 
 func _burst(at: Vector2, power: float, stone := false) -> void:
-	_puff(at, Vector2.ZERO, 46 * power, 20, Color(1.0, 0.86, 0.45, 0.95), 0.18)
-	for i in 6:
-		var way := Vector2.from_angle(randf() * TAU)
-		if not stone:
-			_puff(at + way * 6.0, way * 30.0 * power + Vector2(0, -20), 20 * power, 8, Color(1.0, 0.55, 0.16, 0.9), 0.32)
-		_puff(at + way * 8.0, way * 24.0 * power + Vector2(0, -22), 18 * power, 56 * power, Color(0.76, 0.68, 0.56, 0.75) if stone else Color(0.34, 0.31, 0.29, 0.6), randf_range(0.7, 1.3))
+	_air.burst(at, power, stone)
 
 func _flash(at: Vector2, power: float, way: float, late := 0.0) -> void:
 	_flash_to(at, power, Vector2(way, -0.12), late)
 
-## Fire from a muzzle, the smoke it blows out, and the bank of smoke that stays.
 func _flash_to(at: Vector2, power: float, out: Vector2, late := 0.0) -> void:
-	_puff(at + out * 6.0 * power, out * 60.0 * power, 32 * power, 14, Color(1.0, 0.88, 0.5, 1.0), 0.14, late)
-	_puff(at + out * 16.0 * power, out * 70.0 * power, 18 * power, 8, Color(1.0, 0.62, 0.2, 0.95), 0.18, late)
-	for i in 4:
-		_puff(at + out * i * 8.0 * power + Vector2(randf_range(-7, 7), randf_range(-5, 5)) * power, out * (52 - i * 10) * power + Vector2(0, -7.0 * i) * power, 12 * power, 48 * power, Color(0.93, 0.92, 0.90, 0.75), 0.9 + 0.25 * i, late)
-	_puff(at + out * 30.0 * power, Vector2(9, -7) + out * 8.0, 26 * power, 74 * power, Color(0.88, 0.87, 0.85, 0.34), 3.4, late)
+	_air.flash(at, power, out, late)
 
 func _puff(at: Vector2, speed: Vector2, from: float, to: float, color: Color, life: float, late := 0.0) -> void:
-	if _puffs.size() < 380:
-		_puffs.append({"at": at, "speed": speed, "from": from, "to": to, "color": color, "life": life, "t": -late})
+	_air.puff(at, speed, from, to, color, life, late)
 
 # --- Steps and blows -------------------------------------------------------------------------
 
@@ -903,9 +890,7 @@ func _little_things(a: Actor, delta: float) -> void:
 		a.stroke = stroke
 
 func _burn(at: Vector2, delta: float, much: float) -> void:
-	if randf() < delta * much:
-		_puff(at, Vector2(randf_range(-4, 8), -36), 11, 3, Color(1.0, randf_range(0.45, 0.8), 0.15, 0.9), 0.5)
-		_puff(at + Vector2(0, -14), Vector2(10, -32), 9, 38, Color(0.16, 0.14, 0.13, 0.42), 1.8)
+	_air.burn(at, delta, much)
 
 # --- The picture -----------------------------------------------------------------------------
 
@@ -942,14 +927,7 @@ func _draw_stage() -> void:
 	for s in _shots:
 		if s["t"] >= 0.0:
 			_draw_shot(s)
-	for p in _puffs:
-		if p["t"] < 0.0:
-			continue
-		var t: float = p["t"] / p["life"]
-		var r := lerpf(p["from"], p["to"], 1.0 - (1.0 - t) * (1.0 - t))
-		var c: Color = p["color"]
-		c.a *= (1.0 - t) * minf(1.0, 0.4 + t * 8.0)
-		_stage.draw_texture_rect(_blot, Rect2(p["at"] + p["speed"] * p["t"] - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
+	_air.draw(_stage)
 	for w in _words:
 		var font := preload("res://scripts/ui/ui_theme.gd").bold_font()
 		var t: float = w["t"]

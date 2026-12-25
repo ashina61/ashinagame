@@ -53,6 +53,7 @@ var vali: Dictionary = {}
 var square: Dictionary = {}
 ## What allies do for each other (scripts/core/allies.gd).
 var allies: Dictionary = {}
+var akin: Dictionary = {}       # the raid led by the player, scripts/core/akin.gd
 ## World size of the painted ground.
 var town_size := Vector2(1320, 2923)
 var island_size := Vector2(1200, 2160)
@@ -94,6 +95,7 @@ func _init() -> void:
 	vali = _read_json("res://data/vali.json")
 	square = _read_json("res://data/meydan.json")
 	allies = _read_json("res://data/yardim.json")
+	akin = _read_json("res://data/akin.json")
 	growth = layout.get("growth", [])
 	town_size = _vec(layout.get("size", [1320, 2923]))
 	ground_stages = layout.get("ground_stages", [])

@@ -1,0 +1,107 @@
+# The bandits' camp of the Akın, same sun and view as the town: b3/bin/python v40/akin.py <out dir> <spp> [names]
+# zemin: the field with the trodden ground of the camp; cit_<0-7>[_y]: a stretch of palisade at 22.5 degrees each, whole and broken;
+# kule, otag, cadir, ambar, topyeri, barut, ates and the first five in ruins (_y).
+import bpy,sys,os,math,random,time
+os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
+import numpy as np
+from kit import *; from arac import *; import kent as C, maket as MK, sur; from binalar import pipe; from isik import sahne
+out,spp=sys.argv[1],int(sys.argv[2]); os.makedirs(out,exist_ok=True); D=os.getcwd()+'/'+os.environ.get('DOKU','s/doku')+'/'
+W_,H_=574,958; PX=2.1                                             # the field in units of the town (1.5 of the film's), pixels for one
+LOG=(1.75,1.25,.82); DARK=(1.0,.70,.46); WOOD=(1.7,1.2,.78); HIDE=((.46,.31,.19),(.36,.24,.15),(.56,.40,.25)); RED=(.50,.06,.05); BLACK=(.12,.10,.10); BONE=(1.3,1.2,1.0); SOOT=(.09,.08,.075)
+def scene(): bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; return S,kit(D)
+def cone(K,prof,n,colours,k=3,x=0,y=0):
+    for (r0,z0),(r1,z1) in zip(prof,prof[1:]):
+        for i in range(n):
+            for j in range(k):
+                a,b=-2*math.pi*(i+j/k)/n,-2*math.pi*(i+(j+1)/k)/n; s=lambda t:1-.05*math.sin(math.pi*t); ra,rb=s(j/k),s((j+1)/k); p=lambda r,q,t,z:(x+r*q*math.cos(t),y+r*q*math.sin(t),z); q=[p(r0,ra,a,z0),p(r0,rb,b,z0),p(r1,rb,b,z1),p(r1,ra,a,z1)]
+                K.f('bez',q if r1>1e-3 else q[:3],None,colours[i%len(colours)])
+def ropes(K,r,z,R,n): [(pipe(K,'bez',(r*math.cos(a),r*math.sin(a),z),(R*math.cos(a),R*math.sin(a),0),.3,(.8,.66,.45),None,4),pipe(K,'ahsap',(R*math.cos(a),R*math.sin(a),0),(R*1.02*math.cos(a),R*1.02*math.sin(a),4),.8,WOOD,None,5)) for a in[2*math.pi*(i+.5)/n for i in range(n)]]
+def flap(K,r,h,w,a,t):
+    c,n=math.cos(a),math.sin(a); p=lambda u,v,z:(u*c-v*n,u*n+v*c,z); K.f('bez',[p(r,-w,0),p(r,w,0),p(r*.96,w*.7,h*.8),p(r*.95,0,h),p(r*.96,-w*.7,h*.8)],None,(.04,.03,.03)); K.f('bez',[p(r+.3,w,0),p(r+5,w+5,0),p(r*.97,w*.75,h*.86)],None,t); K.f('bez',[p(r+5,-w-5,0),p(r+.3,-w,0),p(r*.97,-w*.75,h*.86)],None,t)
+def skull(K,x,y,z,s=1.): K.lathe('bez',x,y,[(0,z-2.2*s),(1.6*s,z-1.6*s),(2.3*s,z),(1.8*s,z+1.6*s),(0,z+2.3*s)],9,BONE); [K.lathe('bez',x+d[0]*s,y+d[1]*s,[(.6*s,z-.3*s),(.6*s,z+.4*s),(0,z+.7*s)],6,BLACK) for d in((2.0,.7),(.7,2.0))]
+def chest(K,x,y,s,open_=1,z=0): K.box('ahsap',x-s,y-s*.7,x+s,y+s*.7,z,z+s*.9,(1.1,.62,.34),20); [K.box('altin',x+a*s-.5,y-s*.72,x+a*s+.5,y+s*.72,z,z+s*.94,(1,1,1)) for a in(-.6,.6)]; open_ and (K.lathe('altin',x,y,[(s*.62,z+s*.9),(s*.4,z+s*1.2),(0,z+s*1.35)],10,(1.2,1.,.6)),K.box('ahsap',x-s,y-s*.8,x+s,y-s*.62,z+s*.9,z+s*1.8,(1.0,.56,.3),20))
+def barrel(K,x,y,z=0,s=1.,t=(1.25,.82,.5)): K.lathe('ahsap',x,y,[(3.6*s,z),(4.6*s,z+5*s),(3.6*s,z+10*s),(0,z+10*s)],13,t); [K.lathe('demir',x,y,[(a*s,z+b*s),(a*s,z+(b+1)*s)],13,(3,3,3)) for a,b in((4.25,2),(4.25,7))]
+def sack(K,x,y,z=0): K.lathe('bez',x,y,[(3.8,z),(4.6,z+2.6),(3.2,z+6),(1.1,z+7),(1.7,z+8.4),(0,z+8.2)],10,(1.2,1.0,.68))
+def soot(K,r,n,R):                                                 # burnt ground, charred ends, ash
+    for i in range(n): a=R.uniform(0,6.28); q=r*math.sqrt(R.random()); l=R.uniform(6,16); b=R.uniform(0,6.28); x,y=q*math.cos(a),q*math.sin(a); pipe(K,'ahsap',(x,y,1.2),(x+l*math.cos(b),y+l*math.sin(b),R.uniform(.8,7)),R.uniform(.9,1.9),R.choice(((.16,.12,.10),(.28,.20,.15),(.10,.09,.085))),None,6)
+    K.lathe('bez',0,0,[(r*1.02,.1),(r*.8,.9),(r*.4,1.3),(0,1.5)],22,SOOT)
+    for i in range(5): a=R.uniform(0,6.28); q=r*R.random()*.8; K.lathe('bez',q*math.cos(a),q*math.sin(a),[(3.4,.6),(2,2.2),(0,2.9)],8,(.30,.28,.26))
+# --- the pieces: +u and +v are the sides one sees
+def otag(K):
+    cone(K,[(35,0),(34,22)],18,[HIDE[0],BLACK,RED]); cone(K,[(40,20),(25,36),(11,54),(2,66),(0,67)],18,[RED,BLACK]); cone(K,[(40.4,16),(40,20)],18,[(1.0,.62,.16)]); ropes(K,39,20,54,12); flap(K,35.4,21,7,0,RED); flap(K,35.4,21,7,-math.pi/2,RED)
+    pipe(K,'ahsap',(0,0,60),(0,0,84),1.,WOOD,None,6); K.lathe('bez',0,0,[(0,82),(3.4,84),(3.8,87),(0,91)],9,BONE); [pipe(K,'bez',(0,0,86),(s*7,-s*7,92),1.1,BONE,.2,6) for s in(-1,1)]
+    for x,y in((50,-12),(50,12)): pipe(K,'ahsap',(x,y,0),(x,y,30),1.2,DARK,None,6); skull(K,x,y,32)
+    chest(K,40,34,5.5); chest(K,30,44,4.6)
+def otag_y(K): R=random.Random(1); soot(K,38,34,R); cone(K,[(33,1),(24,9),(9,12),(0,8)],13,[SOOT,(.24,.07,.06),(.2,.16,.13)]); [pipe(K,'ahsap',(x,y,0),(x*.6,y*.6,h),1.6,(.18,.13,.1),None,6) for x,y,h in((30,8,26),(-22,20,20),(-6,-28,30),(16,-24,14))]
+def cadir(K): i=1; cone(K,[(19,0),(18,8)],11,[HIDE[i]]); cone(K,[(20.6,7),(12,20),(1.6,33),(0,34)],11,[HIDE[i],HIDE[0],HIDE[2]]); ropes(K,20,7.8,28,8); flap(K,19.2,10.5,4.6,0,HIDE[2]); flap(K,19.2,10.5,4.6,-math.pi/2,HIDE[2]); [pipe(K,'ahsap',(0,0,31),(a,b,42),.8,DARK,None,5) for a,b in((3,2),(-3,1),(0,-3))]
+def cadir_y(K): R=random.Random(2); soot(K,19,14,R); cone(K,[(17,.6),(11,6),(3,6),(0,3)],9,[SOOT,(.24,.18,.13)]); pipe(K,'ahsap',(4,-3,0),(9,-9,20),1.2,(.18,.13,.1),None,6)
+def ambar(K):
+    K.box('ahsap',-25,-20,25,20,0,2.6,WOOD,30); [K.box('ahsap',a,b,c,d,2.6,25,LOG,30) for a,b,c,d in((-25,-20,25,-18),(-25,-20,-23,20))]
+    for x in(-23,0,23): [K.box('ahsap',x-1.5,y-1.5,x+1.5,y+1.5,0,27 if y>0 else 33,DARK,20) for y in(-18,18)]
+    K.f('saz' if 'saz' in K.tex else 'bez',[(-29,24,25.4),(29,24,25.4),(29,-24,37),(-29,-24,37)],None,(.62,.43,.21)); K.f('bez',[(-29,-24,35.4),(29,-24,35.4),(29,24,23.8),(-29,24,23.8)],None,(.3,.22,.15)); [K.f('bez',[(29,24,23.6),(29,-24,35.2),(29,-24,37),(29,24,25.4)],None,(.7,.5,.3)),K.f('bez',[(-29,24,23.6),(29,24,23.6),(29,24,25.4),(-29,24,25.4)],None,(.7,.5,.3))]
+    for i in range(6): y=-22+i*8.6; pipe(K,'ahsap',(-30,y,37-(y+24)*.2417),(30,y,37-(y+24)*.2417),.7,DARK,None,5)
+    chest(K,-13,10,6,z=2.6); chest(K,6,12,7,z=2.6); [sack(K,x,y,2.6) for x,y in((17,9),(18,1),(-3,2))]; barrel(K,33,8); barrel(K,34,-4); sack(K,10,29); sack(K,18,28); K.lathe('altin',2,27,[(4.6,0),(3,2),(0,3)],10,(1.2,1.,.6)); chest(K,-10,29,5.)
+def ambar_y(K): R=random.Random(4); soot(K,27,26,R); [K.box('ahsap',x-1.4,y-1.4,x+1.4,y+1.4,0,h,(.16,.12,.1),20) for x,y,h in((-23,-18,22),(0,-18,13),(23,-18,17),(-23,18,8))]; barrel(K,30,10,0,1,(.4,.28,.2)); K.lathe('altin',8,24,[(3,0),(2,1.4),(0,2)],9,(1.2,1.,.6))
+def kule(K):
+    H=66; g=lambda z:15-5.*z/H; c=lambda sx,sy,z:(sx*g(z),sy*g(z),z)
+    for a in((-1,-1),(1,-1),(-1,1),(1,1)): pipe(K,'ahsap',c(*a,0),c(*a,H),2.1,LOG,None,7)
+    for z0,z1 in((6,34),(34,62)):
+        for p,q in(((-1,1),(1,1)),((1,1),(1,-1)),((-1,-1),(1,-1)),((-1,1),(-1,-1))): pipe(K,'ahsap',c(*p,z0),c(*q,z1),1.1,DARK,None,5); pipe(K,'ahsap',c(*q,z0),c(*p,z1),1.1,DARK,None,5); pipe(K,'ahsap',c(*p,z1),c(*q,z1),1.3,LOG,None,6)
+    K.box('ahsap',-15,-15,15,15,H,H+2.6,WOOD,24); [K.box('ahsap',a,b,c_,d,H+2.6,H+12,LOG,24) for a,b,c_,d in((-15,-15,15,-13.4),(-15,13.4,15,15),(-15,-15,-13.4,15),(13.4,-15,15,15))]; [K.box('ahsap',x-1.2,y-1.2,x+1.2,y+1.2,H+2.6,H+27,DARK,20) for x in(-13.4,13.4) for y in(-13.4,13.4)]
+    n=4; r=22; z=H+26; P=[(-19,-19,z),(19,-19,z),(19,19,z),(-19,19,z)]; [K.f('bez',[P[(i+1)%4],P[i],(0,0,z+15)],None,(.62,.43,.21) if i in(1,2) else (.5,.34,.17)) for i in range(4)]; K.f('bez',P,None,(.25,.18,.12)); pipe(K,'ahsap',(0,0,z+12),(0,0,z+32),.9,WOOD,None,6); K.f('bez',[(0,0,z+31),(9,9,z+28),(0,0,z+20)],None,RED); K.f('bez',[(0,0,z+20),(9,9,z+28),(0,0,z+31)],None,RED)
+    [pipe(K,'ahsap',(17,s*3,0),(12.6,s*3,H),.8,WOOD,None,5) for s in(-1,1)]; [pipe(K,'ahsap',(17-4.4*i/11,-3,H*i/11),(17-4.4*i/11,3,H*i/11),.6,WOOD,None,5) for i in range(1,11)]; barrel(K,22,-14,0,.9); [K.lathe('moloz',12*a+4,12*b+4,[(3.4,0),(2.6,3),(0,4)],7,(.9,.85,.8)) for a,b in((1,1),(1,-1),(-1,1))]
+def kule_y(K): R=random.Random(5); soot(K,21,20,R); [pipe(K,'ahsap',(x,y,0),(x*.9+q,y*.9,h),2.1,(.2,.15,.11),None,7) for x,y,h,q in((-15,-15,28,2),(15,-15,16,-2),(-15,15,11,3),(15,15,7,0))]; [pipe(K,'ahsap',(a,b,2),(c_,d,5),1.9,(.35,.25,.17),None,7) for a,b,c_,d in((-24,6,20,22),(4,-20,30,-4))]
+def topyeri(K):
+    for i in range(11):                                             # gabions round the gun, open behind
+        a=-math.pi*.62+i*math.pi*1.24/10+math.pi/4+math.pi/2*0; x,y=25*math.cos(a),25*math.sin(a); K.lathe('ahsap',x,y,[(5.6,0),(6.2,7),(5.6,14),(0,14)],12,(1.7,1.25,.72)); K.lathe('toprak',x,y,[(5.2,14),(3,16.4),(0,17)],10,(.9,.8,.7)); K.lathe('ahsap',x,y,[(6.2,4),(6.2,5)],12,DARK); K.lathe('ahsap',x,y,[(6.2,9.6),(6.2,10.6)],12,DARK)
+    K.box('ahsap',-15,-15,15,15,0,1.6,WOOD,24); K.lathe('ahsap',0,0,[(9,1.6),(9,7),(0,7)],16,DARK); pipe(K,'bakir',(-10,-2,14),(20,8,24),4.4,(.86,1.3,1.15),3.4,14); pipe(K,'bakir',(17.6,7.2,23.2),(20.4,8.2,24.2),4.8,(.86,1.3,1.15),None,14); pipe(K,'cam',(20.4,8.2,24.2),(20.8,8.3,24.3),2.6,(1,1,1),None,12); [K.box('ahsap',-9,-1+s*6-1.2,9,-1+s*6+1.2,7,17,(1.0,.62,.4),20) for s in(-1,1)]
+    [K.lathe('demir',x,y,[(0,z-2.4),(2.4,z),(0,z+2.4)],9,(1,1,1)) for x,y,z in((-20,10,2.4),(-24.6,10,2.4),(-22,14,2.4),(-22,11.4,6))]; barrel(K,-20,-10)
+def topyeri_y(K): R=random.Random(6); soot(K,25,16,R); [K.lathe('ahsap',25*math.cos(a),25*math.sin(a),[(5.6,0),(6,5),(4,h),(0,h-2)],11,(.42,.31,.2)) for a,h in((-.9,9),(0.1,6),(.9,11),(1.9,7))]; pipe(K,'bakir',(-12,4,4),(17,-6,5),4.2,(.4,.55,.5),3.3,12)
+def barut(K): [barrel(K,x,y,z,1.15,(1.35,.45,.3)) for x,y,z in((-6,-5,0),(6,-6,0),(-1,6,0),(0,-2,11.5))]; pipe(K,'bez',(0,-2,23),(5,3,27),.4,(1.2,1.1,.9),None,5)
+def ates(K):
+    [pipe(K,'ahsap',(11*math.cos(a),11*math.sin(a),0),(0,0,28),.9,DARK,None,6) for a in(.5,2.6,4.7)]; pipe(K,'demir',(0,0,28),(0,0,16),.4,(4,4,4),None,5); K.lathe('demir',0,0,[(3,6.5),(7,8.5),(8,12.5),(6.9,16),(7.6,16.8),(6.7,16.6),(0,15.6)],16,(1.6,1.6,1.6)); [pipe(K,'ahsap',(8*math.cos(a),8*math.sin(a),.8),(1,1,2.8),1.3,(.4,.26,.18),None,6) for a in(.2,1.4,2.7,3.9,5.1)]; [K.lathe('moloz',9.6*math.cos(a),9.6*math.sin(a),[(2.3,0),(1.9,2.),(0,2.6)],7,(.9,.85,.8)) for a in[i*.63 for i in range(10)]]; K.lathe('bez',0,0,[(5,1.2),(3.4,3.6),(0,5.4)],8,(3.4,1.2,.2)); [pipe(K,'ahsap',(a,b,2),(c_,d,2),2.6,LOG,None,8) for a,b,c_,d in((-22,-8,-20,14),(-4,22,18,19))]
+CL=38.                                                             # one stretch of palisade
+def cit(K,i,broken=0):
+    R=random.Random(i*7+broken); t=i*math.pi/8; n=9; P=lambda s,o=0.:uv(s*math.cos(t)-o*math.sin(t),s*math.sin(t)+o*math.cos(t))
+    for j in range(n):
+        s=(j+.5-n/2)*CL/n+R.uniform(-.4,.4); u,v=P(s,R.uniform(-.8,.8)); h=R.uniform(23,30); q=R.uniform(.82,1.12); T=(LOG[0]*q,LOG[1]*q,LOG[2]*q); r=R.uniform(2.2,2.7)
+        if not broken: K.lathe('ahsap',u,v,[(r,0),(r*.94,h),(0,h+6)],8,T)
+        elif R.random()<.62: K.lathe('ahsap',u,v,[(r,0),(r*.9,R.uniform(2,9)),(0,R.uniform(4,10))],8,(T[0]*.7,T[1]*.7,T[2]*.7))
+    if not broken: a,b=P(-CL/2,3.),P(CL/2,3.); [pipe(K,'ahsap',(*a,z),(*b,z+R.uniform(-1,1)),1.1,DARK,None,6) for z in(9,19)]; a,b=P(-CL/2,-3.),P(CL/2,-3.); pipe(K,'ahsap',(*a,14),(*b,14),1.1,DARK,None,6)
+    else:
+        for _ in range(4): s,o,w=R.uniform(-14,14),R.uniform(-12,12),R.uniform(0,3.1); a=P(s,o); l=R.uniform(12,24); pipe(K,'ahsap',(*a,2),(a[0]+l*math.cos(w),a[1]+l*math.sin(w),R.uniform(1.8,5)),2.1,(LOG[0]*.85,LOG[1]*.85,LOG[2]*.85),None,7)
+def kapi(K):                                                         # the gate, two stretches wide, towards the road
+    P=lambda s,o=0.:uv(s,o); [pipe(K,'ahsap',(*P(s),0),(*P(s),44),3.4,LOG,3.0,9) for s in(-35,35)]; pipe(K,'ahsap',(*P(-41),39),(*P(41),39),2.4,LOG,None,8); pipe(K,'ahsap',(*P(-39),33),(*P(39),33),1.4,DARK,None,6)
+    for j in range(13): s=-31.5+j*5.25; h=25+3*math.sin(j*1.7); K.lathe('ahsap',*P(s),[(2.6,1),(2.5,h),(0,h+3)],7,(1.45,1.0,.64))
+    [pipe(K,'ahsap',(*P(a,3),z0),(*P(b,3),z1),1.2,DARK,None,6) for a,b,z0,z1 in((-32,-2,7,7),(2,32,7,7),(-32,-2,21,21),(2,32,21,21),(-32,-2,7,21),(32,2,7,21))]; K.box('demir',*P(-2,3.6),P(-2,3.6)[0]+2,P(-2,3.6)[1]+2,12,15,(2,2,2)); skull(K,*P(0,2),40,1.5); [skull(K,*P(s,1),45,1.) for s in(-35,35)]; [K.f('bez',[(*P(s-5,3),38),(*P(s+5,3),38),(*P(s+4,3),20),(*P(s,3),16),(*P(s-4,3),20)],None,RED) for s in(-22,22)]
+def kapi_y(K): R=random.Random(9); P=lambda s,o=0.:uv(s,o); pipe(K,'ahsap',(*P(-35),0),(*P(-34),27),3.4,LOG,3.0,9); pipe(K,'ahsap',(*P(35),0),(*P(36),11),3.4,LOG,2.4,9); [pipe(K,'ahsap',(*P(a,b),2),(*P(c,d),4),2.3,(1.2,.84,.54),None,7) for a,b,c,d in((-30,14,6,22),(-8,-10,28,-3),(12,16,30,4),(-26,-6,-12,16),(2,2,20,26))]
+SIZE=dict(kapi=110,kapi_y=110,otag=150,otag_y=110,cadir=74,cadir_y=60,ambar=96,ambar_y=80,kule=112,kule_y=76,topyeri=80,topyeri_y=72,barut=44,ates=62)   # the side of the square picture; its foot lies 30 hundredths above the lower edge
+def sprite(name):
+    S,K=scene(); K.put(); w=64. if name[:3]=='cit' else float(SIZE[name])
+    if name[:3]=='cit': cit(K,int(name[4]),name.endswith('_y'))
+    else: globals()[name](K)
+    K.build(); m=bpy.data.meshes.new('g'); q=w; m.from_pydata([(-q*SC,-q*SC,0),(q*SC,-q*SC,0),(q*SC,q*SC,0),(-q*SC,q*SC,0)],[],[(0,1,2,3)]); g=bpy.data.objects.new('g',m); g.is_shadow_catcher=True; S.collection.objects.link(g)
+    sahne(S,.35); camera(S,-w/2,-w*(.7 if name!='kule' else 1.0),w/2,w*(.3 if name!='kule' else .25),PX,f'{out}/{name}.png',spp,int(os.environ.get('THR','4')),True); bpy.ops.render.render(write_still=True); print('oldu',name,flush=True)
+def zemin():
+    import importlib.util as iu
+    src=open('v40/alan.py').read().split("def ground")[0]; src='\n'.join(l for l in src.split('\n') if not l.startswith(('out,px','os.chdir'))); ns=dict(globals()); exec(src,ns); gf,picture,keep,noise=(ns[k] for k in('gf','picture','keep','noise'))
+    S,K=scene(); W=Wood(K,S); R=random.Random(12); G=np.random.default_rng(31); q=4; w,h=700,1760; s=(h*q//2,w*q//2); tile=lambda a:np.tile(a,(s[0]//a.shape[0]+1,s[1]//a.shape[1]+1,1))[:s[0],:s[1]]
+    g,e=tile(picture(D+'cimen.png')),tile(picture(D+'toprak.png')); yy,xx=np.mgrid[:s[0],:s[1]]; X=xx*2/q-w/2; Y=yy*2/q-h/2; n=.5*noise(G,s,50)+.32*noise(G,s,16)+.18*noise(G,s,5)
+    r=np.sqrt((X/222)**2+((Y+50)/392)**2); camp=np.clip((1.10-r)*1.5,-.1,.40); road=.42*np.exp(-((X-14*np.sin(Y/90))/24)**2)*(Y>300); m=np.clip((n-.60+camp+road)*5+.5,0,1)[...,None]; m=gf(m,(1,1,0)); v=(.80+.38*noise(G,s,80))[...,None]
+    gg=g*np.array([.92,.80,.60]); ee=e*np.array([.86,.78,.64]); p=os.path.abspath(f'{out}/_zemin.png'); keep(np.clip((gg*(1-m)+ee*m)*v,0,255),p)
+    ny,nx=352,141; x=np.linspace(-w/2,w/2,nx); y=np.linspace(-h/2,h/2,ny); XX,Q=np.meshgrid(x,y); Z=(gf(G.normal(size=XX.shape),7)*40).clip(-1,1)*1.2-.6; sheet(S,'zemin',XX,Q,Z,ground_mat(p),np.stack([XX/w+.5,.5-Q/h],-1))
+    at=lambda x,y:uv(x,y/C.K); edge=lambda x,y:max(abs(x)/(W_/2),abs(y)/(H_/2))
+    for _ in range(900):                                             # the wood all round, thick at the back, thin on the sides
+        x,y=R.uniform(-W_/2-20,W_/2+20),R.uniform(-H_/2-30,H_/2+60); lim=(y<-H_/2+58+R.uniform(-14,18)) or (y>H_/2-26 and abs(x)>70) or abs(x)>W_/2-R.uniform(2,20)
+        if lim: W.add(R.choice(('cinar','cam_','cam_','zeytin','servi')),*at(x,y),0,R.uniform(1.,1.6))
+    for _ in range(90):
+        x,y=R.uniform(-W_/2,W_/2),R.uniform(-H_/2,H_/2); d=math.hypot(x/222,(y/C.K+50)/392)
+        if d>1.16 and abs(x)>30: W.add('cali',*at(x,y),0,R.uniform(.35,.75))
+    for _ in range(80):
+        x,y=R.uniform(-W_/2,W_/2),R.uniform(-H_/2,H_/2); d=math.hypot(x/222,(y/C.K+50)/392)
+        if d>1.2 or R.random()<.12: K.put(); z=R.uniform(2,6); MK.rock(K,*at(x,y),z,z*R.uniform(.7,1.1),R,(.42,.38,.31),-2)
+    K.build(); sahne(S,.35); camera(S,-W_/2,-H_/2,W_/2,H_/2,PX,f'{out}/zemin.png',spp,int(os.environ.get('THR','4'))); t=time.time(); bpy.ops.render.render(write_still=True); print('oldu zemin',round(time.time()-t),flush=True)
+ALL=[*SIZE]+[f'cit_{i}{e}' for i in range(8) for e in('','_y')]+['zemin']
+for n in sys.argv[3:] or ALL:
+    try: zemin() if n=='zemin' else sprite(n)
+    except Exception: import traceback; print('HATA',n,traceback.format_exc()[-900:],flush=True)

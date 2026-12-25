@@ -53,6 +53,7 @@ const Season := preload("res://scripts/core/season.gd")
 const Siege := preload("res://scripts/core/siege.gd")
 const Vali := preload("res://scripts/core/vali.gd")
 const Meydan := preload("res://scripts/core/meydan.gd")
+const Akin := preload("res://scripts/core/akin.gd")
 const Allies := preload("res://scripts/core/allies.gd")
 const Settle := preload("res://scripts/core/settle.gd")
 const MAX_REPORTS := 30
@@ -1434,7 +1435,7 @@ func _hurry_skirmishes() -> void:
 		var way := _home_trip(m)
 		if m["phase"] == "out":
 			m["arrive"] = minf(float(m["arrive"]), last_tick + way)
-		elif m["phase"] == "siege":
+		elif m["phase"] == "siege" and not m.get("akin", false):
 			m["next_round"] = minf(float(m["next_round"]), last_tick + round_seconds(m["spot"]))
 		else:
 			m["back"] = minf(float(m["back"]), last_tick + way)
@@ -1453,6 +1454,8 @@ func army_under_way(island_id := "", spot := "") -> Dictionary:
 
 ## "Ordu yolda 0:45", "Savaşta · tur 3" or "Ordu dönüyor 1:10".
 func army_word(m: Dictionary) -> String:
+	if m["phase"] == "siege" and m.get("akin", false):
+		return "Ordun obanın önünde %s" % format_duration(maxi(0, ceili(float(m["next_round"]) - now())))
 	if m["phase"] == "siege":
 		return "Savaşta · tur %d" % m["battle"]["rounds"].size()
 	var out: bool = m["phase"] == "out"
@@ -2118,7 +2121,8 @@ func send_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
 	return Mission.OK
 
 ## Sends soldiers on şaykas, with warships as escort, to plunder (or occupy) a neighbour town.
-func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid") -> Mission:
+## lead: the player means to lead the fight against the bandits himself (an akın).
+func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid", lead := false) -> Mission:
 	advance()
 	var result := check_raid(island_id, spot, army, fleet, kind)
 	if result != Mission.OK:
@@ -2128,6 +2132,8 @@ func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, k
 	_launch(kind, island_id, spot, {}, ships_for_troops(sent), "")
 	missions[-1]["units"] = sent
 	missions[-1]["fleet"] = escort
+	if lead and kind == "raid" and is_camp(spot):
+		missions[-1]["akin"] = true
 	if not neighbor_at(island_id, spot).get("camp", false):
 		_drop_shield()   # bandits have no friends at court
 	army_changed.emit()
@@ -2161,7 +2167,74 @@ func _resolve_raid(m: Dictionary) -> void:
 	m["battle"] = Battle.start(m["units"], target["units"], int(target["wall"]), int(target["level"]), battle_bonus())
 	m["phase"] = "siege"
 	m["next_round"] = t
+	if m.get("akin", false):
+		# The army waits before the camp for its captain; if he does not come the Serasker leads it.
+		m["next_round"] = t + Akin.rule("wait_seconds")
+		add_news("serasker", "Ordun Eşkıya Yatağı'nın önünde. Akını sen yönet: %s bekler, sonra Serasker savaşı başlatır." % format_duration(int(Akin.rule("wait_seconds"))), t, city_index(m["from"]))
+		return
 	_siege_round(m, t)
+
+# --- Akın: the raid the player leads (core/akin.gd, ui/akin_page.gd) ----------------------------
+
+## The army that stands before a camp and waits for the player, or {}.
+func akin_waiting() -> Dictionary:
+	for m in missions:
+		if m["phase"] == "siege" and m.get("akin", false) and not m.get("akin_begun", false):
+			return m
+	return {}
+
+func akin_waits(mission_id: String) -> bool:
+	return missions.any(func(m): return m["id"] == mission_id and m["phase"] == "siege" and m.get("akin", false))
+
+func _akin_mission(mission_id: String) -> Dictionary:
+	for m in missions:
+		if m["id"] == mission_id and m["phase"] == "siege" and m.get("akin", false):
+			return m
+	return {}
+
+## The battle ready to be played, nobody set down yet; null when it is too late.
+func open_akin(mission_id: String) -> Akin:
+	advance()
+	var m := _akin_mission(mission_id)
+	if m.is_empty() or m.get("akin_begun", false):
+		return null
+	var a := Akin.new()
+	a.setup(m["units"], m["battle"]["def"], camp_level(m["island"]), battle_bonus(), hash(m["id"]) % 100000)
+	return a
+
+## The first man is down: from here there is no second try. If the player walks away in the
+## middle of it, the Serasker fights the battle when the time is up.
+func begin_akin(mission_id: String) -> void:
+	var m := _akin_mission(mission_id)
+	if m.is_empty():
+		return
+	m["akin_begun"] = true
+	m["next_round"] = now() + Akin.rule("started_seconds")
+	_dirty = true
+	missions_changed.emit()
+
+## The akın is over: losses, plunder by how much of the camp fell, the report and the way home.
+func finish_akin(mission_id: String, a: Akin) -> Dictionary:
+	var m := _akin_mission(mission_id)
+	if m.is_empty():
+		return {}
+	m["led"] = a.result()
+	m["led"]["akin"]["orders"] = a.orders.duplicate(true)
+	m["led"]["akin"]["seed"] = hash(m["id"]) % 100000
+	m["led"]["akin"]["up"] = battle_bonus()
+	_finish_raid(m, now())
+	_dirty = true
+	army_changed.emit()
+	for r in reports:
+		if r["id"] == m["report"]:
+			return r
+	return {}
+
+## An akın of a report, to be watched again.
+static func akin_again(fight: Dictionary) -> Akin:
+	var a := Akin.new()
+	a.setup(fight["attacker"]["start"], fight["defender"]["start"], int(fight["akin"]["level"]), fight["akin"].get("up", {}), int(fight["akin"]["seed"]))
+	return a
 
 func _reinforce(m: Dictionary, t: float) -> void:
 	var held := stationed_at(m["island"], m["spot"], "occupy")
@@ -2176,6 +2249,10 @@ func _reinforce(m: Dictionary, t: float) -> void:
 
 ## One round of a siege. When the battle is over the army plunders and sails home.
 func _siege_round(m: Dictionary, t: float) -> void:
+	if m.get("akin", false):
+		m.erase("akin")
+		m.erase("akin_begun")
+		add_news("serasker", "Akın için seni bekledik; vakit dolunca savaşı ben başlattım.", t, city_index(m["from"]))
 	Battle.step(m["battle"], battle_bonus(), {})
 	if m["battle"]["over"]:
 		_finish_raid(m, t)
@@ -2194,13 +2271,20 @@ func _finish_raid(m: Dictionary, t: float) -> void:
 		"won": false, "landed": m.get("landed", true), "sea": m.get("sea", {}), "land": {}, "loot": {},
 	})
 	if m.has("battle"):
-		var land := Battle.result(m["battle"])
+		var land: Dictionary = m.get("led", {})
+		var share := 1.0
+		if land.is_empty():
+			land = Battle.result(m["battle"])
+		else:
+			share = int(land["akin"]["pct"]) / 100.0
+		for key in ["led", "akin", "akin_begun"]:
+			m.erase(key)
 		report["land"] = land
 		m["units"] = land["attacker"]["end"]
 		target["units"] = land["defender"]["end"]
 		report["won"] = land["won"]
 		if land["won"]:
-			var loot := _plunder(target, roundi(int(m["ships"]) * ship_capacity() * (1.0 + bonus("loot_pct") / 100.0)))
+			var loot := _plunder(target, roundi(int(m["ships"]) * ship_capacity() * (1.0 + bonus("loot_pct") / 100.0)), share)
 			report["loot"] = loot
 			m["cargo"] = loot
 		m.erase("battle")
@@ -2257,11 +2341,12 @@ func _resolve_blockade(m: Dictionary) -> void:
 	_add_report(report)
 
 ## Takes goods above the protected amount, as much as the ships hold, evenly by stock.
-func _plunder(target: Dictionary, capacity: int) -> Dictionary:
+## share: only this much of it could be reached (an akın that left part of the camp standing).
+func _plunder(target: Dictionary, capacity: int, share := 1.0) -> Dictionary:
 	var open := {}
 	var total := 0
 	for res in target["stock"]:
-		var free := maxi(0, int(target["stock"][res]) - int(target["protected"]))
+		var free := maxi(0, floori((int(target["stock"][res]) - int(target["protected"])) * share))
 		if free > 0:
 			open[res] = free
 			total += free

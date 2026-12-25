@@ -1,0 +1,801 @@
+extends Control
+## The raid the player leads himself: the camp seen from above, his army on cards below.
+## A tap on the open ground sets men down (a held finger keeps them coming), three
+## commands help them. The battle itself is core/akin.gd; this page shows it and passes
+## the orders on. Pictures: tools/gorsel/sehir3d/akin.py, places in data/akin.json "sprites".
+## With orders of an old raid it only plays them again.
+
+signal closed
+
+const UI := preload("res://scripts/ui/ui_theme.gd")
+const Akin := preload("res://scripts/core/akin.gd")
+const Battle := preload("res://scripts/core/battle.gd")
+const Film := preload("res://scripts/ui/battle_film.gd")
+const Sancak := preload("res://scripts/sancak.gd")
+const DIR := "res://assets/map/akin/"
+const WIDE := 600.0
+const LOW := 226.0
+const GOLD := Color("ffda8a")
+const PALE := Color("fff4dc")
+## Bandits wear no tall caps: their best men are drawn as plain spearmen, their riders as wild ones.
+const BANDS := {"yeniceri": "azap", "sipahi": "deli"}
+const MAN := 0.62
+const POUR := 0.13            # seconds between two men of a held finger
+const FACES := {"yagmur": "topcu", "boru": "saldir"}
+
+var sim: Akin
+var mission := ""
+var report := {}
+var picked := ""
+var armed := ""               # a command waiting for its place
+var _replay: Array = []
+var _replaying := false
+var _speed := 1.0
+var _part := 0.0              # how far into the next step
+var _time := 0.0
+var _world := Control.new()
+var _ground := TextureRect.new()
+var _stage := Control.new()
+var _touch := Control.new()
+var _top := Control.new()
+var _panel := Control.new()
+var _cards := {}
+var _spells := {}
+var _finish: Button
+var _hint: Label
+var _pictures := {}
+var _sheets := {}
+var _faces := {}
+var _air := preload("res://scripts/ui/war_air.gd").new()
+var _blot: Texture2D = preload("res://scripts/city_air.gd").blot()
+var _marks: Array = []
+var _word := ""
+var _word_t := 9.0
+var _shake := 0.0
+var _held := false
+var _finger := Vector2.ZERO
+var _pour := 0.0
+var _wrong := 0.0
+var _heard := {}
+var _shown := 0.0             # the bar runs after the count
+var _moons := [9.0, 9.0, 9.0]
+var _had := 0
+var _over_t := -1.0
+var _asked := 0.0
+
+func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
+	name = "AkinPage"
+	sim = battle
+	mission = mission_id
+	_replay = replay_orders
+	_replaying = not replay_orders.is_empty()
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	clip_contents = true
+	_air.most = 300
+	# Everything is loaded now: a picture first loaded while drawing shows as a white box.
+	for key in GameData.akin["sprites"]:
+		_pictures[key] = load(DIR + key + ".webp")
+	for tone in ["al", "eskiya"]:
+		for kind in ["er", "agir"]:
+			_sheets[[kind, 0 if tone == "al" else 1]] = load(Film.DIR + "%s_%s.webp" % [kind, tone])
+	var back := ColorRect.new()
+	back.color = Color("1c2414")
+	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	back.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(back)
+	_world.size = Akin.FIELD
+	_world.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_world)
+	_ground.texture = load(DIR + "zemin.webp")
+	_ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ground.size = Akin.FIELD
+	_ground.mouse_filter = MOUSE_FILTER_IGNORE
+	_world.add_child(_ground)
+	_stage.size = Akin.FIELD
+	_stage.mouse_filter = MOUSE_FILTER_IGNORE
+	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_stage.draw.connect(_draw_stage)
+	_world.add_child(_stage)
+	_touch.name = "Field"
+	_touch.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_touch.gui_input.connect(_on_touch)
+	add_child(_touch)
+	_top.mouse_filter = MOUSE_FILTER_IGNORE
+	_top.draw.connect(_draw_top)
+	add_child(_top)
+	_build_panel()
+	resized.connect(_layout)
+	_layout()
+	Audio.play("muster", -4.0)
+
+# --- The panel below ----------------------------------------------------------------------
+
+func _build_panel() -> void:
+	add_child(_panel)
+	_panel.mouse_filter = MOUSE_FILTER_STOP
+	_panel.draw.connect(func(): _panel.draw_style_box(UI.box(Color("0f2233"), Color("c9a24e"), 2, 18), Rect2(-6, 0, WIDE + 12, _panel.size.y + 20)))
+	_hint = UI.label("", 20, PALE, UI.bold_font())
+	_hint.name = "Hint"
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	# The width first: a wrapped label without one grows as tall as its words are many.
+	_hint.custom_minimum_size.x = WIDE - 40
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.mouse_filter = MOUSE_FILTER_IGNORE
+	UI.outline(_hint, 8, Color(0.05, 0.03, 0.02, 0.9))
+	_panel.add_child(_hint)
+	_finish = UI.button("Bitir", false)
+	_finish.name = "Finish"
+	_finish.add_theme_font_size_override("font_size", 20)
+	_finish.pressed.connect(_on_finish)
+	_top.add_child(_finish)
+	if _replaying:
+		var pace := UI.button("Hız ×1", true)
+		pace.name = "Pace"
+		pace.position = Vector2(16, 60)
+		pace.size = Vector2(568, 72)
+		pace.pressed.connect(func():
+			_speed = {1.0: 2.0, 2.0: 4.0, 4.0: 1.0}[_speed]
+			pace.text = "Hız ×%d" % int(_speed))
+		_panel.add_child(pace)
+		_finish.text = "Kapat"
+		return
+	var commands: Dictionary = GameData.akin["commands"]
+	var x := 16.0
+	for id in commands:
+		var b := UI.button("", false)
+		b.name = "Command_" + id
+		b.position = Vector2(x, 14)
+		b.size = Vector2(182, 60)
+		x += 193.0
+		b.pressed.connect(_on_command.bind(id))
+		_panel.add_child(b)
+		_faces["!" + id] = UI.icon(FACES[id]) if FACES.has(id) else load("res://scripts/ui/city_dialog.gd").unit_picture(id)
+		var on := Control.new()
+		on.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		on.mouse_filter = MOUSE_FILTER_IGNORE
+		on.draw.connect(_draw_command.bind(on, id))
+		b.add_child(on)
+		_spells[id] = [b, on]
+	var roll := ScrollContainer.new()
+	roll.name = "Cards"
+	roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	roll.position = Vector2(10, 82)
+	roll.size = Vector2(580, 134)
+	_panel.add_child(roll)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	roll.add_child(row)
+	for id in GameData.akin["units"]:
+		if not sim.hand.has(id):
+			continue
+		_faces[id] = load("res://scripts/ui/city_dialog.gd").unit_picture(id)
+		var b := Button.new()
+		b.name = "Card_" + id
+		b.focus_mode = FOCUS_NONE
+		b.mouse_filter = MOUSE_FILTER_PASS
+		b.custom_minimum_size = Vector2(90 if sim.hand.size() <= 6 else 85, 130)   # a seventh card peeps out, so the row asks to be pushed
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		b.draw.connect(_draw_card.bind(b, id))
+		b.pressed.connect(pick.bind(id))
+		row.add_child(b)
+		_cards[id] = b
+	if not _cards.is_empty():
+		pick(_cards.keys()[0])
+	_say("Askerini seç, çitin dışına dokun. Parmağını basılı tutarsan peş peşe gelirler.")
+
+func pick(id: String) -> void:
+	picked = id
+	armed = ""
+	_say("%s: %s" % [GameData.unit_name(id), GameData.akin["units"][id]["job"]])
+	_refresh_panel()
+
+func _say(text: String) -> void:
+	_hint.text = text
+
+func _refresh_panel() -> void:
+	for id in _cards:
+		_cards[id].queue_redraw()
+	for id in _spells:
+		_spells[id][0].disabled = sim.over or not sim.begun or int(sim.uses[id]) <= 0
+		_spells[id][1].queue_redraw()
+
+func _on_command(id: String) -> void:
+	if id == "boru":
+		if sim.command(id):
+			Audio.play("nara", -2.0)
+			_shout("Hücum!")
+	else:
+		armed = "" if armed == id else id
+		_say(String(GameData.akin["commands"][id]["about"]) + " Yerini göster." if armed != "" else "")
+	_refresh_panel()
+
+func _on_finish() -> void:
+	if sim.over or _replaying:
+		_leave()
+	elif not sim.begun:
+		_leave()   # only looked: the army goes on waiting
+	elif _finish.text == "Emin misin?":
+		sim.finish()
+	else:
+		_finish.text = "Emin misin?"
+		get_tree().create_timer(3.0).timeout.connect(func():
+			if is_instance_valid(_finish) and not sim.over:
+				_finish.text = "Bitir")
+
+func _leave() -> void:
+	sim.let_go()
+	closed.emit()
+	queue_free()
+
+## The phone's back key: the same as the button above.
+func go_back() -> void:
+	_on_finish()
+
+# --- The finger --------------------------------------------------------------------------------
+
+func _on_touch(event: InputEvent) -> void:
+	if _replaying or sim.over:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_finger = _on_field(event.position)
+		_held = event.pressed
+		_pour = 0.35
+		if event.pressed:
+			touch_field(_finger)
+	elif event is InputEventMouseMotion and _held:
+		_finger = _on_field(event.position)
+
+func _on_field(at: Vector2) -> Vector2:
+	return (at - _world.position) / _world.scale
+
+## One tap on the ground, in the field's own units.
+func touch_field(at: Vector2) -> void:
+	if armed != "":
+		if sim.command(armed, at):
+			armed = ""
+			_held = false
+			_say("")
+		_refresh_panel()
+		return
+	if picked == "" or int(sim.hand.get(picked, 0)) <= 0:
+		_next_card()
+		return
+	if not sim.can_drop(at):
+		_wrong = 1.0
+		_say("Oraya bırakılmaz: çitten biraz uzağa, açık araziye dokun.")
+		_sound("error", -8.0, 0.5)
+		return
+	if not sim.begun:
+		_say("")
+		if mission != "":
+			GameState.begin_akin(mission)
+		Audio.play("nara", -5.0)
+	sim.drop(picked, at)
+	_sound("train", -14.0, 0.2)
+	if int(sim.hand.get(picked, 0)) <= 0:
+		_next_card()
+	_refresh_panel()
+
+## The chosen kind is all set down: the next card comes up by itself, but the finger must lift.
+func _next_card() -> void:
+	_held = false
+	for id in _cards:
+		if int(sim.hand.get(id, 0)) > 0:
+			pick(id)
+			return
+	picked = ""
+	_say("Bütün ordu sahada. Emirlerini doğru anda kullan." if not sim.uses.values().all(func(n): return n <= 0) else "")
+	_refresh_panel()
+
+# --- Time -------------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.1)
+	_time += delta
+	_word_t += delta
+	_wrong = maxf(0.0, _wrong - delta * 1.2)
+	_shake = maxf(0.0, _shake - delta * 2.6)
+	for i in 3:
+		_moons[i] += delta
+	if _held and not sim.over and picked != "" and armed == "":
+		_pour -= delta
+		if _pour <= 0.0:
+			_pour = POUR
+			var at := _finger + Vector2(randf_range(-26, 26), randf_range(-16, 16))
+			if sim.can_drop(at):
+				touch_field(at)
+	if not sim.over:
+		_part += delta * _speed / Akin.STEP
+		while _part >= 1.0 and not sim.over:
+			_part -= 1.0
+			_orders_due()
+			sim.step()
+			_hear()
+	else:
+		_part = 1.0
+		_over_t += delta
+	if _replaying and not sim.begun and _replay.size() > 0:
+		# Nobody needs to watch the captain think.
+		while not sim.begun and not sim.over:
+			_orders_due()
+			sim.step()
+	_shown = lerpf(_shown, sim.broken, minf(1.0, delta * 5.0))
+	_live_fires(delta)
+	_air.step(delta)
+	for m in _marks:
+		m["t"] += delta
+	_marks = _marks.filter(func(m): return m["t"] < 14.0).slice(-80)
+	_world.position = _home + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 7.0 * _world.scale.x
+	_stage.queue_redraw()
+	_top.queue_redraw()
+	_asked += delta
+	if _asked > 0.25:
+		_asked = 0.0
+		_refresh_panel()
+		if mission != "" and report.is_empty() and not GameState.akin_waits(mission):
+			# The army waited too long: the Serasker has led it himself.
+			mission = ""
+			_leave()
+
+func _orders_due() -> void:
+	if not _replaying:
+		return
+	while not _replay.is_empty() and int(_replay[0][0]) <= sim.ticks:
+		var o: Array = _replay.pop_front()
+		if o[1] == "!bitir":
+			sim.finish()
+		elif String(o[1]).begins_with("!"):
+			sim.command(String(o[1]).substr(1), Vector2(o[2], o[3]))
+		else:
+			sim.drop(o[1], Vector2(o[2], o[3]))
+
+func _sound(id: String, loud: float, apart := 0.12) -> void:
+	if _time - float(_heard.get(id, -9.0)) >= apart:
+		_heard[id] = _time
+		Audio.play(id, loud)
+
+func _shout(text: String) -> void:
+	_word = text
+	_word_t = 0.0
+
+## What happened in the last step, in smoke, sound and words.
+func _hear() -> void:
+	for e in sim.events:
+		var at: Vector2 = e.get("at", Vector2.ZERO)
+		match e["k"]:
+			"drop":
+				for i in 4:
+					_air.puff(at + Vector2(randf_range(-12, 12), 0), Vector2(randf_range(-20, 20), -8), 6, 22, Color(0.72, 0.62, 0.48, 0.5), 0.7)
+			"blow":
+				_sound("kilic", -15.0, 0.22)
+			"fire":
+				var way := ((e["to"] as Vector2) - at).normalized()
+				match e["kind"]:
+					"ok":
+						_sound("oklar", -15.0, 0.3)
+					"kursun":
+						_air.flash(at + Vector2(0, -30) + way * 20.0, 0.45, way)
+						_sound("tufek", -13.0, 0.1)
+					"gulle":
+						_air.flash(at + (Vector2(0, -24) + way * 34.0 if e.has("m") else way * 30.0), 1.0, way)
+						_shake = maxf(_shake, 0.35)
+						_sound("top", -8.0, 0.15)
+			"boom":
+				var big: float = {"barut": 2.0, "fici": 1.3, "yagmur": 1.15, "gulle": 0.7}.get(e["kind"], 0.8)
+				_air.burst(at, big)
+				_marks.append({"at": at, "size": 13.0 * big, "t": 0.0})
+				_shake = maxf(_shake, 0.35 * big)
+				_sound("top", -12.0 + 4.0 * big, 0.1)
+			"fall":
+				_sound("kilic", -17.0, 0.3)
+			"ruin":
+				_ruined(e["h"])
+			"chief":
+				_shout("Reisin otağı düştü!")
+			"yagmur":
+				_shout("Toplar konuşuyor!")
+				_sound("nara", -8.0)
+			"cerrah":
+				_sound("reward", -10.0)
+			"heal":
+				_air.puff(at + Vector2(randf_range(-8, 8), -34), Vector2(0, -26), 7, 2, Color(0.5, 1.0, 0.55, 0.9), 0.7)
+			"over":
+				_ended()
+	sim.events.clear()
+	var now := sim.hilals()
+	while _had < now:
+		_moons[_had] = 0.0
+		_had += 1
+		_sound("victory" if _had == 3 else "reward", -6.0)
+
+func _ruined(h: Object) -> void:
+	var size_: float = h.rule["radius"]
+	for i in int(size_ / 9.0):
+		_air.burst(h.pos + Vector2(randf_range(-0.7, 0.7) * size_, randf_range(-1.2, 0.2) * size_), 0.9)
+	_shake = maxf(_shake, size_ / 60.0)
+	_sound("yikim", -8.0, 0.2)
+	match h.kind:
+		"cit", "kapi":
+			if sim.fence.filter(func(f): return not f.up()).size() == 1:
+				_shout("Gedik açıldı!")
+		"ambar":
+			_shout("Ambar ele geçti!")
+			_sound("coins", -5.0)
+
+## Hearths, burning ruins, the healers' ground, the shells' whistle.
+func _live_fires(delta: float) -> void:
+	for h in sim.houses:
+		if h.kind == "ates":
+			_air.burn(h.pos + Vector2(-2, -14), delta, 5.0)
+		elif not h.up() and sim.fence.find(h) < 0:
+			var age: float = sim.time - h.out + maxf(0.0, _over_t)
+			if age < 26.0:
+				var r: float = h.rule["radius"] * 0.6
+				_air.burn(h.pos + Vector2(randf_range(-r, r), randf_range(-r * 0.5, r * 0.3)), delta, 9.0 * (1.0 - age / 28.0))
+		elif h.kind != "cit" and h.hp < h.full * 0.5:
+			_air.burn(h.pos + Vector2(randf_range(-12, 12), -30), delta, 3.5)
+	for s in sim.spells:
+		if randf() < delta * 14.0:
+			var a := randf() * TAU
+			var r: float = sqrt(randf()) * s["r"]
+			_air.puff(s["at"] + Vector2(cos(a) * r, sin(a) * r / Akin.DEEP), Vector2(0, -30), 9, 3, Color(0.5, 1.0, 0.55, 0.8), 0.9)
+
+func _ended() -> void:
+	_over_t = 0.0
+	_held = false
+	_refresh_panel()
+	if mission != "":
+		report = GameState.finish_akin(mission, sim)
+		mission = ""
+	Audio.play("victory" if sim.hilals() > 0 else "defeat", -3.0)
+	if not _replaying:
+		get_tree().create_timer(1.3).timeout.connect(_show_end)
+
+# --- The last word ---------------------------------------------------------------------------
+
+func _show_end() -> void:
+	if not is_inside_tree():
+		return
+	var fight := sim.result()
+	var won: bool = fight["won"]
+	_finish.hide()
+	_hint.hide()
+	for c in _panel.get_children():
+		c.hide()
+	var v := VBoxContainer.new()
+	v.name = "End"
+	v.position = Vector2(24, 18)
+	v.size = Vector2(WIDE - 48, 0)
+	v.add_theme_constant_override("separation", 8)
+	_panel.add_child(v)
+	var line := func(text: String, size_: int, color: Color, font: Font = null) -> Label:
+		var l := UI.label(text, size_, color, font if font else UI.bold_font())
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = WIDE - 48
+		v.add_child(l)
+		return l
+	line.call({0: "Oba dayandı", 1: "Akın başarılı", 2: "Büyük zafer!", 3: "Oba yerle bir!"}[int(fight["akin"]["hilal"])], 40, GOLD if won else Color("ff9b7d"), UI.title_font())
+	line.call("Obanın %%%d kadarı yıkıldı  ·  Kaybımız %d  ·  Eşkıya kaybı %d" % [fight["akin"]["pct"], Battle.count(fight["attacker"]["lost"]), Battle.count(fight["defender"]["lost"])], 20, PALE)
+	var loot: Dictionary = report.get("loot", {})
+	if not loot.is_empty():
+		var goods := HBoxContainer.new()
+		goods.name = "Loot"
+		goods.alignment = BoxContainer.ALIGNMENT_CENTER
+		goods.add_theme_constant_override("separation", 8)
+		v.add_child(goods)
+		for res in loot:
+			var pic := TextureRect.new()
+			pic.texture = UI.resource_icon(res)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic.custom_minimum_size = Vector2(40, 40)
+			goods.add_child(pic)
+			goods.add_child(UI.label(GameState.format_amount(int(loot[res])), 24, Color.WHITE, UI.bold_font()))
+	else:
+		line.call("Ganimet almak için obanın en az %%%d kadarını yık." % int(GameData.akin["hilal"][0]) if not won else "Taşınacak mal kalmamıştı." if not report.is_empty() else "Deneme akınıydı: ordun da ambarın da olduğu gibi duruyor.", 20, Color("d8c8a8"))
+	var go := UI.button("Ganimetle dön" if not loot.is_empty() else "Orduyu geri çek", true)
+	go.name = "Home"
+	go.custom_minimum_size.y = 68
+	go.pressed.connect(_leave)
+	v.add_child(go)
+	v.modulate.a = 0.0
+	v.create_tween().tween_property(v, "modulate:a", 1.0, 0.35)
+
+# --- Layout -----------------------------------------------------------------------------------
+
+var _home := Vector2.ZERO
+
+func _layout() -> void:
+	var k := size.x / WIDE
+	var h := size.y / k
+	var room := h - LOW + 26.0
+	var left := Akin.FIELD.x
+	for p in sim.ring:
+		left = minf(left, p.x)
+	# As near as the camp allows, with room on both sides to set men down.
+	var s := maxf(maxf(WIDE / Akin.FIELD.x, room / Akin.FIELD.y), WIDE / (Akin.FIELD.x - 2.0 * left + 250.0))
+	_world.scale = Vector2(s, s) * k
+	# On a short screen the camp stays in the middle and the wood is cut off.
+	_home = Vector2((WIDE - Akin.FIELD.x * s) / 2.0, clampf(room * 0.5 - 6.0 - float(GameData.akin["centre"][1]) * s, room - Akin.FIELD.y * s, 0.0)) * k
+	_world.position = _home
+	_top.scale = Vector2(k, k)
+	_top.size = Vector2(WIDE, 200)
+	_panel.scale = Vector2(k, k)
+	_panel.position = Vector2(0, (h - LOW) * k)
+	_panel.size = Vector2(WIDE, LOW)
+	_hint.position = Vector2(20, -84)
+	_hint.size = Vector2(WIDE - 40, 76)
+	_finish.position = Vector2(452, 18)
+	_finish.size = Vector2(132, 54)
+
+# --- Drawing: bars and cards ----------------------------------------------------------------
+
+func _text(on: CanvasItem, at: Vector2, value: String, fs: int, color: Color, middle := false, font: Font = null) -> void:
+	font = font if font else UI.bold_font()
+	if middle:
+		at.x -= font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 2.0
+	on.draw_string_outline(font, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(0.05, 0.03, 0.02, 0.85 * color.a))
+	on.draw_string(font, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+
+## A crescent, tips to the upper right.
+static func hilal(on: CanvasItem, at: Vector2, r: float, color: Color) -> void:
+	var line := PackedVector2Array()
+	for i in 21:
+		line.append(at + Vector2.from_angle(lerpf(deg_to_rad(20), deg_to_rad(290), i / 20.0)) * r)
+	var c := at + Vector2.from_angle(deg_to_rad(-25)) * r * 0.42
+	var a := (line[20] - c).angle()
+	var b := (line[0] - c).angle()
+	var inner := (line[0] - c).length()
+	for i in range(1, 20):
+		line.append(c + Vector2.from_angle(lerpf(a, b - TAU if b > a else b, i / 20.0)) * inner)
+	on.draw_colored_polygon(line, color)
+	line.append(line[0])
+	on.draw_polyline(line, Color(0.2, 0.1, 0.02, 0.75 * color.a), 1.6, true)
+
+func _draw_top() -> void:
+	var dark := Color(0.03, 0.06, 0.09, 0.92)
+	var clear_ := Color(dark, 0.0)
+	_top.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(WIDE, 0), Vector2(WIDE, 132), Vector2(0, 132)]), PackedColorArray([dark, dark, clear_, clear_]))
+	# How much of the camp is down, with the three marks for the crescents.
+	var bar := Rect2(16, 82, 568, 16)
+	_top.draw_style_box(UI.box(Color(0.05, 0.08, 0.12, 0.9), Color("c9a24e"), 1, 8), bar)
+	var w := (bar.size.x - 4.0) * clampf(_shown, 0.0, 1.0)
+	if w > 3.0:
+		_top.draw_rect(Rect2(bar.position + Vector2(2, 2), Vector2(w, 12)), Color("e08a2e"))
+		_top.draw_rect(Rect2(bar.position + Vector2(2, 2), Vector2(w, 5)), Color(1, 1, 1, 0.28))
+	for p in GameData.akin["hilal"]:
+		var x := bar.position.x + bar.size.x * float(p) / 100.0
+		if p < 100:
+			_top.draw_line(Vector2(x, 80), Vector2(x, 100), GOLD, 2.0)
+	for i in 3:
+		var on := _had > i
+		var pop := maxf(0.0, 1.0 - _moons[i] / 0.5)
+		hilal(_top, Vector2(40 + i * 46, 42), 18.0 * (1.0 + pop * pop * 1.2), GOLD if on else Color(1, 1, 1, 0.18))
+	_text(_top, Vector2(158, 53), "%%%d" % floori(sim.broken * 100.0 + 0.001), 30, Color.WHITE)
+	var left := ceili(sim.seconds_left())
+	_text(_top, Vector2(340, 54), "%d:%02d" % [left / 60, left % 60], 36, Color("ff8a70") if left <= 20 and sim.begun and not sim.over and fmod(_time, 0.8) < 0.4 else Color.WHITE, true)
+	if _word_t < 2.2 and _word != "":
+		var grow := 1.0 + maxf(0.0, 1.0 - _word_t / 0.22) * 0.5
+		_text(_top, Vector2(WIDE / 2, 156), _word, int(38 * grow), Color(GOLD, clampf((2.2 - _word_t) * 2.0, 0.0, 1.0)), true, UI.title_font())
+
+func _draw_command(on: Control, id: String) -> void:
+	var ready_: bool = not _spells.is_empty() and not _spells[id][0].disabled
+	var tone := Color(1, 1, 1, 1.0 if ready_ else 0.45)
+	if armed == id:
+		on.draw_style_box(UI.box(Color(1.0, 0.8, 0.3, 0.25), GOLD, 3, 12), Rect2(Vector2.ZERO, on.size))
+	on.draw_texture_rect(_faces["!" + id], Rect2(8, 11, 38, 38), false, tone)
+	var words: Array = String(GameData.akin["commands"][id]["name"]).split(" ")
+	for i in words.size():
+		_text(on, Vector2(52, 37 if words.size() == 1 else 27 + i * 21), words[i], 18, Color(PALE, tone.a))
+	_text(on, Vector2(162, 38), "×%d" % int(sim.uses[id]), 20, Color(GOLD, tone.a), true)
+
+func _draw_card(b: Button, id: String) -> void:
+	var left := int(sim.hand[id])
+	var chosen := picked == id and armed == ""
+	var r := Rect2(1, 1 if chosen else 9, b.size.x - 2.0, 119)
+	b.draw_style_box(UI.box(Color("2b4a5e") if chosen else Color("1a3346"), GOLD if chosen else Color("6d6448"), 3 if chosen else 2, 12), r)
+	var fade := 1.0 if left > 0 else 0.3
+	b.draw_texture_rect(_faces[id], Rect2(r.position + Vector2(r.size.x / 2 - 34, 6), Vector2(68, 68)), false, Color(1, 1, 1, fade))
+	var men := maxi(0, int(sim._army[id]) - (ceili(float(sim._army[id]) / sim.per[id]) - left) * int(sim.per[id]))
+	_text(b, r.position + Vector2(r.size.x / 2, 90), str(men), 22, Color(1, 1, 1, fade), true)
+	var font := UI.bold_font()
+	var word := GameData.unit_name(id)
+	var fs := 15
+	while fs > 10 and font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r.size.x - 5.0:
+		fs -= 1
+	_text(b, r.position + Vector2(r.size.x / 2, 110), word, fs, Color(PALE, fade), true)
+
+# --- Drawing: the field -------------------------------------------------------------------------
+
+func _draw_stage() -> void:
+	_draw_ground()
+	var seen: Array = []
+	var order := PackedInt64Array()
+	for h in sim.houses:
+		if h.up():
+			order.append(int(h.pos.y * 10.0) * 1000 + seen.size())
+			seen.append(h)
+		else:
+			_draw_house(h)
+	for m in sim.men:
+		if m.out >= 0.0:
+			_draw_man(m)
+		elif not m.seat:
+			order.append(int(m.pos.y * 10.0) * 1000 + seen.size())
+			seen.append(m)
+			var r := Vector2(15, 6) if not m.unit in Film.GUNS else Vector2(40, 12)
+			_stage.draw_texture_rect(_blot, Rect2(_at(m) - r + Vector2(5, -1), r * 2.0), false, Color(0.05, 0.04, 0.02, 0.6))
+	order.sort()
+	for key in order:
+		var o: Object = seen[key % 1000]
+		if o is Akin.Man:
+			_draw_man(o)
+		else:
+			_draw_house(o)
+	if sim.chief_down:
+		_draw_colours()
+	for h in sim.houses:
+		if h.up() and h.hp < h.full and h.kind != "ates" and (h.worth_a_bar() or sim.time - h.hurt < 2.0):
+			var high: float = {"kule": 156.0, "otag": 116.0, "ambar": 80.0, "cadir": 56.0}.get(h.kind, 44.0)
+			_bar(h.pos + Vector2(0, -high), 52.0 if h.kind != "cit" else 34.0, h.hp / h.full, Color("e4715a"))
+	for m in sim.men:
+		if m.out < 0.0 and not m.seat and m.hp < m.full * 0.6:
+			_bar(_at(m) + Vector2(0, -54), 18.0, m.hp / m.full, Color("58d68a") if m.side == 0 else Color("e4715a"))
+	for s in sim.shots:
+		if float(s["t"]) + _part * Akin.STEP >= 0.0:
+			_draw_shot(s)
+	_air.draw(_stage)
+
+func _draw_ground() -> void:
+	# Where nobody can be set down: shown before the first man and after a wrong tap.
+	var red := maxf(_wrong, 0.45 if not sim.begun and not _replaying else 0.0)
+	if red > 0.0:
+		var grown := Geometry2D.offset_polygon(sim.ring, Akin.rule("drop_gap") * 0.8, Geometry2D.JOIN_ROUND)
+		if not grown.is_empty():
+			var line: PackedVector2Array = grown[0]
+			_stage.draw_colored_polygon(line, Color(0.85, 0.15, 0.08, 0.16 * red))
+			line.append(line[0])
+			_stage.draw_polyline(line, Color(1.0, 0.45, 0.3, 0.8 * red), 3.0, true)
+	for m in _marks:
+		var r := Vector2(m["size"], m["size"] * 0.55)
+		_stage.draw_texture_rect(_blot, Rect2((m["at"] as Vector2) - r * 1.5, r * 3.0), false, Color(0.13, 0.09, 0.06, 0.75 * clampf(14.0 - m["t"], 0.0, 1.0)))
+	for s in sim.spells:
+		var r := Vector2(s["r"], float(s["r"]) / Akin.DEEP)
+		_ring(s["at"], r, Color(0.45, 1.0, 0.55, 0.75 * clampf(float(s["life"]) - float(s["t"]), 0.0, 1.0)))
+	if armed != "":
+		var c: Dictionary = GameData.akin["commands"][armed]
+		var beat := 0.5 + 0.5 * sin(_time * 6.0)
+		_ring(Vector2(GameData.akin["centre"][0], GameData.akin["centre"][1]), Vector2(float(c["radius"]), float(c["radius"]) / Akin.DEEP), Color(1, 0.85, 0.4, 0.35 + 0.35 * beat))
+
+func _ring(at: Vector2, r: Vector2, color: Color) -> void:
+	var line := PackedVector2Array()
+	for i in 41:
+		line.append(at + Vector2(cos(i * TAU / 40.0), sin(i * TAU / 40.0)) * r)
+	_stage.draw_colored_polygon(line.slice(0, 40), Color(color, color.a * 0.22))
+	_stage.draw_polyline(line, color, 3.0, true)
+
+func _at(m: Object) -> Vector2:
+	return m.from.lerp(m.pos, clampf(_part, 0.0, 1.0)) if m.out < 0.0 else m.pos
+
+func _bar(at: Vector2, wide: float, share: float, color: Color) -> void:
+	_stage.draw_rect(Rect2(at - Vector2(wide / 2 + 1, 1), Vector2(wide + 2, 7)), Color(0.05, 0.03, 0.02, 0.8))
+	_stage.draw_rect(Rect2(at - Vector2(wide / 2, 0), Vector2(wide * clampf(share, 0.0, 1.0), 5)), color)
+
+func _draw_house(h: Object) -> void:
+	var key: String = h.kind
+	if key == "cit":
+		key += "_%d" % h.way
+	if not h.up():
+		key += "_y"
+	if not _pictures.has(key):
+		return
+	var p: Array = GameData.akin["sprites"][key]
+	var at: Vector2 = h.pos
+	var since: float = sim.time - h.hurt
+	if h.up() and since < 0.25 and not sim.over:
+		at.x += sin(_time * 70.0) * 2.2 * (1.0 - since / 0.25)
+	_stage.draw_texture_rect(_pictures[key], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1.25, 1.1, 1.0) if h.up() and since < 0.12 and not sim.over else Color.WHITE)
+
+func _draw_man(m: Object) -> void:
+	var heavy: bool = m.unit in Film.GUNS
+	var kind := "agir" if heavy else "er"
+	var cut: Array = Film.CUT[kind]
+	var cell: Vector2 = cut[0]
+	var since: float = sim.time + _part * Akin.STEP - m.struck
+	var at := _at(m)
+	var beat: float = (m.n * 0.37)
+	var fade := 1.0
+	var column := 0
+	if m.out >= 0.0:
+		var age: float = sim.time - m.out + maxf(0.0, _over_t)
+		fade = clampf(9.0 - age, 0.0, 1.0)
+		if fade <= 0.0:
+			return
+		column = 2 if heavy else (Film.STRUCK if age < 0.2 else Film.DOWN)
+	elif heavy:
+		column = 1 if since < 0.3 else (3 if since < 2.4 else 0)
+		if since < 1.0 and m.unit != "mancinik":
+			at.x -= m.face * 11.0 * (1.0 - since) * minf(1.0, since * 14.0)
+	elif sim.over and (sim.hilals() > 0) == (m.side == 0):
+		column = Film.CHEER if fmod(_time * 1.4 + beat, 1.0) < 0.62 else Film.WALK + 1
+		at.y -= absf(sin(_time * 7.0 + beat * 6.0)) * 4.0
+	elif m.moving:
+		column = Film.WALK + int(_time * 9.0 * m.speed / 60.0 + beat * 4.0) % 4
+	elif since < float(m.rule["tempo"]) + 0.4:
+		column = _striking(m, since)
+	else:
+		column = Film.WALK + 1
+	var row: int = Film.GUNS.find(m.unit) if heavy else Film.ROWS.find(m.unit if m.side == 0 else BANDS.get(m.unit, m.unit))
+	if row < 0:
+		return
+	var tone := Color.WHITE
+	if m.side == 0 and sim.time < sim.horn and m.out < 0.0:
+		tone = Color(1.25, 1.12, 0.9)
+	if sim.time - m.hurt < 0.1 and not sim.over:
+		tone = Color(1.4, 1.0, 0.9)
+	tone.a = fade
+	var k := MAN * float(cut[2]) / 0.66
+	_stage.draw_set_transform(at, 0.0, Vector2(k * m.face, k))
+	_stage.draw_texture_rect_region(_sheets[[kind, m.side]], Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), cell), Rect2(Vector2(column, row) * cell, cell), tone)
+	_stage.draw_set_transform(Vector2.ZERO)
+
+## Aim, loose, load again; or cut and parry.
+func _striking(m: Object, since: float) -> int:
+	if m.reach < 60.0:
+		return Film.FENCE[int(_time * 4.2 + m.n) % Film.FENCE.size()]
+	if since < 0.3:
+		return Film.STRIKE + 1
+	var left: float = float(m.rule["tempo"]) - since
+	if left < 0.5:
+		return Film.STRIKE
+	if m.unit in ["kemankes", "tufekci"]:
+		return Film.LOAD if since < float(m.rule["tempo"]) * 0.55 else Film.LOAD_2
+	return Film.STRIKE + 2
+
+## The player's own sancak goes up where the chief's tent stood.
+func _draw_colours() -> void:
+	for h in sim.houses:
+		if h.kind == "otag":
+			var up := clampf(sim.time - h.out + maxf(0.0, _over_t), 0.0, 1.0)
+			var flag: Dictionary = GameState.my_banner()
+			var top: Vector2 = Sancak.pole(_stage, h.pos + Vector2(0, 6), 120.0, 3.0)
+			Sancak.fly(_stage, top + Vector2(0, 4 + 70.0 * (1.0 - up)), 60.0, 36.0, _time * 5.0, flag["color"], Sancak.arma(flag.get("emblem", "hilal")))
+
+func _draw_shot(s: Dictionary) -> void:
+	var t := clampf((float(s["t"]) + _part * Akin.STEP) / float(s["life"]), 0.0, 1.0)
+	var from: Vector2 = s["from"]
+	var to: Vector2 = s["to"]
+	if s["kind"] == "fici":
+		var p: Vector2 = to + Vector2(0, 6)
+		_stage.draw_texture_rect(_blot, Rect2(p + Vector2(-11, -5), Vector2(24, 12)), false, Color(0, 0, 0, 0.6))
+		_stage.draw_rect(Rect2(p + Vector2(-7, -17), Vector2(14, 17)), Color("7a4524"))
+		for y in [-14.0, -5.0]:
+			_stage.draw_rect(Rect2(p + Vector2(-8, y), Vector2(16, 2.5)), Color("2e2a28"))
+		_stage.draw_circle(p + Vector2(3, -21), 3.0 + 1.6 * sin(_time * 45.0), Color("ffd25a"), true, -1.0, true)
+		return
+	if s["kind"] != "yagmur":
+		from.y -= 30.0 if s.get("m") and not s["m"].seat else 0.0
+		to.y -= 14.0
+	var arc: float = {"ok": from.distance_to(to) * 0.2, "humbara": 90.0, "tas": 150.0, "gulle": 14.0}.get(s["kind"], 0.0)
+	var spot := func(u: float) -> Vector2: return from.lerp(to, u) - Vector2(0, 4.0 * u * (1.0 - u) * arc)
+	var at: Vector2 = spot.call(t)
+	var past: Vector2 = spot.call(maxf(0.0, t - 0.06))
+	match s["kind"]:
+		"ok":
+			var way := (at - past).normalized() * 16.0 if at != past else Vector2(16, 0)
+			_stage.draw_line(at - way, at, Color("4a3220"), 1.8, true)
+			_stage.draw_line(at - way, at - way * 0.72, Color("efe6d2"), 3.0, true)
+		"kursun":
+			_stage.draw_line(from.lerp(to, maxf(0.0, t - 0.3)), at, Color(1.0, 0.95, 0.75, 0.6), 1.6, true)
+		"tas":
+			_stage.draw_circle(at, 6.0, Color("b3a48c"), true, -1.0, true)
+		_:
+			_stage.draw_line(past, at, Color(0.2, 0.18, 0.17, 0.4), 8.0 if s["kind"] == "yagmur" else 6.0, true)
+			_stage.draw_circle(at, 5.5 if s["kind"] == "yagmur" else 4.4, Color("23211f"), true, -1.0, true)
+			if s["kind"] == "humbara":
+				_stage.draw_circle(at + Vector2(2, -4), 2.0 + sin(_time * 40.0), Color("ffc25a"), true, -1.0, true)

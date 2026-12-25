@@ -118,7 +118,7 @@ static func end_trips() -> int:
 	var n := 0
 	for m in GameState.missions:
 		var key: String = {"out": "arrive", "back": "back", "siege": "next_round"}.get(m["phase"], "")
-		if key != "":
+		if key != "" and not GameState.akin_waits(m["id"]):
 			m[key] = minf(float(m[key]), GameState.now())
 			if m["kind"] == "attack_in":
 				m["back"] = m[key]
@@ -203,6 +203,18 @@ static func army(n: int) -> void:
 static func no_army() -> void:
 	GameState.units_home().clear()
 	tell()
+
+## A raid only to try it out: a camp of this level and an army that suits it. Nothing is won or lost.
+static func try_akin(level: int) -> RefCounted:
+	var guard: Dictionary = GameState._ai_base(GameState.city["island"], level, true)["units"]
+	var men := GameState.Battle.count(guard)
+	var army := {}
+	for one in [["yeniceri", 0.45, 1], ["azap", 0.3, 1], ["kemankes", 0.35, 1], ["lagimci", 0.12, 1], ["tufekci", 0.15, 5], ["sipahi", 0.1, 5], ["humbaraci", 0.08, 8], ["topcu", 0.04, 8], ["cerrah", 0.04, 8], ["deli", 0.05, 12]]:
+		if level >= int(one[2]):
+			army[one[0]] = maxi(3 if one[0] != "topcu" else 1, roundi(men * float(one[1])))
+	var a := GameState.Akin.new()
+	a.setup(army, guard, level, GameState.battle_bonus(), randi() % 100000)
+	return a
 
 # --- Trouble -------------------------------------------------------------------------------------
 

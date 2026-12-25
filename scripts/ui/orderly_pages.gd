@@ -6,7 +6,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const CARGO_STEP := 50
 ## Picture of every chapter of the guide (city_dialog.gd GUIDE, in its order).
-const CHAPTERS := ["kaynaklar", "sancak", "memnuniyet", "ada", "ilim", "gemi", "sancak", "seferler", "harp", "saldir", "divan", "destek", "anlasma", "anlasma", "denizcilik", "divan"]
+const CHAPTERS := ["kaynaklar", "sancak", "memnuniyet", "ada", "ilim", "gemi", "sancak", "seferler", "harp", "topcu", "saldir", "divan", "destek", "anlasma", "anlasma", "denizcilik", "divan"]
 
 var p: RefCounted   # tall_pages.gd
 ## The last tap: what costs Tuğra asks twice.
@@ -376,6 +376,8 @@ func raid(body: Control) -> void:
 		send.custom_minimum_size.x = 130
 		send.size_flags_horizontal = Control.SIZE_SHRINK_END
 		line.add_child(send)
+	if gs.akin_waiting().get("spot", "") == spot and gs.akin_waiting().get("island", "") == isl:
+		p._link(body, "Lead", UiTheme.icon("saldir"), "Ordun burada, seni bekliyor", "Akını yönet", func(): d.akin_wanted.emit(gs.akin_waiting()["id"]))
 	if not camp and gs.shielded():
 		var warn: Label = p._text("Bir şehre saldırırsan Sultan'ın himayesi kalkar ve sana da saldırılabilir. Geri dönüşü yok.", 20, Paper.RED, true)
 		warn.name = "ShieldWarning"
@@ -390,8 +392,13 @@ func raid(body: Control) -> void:
 	p._stats(body, "Sums", sums, sums.size())
 	if kind != "blockade":
 		_forecast(body, isl, spot)
-	_go(body, words[2], words[1], func(): d._send_raid(kind), func():
-		return gs.check_blockade(isl, spot, d._raid_army("sea")) if kind == "blockade" else gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
+	var lead: bool = camp and kind == "raid"
+	if lead:
+		_go(body, "Akin", "Akına çık: kendin yönet", func(): d._send_raid(kind, true), func():
+			return gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
+		p._add(body, p._text("Ordun obaya varınca savaşı sen yönetirsin: askerini istediğin yere bırakır, top yağdırır, hücum borusu çalarsın. Yakıp yıktığın kadar ganimet alırsın.", 20, Paper.INK))
+	_go(body, words[2], words[1] if not lead else "Serasker yönetsin", func(): d._send_raid(kind), func():
+		return gs.check_blockade(isl, spot, d._raid_army("sea")) if kind == "blockade" else gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind), not lead)
 	if kind == "blockade":
 		return
 	var tip := "Kuşatma turlarla sürer: %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % gs.format_duration(gs.round_seconds(spot))
@@ -458,8 +465,8 @@ func _nobody(body: Control, home: String, text: String) -> void:
 		func(): p.d.open_army(home))
 
 ## The one big button; while it cannot be pressed it says why.
-func _go(body: Control, node_name: String, text: String, does: Callable, check: Callable) -> void:
-	var b: Button = p._btn(node_name, text, true, does)
+func _go(body: Control, node_name: String, text: String, does: Callable, check: Callable, main := true) -> void:
+	var b: Button = p._btn(node_name, text, main, does)
 	p._add(body, b)
 	var why: Label = p._text("", 20, Paper.RED, true)
 	p._add(body, why)
@@ -553,7 +560,10 @@ func _verdicts(r: Dictionary, defense: bool) -> Array:
 func _fight(body: Control, fight: Dictionary, sea: bool, defense: bool, foe: String) -> void:
 	var d: Control = p.d
 	var v: VBoxContainer = p._card(body, "Sea" if sea else "Land", false, 10)
-	p._head(v, "%s · %d tur" % ["Deniz savaşı" if sea else "Sur önünde savunma" if defense else "Meydan muharebesi", fight["rounds"].size()], 24)
+	if fight.has("akin"):
+		_akin(v, fight)
+	else:
+		p._head(v, "%s · %d tur" % ["Deniz savaşı" if sea else "Sur önünde savunma" if defense else "Meydan muharebesi", fight["rounds"].size()], 24)
 	var facts: Array[String] = []
 	if int(fight.get("wall_start", 0)) > 0:
 		facts.append("Sur %d → %d" % [fight["wall_start"], fight["wall_end"]])
@@ -579,6 +589,23 @@ func _fight(body: Control, fight: Dictionary, sea: bool, defense: bool, foe: Str
 	var healed: Dictionary = fight["defender" if defense else "attacker"].get("healed", {})
 	if not healed.is_empty():
 		v.add_child(p._text("Cerrahlar kurtardı: " + d._army_text(healed), 20, Paper.GREEN))
+
+## A raid the player led himself: how far he got, and the raid to watch again.
+func _akin(v: VBoxContainer, fight: Dictionary) -> void:
+	var a: Dictionary = fight["akin"]
+	var h: HBoxContainer = p._line(v, 10)
+	var moons := Control.new()
+	moons.name = "Moons"
+	moons.custom_minimum_size = Vector2(132, 44)
+	moons.draw.connect(func():
+		for i in 3:
+			preload("res://scripts/ui/akin_page.gd").hilal(moons, Vector2(22 + i * 44, 22), 17.0, Color("e0a030") if i < int(a["hilal"]) else Color(0.4, 0.3, 0.2, 0.25)))
+	h.add_child(moons)
+	var c: VBoxContainer = p._column(h, 0)
+	p._head(c, "Akını sen yönettin", 24)
+	c.add_child(p._text("Obanın %%%d kadarı yıkıldı · %d:%02d sürdü" % [int(a["pct"]), int(a["seconds"]) / 60, int(a["seconds"]) % 60], 20, Paper.MUTED))
+	if a.has("orders"):
+		v.add_child(p._btn("AkinReplay", "Akını yeniden izle", true, func(): p.d.akin_film.emit(fight)))
 
 ## The field of the battle with a play mark on it.
 func _ticket(fight: Dictionary, sea: bool, on_tap: Callable) -> Control:

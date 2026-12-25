@@ -99,6 +99,10 @@ static func result(state: Dictionary) -> Dictionary:
 		"wall_start": roundi(float(state["wall_start"])), "wall_end": roundi(float(state["wall"])),
 	}
 
+## Losses of one side, the healed taken off, for a battle fought elsewhere (akin.gd).
+static func ledger(start_: Dictionary, end: Dictionary) -> Dictionary:
+	return _side(start_, end.duplicate())
+
 static func _check_end(state: Dictionary) -> void:
 	var att_ok := can_fight(state["att"])
 	var def_ok := can_fight(state["def"])

@@ -126,6 +126,8 @@ func _ready() -> void:
 	dialog = CityDialog.new()
 	dialog.name = "Dialog"
 	add_child(dialog)
+	dialog.akin_wanted.connect(open_akin)
+	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))
 	dialog.notice.connect(show_toast)
 	dialog.map_target.connect(func(id: String): island_requested.emit(id))
 	dialog.plot_wanted.connect(func(id: String): focus_plot_requested.emit(id))
@@ -1164,7 +1166,11 @@ func _build_siege_strip() -> void:
 	for state in ["normal", "hover", "pressed"]:
 		var look := UiTheme.box(Color("8f1d1a") if state != "pressed" else Color("6d1412"), Color("f0c060"), 2, 13)
 		siege_strip.add_theme_stylebox_override(state, look)
-	siege_strip.pressed.connect(func(): dialog.open_siege())
+	siege_strip.pressed.connect(func():
+		if GameState.akin_waiting().is_empty():
+			dialog.open_siege()
+		else:
+			open_akin())
 	add_child(siege_strip)
 	_siege_words = UiTheme.label("", 17, Color("fff1d0"), UiTheme.bold_font())
 	_siege_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1180,8 +1186,14 @@ func _refresh_siege() -> void:
 	var g := GameState.siege
 	var town: String = g.holder("held")
 	var port: String = g.holder("port")
-	siege_strip.visible = _upright and nav.visible and (town != "" or port != "")
+	# An army before a bandits' camp waits only a while for its captain: that comes first.
+	var waiting: Dictionary = GameState.akin_waiting()
+	siege_strip.visible = _upright and nav.visible and (town != "" or port != "" or not waiting.is_empty())
 	if not siege_strip.visible:
+		return
+	if not waiting.is_empty():
+		_siege_words.text = "Ordun obanın önünde!\nAkını yönet · %s" % GameState.format_duration(maxi(0, ceili(float(waiting["next_round"]) - GameState.now())))
+		siege_strip.self_modulate = Color.WHITE.lerp(Color(1.45, 1.25, 1.1), 0.5 + 0.5 * sin(_time * 5.0))
 		return
 	_siege_words.text = "%s\n%s · %s" % ["Şehir işgalde, liman ablukada" if town != "" and port != "" else "Şehir işgal altında" if town != "" else "Liman ablukada",
 		town if town != "" else port, GameState.format_duration(g.seconds_left("held" if town != "" else "port"))]
@@ -1208,7 +1220,7 @@ func _tell_army() -> void:
 		if m["kind"] == "attack_in" or m["phase"] == "station":
 			continue
 		if m["phase"] == "siege":
-			word = "Savaşta"
+			word = "Savaşta" if not m.get("akin", false) else "Akın bekliyor"
 			next = 0.0
 			break
 		next = minf(next, float(m["arrive"] if m["phase"] == "out" else m["back"]) - GameState.now())
@@ -1291,6 +1303,9 @@ func _on_city_changed() -> void:
 	show_toast("%s şehrindesin" % GameState.city.get("name", ""))
 
 func _on_mission_arrived(m: Dictionary) -> void:
+	if m.get("akin", false) and m["phase"] == "siege":
+		show_toast("Ordun obanın önünde: akını yönet!")
+		return
 	if m["kind"] == "colonize":
 		var i := GameState.city_index(String(m.get("city_id", "")))
 		if m.get("turned", false):
@@ -1745,7 +1760,9 @@ func set_view(view: String) -> void:
 
 ## The phone's back button: closes what lies on top. False when only the map is left.
 func go_back() -> bool:
-	if _moving != "":
+	if is_instance_valid(raid_page):
+		raid_page.go_back()
+	elif _moving != "":
 		_moving = ""
 		show_toast("Taşıma bırakıldı")
 	elif celebration.town_card.visible:
@@ -1759,6 +1776,27 @@ func go_back() -> bool:
 	else:
 		return false
 	return true
+
+## The raid the player leads: over everything until it is fought or he turns back.
+var raid_page: Control
+
+func open_akin(mission_id := "") -> void:
+	if mission_id == "":
+		mission_id = GameState.akin_waiting().get("id", "")
+	var battle: RefCounted = GameState.open_akin(mission_id)
+	if battle:
+		show_akin(battle, mission_id)
+
+## orders: an old raid of a report, only to be watched.
+func show_akin(battle: RefCounted, mission_id := "", orders := []) -> void:
+	if is_instance_valid(raid_page):
+		return
+	raid_page = preload("res://scripts/ui/akin_page.gd").new()
+	add_child(raid_page)
+	raid_page.setup(battle, mission_id, orders)
+	raid_page.closed.connect(func(): raid_page = null)
+	if mission_id != "":
+		close_panel()
 
 func close_panel() -> void:
 	_on_close_pressed()

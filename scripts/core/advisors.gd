@@ -78,7 +78,9 @@ static func _serasker(gs: Node) -> Array:
 		out.append(_w("%s, %s şehrine saldırıyor: %s sonra varacak." % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else "",
 			gs.format_duration(maxi(0, int(float(m["arrive"]) - gs.now())))], true, i, "missions"))
 	for m in gs.missions:
-		if m["phase"] == "siege":
+		if m["phase"] == "siege" and m.get("akin", false):
+			out.append(_w("Ordun %s önünde seni bekliyor: akını sen yönet." % gs.neighbor_at(m["island"], m["spot"]).get("city", ""), true, -1, "missions"))
+		elif m["phase"] == "siege":
 			var morale: Array = m["battle"]["morale"]
 			out.append(_w("Kuşatma sürüyor: %s, moral %d–%d." % [gs.neighbor_at(m["island"], m["spot"]).get("city", ""), roundi(morale[0]), roundi(morale[1])], false, -1, "missions"))
 	if gs.rate_per_hour("akce") < 0.0:

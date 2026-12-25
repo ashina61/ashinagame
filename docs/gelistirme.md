@@ -193,6 +193,8 @@ ayıklama imzalı APK'yı `Payitaht-apk` adıyla yükler.
 - `scripts/core/allies.gd` (`GameState.allies`, sayılar `data/yardim.json`): bağ, takas, destek askeri, muhafız, yardım çağrısı. Yalnız çevrimdışı ittifakta çalışır; `Alliance.remote()` iken müttefik şehri yoktur. Yeni sefer türleri `support` ve `swap`. Test: `tests/allies_smoke.gd`.
 - İttifak yetkileri `Alliance.RIGHTS`; bir işi yapmadan önce `Alliance.can("kick")` sorulur, sunucuda aynısını `_need_right` yapar.
 - `scripts/core/meydan.gd` (`GameState.meydan`, sözler `data/meydan.json`): ada meydanı. `square` özelliği açılınca aynı sayfa (`scripts/ui/meydan_page.gd`) sunucudan okur. Test: `tests/meydan_smoke.gd`.
+- `scripts/core/akin.gd` (kurallar ve oba düzenleri `data/akin.json`): akın, oyuncunun yönettiği baskın. 0,1 saniyelik sabit adımlarla ve kendi zarıyla çalışır; aynı ordu, oba, tohum ve `orders` hep aynı sonucu verir (`replay`). Ekran `scripts/ui/akin_page.gd` yalnız gösterir ve emir iletir; duman ve ateş `scripts/ui/war_air.gd` (savaş filmiyle ortak). Sefer akışı `GameState.open_akin / begin_akin / finish_akin`: ordu `wait_seconds` bekler, oyuncu gelmezse ya da yarıda bırakırsa `_siege_round` savaşı Serasker'e verir. Yönetici panelinde "Akın dene" kayıpsız deneme açar. Test: `tests/akin_smoke.gd`.
+- Akın resimleri: `tools/gorsel/sehir3d/akin.py` (Blender) → `akin_oyuna.py` (oyuna koyar, yerlerini `data/akin.json` `sprites` içine yazar); eşkıya giysileri `eskiya_renk.py`.
 
 ## Resim belleği (0.41)
 

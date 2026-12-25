@@ -190,6 +190,9 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] İşgal ve abluka ada ve dünya haritasında görünür; üç ağır yağmadan sonra uzak adaya göç hakkı (0.47)
 - [x] İttifakta yardımlaşma (0.47): sancak seçme, vekil yetkileri, destek askeri, mal, takas, asker isteme, yardım çağrısı (`scripts/core/allies.gd`, `data/yardim.json`, sunucu `0013`)
 - [x] Ada meydanı (0.47): konular ve cevaplar; çevrimdışı valiler konuşur, oyuncularla olanı sunucuda kilitli (`scripts/core/meydan.gd`, `data/meydan.json`, sunucu `0014`)
+- [x] Akın, 1. adım (0.48): Eşkıya Yatağı baskınını oyuncu yönetir; asker bırakma, üç emir, hilaller, yıkılan kadar ganimet, raporda yeniden izleme (`scripts/core/akin.gd`, `scripts/ui/akin_page.gd`, `data/akin.json`)
+- [ ] Akın, 2. adım: yapay zekâ şehirlerine akın ve kendi savunma düzenini kurma (telefon denemesi beğenilirse)
+- [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)
 - [ ] Play Console kaydı, imza anahtarı
 - [ ] Kapalı test → açık test → yayın; ardından iOS

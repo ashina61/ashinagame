@@ -336,6 +336,18 @@ func _trouble() -> void:
 		["Raid12", "Büyük ordu", func(): return come.call("loot", 12)],
 		["Occupy", "İşgale gelsin", func(): return come.call("occupy", 12)],
 		["Blockade", "Donanma gelsin", func(): return come.call("blockade", 8)]], Paper.RED)
+	var try_ := func(level: int) -> String:
+		var hud: Node = get_tree().root.find_child("UiHud", true, false)
+		if hud == null:
+			return "Önce oyuna gir."
+		hud.show_akin(Cheats.try_akin(level))
+		go_back()
+		return ""
+	_card("Akın dene", "Hazır orduyla oba baskını. Yalnız deneme: asker eksilmez, ganimet gelmez.", [
+		["Akin1", "Küçük oba · sv. 1", func(): return try_.call(1)],
+		["Akin5", "Orta oba · sv. 5", func(): return try_.call(5)],
+		["Akin8", "Toplu oba · sv. 8", func(): return try_.call(8)],
+		["Akin18", "Büyük oba · sv. 18", func(): return try_.call(18)]], Paper.RED)
 	_card("Şehrin hâli", "Savaşsız, hemen olur.", [
 		["Held", "Şehir işgal altında", func(): Cheats.seize("held"), PLUM],
 		["Port", "Liman ablukada", func(): Cheats.seize("port"), PLUM],
