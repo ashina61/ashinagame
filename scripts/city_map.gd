@@ -35,8 +35,10 @@ func _ready() -> void:
 		growth = preload("res://scripts/city_growth.gd").new()
 		growth.name = "CityGrowth"
 		add_child(growth)
+		growth.lay(island_art)
 		wall = _layer("CityWall", preload("res://scripts/city_wall.gd"))
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
+		_layer("CityTroop", preload("res://scripts/city_troop.gd"))
 		works = _layer("CityWorks", preload("res://scripts/city_works.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
 		fire = _layer("CityFire", preload("res://scripts/city_fire.gd"))
@@ -107,11 +109,7 @@ func _refresh_ground() -> void:
 		life.stage = GameData.ground_stage(level)
 		air.stage = life.stage
 		air.refresh()
-		growth.set_level(level, island_art)
-	var tex := GameData.ground_texture(level)
-	if tex and island_art.texture != tex:
-		island_art.texture = tex
-		island_art.scale = Vector2.ONE * GameData.town_size.x / tex.get_width()
+		growth.set_level(level)
 
 func slot_by_id(plot_id: String) -> Node2D:
 	return _slots.get(plot_id)

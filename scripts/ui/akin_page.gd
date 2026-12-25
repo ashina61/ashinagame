@@ -41,6 +41,8 @@ const HEART := Vector2(0, -60)
 ## The open water and the hills go on where the picture of the ground ends.
 const SEA := Color("266d80")
 const HILLS := Color("4d471e")
+const Chain := preload("res://scripts/city_chain.gd")
+const Ground := preload("res://scripts/town_ground.gd")
 const CityWall := preload("res://scripts/city_wall.gd")
 ## Down in the town burning roofs would lie under the soldiers' feet: never more houses than this.
 const MOST_HOUSES := 12
@@ -182,7 +184,7 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	_world.size = sim.field
 	_world.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_world)
-	_ground.texture = load(DIR + "zemin.webp") if not _town else GameData.ground_texture(mini(MOST_HOUSES, _divan()))
+	_ground.texture = load(DIR + "zemin.webp") if not _town else load("res://assets/map/city_ground.webp")
 	_ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_ground.size = sim.field if not _town else GameData.town_size * float(GameData.akin["town"]["scale"])
 	if _town:
@@ -247,6 +249,8 @@ static func art(battle: RefCounted) -> PackedStringArray:
 		out.append(DIR + part + ".webp")
 	out.append(Film.DIR + ("gemi_mavi.webp" if battle.defend else "gemi_al.webp"))
 	out.append("res://assets/map/sur/sur_%d.webp" % int(battle.town["look"]))
+	if battle.moat > 0:
+		out.append("res://assets/map/sur/sur_%d.webp" % (3 + battle.moat))
 	for id in battle.town["plots"]:
 		var b: Array = battle.town["plots"][id]
 		var plot := GameData.plot(id)
@@ -1345,10 +1349,34 @@ func _build_town() -> void:
 	_layer(_far, func():
 		_draw_fleet()
 		_draw_layer(_far, 0))
+	if sim.moat > 0:
+		var ditch := CityWall.moat_layer(JSON.parse_string(FileAccess.get_file_as_string("res://data/city_wall.json")))
+		ditch.set_meta("deep", sim.moat)
+		ditch.position = sim.from_town(Vector2.ZERO)
+		ditch.scale = Vector2.ONE * k
+		_world.add_child(ditch)
+		_world.move_child(ditch, _far.get_index())
+	if int(sim.town["look"]) >= Chain.LOOK:
+		var chain := Chain.new()
+		chain.position = sim.from_town(Vector2.ZERO)
+		chain.scale = Vector2.ONE * k
+		_world.add_child(chain)
+		_world.move_child(chain, _far.get_index())
 	_world.add_child(_wall(false))
 	_quarter = preload("res://scripts/ui/akin_town.gd").new()
 	_quarter.setup(sim, GameData.ground_stage(mini(MOST_HOUSES, _divan())) + 1)
-	_ground.material = _quarter.paint
+	_ground.material = _quarter.paints[2]
+	for i in [1, 0]:
+		var land := TextureRect.new()
+		var r: Rect2 = GameData.ground_halves[i]
+		land.texture = Ground.half(GameData.ground_stage(mini(MOST_HOUSES, _divan())) + 1, Ground.SIDES[i])
+		land.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		land.position = sim.from_town(r.position)
+		land.size = r.size * k
+		land.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		land.mouse_filter = MOUSE_FILTER_IGNORE
+		land.material = _quarter.paints[i]
+		_ground.add_sibling(land)
 	_show.quarter = _quarter
 	_quarter.lit.connect(func(h): _show.pour_out(h.pos, 2 + randi() % 3))
 	_quarter.down.connect(func(h):
@@ -2007,8 +2035,18 @@ func _draw_man(m: Object) -> void:
 	if m.side == sim.mine and not heavy and _turns_back(m) and Film.BACK.has(column):
 		sheet = _sheets["back"]
 		column = Film.BACK[column]
+	var seen := cell.y
+	if m.out < 0.0 and m.climb < 0.0 and not m.top and m.seat == null and sim.wades(m.pos):
+		# In the moat: he is seen from the knees up, or from the belt when it is full.
+		var deep := 6.0 if sim.moat == 2 else 4.0
+		at.y += deep * 0.7
+		seen = cell.y - float(cut[1]) - deep / k
+		if sim.moat == 2:
+			var beat_ := fmod(_time * 1.3 + beat, 1.0)
+			_stage.draw_set_transform(at - Vector2(0, deep), 0.0, Vector2(1.0, 0.45))
+			_stage.draw_arc(Vector2.ZERO, 4.0 + beat_ * 7.0, 0.0, TAU, 14, Color(0.86, 0.95, 0.92, 0.6 * (1.0 - beat_)), 1.6)
 	_stage.draw_set_transform(at, turn, Vector2(k * m.face, k))
-	_stage.draw_texture_rect_region(sheet, Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), cell), Rect2(Vector2(column, row) * cell, cell), tone)
+	_stage.draw_texture_rect_region(sheet, Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), Vector2(cell.x, seen)), Rect2(Vector2(column, row) * cell, Vector2(cell.x, seen)), tone)
 	_stage.draw_set_transform(Vector2.ZERO)
 
 # A gun is seen from the way it is laid: the ways of the sheet in degrees on the ground, 0 to the right, 90

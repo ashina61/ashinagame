@@ -25,15 +25,15 @@ func _test() -> void:
 	var camera: Camera2D = game.get_node("Camera2D")
 	var art: Sprite2D = slots[0].get_node("Art")
 	check(slots.size() == 25, "25 plots unchanged")
-	check(art.texture != null and art.texture.get_size() == Vector2(512,512), "512x512 palace")
+	check(art.texture != null and art.texture.get_size() == Vector2(640,640), "640x640 palace")
 	var sprite_image := art.texture.get_image()
 	check(sprite_image.get_pixel(0, 0).a == 0.0, "transparent sprite corner")
-	check(sprite_image.get_pixel(256, 360).a > 0.9, "opaque at palace wall")
+	check(sprite_image.get_pixel(320, 450).a > 0.9, "opaque at palace wall")
 	check((art.position + art.scale * slots[0].art_anchor).length() < 0.01, "foundation anchor equals plot origin")
 	check(absf(art.scale.x * slots[0].art_footprint_width - 264.0 * slots[0].size_scale) < 0.01, "standard on-map width")
 	check(not slots[0].get_node("Box").visible, "palace replaces cube")
 	var island: Sprite2D = map.get_node("IslandArt")
-	check(island.visible and island.texture.resource_path.begins_with("res://assets/map/city_ground_"), "city ground art below slots")
+	check(island.visible and island.texture.resource_path.begins_with("res://assets/map/city_ground"), "city ground art below slots")
 	var by_index := {0: "palace", 1: "divan", 2: "bedesten", 3: "tersane", 4: "kisla", 5: "medrese", 6: "ambar", 7: "surlar"}
 	for i in range(slots.size()):
 		var slot := slots[i]
@@ -44,8 +44,8 @@ func _test() -> void:
 			var expected := "res://assets/buildings/%s_lvl%d.png" % [by_index[i], 12 if i == 0 else 1]
 			check(sprite.texture != null and sprite.texture.resource_path == expected, "correct art %d" % i)
 			# Harbour art is taller: its jetty runs out into the sea.
-			var tall := 664 if by_index[i] in ["tersane", "iskele"] else 512
-			check(sprite.texture.get_size() == (Vector2(1024, 1024) if by_index[i] == "divan" else Vector2(512, tall)), "uniform PNG %d" % i)
+			var tall := 830 if by_index[i] in ["tersane", "iskele"] else 640
+			check(sprite.texture.get_size() == (Vector2(1280, 1280) if by_index[i] == "divan" else Vector2(640, tall)), "uniform PNG %d" % i)
 			check(sprite.texture.get_image().get_pixel(0,0).a == 0.0, "transparent PNG %d" % i)
 			check(absf(sprite.scale.x * slot.art_footprint_width - 264.0 * slot.size_scale) < 0.01, "uniform scene footprint %d" % i)
 			check((sprite.position + sprite.scale * slot.art_anchor).length() < 0.01, "uniform anchor %d" % i)

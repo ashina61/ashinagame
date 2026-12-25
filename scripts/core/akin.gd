@@ -20,7 +20,7 @@ const APART := 23.0
 ## In streets they walk closer.
 const APART_IN_TOWN := 13.0
 ## Goes up when the same orders would end another way: older raids cannot be played again.
-const RULES := 6
+const RULES := 7
 const POWDER := ["tufekci", "topcu", "sahi", "humbaraci", "lagimci"]
 const GUNS := ["topcu", "sahi", "mancinik"]
 ## Who fights up on the wall, and who can be sent there.
@@ -117,6 +117,8 @@ class House:
 	var tempo := 1.0
 	func up() -> bool: return out < 0.0
 	func shut() -> bool: return out < 0.0 and not opened
+	## The chain that closes the harbour: nobody walks on it, nobody gets at it.
+	func sea() -> bool: return kind == "zincir"
 	func worth_a_bar() -> bool: return float(rule["worth"]) > 0.0
 
 var men: Array[Man] = []
@@ -160,6 +162,8 @@ var camp := {}
 var foe_camp := {}
 var works: Array[Dictionary] = []  # {"k": "metris" or "tabya", "at", "way" (0-7)}
 var tools := {}                    # {kind: how many can still be dug}
+var moat := 0                      # 0 none, 1 a dry one with stakes, 2 full of water
+var _moat := PackedByteArray()     # by cell of the ways: 1 where one has to wade
 var _outs := PackedVector2Array()  # at every corner of the ring: one step out of the town
 var _waves: Array = []             # [tick, unit, men, place], the first one first
 var _army := {}
@@ -193,6 +197,7 @@ func setup(army: Dictionary, guard: Dictionary, camp_level: int, up := {}, seed_
 		var look := clampi(int(town["look"]), 0, 3)
 		_walk_of = rules()["town"]["walk"][look]
 		_high = float(rules()["town"]["high"][look])
+		moat = moat_of(int(town.get("wall", 0)))
 	defend = bool(extra.get("defend", false))
 	mine = 1 if defend else 0
 	night = bool(extra.get("night", false))
@@ -214,6 +219,7 @@ func setup(army: Dictionary, guard: Dictionary, camp_level: int, up := {}, seed_
 		_build_town()
 	_lay_ways()
 	_measure_wall()
+	_dig_moat()
 	if defend:
 		_man_towers()
 		_plan_storm()
@@ -434,6 +440,41 @@ static func corner() -> Vector2:
 static func to_town(at: Vector2) -> Vector2:
 	return (at - corner()) / float(rules()["town"]["scale"]) - Battle._gd().town_size / 2.0
 
+## What lies before a wall of this level: 0 nothing, 1 a dry moat, 2 one full of water.
+static func moat_of(wall: int) -> int:
+	return rules()["town"]["moat"]["levels"].filter(func(l): return wall >= int(l)).size()
+
+## How much of this is left to those who come through the moat ("speed", "ladder", "mine").
+func _in_moat(what: String) -> float:
+	return float(rules()["town"]["moat"][what][moat - 1]) if moat > 0 else 1.0
+
+## Does one who stands here stand in the moat?
+func wades(at: Vector2) -> bool:
+	return moat > 0 and _moat[clampi(floori(at.y / yol.cell), 0, yol.rows - 1) * yol.columns + clampi(floori(at.x / yol.cell), 0, yol.columns - 1)] == 1
+
+## The moat runs all round before the wall, from the sea to the sea; only the bridges lead over it.
+func _dig_moat() -> void:
+	if moat == 0:
+		return
+	var plan: Dictionary = rules()["town"]["moat"]
+	_moat.resize(yol.columns * yol.rows)
+	for h in fence:
+		if h.sea():
+			continue
+		var j := (h.n + 1) % ring.size()
+		var long: float = h.ends[0].distance_to(h.ends[1])
+		for step in 41:
+			var f := step / 40.0
+			if h.kind == "surkapi" and absf(f - 0.5) * long < float(plan["bridge"]):
+				continue
+			var way := _outs[h.n].lerp(_outs[j], f)
+			for deep in range(int(plan["from"]), int(plan["to"]) + 1, 4):
+				var c := yol.at(h.ends[0].lerp(h.ends[1], f) + way * deep)
+				_moat[c.y * yol.columns + c.x] = 1
+	for i in _moat.size():
+		if _moat[i] == 1:
+			yol.weigh(i, float(plan["weight"]))
+
 ## The town as its people see it: the wall in parts, every building on its own plot.
 func _build_town() -> void:
 	var plan: Dictionary = rules()["town"]
@@ -449,7 +490,7 @@ func _build_town() -> void:
 		var at := (a + b) / 2.0
 		if not inside(at + in_ * 12.0):
 			in_ = -in_
-		var kind: String = kinds[2] if float(i) in plan["gates"] else (kinds[1] if float(i) in plan["towers"] else kinds[0])
+		var kind: String = "zincir" if i == ring.size() - 1 else kinds[2] if float(i) in plan["gates"] else (kinds[1] if float(i) in plan["towers"] else kinds[0])
 		_raise(kind, at, 0, in_)
 		houses[-1].ends = [a, b]
 	fence = houses.duplicate()
@@ -583,7 +624,7 @@ func _post_guard() -> void:
 				if foot % 2 == 1:
 					# Every second of the spearmen walks the wall.
 					var w := _man(1, id, n, ring[0])
-					w.post_s = fposmod(foot * 0.127322 * ring.size() + 3.5, ring.size())
+					w.post_s = fposmod(foot * 0.127322 * ring.size() + 3.5, ring.size() - 1.0)
 					_put_on_wall(w, w.post_s, _lane(w))
 					w.from = w.pos
 					continue
@@ -1018,7 +1059,7 @@ func _raise_ladder(m: Man, h: House) -> void:
 		h.hold += 1
 		if h.hold > int(rules()["ladder_hands"]):
 			return
-		h.ladder = minf(1.0, h.ladder + STEP / (rule("ladder_work") * (0.5 + 0.5 * int(town["look"]))))
+		h.ladder = minf(1.0, h.ladder + STEP / (rule("ladder_work") * (0.5 + 0.5 * int(town["look"])) * _in_moat("ladder")))
 		return
 	if time - h.rung < rule("ladder_gap"):
 		return
@@ -1079,8 +1120,10 @@ func _measure_wall() -> void:
 		var d: Vector2 = h.ends[1] - h.ends[0]
 		var out := Vector2(d.y / FLAT, -d.x * FLAT) / Vector2(d.x, d.y / FLAT).length()
 		steps.append(out if out.dot(h.inward) < 0.0 else -out)
+	# The chain across the harbour has no walk: the wall ends square at the water.
+	steps[-1] = steps[-2]
 	for i in steps.size():
-		_outs.append((steps[i] + steps[posmod(i - 1, steps.size())]) / 2.0 * float(rules()["town"]["scale"]))
+		_outs.append((steps[i] + (steps[i - 1] if i > 0 else steps[0])) / 2.0 * float(rules()["town"]["scale"]))
 
 func _piece(s: float) -> int:
 	return posmod(floori(s), ring.size())
@@ -1115,7 +1158,7 @@ func wall_at(at: Vector2) -> float:
 		var b := _on_wall(i + 1.0, 0.0)
 		var p := Geometry2D.get_closest_point_to_segment(ground, a, b)
 		var d := Vector2(p.x - ground.x, (p.y - ground.y) / FLAT).length()
-		if d < least and fence[i].up() and fence[i].kind != "surkapi":
+		if d < least and fence[i].up() and not fence[i].kind in ["surkapi", "zincir"]:
 			least = d
 			best = i + a.distance_to(p) / maxf(1.0, a.distance_to(b))
 	return best
@@ -1129,7 +1172,7 @@ func _wall_way(a: float, b: float) -> float:
 			continue
 		var whole := true
 		for i in range(floori(minf(a, a + way)), floori(maxf(a, a + way)) + 1):
-			whole = whole and fence[posmod(i, ring.size())].up()
+			whole = whole and fence[posmod(i, ring.size())].up() and not fence[posmod(i, ring.size())].sea()
 		if whole:
 			return way
 	return INF
@@ -1514,7 +1557,7 @@ func _walk(m: Man, to: Vector2, goal: Object = null) -> void:
 	var d := Vector2(way.x, way.y * DEEP).length()
 	if d < 1.0:
 		return
-	var go := m.speed * STEP * _haste(m)
+	var go := m.speed * STEP * _haste(m) * (_in_moat("speed") if wades(m.pos) else 1.0)
 	var on := m.pos + way * minf(1.0, go / d)
 	if not yol.open(on) and yol.open(m.pos):
 		# Along the house front instead of into it.
@@ -1595,7 +1638,7 @@ func _make_room() -> void:
 			if a.top:
 				var by := 0.03 if fposmod(b.s - a.s + ring.size() / 2.0, ring.size()) >= ring.size() / 2.0 else -0.03
 				for pair in [[a, -by], [b, by]]:
-					if fence[_piece(pair[0].s + pair[1])].up():
+					if fence[_piece(pair[0].s + pair[1])].up() and not fence[_piece(pair[0].s + pair[1])].sea():
 						_put_on_wall(pair[0], pair[0].s + pair[1], pair[0].lane)
 				continue
 			var push := Vector2(dx, dy / DEEP) * (0.12 * (_apart - d) / maxf(d, 1.0)) if d > 0.5 else Vector2(1.4 if (i + j) % 2 else -1.4, 0.8)
@@ -1668,7 +1711,7 @@ func _in_the_way(a: Vector2, b: Vector2, climbs := false) -> House:
 	var best: House = null
 	var least := INF
 	for h in fence:
-		if not h.shut():
+		if not h.shut() or h.sea():
 			continue
 		var d := far(h.pos, Geometry2D.get_closest_point_to_segment(h.pos, a, b)) * 3.0 + far(a, h.pos) + (90.0 if h.rule.has("shot") else 0.0)
 		if climbs and h.kind in LADDER_WALLS:
@@ -1690,7 +1733,7 @@ func _choose(m: Man) -> Object:
 		var close := 230.0
 		for i in range(fence.size() if inside(flag["at"]) == inside(m.pos) or m.reach < 100.0 else 0, houses.size()):
 			var h := houses[i]
-			if h.up() and h.kind != "ates":
+			if h.up() and h.kind != "ates" and not h.sea():
 				var d := far(flag["at"], h.pos)
 				if d < close:
 					close = d
@@ -1809,7 +1852,7 @@ func _strike(m: Man, goal: Object) -> void:
 		# The sapper lays his keg and steps back: it goes up a moment later.
 		var u: Dictionary = Battle._gd().unit(m.unit)
 		shots.append({"from": goal.pos, "to": goal.pos, "t": 0.0, "life": 1.3, "kind": "fici", "side": m.side,
-			"damage": m.men * float(u["wall_damage"]) * float(m.rule["blast"]) * (1.0 + (float(_up.get("_bonus", {}).get("wall_damage_pct", 0)) if m.side == mine else 0.0) / 100.0),
+			"damage": m.men * float(u["wall_damage"]) * float(m.rule["blast"]) * (_in_moat("mine") if goal.rule.has("fence") else 1.0) * (1.0 + (float(_up.get("_bonus", {}).get("wall_damage_pct", 0)) if m.side == mine else 0.0) / 100.0),
 			"splash": float(m.rule["splash"]), "wall": 1.0, "house": float(m.rule["house"])})
 		return
 	if m.reach < 60.0:

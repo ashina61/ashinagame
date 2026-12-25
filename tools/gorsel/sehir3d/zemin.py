@@ -27,7 +27,7 @@ def build(n):
         m=[i/12 for i in range(12)]; a,b,c,s=r[0]-e,r[1]-e,r[2]+e,r[3]+e; d.polygon([P((a+(c-a)*t,b)) for t in m]+[P((c,b+(s-b)*t)) for t in m]+[P((c-(c-a)*t,s)) for t in m]+[P((a,s-(s-b)*t)) for t in m],fill=fill)
     n1,n2,n3=noise(60,1),noise(170,2),noise(24,3); H=C.ST_/2; sq=lambda u,v:(u-C.P_/2,v-C.P_/2,u+C.P_/2,v+C.P_/2)
     a=tex('cimen',150); a=a*.6+a.mean((0,1))*.4; a=a*(1+.045*n2+.04*n1+.02*n3)[...,None]*np.array([.95,.92,.92],f32); dry=np.clip(noise(110,21)*.35-.2,0,.32)[...,None]; a=a*(1-dry)+np.array([150,130,84],f32)*dry
-    earth=tex('toprak',130)*np.array([1.04,1.0,.94],f32); cob=tex('arnavut',84); flag=tex('kayrak',120); road=cob*np.array([1,.98,.93],f32)
+    earth=tex('toprak',110); earth=(earth*.62+earth.mean(-1,keepdims=True)*np.array([1.06,.99,.86],f32)*.38)*1.02; cob=tex('arnavut',52); flag=tex('kayrak',74); road=cob*np.array([1,.98,.93],f32)
     town=mask(lambda d:d.polygon([P(g(*p)) for p in C.OUT],fill=255),8,.12)
     inner=mask(lambda d:d.polygon([P(g(*p)) for p in C.OUT],fill=255),2)
     # settled blocks wear the grass off; the rest of the walled land is still meadow
@@ -43,7 +43,9 @@ def build(n):
             if q['kb']>n: x0,y0,x1,y1=q['r']; w,h=x1-x0,y1-y0; e=12.5; rect(d,(x0+(e if w<41 else -14),y0+(e if h<41 or w>41 else -14),x1-(e if w<41 else -14),y1-(e if h<41 or w>41 else -14)))
     m=mask(track,5,.16,12)*inner; m=m*np.clip(.62+n1*.2,.25,.8)[...,None]; a=a*(1-m)+earth*m
     ring=lambda f:(lambda d:[d.line([P(g(*p)) for p in w['p']],fill=255,width=round(110*k),joint='curve') for w in J['wall'] if f(w)])
-    m=mask(ring(lambda w:1),6,.3,6)*inner; a=a*(1-m*.8)+earth*m*.8
+    hold=mask(lambda d:d.polygon([P(g(*p)) for p in C.E.WALL_E[0][-1:]+C.E.WALL_S[0]+C.E.WALL_S[1][::-1]+C.E.WALL_E[1][-1:]+C.E.TOWN_S[1]+C.E.TOWN_S[0][::-1]],fill=255),6)
+    m=mask(ring(lambda w:1),6,.3,6)*np.maximum(inner,hold); a=a*(1-m*.8)+earth*m*.8
+    m=mask(lambda d:[d.line([P(g(*p)) for p in w],fill=255,width=round(96*k),joint='curve') for w in C.E.TOWN_S+[[(-90,776),(90,776)]]],5,.12,14); q=earth if n<2 else road; a=a*(1-m*.92)+q*m*.92      # the broad street between the houses and the harbour
     pave=mask(lambda d:[rect(d,q['r'],1) for q in J['lanes'] if q['kp']<=n],3,.12,5)*inner; a=a*(1-pave)+road*pave
     def out(d):                                                  # the road from the hills, the quay street, the sea gate
         q=[P(g(*p)) for p in FAR_N+list(C.E.MAIN[0])]; d.line(q,fill=255,width=round(46*k),joint='curve'); q=[P(g(p[0],p[1])) for p in FAR_W+list(C.E.QUAY)+FAR_E]; d.line(q,fill=255,width=round(60*k),joint='curve'); d.line([P(g(0,590+C.E.DROP-40)),P(g(0,690+C.E.DROP))],fill=255,width=round(70*k))
@@ -66,7 +68,7 @@ def build(n):
         if p['kp']==n: rect(d,sq(p['u'],p['v']),5,LV.get(p['id'],0))
     if not FAR: z.save(f'r/zsev{n}.png')
     # harbour: paved from the first day; its sites lie straight along the quay
-    har=mask(lambda d:d.polygon([P(g(x,C.E.WALL_S[0][-1][1]-6)) for x in range(-900,901,40)]+[P(g(x,C.E.QUAYY+6)) for x in range(955,-956,-35)],fill=255),7,.2,9)*(1-town); a=a*(1-har)+(road*.8+earth*.2)*har
+    har=mask(lambda d:d.polygon([P(g(x,C.E.TOWN_S[0][-1][1]-6)) for x in range(-900,901,40)]+[P(g(x,C.E.QUAYY+6)) for x in range(955,-956,-35)],fill=255),7,.2,9)*(1-town); a=a*(1-har)+(road*.8+earth*.2)*har
     q_=C.P_/2; box=lambda p,e=0:[P(g(p['x']+i*(q_+e),p['y']+j*(q_+e)*C.K)) for i,j in((-1,-1),(1,-1),(1,1),(-1,1))]
     cs=mask(lambda d:[d.polygon(box(p),fill=255) for p in J['coast']],2,.04,7); fl=np.asarray(Image.fromarray(flag.clip(0,255).astype('uint8')).rotate(45,Image.BICUBIC,expand=False)).astype(f32); fl=np.where(fl.sum(-1,keepdims=True)<30,flag,fl); a=a*(1-cs)+fl*cs
     yy,xx=np.mgrid[0:PX:4,0:PX:4].astype(f32); u,v=xx/k+LO,yy/k+LO; sx,sy=(u-v)/C.Q2,(u+v)/C.Q2*C.K; X=np.arange(-2000,2001,5)
@@ -76,5 +78,5 @@ def build(n):
     s=np.clip((dd+(1-qq)*46+n1*6)/20,0,1)[...,None]; a=a*(1-s)+sand*s; wet=np.clip((dd+10)/26,0,1)[...,None]; a=a*(1-wet*.3)
     dx,dy=sx-C.E.PIRATE[0],(sy-C.E.PIRATE[1])/C.K; an=np.arctan2(dy,dx); il=up(np.hypot(dx,dy)/(C.E.ISLE*(1+.07*np.sin(3*an+1)+.05*np.sin(7*an))))
     i1=np.clip((1.02-il)*14,0,1)[...,None]; rock=tex('moloz',60)*np.array([.78,.74,.68],f32); gr=np.clip((.86-il+n1*.05)*9,0,1)[...,None]; inner=earth*.55+tex('cimen',150)*.45; isl=rock*(1-gr)+inner*gr; a=a*(1-i1)+isl*i1
-    a=a*(1+.05*n3)[...,None]; Image.fromarray(a.clip(0,255).astype('uint8')).save(f'r/zemin{n}{"_cevre" if FAR else ""}.png')
+    a=a*(1+.05*n3)[...,None]; im=Image.fromarray(a.clip(0,255).astype('uint8')); im.save(f'r/zemin{n}{"_cevre" if FAR else ""}.png',compress_level=2); np.save(f'r/zemin{n}{"_cevre" if FAR else ""}_k.npy',np.asarray(im.resize((1600,1600),Image.BOX)))
 if __name__=='__main__': build(int(sys.argv[1]))

@@ -56,7 +56,6 @@ var _sailers: Array = []
 ## The part of the town on the screen.
 var _seen := Rect2()
 var _time := 0.0
-var _gate := false
 var _guards: Array = []
 var _enemy := false
 var _watch := ""
@@ -194,7 +193,6 @@ func _walk(w: Dictionary, delta: float) -> void:
 		node.flip_h = at.x < before.x
 	stride(node, _time * w["speed"] / (20.0 if w["donkey"] else (9.0 if w["child"] else 13.0)) + w["phase"])
 	node.position = at
-	node.visible = not (_gate and CityWall.HARBOUR_GATE.has_point(at))   # under the arch
 
 ## The picture for this moment of the walk; at: strides taken.
 static func stride(node: Sprite2D, at: float) -> void:
@@ -213,7 +211,6 @@ func _walker_pos(w: Dictionary) -> Vector2:
 ## full height has them all, the battlements before it every second one.
 func _sync_guards() -> void:
 	var look: int = CityWall.look_of(Town.building_level("surlar"))
-	_gate = look > 0
 	var beats: Array = GameData.city_life.get("patrols", []) if look >= 2 else []
 	if look == 2:
 		beats = range(0, beats.size(), 2).map(func(i: int): return beats[i])

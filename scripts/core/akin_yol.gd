@@ -53,6 +53,10 @@ func _close(x: int, y: int, how: int) -> void:
 	_shut[y * columns + x] = how
 	_net.set_point_solid(Vector2i(x, y))
 
+## Harder going here: one goes round when the way round is not long.
+func weigh(cell_: int, how: float) -> void:
+	_net.set_point_weight_scale(Vector2i(cell_ % columns, cell_ / columns), how)
+
 func at(p: Vector2) -> Vector2i:
 	return Vector2i(clampi(floori(p.x / cell), 0, columns - 1), clampi(floori(p.y / cell), 0, rows - 1))
 

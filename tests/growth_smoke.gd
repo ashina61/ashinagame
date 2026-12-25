@@ -23,8 +23,8 @@ func _test() -> void:
 	root.add_child(game)
 	await frames()
 	var city: Node2D = game.get_node("CityMap")
-	var ground: Sprite2D = city.get_node("IslandArt")
-	check(ground.texture.resource_path.ends_with("city_ground_1.webp") and city.get_node("CityLife").stage == 0, "a young town starts small")
+	var ground: Array = city.get_node("CityGrowth").halves
+	check(ground.size() == 2 and ground[0].texture.resource_path.ends_with("city_ground_1l.webp") and ground[1].texture.resource_path.ends_with("city_ground_1r.webp") and city.get_node("CityLife").stage == 0, "a young town starts small")
 	var growth: Node = city.get_node("CityGrowth")
 	var few: int = growth.count(growth.level)
 	check(few < 12, "bare land around a new Divan, got %d things" % few)
@@ -36,6 +36,9 @@ func _test() -> void:
 	var life: Node2D = city.get_node("CityLife")
 	check(life.crowd.is_empty(), "a new town is quiet")
 	check(life._guards.is_empty(), "no finished wall, no watch")
+	check(city.wall.moat == 0 and not city.wall._chain.visible, "no moat and no chain yet")
+	var troop: Node2D = city.get_node("CityTroop")
+	check(troop.files.is_empty(), "no Kışla, no soldiers in the streets")
 	check(city.wall.look == 0, "a dry moat lies where the wall will stand")
 	if capture:
 		await snap("Buyume-1")
@@ -53,16 +56,23 @@ func _test() -> void:
 		gs.plot_changed.emit(p[0])
 	gs.plot_changed.emit(divan_plot)
 	await frames()
-	check(ground.texture.resource_path.ends_with("city_ground_4.webp") and city.get_node("CityLife").stage == 3, "a great town has the grand ground")
+	check(troop.files.size() == 1 and troop.files[0]["men"].size() == 4, "a young Kışla sends its janissaries round the town")
+	check(ground[0].texture.resource_path.ends_with("city_ground_4l.webp") and city.get_node("CityLife").stage == 3, "a great town has the grand ground")
 	var low: Node2D = city.slot_by_id("slot_02")
 	var mid: Node2D = city.slot_by_id("slot_03")
 	var high: Node2D = city.slot_by_id("slot_05")
 	check(low.tier == 0 and mid.tier == 3 and high.tier == 6, "tiers follow the level")
 	check(high.art.scale == low.art.scale, "a grown building keeps its footprint")
 	check(mid.dress.visible and mid.dress.level == 6, "a level 6 building shows its level")
-	check(ground.material.get_shader_parameter("bare").resource_path.ends_with("city_ground_3.webp"), "the town of the stage before lies under it")
+	check(ground[1].material.get_shader_parameter("bare").resource_path.ends_with("city_ground_3r.webp"), "the town of the stage before lies under it")
 	check(mid.dress.title == "Medrese", "the plate names the building")
 	check(growth.count(growth.level) > few + 100, "the land fills with houses and trees, got %d" % growth.count(growth.level))
+	check(city.wall.moat == 1 and city.wall._moat.visible and city.wall._chain.visible, "a grown wall has its moat, and a chain closes the harbour")
+	gs.plots["slot_08"]["level"] = 16
+	gs.plot_changed.emit("slot_08")
+	check(city.wall.moat == 2, "later the moat is full of water")
+	gs.plots["slot_08"]["level"] = 13
+	gs.plot_changed.emit("slot_08")
 	check(city.wall.look == 3 and city.get_node("CityLife")._guards.size() >= 3, "janissaries walk the finished wall")
 
 	# The clock of the phone lights the town: white at noon, dark with lamps at night.

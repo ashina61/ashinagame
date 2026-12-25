@@ -2,7 +2,7 @@ extends SceneTree
 ## Building pictures: every one has its painted part written down and its ten looks on a small
 ## sheet, big paintings are compressed on the graphics chip, and pages do not hoard pictures.
 
-const BIG := ["map/city_ground_0", "map/city_ground_6", "map/ada/mermer", "map/world_sea", "map/sur/sur_3"]
+const BIG := ["map/city_ground", "map/city_ground_0l", "map/city_ground_6r", "map/ada/mermer", "map/world_sea", "map/sur/sur_3", "map/sur/sur_5"]
 var errors := 0
 
 func _initialize() -> void:

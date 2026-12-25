@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://doqxn4ibk7yng"
-path.s3tc="res://.godot/imported/city_ground_1.webp-0cad71d7ae6e00ebbfb09962c3e86886.s3tc.ctex"
-path.etc2="res://.godot/imported/city_ground_1.webp-0cad71d7ae6e00ebbfb09962c3e86886.etc2.ctex"
+uid="uid://ljfc2th0mv43"
+path="res://.godot/imported/kol.webp-62c9f2be313e14b23805d5c9ab0057d3.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map/city_ground_1.webp"
-dest_files=["res://.godot/imported/city_ground_1.webp-0cad71d7ae6e00ebbfb09962c3e86886.s3tc.ctex", "res://.godot/imported/city_ground_1.webp-0cad71d7ae6e00ebbfb09962c3e86886.etc2.ctex"]
+source_file="res://assets/map/halk/kol.webp"
+dest_files=["res://.godot/imported/kol.webp-62c9f2be313e14b23805d5c9ab0057d3.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/uastc_level=0

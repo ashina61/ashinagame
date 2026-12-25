@@ -63,7 +63,9 @@ func _town_battle() -> void:
 		var c: RefCounted = Akin.new()
 		c.setup({"azap": 10}, gs._ai_base(spot[0], spot[2])["units"], spot[2], {}, 3, town)
 		check(c.fence.size() == c.ring.size() and c.seconds_left() == 180.0, "the wall goes all round")
-		check(c.fence.filter(func(h): return h.kind == "surkapi").size() == (2 if look > 0 else 0), "with the two gates of the town")
+		check(c.fence.filter(func(h): return h.kind == "surkapi").size() == (3 if look > 0 else 0), "with the three gates of the town")
+		check(c.fence[-1].sea() and c.fence.filter(func(h): return h.sea()).size() == 1, "a chain closes the harbour")
+		check(c.moat == Akin.moat_of(int(town["wall"])), "wall %d has its moat" % town["wall"])
 		check(c.fence.any(func(h): return h.rule.has("shot")) == (look >= 2), "towers shoot from the second wall on")
 		var stands: Array = c.houses.slice(c.fence.size())
 		var works: Array = stands.filter(func(h): return h.kind in ["karakol", "tabya"])
@@ -73,7 +75,7 @@ func _town_battle() -> void:
 		check(stands.size() == town["plots"].values().filter(func(b): return b[0] != "" and b[0] != "surlar").size(), "every building of the town is there")
 		for h in stands:
 			var coast: bool = gd.plot(h.plot)["kind"] == "coast"
-			check(c.inside(h.pos) != coast, "%s stands on its side of the wall" % h.look)
+			check(c.inside(h.pos), "%s stands behind the wall, the harbour too" % h.look)
 			check(not c.can_drop(h.pos), "nobody is set down on %s" % h.look)
 		for h in c.fence:
 			check(c.inside(h.pos + h.inward * 12.0) and not c.inside(h.pos - h.inward * 12.0), "the wall knows its inner side")

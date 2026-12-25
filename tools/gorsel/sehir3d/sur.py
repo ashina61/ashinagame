@@ -32,6 +32,62 @@ def ditch(K,c,tree):
             a,b=at(i,-16.5),at(min(i+1,m-1),-16.5); x,y=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f; h=R.uniform(21,25); K.lathe('ahsap',x,y,[(1.5,9),(1.4,h),(0,h+4)],6,(1.35,1.,.68))
         a,b=at(i,-15.2),at(i+1,-15.2); B.pipe(K,'ahsap',(*a,18.5),(*b,18.5),.8,(1.2,.88,.58),None,6)
         if R.random()<.10: tree('cinar',*at(i,R.uniform(26,36)),R.uniform(.14,.28))
+IN_,OUT_=86.,114.                                                # the moat: from here to there outside the middle of the wall
+def round_town():
+    """The line of the whole wall as one, from the water in the west round the gate to the water in the east."""
+    E=C.E; w=E.WALL_S[0][::-1]+E.WALL_E[0][::-1]+E.WALL_N[0][::-1]+E.WALL_N[1]+E.WALL_E[1]+E.WALL_S[1]; a,b=w[0],w[-1]; return [(a[0],a[1]+18)]+w+[(b[0],b[1]+18)]
+def in_moat(X,Y):
+    import numpy as np
+    best=np.full(X.shape,1e9); L=round_town(); Yk=Y/C.K
+    for (a,b),(e,d) in zip(L,L[1:]):
+        b,d=b/C.K,d/C.K; dx,dy=e-a,d-b; q=dx*dx+dy*dy
+        if q<1: continue
+        t=np.clip(((X-a)*dx+(Yk-b)*dy)/q,0,1); best=np.minimum(best,np.hypot(X-a-t*dx,Yk-b-t*dy))
+    return (best>IN_-3)&(best<OUT_+3)
+def moat(K,full):
+    """A lined moat before the wall, dry or full of water, with a bridge at each of the three gates."""
+    R=random.Random(77); L=round_town(); g=[]; P=[C.unwarp(*C.gnd(*p)) for p in L]; g=[P[0]]; left=0.
+    for (a,b),(e,d) in zip(P,P[1:]):
+        q=math.hypot(e-a,d-b); t=16-left
+        while t<=q: g.append((a+(e-a)*t/q,b+(d-b)*t/q)); t+=16
+        left=(left+q)%16
+    for _ in range(5): g=[g[0]]+[((a[0]+2*b[0]+c[0])/4,(a[1]+2*b[1]+c[1])/4) for a,b,c in zip(g,g[1:],g[2:])]+[g[-1]]
+    m=len(g); T=[]
+    for i in range(m): a,b=g[max(0,i-1)],g[min(m-1,i+1)]; q=math.hypot(b[0]-a[0],b[1]-a[1]) or 1; T.append(((b[0]-a[0])/q,(b[1]-a[1])/q))
+    mid,t=g[m//2],T[m//2]; s=1 if -t[1]*mid[0]+t[0]*mid[1]>0 else -1; at=lambda i,o:(g[i][0]-T[i][1]*s*o,g[i][1]+T[i][0]*s*o); off=0.
+    def quad(i,o0,z0,o1,z1,mat,tint,sc,up=0):
+        a,b,e,d=(*at(i,o0),z0),(*at(i+1,o0),z0),(*at(i+1,o1),z1),(*at(i,o1),z1); w=math.dist(a,b); h=math.hypot(o1-o0,z1-z0); k=[a,b,e,d]; uv=[(off/sc,0),((off+w)/sc,0),((off+w)/sc,h/sc),(off/sc,h/sc)]; K.f(mat,k,uv,tint)
+    lv=-7. if full else -21.; wv=[R.uniform(-.7,.7) for _ in range(m)]
+    for i in range(m-1):
+        q=R.uniform(.68,.86); W=(q,q*.95,q*.85); wob=wv[i]; D=(q*.62,q*.62,q*.50)
+        for o,sd in((IN_,1),(OUT_,-1)):
+            quad(i,o-sd*8.6,.1,o-sd*8.,2.2,'tas',(q*.9,q*.86,q*.76),46.); quad(i,o-sd*8.,2.2,o+sd*.6,2.2,'tas',(q*1.04,q*.99,q*.88),46.); quad(i,o+sd*.6,2.2,o+sd*.6,.4,'tas',(q*.9,q*.86,q*.76),46.)      # coping
+            quad(i,o,.8,o+sd*2.5,-12.,'moloz',W,46.); quad(i,o+sd*2.5,-12.,o+sd*4.5,-24.,'moloz',D,46.)
+            if R.random()<.5: x,y=at(i,o+sd*(4.5+R.uniform(0,1.5))); r=R.uniform(.8,2.); K.lathe('moloz',x,y,[(r*1.3,lv-1),(r,lv+r*.5),(0,lv+r)],6,(.6,.6,.5),sc=30)
+        if full: quad(i,IN_+1,lv,OUT_-1,lv,'hendeksu',(1,1,1),40.)
+        else:
+            quad(i,IN_+2,-21.,(IN_+OUT_)/2+wob,-22.,'toprak',(.60,.54,.44),50.); quad(i,(IN_+OUT_)/2+wob,-22.,OUT_-2,-21.,'toprak',(.62,.56,.45),50.)
+            for _ in range(2):
+                if R.random()<.8: x,y=at(i,R.uniform(IN_+7,OUT_-7)); h=R.uniform(9,14); a=R.uniform(-3,3); [B.pipe(K,'ahsap',(x+u*5,y,-22),(x-u*3.5+a,y+R.uniform(-2,2),-22+h),.75,(1.25,.95,.65),.3,5) for u in(-1,1)]      # sharpened stakes, crossed
+        [K.f('toprak',[(*at(i,o0),z0),(*at(i+1,o0),z1),(*at(i+1,o1),z3),(*at(i,o1),z2)],[(off/70.,o0/70.),((off+16)/70.,o0/70.),((off+16)/70.,o1/70.),(off/70.,o1/70.)],(.50,.55,.36)) for o0,o1,z0,z1,z2,z3 in((OUT_+8.6,OUT_+13,.1,.1,2.6+wv[i],2.6+wv[i+1]),(OUT_+13,OUT_+22,2.6+wv[i],2.6+wv[i+1],.05,.05))]      # the earth that came out of it
+        off+=16
+        if full and R.random()<.30:                                  # reeds
+            sd=R.choice((0,1)); o=(IN_+6 if sd==0 else OUT_-6)
+            for _ in range(14): x,y=at(i,o+R.uniform(-2.5,2.5)); x+=R.uniform(-7,7); y+=R.uniform(-3,3); h=R.uniform(5,12); a=R.uniform(-1.5,1.5); gr=R.uniform(.9,1.8); K.f('yaprak',[(x-.35,y,lv),(x+.35,y,lv),(x+a,y+a*.4,lv+h)],None,(gr*1.2,gr*1.1,gr*.6))
+    for i,q in((0,-1),(m-1,1)):                                      # a stone sluice where it meets the sea
+        a=[at(i,o) for o in(IN_-8,OUT_+8)]; ux,uy=T[i][0]*q*9,T[i][1]*q*9; A,Bq=[(*a[0],0),(*a[1],0)],[(a[0][0]+ux,a[0][1]+uy,0),(a[1][0]+ux,a[1][1]+uy,0)]; V=lambda v,z:(v[0],v[1],z)
+        for k in([V(A[0],3.4),V(A[1],3.4),V(Bq[1],3.4),V(Bq[0],3.4)],[V(Bq[0],-34),V(Bq[1],-34),V(Bq[1],3.4),V(Bq[0],3.4)],[V(A[0],-34),V(A[1],-34),V(A[1],3.4),V(A[0],3.4)],[V(A[0],-34),V(Bq[0],-34),V(Bq[0],3.4),V(A[0],3.4)],[V(A[1],-34),V(Bq[1],-34),V(Bq[1],3.4),V(A[1],3.4)]): K.f('tas',k,[(0,0),(.9,0),(.9,.5),(0,.5)],(.92,.87,.77))
+    for x,y,wide in((0,-1117,25),(-1094,C.E.SEA_ROAD,21),(1094,C.E.SEA_ROAD,21)):      # the bridges
+        p=C.unwarp(*C.gnd(x,y)); i=min(range(2,m-2),key=lambda j:math.dist(g[j],p)); (dx,dy),nx,ny=T[i],-T[i][1]*s,T[i][0]*s; F=lambda a,o,z:(p[0]+dx*a+nx*o,p[1]+dy*a+ny*o,z); a0,a1=IN_-14,OUT_+15
+        def slab(mat,x0,x1,o0,o1,z0,z1,t):
+            V=[F(x0,o0,0),F(x1,o0,0),F(x1,o1,0),F(x0,o1,0)]; low=[(v[0],v[1],z0) for v in V]; top=[(v[0],v[1],z1) for v in V]
+            for k in[top]+[[low[j],low[(j+1)%4],top[(j+1)%4],top[j]] for j in range(4)]: K.f(mat,k,[(0,0),(.4,0),(.4,.12),(0,.12)],t)
+        for o in(IN_+9,OUT_-9): slab('moloz',-wide+2,wide-2,o-2.6,o+2.6,-24,.6,(.85,.8,.7))
+        n=int((a1-a0)/3)
+        for j in range(n): q=R.uniform(.9,1.45); slab('ahsap',-wide,wide,a0+j*3,a0+j*3+2.7,1.4,3.4,(q*1.05,q*.86,q*.66))
+        for sg in(-1,1):
+            slab('ahsap',sg*wide-1.1,sg*wide+1.1,a0,a1,3.2,4.6,(.9,.7,.5)); slab('ahsap',sg*wide-.7,sg*wide+.7,a0+4,a1-4,10,11.4,(1.15,.88,.6))
+            for j in range(6): o=a0+4+j*(a1-a0-8)/5; slab('ahsap',sg*wide-.9,sg*wide+.9,o-.9,o+.9,3,12.4,(1.,.78,.55))
 def citywall(K,c,n,new,tree):
     R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(22,34,54)[st]; TW=(22,58,74)[st]; OUT=(0,9,11)[st]   # wide enough for men to fight on; most of it was gained from the fields
     g=[]                                                          # the line of the wall, smoothed and cut into short lengths
@@ -104,11 +160,11 @@ def citywall(K,c,n,new,tree):
             if R.random()<(.55 if sd>0 else .2): tree('cinar',*at(i,sd*(Lh+foot*.55+R.uniform(1,9))),R.uniform(.16,.34))
             if R.random()<.35: x,y=at(i,sd*(Lh+foot*.6+R.uniform(1,12))); r=R.uniform(1.5,4); K.lathe('moloz',x,y,[(r*1.2,-1),(r,r*.5),(0,r*1.1)],R.randint(5,7),(.78,.74,.64),sc=30)
     if not st: return
-    ends=([0] if abs(c['p'][0][0])>90 or c['p'][0][1]>0 else [])+([m-1] if abs(c['p'][-1][0])<120 and c['p'][-1][1]>0 else [])
-    for i in ends+[m//2]: tower(K,at(i,0),T[i],N[i],s,st,H,R,main=i!=m//2,tree=tree)
-def tower(K,at,t,nn,s,st,H,R,main,tree):
+    sea=c['p'][-1][1]>1000; ends=([0] if abs(c['p'][0][0])>90 or c['p'][0][1]>0 else [])+([m-1] if sea else [])
+    for i in ends+[m//2]: tower(K,at(i,0),T[i],N[i],s,st,H,R,main=i!=m//2,tree=tree,sea=sea and i==m-1,door=sea and i==0)
+def tower(K,at,t,nn,s,st,H,R,main,tree,sea=False,door=False):
     """Square, eight-sided or round, standing out towards the fields."""
-    kind=R.choice((0,0,1,2)) if main else R.choice((0,1)); r=((0,38,49) if main else (0,34,43))[st]; h=H+((0,18,28) if main else (0,8,13))[st]; q=R.uniform(.86,.98); W=(q,q*.94,q*.83); D=(q*1.02,q*.96,q*.86)
+    kind=2 if sea else 0 if door else R.choice((0,0,1,2)) if main else R.choice((0,1)); r=((0,38,49) if main else (0,34,43))[st]+(5 if sea else 0); h=H+((0,18,28) if main else (0,8,13))[st]+(12 if sea else 0); q=R.uniform(.86,.98); W=(q,q*.94,q*.83); D=(q*1.02,q*.96,q*.86)
     x,y=at[0]+nn[0]*r*.22,at[1]+nn[1]*r*.22; w0=K.warp; ca,sa=t; f=lambda a,b:(x+a*ca-b*sa,y+a*sa+b*ca); K.warp=(lambda a,b:w0(*f(a,b))) if w0 else f
     if kind==0:
         def ring(k,z0,z1,mat,tint,sc): K.box(mat,-k,-k,k,k,z0,z1,tint,sc,off=.3)
@@ -131,6 +187,8 @@ def tower(K,at,t,nn,s,st,H,R,main,tree):
         for i in range(N):
             a=2*math.pi*(i+.5)/N; u,v=(r*1.07-1.7)*math.cos(a),(r*1.07-1.7)*math.sin(a); K.lathe('moloz',u,v,[(3.6,h),(3.4,h+8),(0,h+10.5)],4,W,sc=46)
         for i in range(8): a=2*math.pi*(i+.5)/8 if kind==1 else 2*math.pi*i/8; e=r*1.07*(math.cos(math.pi/8) if kind==1 else 1); c_=(e*math.cos(a),e*math.sin(a)); d=(math.sin(a)*1.6,-math.cos(a)*1.6); K.window((c_[0]+d[0],c_[1]+d[1]),(c_[0]-d[0],c_[1]-d[1]),h*.55,h*.55+9,.6,'cam',None)
-    if st==2 and main: [cannon(K,a,0,h+.6,(0,1) if (-sa*nn[0]+ca*nn[1])>0 else (0,-1),1.55) for a in(-14,14)]
+    if door: K.box('ahsap',-r*.62,-r*.62,r*.62,r*.62,h,h+15,(.95,.72,.52),30); K.hip('kiremit',-r*.62,-r*.62,r*.62,r*.62,h+15,13,5,(.95,.9,.86),58); [K.window((a-2,r*.62),(a+2,r*.62),h+4,h+12,.35) for a in(-r*.36,0,r*.36)]; [K.window((r*.62,a+2),(r*.62,a-2),h+4,h+12,.35) for a in(-r*.36,0,r*.36)]
+    if sea and st==2: K.lathe('tas',0,0,[(r*.42,h),(r*.40,h+20),(r*.46,h+21),(r*.46,h+23)],14,D,rep=2); K.lathe('kursun',0,0,[(r*.52,h+23),(r*.3,h+33),(0,h+42)],14,rep=5); K.lathe('altin',0,0,[(1.3,h+41),(.5,h+45),(0,h+52)],6)
+    if st==2 and main and not door: [cannon(K,a,0,h+.6,(0,1) if (-sa*nn[0]+ca*nn[1])>0 else (0,-1),1.55) for a in(-14,14)]
     K.warp=w0
     for _ in range(4): a=R.uniform(0,6.28); tree('cinar',x+(r+7)*math.cos(a)*1.2,y+(r+7)*math.sin(a)*1.2,R.uniform(.18,.36))

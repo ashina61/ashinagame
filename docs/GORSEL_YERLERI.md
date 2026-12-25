@@ -38,18 +38,9 @@ Bina adları: `palace` (Saray), `divan` (Divanhane), `bedesten` (Bedesten), `ter
 
 ## 2. Şehir zemini — `assets/map/`
 
-2560×1440, şeffaf değil. Arsaların yeri değişmemeli: Gemini'ye
-`docs/referans/yerlesim_plani_gemini.png` şemasını ver, "bu düzeni aynen boya" de.
-Divan seviyesine göre 4 aşama:
-
-| Dosya | Divan | Görünüm |
-|---|---|---|
-| `city_ground_1.webp` | 1–4 | toprak yollar, ahşap çit, boş arsalar |
-| `city_ground_2.webp` | 5–9 | taşlı toprak yollar, taş rıhtım, moloz duvar |
-| `city_ground_3.webp` | 10–15 | taş sokaklar, kuleli surlar |
-| `city_ground_4.webp` | 16+ | açık kireçtaşı yollar, büyük kuleli surlar |
-
-Şimdiki SVG zeminde evler kırma çatılı ve pencereli (bazıları iki katlı), aralarda servi ve bahçeler, aşamaya göre 0–3 mahalle mescidi ve taş yollu şehirde sokak çeşmeleri var.
+Şehir Blender'la çizilir (`tools/gorsel/OKU.md`), elle resim konmaz. `city_ground.webp` çevredeki kırdır;
+şehrin içi Divan seviyesine göre yedi andır ve sol/sağ iki keskin yarıdır: `city_ground_0l.webp` … `city_ground_6r.webp`.
+Surlar ve hendek `assets/map/sur/` içindedir.
 
 ## 3. Düğme simgeleri — `assets/ui/icons/`
 

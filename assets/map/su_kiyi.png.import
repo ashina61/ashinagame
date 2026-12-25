@@ -2,30 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://uoyft4rr2eyf"
-path.s3tc="res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.s3tc.ctex"
-path.etc2="res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.etc2.ctex"
+uid="uid://dk4v87y7c1i1f"
+path="res://.godot/imported/su_kiyi.png-7eba23983230e59fc09791ae4cecdf1c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map/city_ground_5.webp"
-dest_files=["res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.s3tc.ctex", "res://.godot/imported/city_ground_5.webp-f5024b40d25094bd2cc0ae55644968d2.etc2.ctex"]
+source_file="res://assets/map/su_kiyi.png"
+dest_files=["res://.godot/imported/su_kiyi.png-7eba23983230e59fc09791ae4cecdf1c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
