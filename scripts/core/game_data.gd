@@ -53,6 +53,7 @@ var vali: Dictionary = {}
 var square: Dictionary = {}
 ## What allies do for each other (scripts/core/allies.gd).
 var allies: Dictionary = {}
+var pazar: Dictionary = {}
 var ornaments: Dictionary = {}  # what the feasts sell for the town (data/ornaments.json)
 var akin: Dictionary = {}       # the raid led by the player, scripts/core/akin.gd
 ## World size of the painted ground.
@@ -98,6 +99,7 @@ func _init() -> void:
 	vali = _read_json("res://data/vali.json")
 	square = _read_json("res://data/meydan.json")
 	allies = _read_json("res://data/yardim.json")
+	pazar = _read_json("res://data/pazar.json")
 	akin = _read_json("res://data/akin.json")
 	ornaments = _read_json("res://data/ornaments.json")
 	growth = layout.get("growth", [])
@@ -135,10 +137,12 @@ func build_seconds(building_id: String, target_level: int) -> int:
 		return 0
 	var base := float(def.get("base_seconds", 30))
 	var growth := float(def.get("time_growth", 1.3))
-	# The last levels are the work of days: the town should last for months, not weeks.
+	# The upper levels take days, the last of them weeks: a town should last for many months.
 	var late: Dictionary = econ("late", {})
-	var steps := maxi(0, mini(target_level, int(late.get("to_level", 99))) - int(late.get("from_level", 99)))
-	return maxi(1, roundi(base * pow(growth, target_level - 1) * pow(float(late.get("time", 1.0)), steps)))
+	var from := int(late.get("from_level", 99))
+	var to := int(late.get("to_level", 99))
+	var more := pow(float(late.get("time", 1.0)), maxi(0, mini(target_level, to) - from)) * pow(float(late.get("then", 1.0)), maxi(0, target_level - to))
+	return maxi(1, roundi(base * pow(growth, target_level - 1) * more))
 
 ## Resources needed to reach target_level, e.g. {"kereste": 92, "mermer": 0}.
 ## Every value is rounded up to a multiple of 5 so prices read cleanly.

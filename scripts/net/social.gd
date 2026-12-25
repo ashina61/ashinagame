@@ -218,15 +218,15 @@ func market_post(give: String, give_amount: int, want: String, want_amount: int)
 		gs.resources[give] = float(gs.resources.get(give, 0.0)) + give_amount
 	return err
 
-## Open offers on the market, cheapest first for what you want.
-func market_offers(want := "") -> Array:
+## Every open offer with its seller's name, our own marked.
+func market_list() -> Array:
 	if why_closed("market") != "":
 		return []
-	var path := "/rest/v1/market_offers?select=*&status=eq.open&order=created_at.desc&limit=100"
-	if want != "":
-		path += "&give_res=eq." + want
-	var r: Dictionary = await _fetch(path)
-	return r["data"] if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY else []
+	var r: Dictionary = await _online_node().call_rpc("market_list", {})
+	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
+		return []
+	return r["data"].map(func(o): return {"id": int(o["id"]), "owner": String(o["seller"]), "island": String(o["island_id"]), "mine": bool(o["mine"]),
+		"give_res": String(o["give_res"]), "give_amount": int(o["give_amount"]), "want_res": String(o["want_res"]), "want_amount": int(o["want_amount"]), "until": 0.0})
 
 ## Pays for an offer from the current city; the goods arrive as a delivery.
 func market_take(offer: Dictionary) -> String:

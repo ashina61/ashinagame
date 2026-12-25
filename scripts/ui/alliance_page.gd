@@ -6,6 +6,7 @@ extends RefCounted
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Sancak := preload("res://scripts/sancak.gd")
+const Hanging := preload("res://scripts/ui/hanging_sancak.gd")
 const C_TEXT := Color("f7e6c9")
 const C_MUTED := Color("cfb995")
 const C_GOLD := Color("f0c060")
@@ -21,6 +22,9 @@ var visiting := ""
 var touring := false
 ## Button waiting for a second tap before something that cannot be undone.
 var _armed := ""
+## The member whose post is being chosen, and whether all governors nearby are listed.
+var _naming := ""
+var _all_near := false
 
 func _init(dialog: Control) -> void:
 	d = dialog
@@ -42,7 +46,8 @@ func fill(body: VBoxContainer) -> void:
 		visiting = ""
 	var tabs: Array
 	if m.is_empty():
-		tabs = [["liste", "İttifaklar"], ["kur", "İttifak kur"]]
+		var calls: int = al().invites.got().size()
+		tabs = [["liste", "İttifaklar" + (" (%d davet)" % calls if calls > 0 else "")], ["kur", "İttifak kur"]]
 	else:
 		var waiting: int = m["applications"].size()
 		var ready := 0
@@ -206,7 +211,7 @@ func _crest_card(body: VBoxContainer, m: Dictionary) -> void:
 			lead = p["name"]
 	if lead != "":
 		v.add_child(UiTheme.label("Lider: %s" % lead, 20, C_TEXT, UiTheme.bold_font()))
-	var line := "Senin rütben: %s" % al().RANK_NAMES[m["rank"]] if m["rank"] != "" else ("Kapı açık, hemen katılabilirsin" if m["open"] else "Başvuruyla üye alıyor")
+	var line := ("Senin makamın: %s" if m.get("office", "") != "" else "Senin rütben: %s") % al().title_of(m) if m["rank"] != "" else ("Kapı açık, hemen katılabilirsin" if m["open"] else "Başvuruyla üye alıyor")
 	v.add_child(UiTheme.label(line, 19, C_MUTED))
 
 ## The sancak of an alliance: a pennon in its colour with its arma and its letters.
@@ -429,34 +434,228 @@ static func _short_left(seconds: int) -> String:
 # --- Üyeler ----------------------------------------------------------------------
 
 func _members(body: VBoxContainer, m: Dictionary) -> void:
-	var my_rank: String = m["rank"]
+	var own: bool = m["rank"] != "" and not touring
+	if own and al().can("decide"):
+		_call_people(body, m)
+	if own:
+		_offices(body, m)
+		body.add_child(_section("Üyeler"))
 	for p in m["members"]:
 		var row := PanelContainer.new()
 		row.name = "Member_" + String(p["id"]).replace(":", "_").replace(" ", "_")
 		row.add_theme_stylebox_override("panel", UiTheme.frame("row"))
 		body.add_child(row)
+		var all := VBoxContainer.new()
+		all.add_theme_constant_override("separation", 8)
+		row.add_child(all)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
-		row.add_child(h)
-		h.add_child(_pic(UiTheme.icon(RANK_ICONS.get(p["rank"], "sancak")), 44))
+		all.add_child(h)
+		h.add_child(Hanging.make(GameState.my_banner() if p["me"] else GameState.banner_of(p["name"]), Vector2(44, 60)))
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 0)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
 		var who := String(p["name"]) + ("  (sen)" if p["me"] else "")
 		v.add_child(UiTheme.label(who, 22, C_GOLD if p["me"] else C_TEXT, UiTheme.bold_font()))
-		v.add_child(UiTheme.label("%s · %d puan%s" % [al().RANK_NAMES.get(p["rank"], ""), p["score"], "  · örnek" if p["sample"] else ""], 18, C_MUTED))
-		if p["me"]:
-			continue
-		var uid: String = p["id"]
-		if my_rank == "lider":
+		v.add_child(UiTheme.label("%s · %d puan%s" % [al().title_of(p), p["score"], "  · örnek" if p["sample"] else ""], 18, C_MUTED))
+		var home := UiTheme.label(_home_text(p), 19, C_TEXT)
+		home.name = "Home"
+		home.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(home)
+		h.add_child(_pic(UiTheme.icon(al().OFFICES[p["office"]]["icon"] if al().OFFICES.has(p.get("office", "")) else RANK_ICONS.get(p["rank"], "sancak")), 44))
+		var acts := HFlowContainer.new()
+		acts.name = "Acts"
+		acts.add_theme_constant_override("h_separation", 8)
+		acts.add_theme_constant_override("v_separation", 8)
+		all.add_child(acts)
+		if p.has("island"):
+			var go: Button = d._button("Şehrine git", true)
+			go.name = "GoTown"
+			go.custom_minimum_size = Vector2(150, 54)
+			var isl: String = p["island"]
+			var spot: String = p["spot"]
+			go.pressed.connect(func(): d.town_target.emit(isl, spot))
+			acts.add_child(go)
+			if not p["me"]:
+				var mail: Button = d._button("Mektup yaz", false)
+				mail.name = "Mail"
+				mail.custom_minimum_size = Vector2(150, 54)
+				mail.pressed.connect(func(): d.open_letter({"name": p["city"], "owner": p["name"], "island": isl, "id": spot, "kind": "remote" if al().remote() else "neighbor"}))
+				acts.add_child(mail)
+			if own and not p["me"] and not al().remote():
+				var aid: Button = d._button("Takas, destek", false)
+				aid.name = "Aid"
+				aid.custom_minimum_size = Vector2(150, 54)
+				aid.pressed.connect(func(): d.open_ally(p["name"]))
+				acts.add_child(aid)
+		if own and not p["me"]:
+			_orders(acts, m["rank"], p)
+		if acts.get_child_count() == 0:
+			all.remove_child(acts)
+			acts.free()
+
+func _home_text(p: Dictionary) -> String:
+	if not p.has("island"):
+		return "Haritada henüz şehri yok"
+	var cell := GameData.island_grid(p["island"])
+	var way := GameState.travel_seconds(GameState.city.get("island", ""), p["island"])
+	return "%s, %s %d:%d  ·  %s" % [p["city"], GameData.island_brief(p["island"]).get("name", ""), cell.x, cell.y,
+		"senin adanda" if p["island"] == GameState.city.get("island", "") else "yol %s" % GameState.format_span(way)]
+
+## What the leader and his officers may do with a member.
+func _orders(acts: Control, my_rank: String, p: Dictionary) -> void:
+	var uid: String = p["id"]
+	if my_rank == "lider":
+		var office: Button = d._button("Makam ver", false)
+		office.name = "Office"
+		office.custom_minimum_size = Vector2(150, 54)
+		office.pressed.connect(func():
+			_naming = "" if _naming == uid else uid
+			d._rebuild())
+		acts.add_child(office)
+		if _naming == uid:
+			for key in al().OFFICES:
+				if p.get("office", "") != key:
+					var title_: String = al().OFFICES[key]["name"]
+					var b := _action("Give_" + key, title_, func():
+						_naming = ""
+						return await al().set_office(uid, key), "%s artık %s." % [p["name"], title_], false, true)
+					acts.add_child(b)
+			if p.get("office", "") != "":
+				acts.add_child(_action("Give_none", "Makamını al", func():
+					_naming = ""
+					return await al().set_office(uid, ""), "%s makamından ayrıldı." % p["name"]))
 			if p["rank"] == "uye":
-				h.add_child(_action("Promote", "Vekil yap", func(): return await al().set_rank(uid, "vekil"), "%s artık vekil." % p["name"]))
-			elif p["rank"] == "vekil":
-				h.add_child(_action("Demote", "Üye yap", func(): return await al().set_rank(uid, "uye"), "%s artık üye." % p["name"]))
-			h.add_child(_action("Transfer", "Liderliği ver", func(): return await al().transfer(uid), "Liderlik %s paşaya geçti." % p["name"], true))
-		if (my_rank == "lider" and p["rank"] != "lider") or (my_rank == "vekil" and p["rank"] == "uye"):
-			h.add_child(_action("Kick", "Çıkar", func(): return await al().kick(uid), "%s ittifaktan çıkarıldı." % p["name"], true))
+				acts.add_child(_action("Promote", "Vekil yap", func(): return await al().set_rank(uid, "vekil"), "%s artık vekil." % p["name"]))
+			else:
+				acts.add_child(_action("Demote", "Üye yap", func(): return await al().set_rank(uid, "uye"), "%s artık üye." % p["name"]))
+			acts.add_child(_action("Transfer", "Liderliği ver", func(): return await al().transfer(uid), "Liderlik %s paşaya geçti." % p["name"], true))
+	if (my_rank == "lider" and p["rank"] != "lider") or (al().can("kick") and p["rank"] == "uye"):
+		acts.add_child(_action("Kick", "Çıkar", func(): return await al().kick(uid), "%s ittifaktan çıkarıldı." % p["name"], true))
+
+## The three posts and who holds them.
+func _offices(body: VBoxContainer, m: Dictionary) -> void:
+	body.add_child(_section("Makamlar"))
+	for key in al().OFFICES:
+		var o: Dictionary = al().OFFICES[key]
+		var held: Array = m["members"].filter(func(x): return x.get("office", "") == key)
+		var card := PanelContainer.new()
+		card.name = "Office_" + key
+		card.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+		body.add_child(card)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		card.add_child(h)
+		h.add_child(_pic(UiTheme.icon(o["icon"]), 48))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(UiTheme.label("%s  ·  %s" % [o["name"], "boş" if held.is_empty() else String(held[0]["name"]) + (" (sen)" if held[0]["me"] else "")], 21, C_MUTED if held.is_empty() else C_GOLD, UiTheme.bold_font()))
+		var about := UiTheme.label(o["about"], 18, C_MUTED)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(about)
+		if not al().remote():
+			var perk := UiTheme.label(("" if not held.is_empty() else "Dolunca: ") + String(o["perk"]), 18, C_TEXT)
+			perk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.add_child(perk)
+	if m["rank"] == "lider":
+		body.add_child(_note("Makamı, aşağıda üyenin yanındaki “Makam ver” düğmesiyle verirsin."))
+	elif not al().remote() and m.get("office", "") == "":
+		body.add_child(_note("Haftanın üç ittifak görevini de bitirirsen lider sana boş bir makam verir."))
+
+# --- Davet -------------------------------------------------------------------------
+
+## Officers call people in: by name, or from the governors nearby.
+func _call_people(body: VBoxContainer, m: Dictionary) -> void:
+	var inv: RefCounted = al().invites
+	body.add_child(_section("İttifaka davet et"))
+	var h := HBoxContainer.new()
+	h.name = "InviteRow"
+	h.add_theme_constant_override("separation", 10)
+	body.add_child(h)
+	var edit := LineEdit.new()
+	edit.name = "InviteEdit"
+	edit.placeholder_text = "Oyuncunun adını yaz" if al().remote() else "Valinin adını yaz"
+	edit.max_length = 30
+	edit.custom_minimum_size = Vector2(0, 54)
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.add_theme_font_size_override("font_size", 21)
+	h.add_child(edit)
+	h.add_child(_action("Invite", "Davet et", func(): return await inv.invite(edit.text), "Davetin yola çıktı.", false, true))
+	for x in inv.sent():
+		var who: String = x["name"]
+		var line := HBoxContainer.new()
+		line.name = "Sent_" + who.replace(" ", "_")
+		line.add_theme_constant_override("separation", 10)
+		body.add_child(line)
+		line.add_child(_pic(UiTheme.icon("mektup"), 36))
+		var l := _note("%s davet edildi, cevabı bekleniyor." % who)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(l)
+		line.add_child(_action("TakeBack", "Geri al", func(): return await inv.take_back(who), "Davet geri alındı."))
+	if al().remote():
+		return
+	var full: bool = int(m["members"].size()) >= int(m.get("capacity", al().CAP))
+	if full:
+		body.add_child(_note("İttifakta boş yer yok. Genel sekmesinden diplomasi puanı aktarıp yer aç.", true))
+		return
+	for c in inv.candidates(12 if _all_near else 3):
+		var line := HBoxContainer.new()
+		line.name = "Near_" + String(c["owner"]).replace(" ", "_")
+		line.add_theme_constant_override("separation", 12)
+		body.add_child(line)
+		line.add_child(Hanging.make(GameState.banner_of(c["owner"]), Vector2(36, 50)))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(v)
+		v.add_child(UiTheme.label(String(c["owner"]) + ("  [%s]" % c["tag"] if c["tag"] != "" else ""), 20, C_TEXT, UiTheme.bold_font()))
+		var about := UiTheme.label("%s Sv. %d, %s  ·  %s" % [c["city"], c["level"], GameData.island_brief(c["island"]).get("name", ""), inv.chance_word(c["chance"])], 18, C_MUTED)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(about)
+		var owner: String = c["owner"]
+		line.add_child(_action("Invite", "Davet et", func(): return await inv.invite(owner), "%s davet edildi." % owner, false, true))
+	var more: Button = d._button("Daha az göster" if _all_near else "Yakındaki bütün valiler", false)
+	more.name = "MoreNear"
+	more.custom_minimum_size = Vector2(0, 50)
+	more.pressed.connect(func():
+		_all_near = not _all_near
+		d._rebuild())
+	body.add_child(more)
+
+## Alliances that called the player.
+func _calls(body: VBoxContainer) -> void:
+	for c in al().invites.got():
+		var card := PanelContainer.new()
+		card.name = "Invited_" + String(c["alliance"])
+		card.add_theme_stylebox_override("panel", UiTheme.frame("row"))
+		body.add_child(card)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 8)
+		card.add_child(v)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		v.add_child(h)
+		h.add_child(_shield(c, 56))
+		var l := UiTheme.label("%s seni [%s] %s ittifakına davet ediyor." % [c["by"] if c["by"] != "" else "Bir vekil", c["tag"], c["name"]], 21, C_GOLD, UiTheme.bold_font())
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		var acts := HBoxContainer.new()
+		acts.add_theme_constant_override("separation", 10)
+		v.add_child(acts)
+		var id: String = c["alliance"]
+		var yes := _action("AcceptInvite", "Katıl", func(): return await al().invites.answer(id, true), "%s ittifakına katıldın!" % c["name"], false, true)
+		yes.disabled = al().requirement() != ""
+		var look: Button = d._button("İncele", false)
+		look.name = "Look"
+		look.custom_minimum_size = Vector2(130, 54)
+		look.pressed.connect(func(): _go(id))
+		for b in [yes, look, _action("RejectInvite", "Geri çevir", func(): return await al().invites.answer(id, false), "Davet geri çevrildi.")]:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			acts.add_child(b)
 
 # --- Yardımlaşma -----------------------------------------------------------------
 
@@ -579,6 +778,8 @@ func _list(body: VBoxContainer, m: Dictionary) -> void:
 	var need: String = al().requirement()
 	if m.is_empty() and need != "":
 		body.add_child(_need_card(need))
+	if m.is_empty():
+		_calls(body)
 	var rows: Array = al().listing(search)
 	if rows.is_empty():
 		body.add_child(_note("Aranan ittifak bulunamadı."))

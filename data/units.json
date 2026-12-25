@@ -145,6 +145,7 @@
 			"text": "Ağır zırhlı seçkin piyade."
 		},
 		"humbaraci": {
+			"powder": true,
 			"name": "Humbaracı",
 			"kind": "land",
 			"role": "ranged",
@@ -210,6 +211,7 @@
 			"text": "Savaştan sonra yaralıların bir kısmını kurtarır."
 		},
 		"topcu": {
+			"powder": true,
 			"name": "Topçu",
 			"kind": "land",
 			"role": "artillery",
@@ -235,6 +237,7 @@
 			"melee": 3
 		},
 		"ates_kayigi": {
+			"powder": true,
 			"name": "Ateş kayığı",
 			"kind": "sea",
 			"role": "fleet",
@@ -275,6 +278,7 @@
 			"text": "Kürekli savaş gemisi; donanmanın bel kemiği."
 		},
 		"bastarda": {
+			"powder": true,
 			"name": "Baştarda",
 			"kind": "sea",
 			"role": "fleet",
@@ -296,6 +300,7 @@
 			"text": "Ağır kadırga, amiral gemisi."
 		},
 		"kalyon": {
+			"powder": true,
 			"name": "Kalyon",
 			"kind": "sea",
 			"role": "fleet",
@@ -400,6 +405,7 @@
 			"text": "Hafif ve ucuz süvari; kanattan saldırır."
 		},
 		"tufekci": {
+			"powder": true,
 			"name": "Tüfekçi",
 			"kind": "land",
 			"role": "ranged",
@@ -423,6 +429,7 @@
 			"text": "Tüfekli piyade; uzaktan çok güçlü vurur ama barutu tükenir."
 		},
 		"sahi": {
+			"powder": true,
 			"name": "Şahi Topu",
 			"kind": "land",
 			"role": "artillery",
@@ -490,6 +497,7 @@
 			"text": "Savaşmaz; deniz savaşından sonra batmak üzere olan gemileri onarır."
 		},
 		"mavna": {
+			"powder": true,
 			"name": "Mavna",
 			"kind": "sea",
 			"role": "fleet",

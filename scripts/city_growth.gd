@@ -10,6 +10,10 @@ const Ground := preload("res://scripts/town_ground.gd")
 var level := -1
 ## The two halves of the town over the country round it.
 var halves: Array[Sprite2D] = []
+## The paint of everyone who walks in the streets, and of their shadows (behind_houses.gdshader).
+static var behind := _behind(false)
+static var behind_flat := _behind(true)
+static var behind_cloth := _behind_cloth()   # an occupier's men, in his colour
 var _country := ShaderMaterial.new()
 var _looks: Array[ShaderMaterial] = []
 var _snow := 0.0
@@ -36,6 +40,18 @@ func lay(art: Sprite2D) -> void:
 		art.add_child(s)   # the things of the town are sorted by depth: these stay with the ground
 	set_snow(_snow)
 
+static func _behind(shadows: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/behind_houses.gdshader")
+	m.set_shader_parameter("flat_things", shadows)
+	return m
+
+static func _behind_cloth() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/behind_houses_cloth.gdshader")
+	m.set_shader_parameter("all_cloth", 1.0)
+	return m
+
 ## Winter: 0 bare, 1 white.
 func set_snow(much: float) -> void:
 	_snow = much
@@ -56,6 +72,9 @@ func set_level(divan: int) -> void:
 	var first := level < 0
 	level = divan
 	var stage := GameData.ground_stage(divan) + 1
+	for paint in [behind, behind_flat, behind_cloth]:
+		paint.set_shader_parameter("cover", Ground.cover(stage))
+		paint.set_shader_parameter("level", float(divan))
 	for i in 2:
 		var side: String = Ground.SIDES[i]
 		var now_ := Ground.half(stage, side)

@@ -134,7 +134,7 @@
 		"base_seconds": 480,
 		"per_tile_seconds": 420
 	},
-	"late": {"from_level": 12, "to_level": 18, "time": 1.17},
+	"late": {"from_level": 10, "to_level": 18, "time": 1.2, "then": 1.06},
 	"colony": {
 		"palace_levels": [1, 8, 14, 19, 23],
 		"population": 50,

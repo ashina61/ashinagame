@@ -15,6 +15,10 @@ static func half(moment: int, side: String) -> Texture2D:
 static func reveal(moment: int, side: String) -> Texture2D:
 	return load(DIR + "city_reveal_%d%s.png" % [moment, side])
 
+## How high the town stands over each spot, for behind_houses.gdshader.
+static func cover(moment: int) -> Texture2D:
+	return load(DIR + "city_cover_%d.png" % moment)
+
 ## Tells a paint where on the whole ground its half lies, and about the water.
 static func place(paint: ShaderMaterial, side: int) -> void:
 	var all: Vector2 = GameData.town_size

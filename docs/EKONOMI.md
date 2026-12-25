@@ -5,13 +5,13 @@ ilerleyiş. Sayılar bizimdir; Ikariam'ın tablolarından alınmadı.
 
 ## Süreler
 
-`süre = base_seconds × time_growth^(seviye − 1)`, 12. seviyeden sonra `economy.json` → `late` ile çarpılır
+`süre = base_seconds × time_growth^(seviye − 1)`, 10. seviyeden sonra `economy.json` → `late` ile çarpılır (0.61)
 
 | Bina türü | Büyüme | Örnek |
 | --- | --- | --- |
-| 30 seviyeli (Divan, Ambar) | 1,34 | Divan: Sv.10 ≈ 14 dk, Sv.20 ≈ 11 sa, Sv.30 ≈ 9 gün |
-| 25 seviyeli tasarruf binaları | 1,36 | Neccarhane Sv.25 ≈ 3,4 gün |
-| Diğerleri (0.60'tan beri 25 seviye; Kışla, Tersane, Tophane, Surlar 20) | 1,38 | Saray: Sv.10 ≈ 18 dk, Sv.15 ≈ 2,4 sa, Sv.20 ≈ 20 sa, Sv.25 ≈ 4 gün |
+| 30 seviyeli (Divan, Ambar) | 1,34 | Divan: Sv.10 ≈ 14 dk, Sv.20 ≈ 21 sa, Sv.25 ≈ 5 gün, **Sv.30 ≈ 29 gün** |
+| 25 seviyeli tasarruf binaları | 1,36 | Neccarhane Sv.25 ≈ 8-9 gün |
+| Diğerleri (0.60'tan beri 25 seviye; Kışla, Tersane, Tophane, Surlar 20) | 1,38 | Saray: Sv.10 ≈ 18 dk, Sv.15 ≈ 3,8 sa, Sv.20 ≈ 1,5 gün, Sv.25 ≈ 10 gün |
 | Korsan Kalesi | 1,30 | değişmedi |
 
 İlk 3–4 seviye hâlâ birkaç dakikadır; Vezir'in öğretici görevleri yavaşlamaz.
@@ -86,8 +86,8 @@ En pahalı bina bedeli (Divan 30, ≈ 220 B kereste) azami depoya sığar.
 
 ## Araştırma
 
-1.000 ilmin üstündeki araştırmalar 1,6 kat pahalılaştı
-(en pahalısı 21.800 ilim). Sıralama değişmedi.
+1.000 ilmin üstündeki araştırmalar 0.61'de çok pahalılaştı: hepsi birlikte 355 binden 8,4 milyon ilme
+çıktı, en pahalısı 1.450.000 ilim. Sıralama değişmedi; ilk haftanın araştırmaları aynı kaldı.
 
 Sunucu kuralları (`server/src/rules.ts`) aynı eğriyi kullanır.
 
@@ -133,3 +133,16 @@ Aşağıdaki ölçüm yalnız yevmiye ve Bedesten değişikliğinindir (geç sev
 sancaklara kalır). Divan 30. günde yine 21-22.
 
 Sunucu şimdilik şehir sayısını 20 ile sınırlar (`keep_cities`); sunucu hazırlığında 6'ya indirilecek.
+
+## Aylar süren oyun (0.61.0)
+
+Oyuncunun bir ayda her şeyi bitirmemesi için:
+
+- **Bina süreleri** (`late`): 10. seviyeden 18.'ye kadar her basamak süreyi ayrıca 1,2 ile, 18'den sonra 1,06 ile çarpar.
+  Saray 25 ≈ 10 gün, Divan 25 ≈ 5 gün, **Divan 30 ≈ 29 gün**, Ambar 30 ≈ 22 gün.
+- **Araştırma**: 1.000 ilmin üstündekiler pahalılaştı (toplam 8,4 milyon ilim). Bir dal bitince açılan Kemal basamağı
+  200.000 ilimden başlar ve her seferinde 1,35 kat artar.
+- Bütün şehirlerini büyüten, günde beş kez giren oyuncunun 300 günlük benzetimi (yağma, Berat ve Tuğra yok):
+  sancak kuruluşları 1.; 2.-5.; 12.-18.; 56.-65.; 174.-179. gün.
+- **Fişekhane** artık barutla vuran birliklerin (tüfekçi, humbaracı, topçu, şahi, ateş kayığı, baştarda, mavna, kalyon)
+  vuruşunu da artırır: seviye başına %1,5 (25. seviyede %38). Bütün devlet için en yüksek Fişekhane geçerlidir.

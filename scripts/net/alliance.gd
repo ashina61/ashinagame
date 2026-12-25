@@ -47,6 +47,15 @@ const REPLIES := [
 ## What the leader may leave to his officers, with the words of the page.
 const RIGHTS := {"decide": "Başvuruları kabul eder", "kick": "Üye çıkarır", "announce": "Duyuru ve tanıtımı yazar", "banner": "Sancağı değiştirir"}
 const RIGHTS_FIRST := ["decide", "kick", "announce"]
+## The posts of an alliance, one holder each, given by the leader. The holder is an officer, may do
+## his own work whatever the officers' rights are, and while the post is filled every member gains
+## a little ("perk", worked out in scripts/core/allies.gd).
+const OFFICES := {
+	"kethuda": {"name": "Kethüda", "icon": "yonet", "rights": ["decide", "kick"], "about": "Üye işlerine bakar: davet eder, başvuru alır, üye çıkarır.", "perk": "Yardımlar bağı %20 daha çok güçlendirir."},
+	"serasker": {"name": "Serasker", "icon": "harp", "rights": ["announce"], "about": "Savaşı yönetir: ittifaka savaş duyurusu yazar.", "perk": "Müttefiklerden gelen destek askeri %20 fazla."},
+	"reis": {"name": "Reisülküttap", "icon": "mektup", "rights": ["decide", "banner"], "about": "Dışişlerine bakar: davet eder, sancağı ve yazışmaları yürütür.", "perk": "Müttefiklerle takas sınırı %20 fazla."},
+}
+const OFFICE_GAIN := 1.2
 const ERRORS := {
 	"already in an alliance": "Zaten bir ittifaktasın.",
 	"alliance closed": "Bu ittifak yalnız başvuruyla üye alıyor.",
@@ -65,6 +74,8 @@ const ERRORS := {
 
 ## Tests and the first-run guide can keep it offline even when a server is set.
 var force_local := false
+## Invitations, ours and theirs.
+var invites: RefCounted = preload("res://scripts/net/invites.gd").new(self)
 ## Online: the last fetched state, the same shape as the offline one.
 var _remote := {"mine": {}, "list": [], "applied": []}
 var _remote_at := -1000.0
@@ -109,10 +120,12 @@ func mine() -> Dictionary:
 	var out := _public(a)
 	out["announcement"] = a.get("announcement", "")
 	out["rank"] = my_rank_in(a)
+	out["office"] = _member(a, "me").get("office", "")
 	out["members"] = []
 	for m in a["members"]:
 		out["members"].append({"id": m["id"], "name": _member_name(m), "rank": m["rank"], "score": _member_score(m),
-			"sample": m["id"] != "me", "me": m["id"] == "me"})
+			"sample": m["id"] != "me", "me": m["id"] == "me", "office": m.get("office", "")})
+		out["members"][-1].merge(_home_of(m))
 	out["members"].sort_custom(func(x, y): return _rank_order(x["rank"]) < _rank_order(y["rank"]) or (x["rank"] == y["rank"] and x["score"] > y["score"]))
 	out["applications"] = s.get("applicants", []).duplicate(true) if out["rank"] != "uye" else []
 	var t: float = _gs().now()
@@ -135,11 +148,33 @@ func look_at(id: String) -> Dictionary:
 		return {}
 	var out := _public(a)
 	out.merge({"rank": my_rank_in(a), "announcement": a.get("announcement", ""), "applications": [], "chat": []})
-	out["members"] = a["members"].map(func(m): return {"id": m["id"], "name": _member_name(m), "rank": m["rank"], "score": _member_score(m), "sample": m["id"] != "me", "me": m["id"] == "me"})
+	out["members"] = a["members"].map(func(m): return _home_of(m).merged({"id": m["id"], "name": _member_name(m), "rank": m["rank"], "score": _member_score(m), "sample": m["id"] != "me", "me": m["id"] == "me", "office": m.get("office", "")}))
 	out["members"].sort_custom(func(x, y): return _rank_order(x["rank"]) < _rank_order(y["rank"]) or (x["rank"] == y["rank"] and x["score"] > y["score"]))
 	for i in mini(3, out["members"].size()):
 		out["chat"].append({"name": out["members"][i]["name"], "text": REPLIES[(i * 2 + 2) % REPLIES.size()], "at": _gs().now() - 900.0 * (3 - i), "kind": "chat", "me": false})
 	return out
+
+## Where a member's town stands: {island, spot, city, level}, or {} for one without a town on the map.
+func _home_of(m: Dictionary) -> Dictionary:
+	var gs := _gs()
+	if m["id"] == "me":
+		var seat: Dictionary = gs.cities[0] if not gs.cities.is_empty() else {}
+		return {} if seat.is_empty() else {"island": seat["island"], "spot": seat["spot"], "city": seat["name"], "level": maxi(1, gs.building_level("divan", 0))}
+	var t: Dictionary = gs.allies.town_of(String(m.get("name", "")))
+	return {} if t.is_empty() else {"island": t["island"], "spot": t["spot"], "city": t["city"], "level": t["level"]}
+
+## The alliance a governor or player belongs to: {id, tag, name, ours}, or {}.
+func of_owner(who: String) -> Dictionary:
+	if who == "":
+		return {}
+	if remote():
+		var tag: Dictionary = get_node("/root/Online").alliance_of(who)
+		return {} if tag.is_empty() else tag.merged({"ours": tag["id"] == String(mine().get("id", ""))})
+	var s := _local()
+	for a in [_find(String(s.get("mine", "")))] + s["alliances"]:
+		if not _member(a, "ai:" + who).is_empty():
+			return {"id": a["id"], "tag": a["tag"], "name": a["name"], "ours": a["id"] == String(s.get("mine", ""))}
+	return {}
 
 ## Alliances to look at and join: [{id, tag, name, about, open, members, score, sample}].
 func listing(search := "") -> Array:
@@ -170,7 +205,47 @@ func can_manage() -> bool:
 ## Whether the player may do this in his alliance: the leader everything, an officer what he was given.
 func can(right: String) -> bool:
 	var m := mine()
-	return m.get("rank", "") == "lider" or m.get("rank", "") == "vekil" and right in m["rights"]
+	return m.get("rank", "") == "lider" or m.get("rank", "") == "vekil" and (right in m["rights"] or right in OFFICES.get(m.get("office", ""), {}).get("rights", []))
+
+## Who holds a post of our alliance: his row in mine()["members"], or {}.
+func holder_of(office: String) -> Dictionary:
+	for m in mine().get("members", []):
+		if m.get("office", "") == office:
+			return m
+	return {}
+
+## 1.2 while a post of our alliance is filled, else 1.
+func office_gain(office: String) -> float:
+	return OFFICE_GAIN if not holder_of(office).is_empty() else 1.0
+
+## "Kethüda", or the rank of who has no post.
+func title_of(m: Dictionary) -> String:
+	return OFFICES[m["office"]]["name"] if OFFICES.has(m.get("office", "")) else RANK_NAMES.get(m["rank"], "")
+
+## Leader: gives a member a post ("" takes it back). The holder becomes an officer; the post's old
+## holder stays one without it.
+func set_office(user: String, office: String) -> String:
+	if remote():
+		return await _rpc("alliance_set_office", {"p_user": user, "p_office": office})
+	var a := _find(String(_local().get("mine", "")))
+	var m := _member(a, user)
+	if m.is_empty():
+		return ERRORS["not a member"]
+	if my_rank_in(a) != "lider" or user == "me" or office != "" and not OFFICES.has(office):
+		return ERRORS["not allowed"]
+	_seat(a, m, office)
+	return _done()
+
+func _seat(a: Dictionary, m: Dictionary, office: String) -> void:
+	for x in a["members"]:
+		if office != "" and x.get("office", "") == office:
+			x.erase("office")
+	if office == "":
+		m.erase("office")
+		return
+	m["office"] = office
+	m["rank"] = "vekil"
+	_notice(a["id"], "%s ittifakın %s makamına getirildi." % [_member_name(m), OFFICES[office]["name"]])
 
 ## The sancak of an alliance: chosen by its people, or one of its own from its letters.
 static func banner_of(a: Dictionary) -> Dictionary:
@@ -407,6 +482,8 @@ func set_rank(user: String, new_rank: String) -> String:
 	if my_rank_in(a) != "lider" or user == "me" or not new_rank in ["vekil", "uye"]:
 		return ERRORS["not allowed"]
 	m["rank"] = new_rank
+	if new_rank == "uye":
+		m.erase("office")
 	_notice(a["id"], "%s %s oldu." % [_member_name(m), "vekil" if new_rank == "vekil" else "üye"])
 	return _done()
 
@@ -423,6 +500,7 @@ func transfer(user: String) -> String:
 	var me := _member(a, "me")
 	me["rank"] = "vekil"
 	m["rank"] = "lider"
+	m.erase("office")
 	_notice(a["id"], "%s ittifakın lideri oldu." % _member_name(m))
 	return _done()
 
@@ -506,6 +584,12 @@ func refresh(search := "") -> String:
 						row["flag"] = int(x["flag"])
 						row["emblem"] = str(x["emblem"])
 	_remote["list"] = rows
+	var calls: Dictionary = await online.call_rpc("alliance_invites_state", {})
+	for side in ["sent", "got"]:
+		_remote[side] = []
+		if calls["code"] < 300 and typeof(calls["data"]) == TYPE_DICTIONARY:
+			for x in calls["data"].get(side, []):
+				_remote[side].append(x.merged({"alliance": str(x.get("alliance", "")), "at": _time(String(x.get("at", "")))}, true))
 	r = await online._request("GET", "/rest/v1/alliance_applications?select=alliance_id&user_id=eq.%s" % uid, null)
 	_remote["applied"] = r["data"].map(func(x): return str(x["alliance_id"])) if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY else []
 	r = await online._request("GET", "/rest/v1/alliance_members?select=alliance_id,rank&user_id=eq.%s" % uid, null)
@@ -524,7 +608,11 @@ func refresh(search := "") -> String:
 	r = await online.call_rpc("alliance_members_of", {"p_alliance": int(aid)})
 	if r["code"] < 300:
 		for m in r["data"]:
-			out["members"].append({"id": m["user_id"], "name": m["name"], "rank": m["rank"], "score": int(m["score"]), "sample": false, "me": m["user_id"] == uid})
+			out["members"].append({"id": m["user_id"], "name": m["name"], "rank": m["rank"], "score": int(m["score"]), "sample": false, "me": m["user_id"] == uid, "office": str(m["office"]) if m.get("office") != null else ""})
+			if m["user_id"] == uid:
+				out["office"] = out["members"][-1]["office"]
+			if m.get("island_id") != null:   # an older server does not tell
+				out["members"][-1].merge({"island": String(m["island_id"]), "spot": String(m["spot"]), "city": String(m["city"]), "level": int(m["city_level"])})
 	out["score"] = out["members"].reduce(func(acc, m): return acc + int(m["score"]), 0)
 	out["count"] = out["members"].size()
 	if limits.code < 300 and limits.data is Dictionary:
@@ -576,7 +664,7 @@ func _seed(s: Dictionary) -> void:
 	for k in range(SAMPLES.size()):
 		var spec: Array = SAMPLES[k]
 		var members: Array = []
-		var count := rng.randi_range(4, 8)
+		var count := rng.randi_range(3, 5)   # about a third of the governors stay free to be called
 		# Few governors: leave at least two for each alliance still to come.
 		count = mini(count, maxi(1, people.size() - at - 2 * (SAMPLES.size() - 1 - k)))
 		for m in range(count):
@@ -584,6 +672,8 @@ func _seed(s: Dictionary) -> void:
 				break
 			members.append({"id": "ai:" + people[at], "name": people[at], "rank": "lider" if m == 0 else ("vekil" if m == 1 else "uye"),
 				"score": rng.randi_range(18, 160)})
+			if m == 1:
+				members[-1]["office"] = "kethuda"
 			at += 1
 		list.append({"id": "s%d" % (k + 1), "tag": spec[0], "name": spec[1], "about": spec[2], "announcement": "", "open": spec[3],
 			"sample": true, "members": members})
@@ -617,6 +707,7 @@ func _local_tick() -> void:
 			_gs()._letter(leader, "%s: başvurun kabul edildi" % a["name"], "Aramıza hoş geldin. Duyuru ve sohbet İttifak sayfasında.")
 		else:
 			_gs()._letter(leader, "%s: başvurun bekletiliyor" % a["name"], "Şehrin biraz daha büyüsün, sonra yine yaz.")
+	touched = invites.tick(t) or touched
 	# Governors knock on the door of the player's alliance.
 	var id := String(s.get("mine", ""))
 	if id.begins_with("p") and t >= float(s.get("next_applicant", INF)) and s["applicants"].size() < 3:
@@ -749,6 +840,10 @@ static func _error_text(r: Dictionary) -> String:
 	for key in ERRORS:
 		if msg.contains(key):
 			return ERRORS[key]
+	var more: Dictionary = preload("res://scripts/net/invites.gd").ERRORS
+	for key in more:
+		if msg.contains(key):
+			return more[key]
 	return "Sunucuya ulaşılamadı, biraz sonra yine dene." if int(r.get("code", 0)) == 0 else "Olmadı: " + msg
 
 static func _row_name(row: Dictionary) -> String:
@@ -988,7 +1083,22 @@ func claim_bonus() -> String:
 		var err := await _task_rpc("alliance_task_claim", {"p_week": int(_gs().week_number()), "p_key": "bonus"})
 		if err != "":
 			return err
-	return _take_reward("bonus", b["reward"])
+	var err_ := _take_reward("bonus", b["reward"])
+	_promote_me()
+	return err_
+
+## Offline: whoever finishes a whole week's goals is given a post by the governor who leads.
+func _promote_me() -> void:
+	var a := _find(String(_local().get("mine", ""))) if not remote() else {}
+	var me := _member(a, "me")
+	if me.is_empty() or me["rank"] == "lider" or me.get("office", "") != "":
+		return
+	for office in ["serasker", "reis"]:
+		if not a["members"].any(func(x): return x.get("office", "") == office):
+			_seat(a, me, office)
+			_gs()._letter(_member_name(a["members"][0]), "Sana bir makam verdim", "Haftanın bütün görevlerini tamamladın. Bundan böyle ittifakımızda %s makamı senindir." % OFFICES[office]["name"])
+			_done()
+			return
 
 func _take_reward(key: String, reward: Dictionary) -> String:
 	_task_state()["claimed"].append(key)

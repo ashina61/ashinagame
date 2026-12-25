@@ -28,8 +28,8 @@ const CROWD_COUNT := 8
 const DONKEY := 11
 const CHILDREN := [6, 10]
 const MIN_WALKERS := 12
-const MAX_WALKERS := 60
-const PEOPLE_PER_WALKER := 8.0
+const MAX_WALKERS := 80
+const PEOPLE_PER_WALKER := 6.0
 const WALKER_SCALE := 0.21   # an adult is some 21 units tall: as high as a door
 const GUARD_SCALE := 0.19
 const CityWall := preload("res://scripts/city_wall.gd")
@@ -46,6 +46,7 @@ var crowd: Array[Sprite2D] = []
 var cause := ""
 const Works := preload("res://scripts/city_works.gd")
 const Akin := preload("res://scripts/core/akin.gd")
+const Growth := preload("res://scripts/city_growth.gd")
 ## Where a big tent of a feast hides people (scripts/city_ornament.gd).
 var behind := PackedVector2Array()
 var _posts := PackedVector2Array()   # the guard posts in the streets: people walk round them
@@ -63,11 +64,17 @@ var _enemy := false
 var _watch := ""
 var _next_shout := 2.0
 var _shout: Label
+var _shade: Node2D
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	y_sort_enabled = true
 	_rng.seed = 1453
+	_shade = Node2D.new()
+	_shade.z_index = -1   # on the ground, under every building
+	_shade.material = Growth.behind_flat
+	_shade.draw.connect(_draw_shadows)
+	add_child(_shade)
 	var life: Dictionary = GameData.city_life
 	for raw in life.get("streets", []):
 		var line := PackedVector2Array()
@@ -145,8 +152,10 @@ func _new_walker() -> Dictionary:
 	var s := _rng.randi_range(0, _streets.size() - 1)
 	var who := _rng.randi_range(0, FOLK_COUNT - 1)
 	var pace := _rng.randf_range(10.0, 17.0) * (1.6 if who in CHILDREN else 1.0)
+	var node := _person(FOLK, FOLK_CELL, who * STEPS, STEPS, WALKER_SCALE)
+	node.material = Growth.behind
 	return {
-		"node": _person(FOLK, FOLK_CELL, who * STEPS, STEPS, WALKER_SCALE), "donkey": who == DONKEY,
+		"node": node, "donkey": who == DONKEY,
 		"street": s, "d": _rng.randf() * float(_lengths[s]), "dir": 1.0 if _rng.randf() < 0.5 else -1.0,
 		"speed": pace, "side": _rng.randf_range(-5.0, 5.0), "phase": _rng.randf(), "pause": 0.0, "child": who in CHILDREN,
 	}
@@ -166,6 +175,7 @@ func _process(delta: float) -> void:
 		s["t"] = fposmod(s["t"] + s["speed"] * s["dir"] * delta, 1.0)
 	_stir_crowd(delta)
 	queue_redraw()
+	_shade.queue_redraw()
 
 ## Whoever is out of sight takes one long step every tenth frame.
 func _walk(w: Dictionary, delta: float) -> void:
@@ -336,6 +346,8 @@ func _draw() -> void:
 			break   # no merchant comes near
 		var pos: Vector2 = _at(_lane, s["t"] * _length(_lane)) + s["offset"]
 		_draw_boat(pos, sin(_time * 1.2 + s["t"] * 20.0) * 2.5, s["dir"], s["sail"], true)
+
+func _draw_shadows() -> void:
 	for w in _walkers:
 		_shadow(w["node"].position, 9.0 if w["donkey"] else 5.0)
 	for g in _guards:
@@ -346,9 +358,9 @@ func _draw() -> void:
 func _shadow(at: Vector2, r: float) -> void:
 	if not _seen.has_point(at):
 		return
-	draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
-	draw_circle(Vector2(2, 0), r, Color(0.05, 0.08, 0.03, 0.26))
-	draw_set_transform(Vector2.ZERO)
+	_shade.draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
+	_shade.draw_circle(Vector2(2, 0), r, Color(0.05, 0.08, 0.03, 0.26))
+	_shade.draw_set_transform(Vector2.ZERO)
 
 func _draw_boat(p: Vector2, bob: float, dir: float, sail: Color, wake: bool) -> void:
 	var f := 1.0 if dir >= 0.0 else -1.0

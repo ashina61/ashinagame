@@ -57,6 +57,7 @@ const Meydan := preload("res://scripts/core/meydan.gd")
 const DayLight := preload("res://scripts/day_light.gd")
 const Akin := preload("res://scripts/core/akin.gd")
 const Allies := preload("res://scripts/core/allies.gd")
+const Pazar := preload("res://scripts/core/pazar.gd")
 const Settle := preload("res://scripts/core/settle.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
@@ -150,6 +151,9 @@ var siege: Siege = Siege.new(self)
 var vali: Vali = Vali.new(self)
 var meydan: Meydan = Meydan.new(self)
 var allies: Allies = Allies.new(self)
+var bazaar: Pazar = Pazar.new(self)
+## Our offers on the rulers' market; scripts/core/pazar.gd.
+var pazar: Dictionary = bazaar.fresh()
 ## Founding sancaks and choosing the capital.
 var settle: Settle = Settle.new(self)
 const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c"]
@@ -241,6 +245,7 @@ func new_game() -> void:
 	news.clear()
 	profile = _default_profile()
 	alliance = {}
+	pazar = bazaar.fresh()
 	square = {}
 	realm.reset()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
@@ -681,9 +686,18 @@ func battle_bonus() -> Dictionary:
 		var v := bonus(key)
 		if v != 0.0:
 			extra[key] = v
+	if powder_bonus() > 0.0:
+		extra["powder_pct"] = powder_bonus()
 	if not extra.is_empty():
 		up["_bonus"] = extra
 	return up
+
+## Percent the best Fişekhane of the realm adds to every blow of gunpowder.
+func powder_bonus() -> float:
+	var best := 0.0
+	for i in cities.size():
+		best = maxf(best, GameData.effect("fisekhane", "powder_pct", building_level("fisekhane", i)))
+	return best
 
 ## Construction time after research bonuses.
 func build_time(building_id: String, target_level: int) -> int:
@@ -857,7 +871,7 @@ func _next_event_after(t: float) -> float:
 		if float(until) > t:
 			next = minf(next, float(until))
 	next = minf(next, Season.edge(t))
-	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(_pirate_next_event(t), realm.next_event(t)))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), realm.next_event(t)))
 
 func _handle_events(t: float) -> void:
 	var before := _catching
@@ -900,6 +914,7 @@ func _events(t: float) -> void:
 	_process_missions(t)
 	vali.tick(t)
 	allies.tick(t)
+	bazaar.tick(t)
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
@@ -1136,7 +1151,7 @@ func to_dict() -> Dictionary:
 		"time_debt": time_debt.duplicate(), "game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true),
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
@@ -1275,6 +1290,7 @@ func _load_empire(data: Dictionary) -> void:
 	if typeof(data.get("alliance")) == TYPE_DICTIONARY:
 		alliance = data["alliance"].duplicate(true)
 	square = meydan.read(data.get("square"))
+	pazar = bazaar.read(data.get("pazar"))
 	realm.from_dict(data.get("realm"))
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:
@@ -1717,7 +1733,7 @@ func _arrive(m: Dictionary) -> void:
 		allies.arrive(m)
 	elif m["kind"] == "swap":
 		for res in m["cargo"].duplicate():
-			m["cargo"] = {m["want"]: int(m["cargo"][res])}
+			m["cargo"] = {m["want"]: int(m.get("want_n", m["cargo"][res]))}
 	elif m["kind"] in ["raid", "occupy"]:
 		_resolve_raid(m)
 	elif m["kind"] == "blockade":

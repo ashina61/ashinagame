@@ -292,6 +292,12 @@ func fetch_island(island_id: String, force := false) -> void:
 		found[row["spot"]] = {"name": row.get("name", ""), "level": int(row.get("level", 1)),
 			"owner": _take_banner(row.get("profiles")), "holder": held, "port": port, "user_id": row.get("user_id", "")}
 	await _fetch_armas()
+	var bands := await call_rpc("island_alliances", {"p_island": island_id})
+	if bands["code"] < 300 and typeof(bands["data"]) == TYPE_ARRAY:
+		for f in found.values():
+			_alliances.erase(f["owner"])
+		for b in bands["data"]:
+			_alliances[String(b["player"])] = {"id": str(b["alliance_id"]), "tag": String(b["tag"]), "name": String(b["alliance"])}
 	_map[island_id] = {"at": Time.get_unix_time_from_system(), "cities": found}
 	remote_cities_changed.emit(island_id)
 
@@ -301,6 +307,12 @@ func _time_of(stamp: Variant) -> float:
 ## Another player's city on this spot, as last fetched, or {}.
 func remote_city(island_id: String, spot: String) -> Dictionary:
 	return _map.get(island_id, {}).get("cities", {}).get(spot, {})
+
+## Which alliance a player on the map belongs to, as last fetched: name -> {id, tag, name}.
+var _alliances := {}
+
+func alliance_of(player: String) -> Dictionary:
+	return _alliances.get(player, {})
 
 ## Remembers the sancak in a profile row; returns the player's name.
 func _take_banner(who: Variant) -> String:

@@ -66,6 +66,9 @@ func _ready() -> void:
 	GameState.missions_changed.connect(_rebuild)
 	GameState.city_changed.connect(_rebuild)
 	GameState.siege_changed.connect(_rebuild)
+	var alliances := get_node_or_null("/root/Alliance")
+	if alliances:
+		alliances.changed.connect(_rebuild)
 	var online := get_node_or_null("/root/Online")
 	if online:
 		online.remote_cities_changed.connect(func(id: String):
@@ -155,13 +158,14 @@ func _build_elements() -> void:
 			var n: Dictionary = by_spot[spot["id"]]
 			info.merge({"kind": "neighbor", "name": n["city"], "owner": n["owner"], "level": int(n["level"]),
 				"held": GameState.stationed_at(island_id, spot["id"]).get("kind", "")})
+			info["band"] = _band(n["owner"])
 			if info["held"] == "occupy":
 				info["camp"] = GameState.ME
 			if not GameState.stationed_at(island_id, spot["id"], "blockade").is_empty():
 				info["fleet"] = GameState.ME
 		elif not _remote(spot["id"]).is_empty():
 			var r := _remote(spot["id"])
-			info.merge({"kind": "remote", "name": r["name"], "owner": r["owner"], "level": int(r["level"])})
+			info.merge({"kind": "remote", "name": r["name"], "owner": r["owner"], "level": int(r["level"]), "band": _band(r["owner"])})
 			if r.get("holder", "") != "":
 				info["holder"] = r["holder"]
 				info["camp"] = r["holder"]
@@ -183,6 +187,11 @@ func _build_elements() -> void:
 	if not m.is_empty():
 		elements.append({"kind": "monument", "id": m["id"], "pos": m["pos"], "name": m["name"], "island": island_id})
 
+## The alliance of a ruler, {} for none: his tag is written beside his name, and our own people stand out.
+func _band(owner: String) -> Dictionary:
+	var al := get_node_or_null("/root/Alliance")
+	return al.of_owner(owner) if al else {}
+
 func element(id: String) -> Dictionary:
 	for e in elements:
 		if e["id"] == id:
@@ -200,13 +209,22 @@ func select_at(viewport_point: Vector2) -> void:
 			best = e
 	if best.is_empty():
 		return
-	selected_id = best["id"]
+	select(best["id"])
+
+func select(id: String) -> void:
+	var e := element(id)
+	if e.is_empty():
+		return
+	selected_id = id
 	queue_redraw()
-	element_selected.emit(best)
+	element_selected.emit(e)
 
 func clear_selection() -> void:
 	selected_id = ""
 	queue_redraw()
+
+func _named(e: Dictionary) -> String:
+	return e["owner"] + (" [%s]" % e["band"]["tag"] if not e["band"].is_empty() else "")
 
 ## Screen point of an element, for tests and tutorials.
 func screen_point(id: String) -> Vector2:
@@ -222,6 +240,8 @@ func _draw() -> void:
 		var p: Vector2 = e["pos"]
 		if e.get("camp", "") != "":
 			_ring(p + Vector2(0, 6), Vector2(126, 74), WAR if e["kind"] == "player" else HELD)
+		elif e.get("band", {}).get("ours", false):
+			_ring(p + Vector2(0, 6), Vector2(120, 70), C_ALLY)
 		if e["id"] == selected_id:
 			_ring(p + Vector2(0, 4), Vector2(116, 68))
 		match e["kind"]:
@@ -253,7 +273,8 @@ func _draw() -> void:
 			"settling":
 				Sign.plate(self, at, e["name"], "Varış " + GameState.format_duration(maxi(0, ceili(e["arrive"] - GameState.now()))), "", true, g)
 			"remote":
-				Sign.plate(self, at, e["name"], "%s · Oyuncu" % e["owner"] if near else "", str(e["level"]), false, g, C_REMOTE)
+				var mate: bool = e["band"].get("ours", false)
+				Sign.plate(self, at, e["name"], "%s · %s" % [_named(e), "müttefik" if mate else "Oyuncu"] if near else "müttefik" if mate else "", str(e["level"]), false, g, C_ALLY if mate else C_REMOTE)
 			"neighbor":
 				var held := "senin işgalinde" if e["held"] == "occupy" else "senin ablukanda" if e["held"] == "blockade" else ""
 				if e["held"] == "occupy" and e.has("fleet"):
@@ -261,7 +282,7 @@ func _draw() -> void:
 				var friend: bool = GameState.allies.is_ally(e["owner"])
 				if friend:
 					held = "yardım istiyor" if GameState.allies.call_().get("owner", "") == e["owner"] else "müttefik"
-				Sign.plate(self, at, e["name"], _army_at(e, (e["owner"] + (" · " + held if held != "" else "")) if near else held), str(e["level"]), held != "" and not friend, g, C_ALLY if friend else Sign.GOLD)
+				Sign.plate(self, at, e["name"], _army_at(e, (_named(e) + (" · " + held if held != "" else "")) if near else held), str(e["level"]), held != "" and not friend, g, C_ALLY if friend else Sign.GOLD)
 			"camp":
 				Sign.plate(self, at, e["name"], _army_at(e, "Eşkıyalar" if near else ""), str(e["level"]), false, g, Color("b23a2a"))
 			"site":

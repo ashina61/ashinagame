@@ -138,6 +138,7 @@ func _ready() -> void:
 	ui_hud.selection_closed.connect(_release_card_room)
 	ui_hud.view_requested.connect(show_view)
 	ui_hud.island_requested.connect(show_island)
+	ui_hud.town_requested.connect(show_town)
 	ui_hud.visit_requested.connect(visit)
 	ui_hud.dialog.visit_wanted.connect(visit)
 	ui_hud.get_parent().add_child(visit_bar)
@@ -265,6 +266,16 @@ func show_island(island_id: String) -> void:
 			camera.position = _camera_memory["island"]
 	if current_view() != "island":
 		show_view("island", true)
+
+## Goes to one town on an island and opens its card.
+func show_town(island_id: String, spot: String) -> void:
+	ui_hud.dialog.close()
+	show_island(island_id)
+	camera.stop()
+	camera.position = Vector2(island_map.element(spot).get("pos", Vector2.ZERO))
+	camera._clamp_position()
+	camera.force_update_scroll()
+	island_map.select(spot)
 
 ## Looks at a coordinate of the sea; an island there is chosen too.
 func go_to_cell(cell: Vector2i) -> void:

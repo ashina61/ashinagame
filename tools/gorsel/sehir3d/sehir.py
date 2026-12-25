@@ -2,7 +2,7 @@
 import bpy,sys,os,json,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from kit import *; import kent as C; import binalar as B
-n=int(sys.argv[1]); out=sys.argv[2]; A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); scale=float(A.get('scale',.5)); spp=int(A.get('spp',24)); PASS='pass' in sys.argv; ID='kimlik' in sys.argv; WRECK='yikik' in sys.argv; PASS=PASS or ID      # kimlik: which house drew this point (r + 200 g, from 1); yikik: every house in ruins
+n=int(sys.argv[1]); out=sys.argv[2]; A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); scale=float(A.get('scale',.5)); spp=int(A.get('spp',24)); PASS='pass' in sys.argv; ID='kimlik' in sys.argv; WRECK='yikik' in sys.argv; BOY='boy' in sys.argv; PASS=PASS or ID or BOY      # kimlik: which house drew this point (r + 200 g, from 1); yikik: every house in ruins; boy: how high above the ground this point stands (game units on the screen), for people who walk behind the houses
 SUR=int(A['sur']) if 'sur' in A else None      # the wall alone, on a clear ground: 0 the ditch, 1 the first low wall, 2 battlements, 3 full height; 4 the moat before it while dry, 5 full of water
 KAP='kapak' in sys.argv                                           # the cover: the whole town seen from the sea
 win=[float(v) for v in A['win'].split(',')] if 'win' in A else [-C.E.ART[0]/2,-C.E.ART[1]/2,C.E.ART[0]/2,C.E.ART[1]/2]
@@ -231,6 +231,8 @@ S.render.engine='CYCLES'; S.cycles.device='CPU'; S.cycles.samples=spp; S.cycles.
 if PASS:                                                          # not a picture but a list: which level drew this point
     m=bpy.data.materials.new('sev'); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; N.clear(); o=N.new('ShaderNodeOutputMaterial'); e=N.new('ShaderNodeEmission'); at=N.new('ShaderNodeAttribute'); at.attribute_name='lvl'; ob=N.new('ShaderNodeObjectInfo'); ad=N.new('ShaderNodeVectorMath'); L.new(at.outputs['Color'],ad.inputs[0]); L.new(ob.outputs['Color'],ad.inputs[1]); L.new(ad.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])
     zm=bpy.data.materials.new('zsev'); zm.use_nodes=True; N=zm.node_tree.nodes; L=zm.node_tree.links; N.clear(); o=N.new('ShaderNodeOutputMaterial'); e=N.new('ShaderNodeEmission'); im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.getcwd()+f'/r/zsev{n}.png'); im.image.colorspace_settings.name='Non-Color'; im.interpolation='Closest'; L.new(im.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])
+    if BOY:
+        N=m.node_tree.nodes; L=m.node_tree.links; ge=N.new('ShaderNodeNewGeometry'); sx=N.new('ShaderNodeSeparateXYZ'); mu_=N.new('ShaderNodeMath'); mu_.operation='MULTIPLY'; mu_.inputs[1].default_value=.8146/SC/255; L.new(ge.outputs['Position'],sx.inputs[0]); L.new(sx.outputs[2],mu_.inputs[0]); L.new(mu_.outputs[0],[q for q in N if q.type=='EMISSION'][0].inputs[0]); zm=m
     for me in bpy.data.meshes:
         if me.materials: me.materials[0]=zm if me.name.startswith('zemin') and not ID else m
     for ob in S.collection.objects:

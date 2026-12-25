@@ -15,7 +15,7 @@
 		]
 	},
 	"mastery": {
-		"cost": 6000, "growth": 1.35,
+		"cost": 200000, "growth": 1.35,
 		"branches": {
 			"iktisat": {"name": "İktisatta Kemal", "effects": {"tax_pct": 2, "happiness": 5}},
 			"ilim": {"name": "İlimde Kemal", "effects": {"science_pct": 2}},

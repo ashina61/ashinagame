@@ -118,6 +118,9 @@ select pg_temp.as_user('a2');
 create temp table offer as select public.market_post((select island_id from public.cities where user_id = auth.uid()), 'kereste', 500, 'mermer', 250) as id;
 grant all on offer to authenticated;
 select pg_temp.fails($$select public.market_take((select id from offer))$$, 'not yourself');
+do $$ begin
+	if (select count(*) from public.market_list() where mine and give_res = 'kereste') <> 1 then raise exception 'own offer not listed'; end if;
+end $$;
 select pg_temp.fails($$select public.market_post((select island_id from public.cities where user_id = auth.uid()), 'kereste', 10, 'mermer', 900)$$, 'bad price');
 select pg_temp.as_user('b2');
 select public.market_take((select id from offer));

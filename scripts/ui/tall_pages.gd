@@ -20,8 +20,10 @@ var orderly: RefCounted = preload("res://scripts/ui/orderly_pages.gd").new(self)
 var vali: RefCounted = preload("res://scripts/ui/vali_page.gd").new(self)
 var settle: RefCounted = preload("res://scripts/ui/settle_page.gd").new(self)
 var meydan: RefCounted = preload("res://scripts/ui/meydan_page.gd").new(self)
+var bazaar: RefCounted = preload("res://scripts/ui/bazaar_page.gd").new(self)
 var ally: RefCounted = preload("res://scripts/ui/ally_page.gd").new(self)
 var _ticks: Array[Callable] = []
+var market_tab := "tuccar"
 var _amount := 0          # which step of the market amounts
 var _cost_shown := {}
 
@@ -722,6 +724,15 @@ func _market(body: Control) -> void:
 	var limit: int = gs.market_limit()
 	if limit < 1:
 		d._empty_state(d._art(8, "terazi").resource_path, "Şehrinde Bedesten yok", "Tüccarla alım satım Bedesten'le açılır. Boş bir arsaya Bedesten kur.", [["Şehre dön", func(): d.close()]])
+		return
+	_tabs(body, [["tuccar", "Tüccar"], ["pazar", "Oyuncu pazarı"], ["benim", "Tekliflerim" + (" (%d)" % gs.pazar["mine"].size() if not gs.pazar["mine"].is_empty() else "")]], market_tab, func(id: String):
+		market_tab = id
+		d._rebuild())
+	if market_tab == "pazar":
+		bazaar.stalls(body)
+		return
+	if market_tab == "benim":
+		bazaar.mine(body)
 		return
 	var sizes := [100, maxi(100, limit / 2), limit]
 	_amount = clampi(_amount, 0, 2)

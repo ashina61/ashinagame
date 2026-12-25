@@ -50,6 +50,8 @@ func _ready() -> void:
 	_raise_clouds()
 	GameState.missions_changed.connect(queue_redraw)
 	GameState.city_changed.connect(queue_redraw)
+	Alliance.changed.connect(_find_friends)
+	_find_friends()
 
 ## Moving open water for a surface of this size; the island view uses it too.
 static func water(size: Vector2) -> ShaderMaterial:
@@ -307,6 +309,8 @@ func _held(id: String) -> void:
 			for side in ["held", "port"]:
 				if GameState.siege.holder(side, i) != "":
 					marks.append([SWORDS if side == "held" else ANCHOR, Color("c22f20")])
+	if _friends.has(id):
+		marks.append([FRIEND, Color("2f8f57")])
 	var g := _grow()
 	for k in marks.size():
 		var at := island_pos(id) + Vector2((k - (marks.size() - 1) * 0.5) * 46.0 * g, -4)
@@ -315,6 +319,17 @@ func _held(id: String) -> void:
 		draw_circle(at, 16.5 * g, Color("fbeecb"), true, -1.0, true)
 		draw_texture_rect(marks[k][0], Rect2(at - Vector2.ONE * 13.0 * g, Vector2.ONE * 26.0 * g), false)
 
+## Islands where someone of our alliance lives.
+var _friends := {}
+
+func _find_friends() -> void:
+	_friends.clear()
+	for m in Alliance.mine().get("members", []):
+		if not m["me"] and m.has("island"):
+			_friends[m["island"]] = true
+	queue_redraw()
+
+const FRIEND := preload("res://assets/ui/icons/anlasma.webp")
 const SWORDS := preload("res://assets/ui/icons/saldir.webp")
 const SHIELD := preload("res://assets/ui/icons/destek.webp")
 const ANCHOR := preload("res://assets/ui/emblems/capa.webp")

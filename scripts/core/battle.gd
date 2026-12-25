@@ -163,12 +163,15 @@ static func damage(army: Dictionary, up := {}) -> float:
 		total += int(army[unit_id]) * attack_of(unit_id, up)
 	return total
 
-## A unit's attack after its Tophane level and research ("_bonus": attack_pct / naval_attack_pct).
+## A unit's attack after its Tophane level and research ("_bonus": attack_pct / naval_attack_pct;
+## powder_pct for those who shoot with gunpowder, units.json "powder").
 static func attack_of(unit_id: String, up := {}, melee := false) -> float:
 	var level := int(up.get(unit_id, {}).get("attack", 0))
 	var u: Dictionary = _gd().unit(unit_id)
 	var base := float(u.get("melee", u.get("attack", 0))) if melee else float(u.get("attack", 0))
 	var extra := float(up.get("_bonus", {}).get("naval_attack_pct" if u.get("kind", "") == "sea" else "attack_pct", 0))
+	if u.get("powder", false):
+		extra += float(up.get("_bonus", {}).get("powder_pct", 0))   # Fişekhane
 	return base * (1.0 + (level * float(_rule("upgrade_attack_pct", 10)) + extra) / 100.0)
 
 static func armor_of(unit_id: String, up := {}) -> float:

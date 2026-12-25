@@ -16,6 +16,7 @@ signal view_wanted(view: String)
 signal map_target(island_id: String)
 ## Look at an occupied town as if it were ours.
 signal visit_wanted(island_id: String, spot: String)
+signal town_target(island_id: String, spot: String)
 ## Show this plot on the map; pick a new plot for the building on this one.
 signal plot_wanted(plot_id: String)
 signal move_wanted(plot_id: String)
@@ -2139,7 +2140,7 @@ func open_quest() -> void:
 const EFFECT_NAMES := {
 	"storage": "Depo", "safe": "Korunan mal", "housing": "Nüfus sınırı", "happiness": "Memnuniyet",
 	"travel_cut": "Yol kısalması %", "mercenaries": "Paralı asker", "charity_hours": "Hayır süresi (saat)",
-	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "coffee_save_pct": "Kahve tasarrufu %",
+	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "powder_pct": "Barutlu vuruş +%", "coffee_save_pct": "Kahve tasarrufu %",
 	"growth_pct": "Nüfus artışı +%", "wall": "Sur gücü", "treaties": "Anlaşma yeri", "spies": "Hafiye yeri",
 	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme (dakikada mal)",
 }

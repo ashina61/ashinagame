@@ -10,6 +10,7 @@ signal view_requested(view: String)
 signal focus_plot_requested(plot_id: String)
 signal look_requested(at: Vector2)
 signal island_requested(island_id: String)
+signal town_requested(island_id: String, spot: String)
 signal visit_requested(island_id: String, spot: String)
 
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
@@ -135,6 +136,7 @@ func _ready() -> void:
 	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))
 	dialog.notice.connect(show_toast)
 	dialog.map_target.connect(func(id: String): island_requested.emit(id))
+	dialog.town_target.connect(func(id: String, spot: String): town_requested.emit(id, spot))
 	dialog.plot_wanted.connect(func(id: String): focus_plot_requested.emit(id))
 	dialog.move_wanted.connect(start_move)
 	dialog.view_wanted.connect(func(v: String): view_requested.emit(v))
@@ -2290,7 +2292,9 @@ func _effect_text(building_id: String, level: int) -> String:
 			return "%d tayfa yeri" % int(GameData.effect("korsan_kalesi", "crew_cap", level))
 		"baltaci_ocagi", "tascibasi", "kahve_degirmeni", "cinihane", "baruthane":
 			return "%s üretimi +%%%d" % [GameData.resource_name(GameData.building(building_id)["boosts"]), int(GameData.effect(building_id, "prod_pct", level))]
-		"neccarhane", "mimar_odasi":
+		"fisekhane":
+			return "Barutlu birlikler +%%%d · güherçile masrafı -%%%d" % [roundi(GameData.effect("fisekhane", "powder_pct", level)), int(GameData.effect("fisekhane", "discount_pct", level))]
+		"neccarhane", "mimar_odasi", "nakkashane":
 			return "%s masrafı -%%%d" % [GameData.resource_name(GameData.building(building_id)["discounts"]), int(GameData.effect(building_id, "discount_pct", level))]
 		"cami":
 			return "Memnuniyet +%d · nüfus artışı +%%%d" % [int(GameData.effect("cami", "happiness", level)), int(GameData.effect("cami", "growth_pct", level))]

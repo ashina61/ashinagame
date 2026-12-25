@@ -71,6 +71,8 @@ func bond(owner: String) -> int:
 	return clampi(int(state()["bond"].get(owner, rules["bond_start"])), 0, 100)
 
 func warm(owner: String, by: int) -> void:
+	if by > 0:
+		by = roundi(by * Alliance.office_gain("kethuda"))
 	state()["bond"][owner] = clampi(bond(owner) + by, 0, 100)
 	gs._dirty = true
 
@@ -94,7 +96,7 @@ func wares(owner: String) -> Array:
 	return ["kereste"] if special == "" else [special, "kereste"]
 
 func swap_most(owner: String) -> int:
-	return int(_rule("swap", "per_level")) * int(town_of(owner).get("level", 1)) + int(_rule("swap", "per_bond")) * bond(owner)
+	return roundi((int(_rule("swap", "per_level")) * int(town_of(owner).get("level", 1)) + int(_rule("swap", "per_bond")) * bond(owner)) * Alliance.office_gain("reis"))
 
 func swap_left(owner: String) -> int:
 	var s: Dictionary = state()["swap"]
@@ -190,7 +192,7 @@ func would_send(owner: String) -> Dictionary:
 	var t := town_of(owner)
 	if t.is_empty():
 		return {}
-	var share := _rule("guests", "share") + _rule("guests", "bond_share") * bond(owner) / 100.0
+	var share := (_rule("guests", "share") + _rule("guests", "bond_share") * bond(owner) / 100.0) * Alliance.office_gain("serasker")
 	var out := {}
 	var base: Dictionary = gs._ai_base(t["island"], t["level"])["units"]
 	for id in base:

@@ -103,6 +103,8 @@ static func _effect(gs: Node, id: String, key: String, was: float, will: float) 
 			var good: String = def.get("discounts", "")
 			var what: String = {"guherchile": "İnşaat, asker, gemi ve Tophane işlerinde güherçile", "cini": "İnşaat ve tecrübelerde çini"}.get(good, "İnşaatlarda " + GOODS.get(good, good))
 			return {"icon": "kaynaklar", "text": "%s masrafı %%%d azalır (şimdi %%%d)" % [what, b, a]}
+		"powder_pct":
+			return {"icon": "topcu", "text": "Tüfekçi, humbaracı, top ve toplu gemiler %%%d daha sert vurur (şimdi %%%d)" % [b, a]}
 		"prod_pct":
 			return {"icon": "kaynaklar", "text": "%s üretimi %%%d artar (şimdi %%%d)" % [GameData.resource_name(def.get("boosts", "")), b, a]}
 		"coffee_save_pct":

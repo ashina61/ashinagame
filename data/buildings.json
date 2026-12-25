@@ -843,6 +843,10 @@
 			"requires": "barut",
 			"discounts": "guherchile",
 			"effects": {
+				"powder_pct": [
+					2,
+					1.5
+				],
 				"discount_pct": [
 					1,
 					1
@@ -859,7 +863,7 @@
 					"from_level": 2
 				}
 			},
-			"summary": "Barut ve fişek denemelerinin yapıldığı yer. Her seviye inşaatlarda, asker ve gemi yetiştirmede ve Tophane'de güherçile masrafını %1 azaltır."
+			"summary": "Barutun ve fişeğin ustası. Tüfekçi, humbaracı, top ve toplu gemiler her seviyede daha sert vurur; inşaat, asker, gemi ve Tophane işlerinde güherçile masrafı %1 azalır. Bütün şehirlerin için en yüksek Fişekhanen geçerlidir."
 		},
 		"kilerhane": {
 			"name": "Kilerhane",

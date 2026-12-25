@@ -112,6 +112,45 @@ func _test() -> void:
 	ui.dialog.open_alliance()
 	await process_frame
 	check(ui.dialog.visible and ui.dialog.title_label.text.contains("ŞAHN"), "the page shows the alliance")
+	# Everyone's town is known, and the row leads to it.
+	var mate: Dictionary = {}
+	for one in al.mine()["members"]:
+		check(one["me"] or one.has("island") != gs.allies.town_of(one["name"]).is_empty(), "%s's town is told" % one["name"])
+	for isl in root.get_node("GameData").world["islands"]:
+		for n in isl["neighbors"]:
+			if mate.is_empty() and al.of_owner(n["owner"]).is_empty():
+				mate = {"owner": n["owner"], "island": isl["id"], "spot": n["spot"]}
+	check(not mate.is_empty(), "a governor without an alliance")
+	check(await al.invites.invite("Kimse Yok") != "", "nobody of that name")
+	check(await al.invites.invite(mate["owner"]) == "" and al.invites.waiting(mate["owner"]), "a governor is invited")
+	check(await al.invites.invite(mate["owner"]) != "", "not twice")
+	gs.treaties.append(mate["owner"])
+	for i in 40:   # his answer depends on the day
+		gs.clock_offset += 90000.0
+		al._local_tick()
+		if al.of_owner(mate["owner"]).get("ours", false):
+			break
+		await al.invites.invite(mate["owner"])
+	check(al.of_owner(mate["owner"]).get("ours", false), "in the end he comes")
+	check(al.mine()["members"].any(func(x): return x["name"] == mate["owner"] and x["spot"] == mate["spot"]), "his town is in the list")
+	ui.dialog.open_alliance("uyeler")
+	await process_frame
+	var row: Node = ui.dialog.find_child("Member_ai_" + String(mate["owner"]).replace(" ", "_"), true, false)
+	check(row != null, "his row is there")
+	if row:
+		row.find_child("GoTown", true, false).pressed.emit()
+		await process_frame
+		check(game.current_view() == "island" and game.island_map.island_id == mate["island"] and game.island_map.selected_id == mate["spot"], "the row leads to his town")
+		check(game.island_map.element(mate["spot"])["band"]["ours"], "his town is marked as ours")
+	for one in al._find(al.mine()["id"])["members"]:
+		one["rank"] = "lider" if one["id"] == "me" else "uye"
+	# Posts: one holder each, and the alliance gains by them.
+	var swap: int = gs.allies.swap_most(mate["owner"])
+	check(await al.set_office("ai:" + mate["owner"], "reis") == "" and al.holder_of("reis")["name"] == mate["owner"], "a post is given")
+	check(gs.allies.swap_most(mate["owner"]) == roundi(swap * 1.2), "the reis widens the swap")
+	check(await al.set_office("ai:" + mate["owner"], "serasker") == "" and al.holder_of("reis").is_empty(), "he moves to another post")
+	check(await al.set_rank("ai:" + mate["owner"], "uye") == "" and al.holder_of("serasker").is_empty(), "a plain member keeps no post")
+	check(await al.kick("ai:" + mate["owner"]) == "", "and he goes")
 	for tab in ["uyeler", "sohbet", "liste", "yonet"]:
 		ui.dialog.open_alliance(tab)
 		await process_frame
@@ -126,6 +165,17 @@ func _test() -> void:
 		await process_frame
 		await process_frame
 		check(al.mine()["chat"].any(func(c): return c["text"] == "Kervanlar yola çıktı"), "the chat box sends")
+
+	# Alliances write to a ruler who has none.
+	gs.new_game()
+	gs.plots["slot_06"] = {"building": "kervansaray", "level": 1}
+	al._local_tick()
+	check(al.invites.got().is_empty(), "no call at once")
+	gs.clock_offset += 1000.0
+	al._local_tick()
+	check(al.invites.got().size() == 1, "an alliance calls")
+	var called: String = al.invites.got()[0]["alliance"]
+	check(await al.invites.answer(called, true) == "" and al.mine()["id"] == called and al.invites.got().is_empty(), "the call is accepted")
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_alliance.json"))
 	print("FAILURES: %d" % errors)
