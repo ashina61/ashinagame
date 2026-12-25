@@ -46,7 +46,7 @@ func setup(battle: Akin, stage: int) -> void:
 	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/akin_evler.json"))
 	var small := float(Akin.rules()["town"]["scale"])
 	stage = clampi(stage, 1, 3)
-	var tall: float = sim.field.y / small
+	var tall: float = GameData.town_size.y
 	_bytes.resize(STATES * 3)
 	var all: Array = plan["houses"]
 	for i in all.size():

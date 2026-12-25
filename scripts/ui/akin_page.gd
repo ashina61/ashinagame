@@ -21,9 +21,18 @@ const GOLD := Color("ffda8a")
 const PALE := Color("fff4dc")
 ## Bandits wear no tall caps: their best men are drawn as plain spearmen, their riders as wild ones.
 const BANDS := {"yeniceri": "azap", "sipahi": "deli"}
-const MAN := 0.62
-## Figures at a town, which is seen from farther away.
-const TOWN_MAN := 0.58
+const MAN := 0.48
+## At a town a soldier is no taller than a house door and its fanlight allow: he walks in its streets.
+const TOWN_MAN := 0.27
+## The offsets in this file were measured on figures of this size.
+const DRAWN := 0.62
+## How near the picture of a town is at rest, when the battle opens, at a great fall, and at most.
+const REST := 0.8
+const OPENING := 1.5
+const CLOSE := 1.15
+const NEAREST := 2.0
+## The middle of the walls, in units of the town map.
+const HEART := Vector2(0, -60)
 ## The open water and the hills go on where the picture of the ground ends.
 const SEA := Color("266d80")
 const HILLS := Color("4d471e")
@@ -74,6 +83,8 @@ var _over_t := -1.0
 var _asked := 0.0
 var _town := false
 var _man := MAN
+var _part_of := 1.0            # _man against DRAWN
+var _stride := 1.0             # short legs take more steps, though not quite as many as they should
 ## Behind the far wall and before the near one: men outside a town.
 var _far := Control.new()
 var _near := Control.new()
@@ -115,6 +126,9 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	_air.most = 380 if not _show.lean() else 200
 	_town = not sim.town.is_empty()
 	_man = TOWN_MAN if _town else MAN
+	_part_of = _man / DRAWN
+	_stride = pow(_part_of, 0.6)
+	_show.small = _part_of
 	_show.setup(sim, _air)
 	# Everything is loaded now: a picture first loaded while drawing shows as a white box.
 	for key in GameData.akin["sprites"]:
@@ -134,7 +148,10 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	add_child(_world)
 	_ground.texture = load(DIR + "zemin.webp") if not _town else GameData.ground_texture(mini(MOST_HOUSES, _divan()))
 	_ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_ground.size = sim.field
+	_ground.size = sim.field if not _town else GameData.town_size * float(GameData.akin["town"]["scale"])
+	if _town:
+		_ground.position = Akin.corner()
+		_country()
 	_ground.mouse_filter = MOUSE_FILTER_IGNORE
 	_world.add_child(_ground)
 	if _town:
@@ -478,17 +495,17 @@ func _hear() -> void:
 			"blow":
 				_sound("kilic", -15.0, 0.22)
 				if randf() < 0.45:
-					_show.sparks(at + Vector2(e["m"].face * 13.0, -22.0) * _man / MAN)
+					_show.sparks(at + Vector2(e["m"].face * 13.0, -22.0) * _part_of)
 			"fire":
 				var way := ((e["to"] as Vector2) - at).normalized()
 				match e["kind"]:
 					"ok":
 						_sound("oklar", -15.0, 0.3)
 					"kursun":
-						_air.flash(at + Vector2(0, -30) + way * 20.0, 0.45, way)
+						_air.flash(at + (Vector2(0, -30) + way * 20.0) * _part_of, 0.45 * _part_of, way)
 						_sound("tufek", -13.0, 0.1)
 					"gulle":
-						_air.flash(at + (Vector2(0, -24) + way * 34.0 if e.has("m") else way * 30.0), 1.0, way)
+						_air.flash(at + ((Vector2(0, -24) + way * 34.0) * _part_of if e.has("m") else way * 30.0), maxf(0.55, _part_of), way)
 						_shake = maxf(_shake, 0.35)
 						_sound("top", -8.0, 0.15)
 			"boom":
@@ -527,7 +544,7 @@ func _hear() -> void:
 			"cerrah":
 				_sound("reward", -10.0)
 			"heal":
-				_air.puff(at + Vector2(randf_range(-8, 8), -34), Vector2(0, -26), 7, 2, Color(0.5, 1.0, 0.55, 0.9), 0.7)
+				_air.puff(at + Vector2(randf_range(-8, 8), -34) * _part_of, Vector2(0, -26), 7, 2, Color(0.5, 1.0, 0.55, 0.9), 0.7)
 			"over":
 				_ended()
 	sim.events.clear()
@@ -583,7 +600,7 @@ func _ended() -> void:
 	if sim.hilals() >= 2:
 		_show.rejoice(9.0 if sim.hilals() == 3 else 4.0)
 	if _town and _touched > 1.5:
-		_fly_to(Vector2(WIDE - sim.field.x * _least_zoom(), 0) / 2.0 + Vector2(0, 40), _least_zoom(), 1.4)
+		_fly_to(_eye_on(sim.from_town(HEART), REST), REST, 1.4)
 	if not _replaying:
 		get_tree().create_timer(1.3).timeout.connect(_show_end)
 
@@ -699,8 +716,8 @@ func _layout() -> void:
 	_finish.size = Vector2(132, 54)
 	if _town:
 		if _eye == Vector2.ZERO:
-			_zoom = _least_zoom()
-			_eye = Vector2(WIDE - sim.field.x * _zoom, 0) / 2.0 + Vector2(0, 40)
+			_zoom = REST
+			_eye = _eye_on(sim.from_town(HEART), REST)
 		_look(_eye, _zoom)
 		return
 	_world.scale = Vector2(s, s) * k
@@ -731,17 +748,17 @@ func _fly(delta: float) -> void:
 func _eye_on(at: Vector2, zoom: float) -> Vector2:
 	return Vector2(WIDE / 2.0, (size.y / (size.x / WIDE) - LOW) * 0.5) - at * zoom
 
-## The battle opens over the Divanhane and draws back until the whole town is seen.
+## The battle opens over the Divanhane and draws back over the town.
 func _open_view() -> void:
 	var eye := _eye
 	var zoom := _zoom
-	_look(_eye_on(sim.from_town(Vector2(0, -60)), 1.05), 1.05)
+	_look(_eye_on(sim.from_town(Vector2(0, -60)), OPENING), OPENING)
 	_fly_to(eye, zoom, 1.7)
 	_flight["t"] = -0.7
 
 func _look_there(at: Vector2) -> void:
 	var back := {"to": _eye, "zoom_to": _zoom, "t": -0.5, "life": 0.9}
-	var near := maxf(_zoom, 0.82)
+	var near := maxf(_zoom, CLOSE)
 	_fly_to(_eye_on(at, near), near, 0.55)
 	# What the player saw before comes back by itself.
 	back["eye"] = _eye_on(at, near)
@@ -774,6 +791,20 @@ func _layer(on: Control, draw_: Callable) -> void:
 	on.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	on.draw.connect(draw_)
 	_world.add_child(on)
+
+## The open country round the picture of the town, a little of it under the edge of that picture.
+func _country() -> void:
+	var under := 40.0 * float(GameData.akin["town"]["scale"])
+	var a := Akin.corner()
+	var b := a + _ground.size
+	for part in [["sol", Rect2(0, 0, a.x + under, sim.field.y)], ["sag", Rect2(b.x - under, 0, sim.field.x - b.x + under, sim.field.y)], ["ust", Rect2(a.x, 0, b.x - a.x, a.y + under)]]:
+		var land := TextureRect.new()
+		land.texture = load(DIR + "cevre_%s.webp" % part[0])
+		land.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		land.position = part[1].position
+		land.size = part[1].size
+		land.mouse_filter = MOUSE_FILTER_IGNORE
+		_world.add_child(land)
 
 func _build_town() -> void:
 	var hills := ColorRect.new()
@@ -856,13 +887,13 @@ func _open_breaches() -> void:
 		w.set_shader_parameter("holes", holes)
 		w.set_shader_parameter("count", mini(_fallen, 48))
 
-## The whole width of the wall fits the screen.
+## The whole width of the wall and the country before it fit the screen.
 func _least_zoom() -> float:
-	return WIDE / 1210.0
+	return WIDE / 1420.0
 
 func _look(eye: Vector2, zoom: float) -> void:
 	var k := size.x / WIDE
-	_zoom = clampf(zoom, _least_zoom(), 1.5)
+	_zoom = clampf(zoom, _least_zoom(), NEAREST)
 	var room := size.y / k - LOW
 	var all := sim.field * _zoom
 	_eye = Vector2(clampf(eye.x, WIDE - all.x, 0.0), clampf(eye.y, minf(0.0, room - all.y), 100.0))
@@ -874,7 +905,7 @@ func _zoom_at(at: Vector2, by: float) -> void:
 	_flight = {}
 	_touched = 0.0
 	var spot := at / (size.x / WIDE)
-	var z := clampf(_zoom * by, _least_zoom(), 1.5)
+	var z := clampf(_zoom * by, _least_zoom(), NEAREST)
 	_look(spot - (spot - _eye) * z / _zoom, z)
 
 ## A short tap sets men down, a finger that lies still pours them out, one that moves pushes
@@ -1094,7 +1125,7 @@ func _draw_things(which: int) -> void:
 			order.append(int(m.pos.y * 10.0) * 1000 + seen.size())
 			seen.append(m)
 			var r := Vector2(15, 6) if not m.unit in Film.GUNS else Vector2(40, 12)
-			_stage.draw_texture_rect(_blot, Rect2(_at(m) - r + Vector2(5, -1), r * 2.0), false, Color(0.05, 0.04, 0.02, 0.6))
+			_stage.draw_texture_rect(_blot, Rect2(_at(m) + (Vector2(5, -1) - r) * _part_of, r * 2.0 * _part_of), false, Color(0.05, 0.04, 0.02, 0.6))
 	order.sort()
 	for key in order:
 		var o: Object = seen[posmod(key, 1000)]
@@ -1116,7 +1147,7 @@ func _draw_sky() -> void:
 			_bar(h.pos + Vector2(0, -high), 52.0 if not h.rule.has("fence") else 34.0, h.hp / h.full, Color("e4715a"))
 	for m in sim.men:
 		if m.out < 0.0 and not m.seat and m.hp < m.full * 0.6:
-			_bar(_at(m) + Vector2(0, -54.0 * _man / MAN), 18.0, m.hp / m.full, Color("58d68a") if m.side == 0 else Color("e4715a"))
+			_bar(_at(m) + Vector2(0, -54.0 * _part_of - 3.0), 18.0 * sqrt(_part_of), m.hp / m.full, Color("58d68a") if m.side == 0 else Color("e4715a"))
 	for s in sim.shots:
 		if float(s["t"]) + _part * Akin.STEP >= 0.0:
 			_draw_shot(s)
@@ -1241,13 +1272,13 @@ func _draw_man(m: Object) -> void:
 	elif heavy:
 		column = 1 if since < 0.3 else (3 if since < 2.4 else 0)
 		if since < 1.0 and m.unit != "mancinik":
-			at.x -= m.face * 11.0 * (1.0 - since) * minf(1.0, since * 14.0)
+			at.x -= m.face * 11.0 * _part_of * (1.0 - since) * minf(1.0, since * 14.0)
 	elif sim.over and (sim.hilals() > 0) == (m.side == 0):
 		column = Film.CHEER if fmod(_time * 1.4 + beat, 1.0) < 0.62 else Film.STAND
-		at.y -= absf(sin(_time * 7.0 + beat * 6.0)) * 4.0
+		at.y -= absf(sin(_time * 7.0 + beat * 6.0)) * 6.0 * _part_of
 	elif m.moving:
 		# As fast as the ground goes by under him: a horse takes longer strides.
-		column = Film.WALK + int(_time * m.speed / (76.0 if m.unit in ["sipahi", "deli"] else 50.0) * Film.STEPS + beat * 9.0) % Film.STEPS
+		column = Film.WALK + int(_time * m.speed / ((76.0 if m.unit in ["sipahi", "deli"] else 50.0) * _stride) * Film.STEPS + beat * 9.0) % Film.STEPS
 	elif since < float(m.rule["tempo"]) + 0.4:
 		column = _striking(m, since)
 	else:
@@ -1316,31 +1347,34 @@ func _draw_shot(s: Dictionary) -> void:
 	var from: Vector2 = s["from"]
 	var to: Vector2 = s["to"]
 	if s["kind"] == "fici":
-		var p: Vector2 = to + Vector2(0, 6)
+		var p := Vector2(0, 6)
+		_stage.draw_set_transform(to, 0.0, Vector2.ONE * maxf(0.55, _part_of))
 		_stage.draw_texture_rect(_blot, Rect2(p + Vector2(-11, -5), Vector2(24, 12)), false, Color(0, 0, 0, 0.6))
 		_stage.draw_rect(Rect2(p + Vector2(-7, -17), Vector2(14, 17)), Color("7a4524"))
 		for y in [-14.0, -5.0]:
 			_stage.draw_rect(Rect2(p + Vector2(-8, y), Vector2(16, 2.5)), Color("2e2a28"))
 		_stage.draw_circle(p + Vector2(3, -21), 3.0 + 1.6 * sin(_time * 45.0), Color("ffd25a"), true, -1.0, true)
+		_stage.draw_set_transform(Vector2.ZERO)
 		return
 	if s["kind"] != "yagmur":
-		from.y -= 30.0 if s.get("m") and not s["m"].seat else 0.0
-		to.y -= 14.0
+		from.y -= 30.0 * _part_of if s.get("m") and not s["m"].seat else 0.0
+		to.y -= 14.0 * _part_of
 	var arc: float = {"ok": from.distance_to(to) * 0.2, "humbara": 90.0, "tas": 150.0, "gulle": 14.0, "yagmur": 150.0 if _town else 0.0}.get(s["kind"], 0.0)
 	var spot := func(u: float) -> Vector2: return from.lerp(to, u) - Vector2(0, 4.0 * u * (1.0 - u) * arc)
 	var at: Vector2 = spot.call(t)
+	var thin := maxf(0.6, _part_of)
 	var past: Vector2 = spot.call(maxf(0.0, t - 0.06))
 	match s["kind"]:
 		"ok":
-			var way := (at - past).normalized() * 16.0 if at != past else Vector2(16, 0)
-			_stage.draw_line(at - way, at, Color("4a3220"), 1.8, true)
-			_stage.draw_line(at - way, at - way * 0.72, Color("efe6d2"), 3.0, true)
+			var way := ((at - past).normalized() if at != past else Vector2.RIGHT) * 16.0 * thin
+			_stage.draw_line(at - way, at, Color("4a3220"), 1.8 * thin, true)
+			_stage.draw_line(at - way, at - way * 0.72, Color("efe6d2"), 3.0 * thin, true)
 		"kursun":
-			_stage.draw_line(from.lerp(to, maxf(0.0, t - 0.3)), at, Color(1.0, 0.95, 0.75, 0.6), 1.6, true)
+			_stage.draw_line(from.lerp(to, maxf(0.0, t - 0.3)), at, Color(1.0, 0.95, 0.75, 0.6), 1.6 * thin, true)
 		"tas":
-			_stage.draw_circle(at, 6.0, Color("b3a48c"), true, -1.0, true)
+			_stage.draw_circle(at, 6.0 * thin, Color("b3a48c"), true, -1.0, true)
 		_:
-			_stage.draw_line(past, at, Color(0.2, 0.18, 0.17, 0.4), 8.0 if s["kind"] == "yagmur" else 6.0, true)
-			_stage.draw_circle(at, 5.5 if s["kind"] == "yagmur" else 4.4, Color("23211f"), true, -1.0, true)
+			_stage.draw_line(past, at, Color(0.2, 0.18, 0.17, 0.4), 8.0 if s["kind"] == "yagmur" else 6.0 * thin, true)
+			_stage.draw_circle(at, 5.5 if s["kind"] == "yagmur" else 4.4 * thin, Color("23211f"), true, -1.0, true)
 			if s["kind"] == "humbara":
 				_stage.draw_circle(at + Vector2(2, -4), 2.0 + sin(_time * 40.0), Color("ffc25a"), true, -1.0, true)

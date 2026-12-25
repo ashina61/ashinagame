@@ -29,6 +29,8 @@ func town_of(level: int) -> Array:
 			break
 	return out
 
+var on_roofs := 0      # how often somebody stood on a house, in the wall or in the sea
+
 ## Outside the wall on its western side.
 func west(a: RefCounted) -> Vector2:
 	var at: Vector2 = a.from_town(Vector2(-1000, -200))
@@ -43,6 +45,9 @@ func storm(a: RefCounted) -> void:
 			if a.hand[id] > 0 and (a.ticks >= 40 or id in ["yeniceri", "azap", "lagimci"]):
 				a.drop(id, at + Vector2(-6, (a.hand[id] * 37) % 160 - 80))
 		a.step()
+		for m in a.men:
+			if m.out < 0.0 and not m.seat and not a.yol.open(m.pos):
+				on_roofs += 1
 
 func _town_battle() -> void:
 	var gs: Node = root.get_node("GameState")
@@ -66,6 +71,18 @@ func _town_battle() -> void:
 		for h in c.fence:
 			check(c.inside(h.pos + h.inward * 12.0) and not c.inside(h.pos - h.inward * 12.0), "the wall knows its inner side")
 		check(stands.filter(func(h): return h.rule.has("chief")).size() == 1, "one Divanhane")
+		for h in c.houses:
+			check(not c.yol.open(h.pos), "nobody walks over %s" % h.kind)
+		check(c.men.all(func(m): return m.seat or c.yol.open(m.pos)), "the guards stand in the streets")
+		var road: PackedVector2Array = c.yol.find(west(c), c.from_town(Vector2(0, -60)))
+		check(c.inside(west(c)) or not c.inside(road[-1]), "no way in while the wall stands")
+		c._hurt(c._in_the_way(west(c), c.from_town(Vector2(0, -60))), 1e9, null)
+		road = c.yol.find(west(c), c.from_town(Vector2(-200, 60)))
+		check(c.inside(road[-1]) and road.size() > 3, "through the breach there is one")
+		var last: Vector2 = west(c)
+		for p in road:
+			check(c.yol.clear(last, p), "the way leads round the houses")
+			last = p
 		check(not c.can_drop(c.from_town(Vector2(0, 1300))) and c.can_drop(west(c)), "land, not water")
 		check(c.to_town(c.from_town(Vector2(120, -40))).distance_to(Vector2(120, -40)) < 0.01, "town and field agree")
 		c.let_go()
@@ -87,6 +104,7 @@ func _town_battle() -> void:
 	few.setup({"azap": 8}, guard, at[2], {}, 7, t)
 	storm(few)
 	check(not few.result()["won"], "eight men do not take a town")
+	check(on_roofs == 0, "nobody walks over a house (%d)" % on_roofs)
 	var w: RefCounted = Akin.new()
 	w.setup({"lagimci": 4, "deli": 6}, guard, at[2], {}, 7, t)
 	for id in ["lagimci", "deli"]:
@@ -218,6 +236,10 @@ func _town_mission() -> void:
 	gs.save_game()
 	gs.load_game()
 	var land: Dictionary = gs.reports.filter(func(x): return x["id"] == r["id"])[0]["land"]
+	check(Akin.can_replay(land["akin"]), "it can be watched again")
+	var old: Dictionary = land["akin"].duplicate()
+	old.erase("rules")
+	check(not Akin.can_replay(old), "a raid under older rules cannot")
 	var again: RefCounted = gs.akin_again(land)
 	again.replay(land["akin"]["orders"])
 	check(again.result()["akin"]["pct"] == r["land"]["akin"]["pct"] and again.result()["attacker"]["lost"] == r["land"]["attacker"]["lost"], "the report plays the same battle after a save")

@@ -8,7 +8,7 @@
 	"most_figures": 64,
 	"most_guards": 34,
 	"wounded_share": 0.5,
-	"hp_level": 0.62,
+	"hp_level": 0.54,
 	"drop_gap": 40,
 	"units": {
 		"azap": {"wants": "any", "speed": 62, "range": 22, "tempo": 1.2, "power": 1.0, "wall": 0.6, "house": 1.0, "figures": 24, "job": "Önüne ne gelirse ona vurur; kalabalık yürür."},
@@ -102,13 +102,15 @@
 		"yikik_liman": [106.7, 63.8, 40.8, 36.2]
 	},
 	"town": {
-		"_note": "Şehre akın. Şehrin kendi yerleşimi (data/city_layout.json) scale ile küçülür. ring: sur halkası, şehir biriminde; towers, gates: halkanın parçaları (tools/gorsel/sehir3d/akin_sehir.py yazar). coast: ayak basılacak yerin denize bakan kenarı. kinds: bina -> houses türü, olmayanlar 'bina'. walls: surun görünüşüne göre parça türleri [sur, burç, kapı].",
+		"_note": "Şehre akın. Şehrin kendi yerleşimi (data/city_layout.json) scale ile küçülür. ring: sur halkası, şehir biriminde; towers, gates: halkanın parçaları (tools/gorsel/sehir3d/akin_sehir.py yazar). around: şehrin resminin dört yanına (sol, üst, sağ, alt) eklenen kır, şehir biriminde (cevre_*.webp, tools/gorsel/sehir3d/cevre.sh). drop_gap: asker surun bu kadar dışına bırakılır. coast: ayak basılacak yerin denize bakan kenarı. kinds: bina -> houses türü, olmayanlar 'bina'. walls: surun görünüşüne göre parça türleri [sur, burç, kapı].",
 		"scale": 0.5,
+		"around": [444, 360, 444, 0],
+		"drop_gap": 26,
 		"seconds": 180,
 		"hp_level": 0.55,
 		"most_guards": 40,
 		"high": [10, 20, 30, 38],
-		"coast": [[-1380, 975], [-975, 975], [-950, 915], [905, 915], [925, 975], [1380, 975]],
+		"coast": [[-1824, 975], [-975, 975], [-950, 915], [905, 915], [925, 975], [1824, 975]],
 		"kinds": {"divan": "divan", "ambar": "depo", "antrepo": "depo", "bedesten": "depo", "tophane": "tophane", "baruthane": "baruthane", "kisla": "kisla", "iskele": "liman", "tersane": "liman"},
 		"walls": [["hendek", "hendek", "hendek"], ["duvar", "duvar", "surkapi"], ["sur", "burc", "surkapi"], ["sur", "toplu_burc", "surkapi"]],
 		"ring": [[58, -1117], [172, -1121], [287, -1128], [402, -1135], [517, -1142], [632, -1141], [746, -1126], [857, -1098], [963, -1054], [1051, -981], [1107, -883], [1120, -769], [1126, -654], [1130, -539], [1133, -424], [1135, -309], [1136, -194], [1137, -79], [1134, 36], [1130, 151], [1122, 266], [1109, 380], [1087, 493], [1051, 601], [963, 671], [859, 720], [747, 746], [633, 755], [518, 758], [403, 761], [288, 765], [173, 768], [58, 769], [-57, 769], [-172, 769], [-287, 768], [-402, 764], [-517, 759], [-632, 753], [-746, 742], [-858, 714], [-961, 665], [-1050, 594], [-1092, 488], [-1121, 377], [-1130, 263], [-1121, 148], [-1111, 33], [-1110, -82], [-1117, -196], [-1126, -311], [-1134, -426], [-1136, -541], [-1132, -656], [-1126, -770], [-1108, -883], [-1054, -984], [-965, -1055], [-857, -1093], [-745, -1118], [-631, -1133], [-516, -1140], [-401, -1142], [-286, -1139], [-172, -1127], [-57, -1118]],

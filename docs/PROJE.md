@@ -194,6 +194,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Akın, 2. adım (0.49): vali şehirlerine akın; şehrin kendi zemini, surları ve binaları savaş alanıdır, sur seviyesine göre hendek, duvar, ok atan ve top atan burçlar (`data/akin.json` `town`)
 - [x] Akın canlandırmaları (0.50): çöken binalar, alev, savrulan taş, kaçan halk, kayıklar, ağır çekim, açılış kamerası, zafer şenliği
 - [x] Mahalle evleri ve dükkânlar akında yanar, yıkılır; halk evlerden fırlayıp kaçar; bütün insan figürleri yeni bedenle, 6 adımlı yürüyüşle çizildi (0.51)
+- [x] Akında askerler binaların çevresinden, sokaklardan yürür; figürler şehrin ölçüsünde, kamera daha yakın, surların dışında asker koymak için geniş kır var (0.52)
 - [ ] Akın, 2. adımın kalanı: oyuncunun kendi savunma düzenini kurması
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)

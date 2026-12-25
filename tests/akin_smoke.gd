@@ -44,6 +44,7 @@ func _battle() -> void:
 			check(c.inside(h.pos), "%s of camp %d stands inside" % [h.kind, lv])
 		for h in c.fence:
 			check(c.inside(h.pos + h.inward * 12.0) and not c.inside(h.pos - h.inward * 12.0), "the palisade knows its inner side")
+		check(c.men.all(func(m): return m.seat or c.yol.open(m.pos)), "no bandit stands in a tent")
 		c.let_go()
 	var a: RefCounted = Akin.new()
 	a.setup(army, guard, 5, {}, 7)

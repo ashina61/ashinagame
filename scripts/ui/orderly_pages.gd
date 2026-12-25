@@ -604,7 +604,7 @@ func _akin(v: VBoxContainer, fight: Dictionary) -> void:
 	var c: VBoxContainer = p._column(h, 0)
 	p._head(c, "Akını sen yönettin", 24)
 	c.add_child(p._text("%s %%%d kadarı yıkıldı · %d:%02d sürdü" % ["Şehrin" if a.has("town") else "Obanın", int(a["pct"]), int(a["seconds"]) / 60, int(a["seconds"]) % 60], 20, Paper.MUTED))
-	if a.has("orders"):
+	if GameState.Akin.can_replay(a):
 		v.add_child(p._btn("AkinReplay", "Akını yeniden izle", true, func(): p.d.akin_film.emit(fight)))
 
 ## The field of the battle with a play mark on it.

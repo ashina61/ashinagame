@@ -155,6 +155,12 @@ for _ in range(560 if SUR is None else 0):                                      
     if min(abs(x-p[0])+abs(y-p[1])*.6 for p in C.E.MAIN[0])>70: tree(R.choice(['servi','cinar','cinar']),*C.unwarp(*C.gnd(x,y)),R.uniform(.7,1.35))
 for _ in range(170 if SUR is None else 0):
     x=R.choice((-1,1))*R.uniform(1185,1400); tree(R.choice(['servi','cinar']),*C.unwarp(*C.gnd(x,R.uniform(-1150,960))),R.uniform(.7,1.3))
+if 'cevre' in sys.argv:                                           # farther out, where only an army comes: assets/map/akin/cevre_*.webp
+    for _ in range(620):
+        x,y=R.uniform(-1960,1960),R.uniform(-2060,960)
+        if abs(x)<1400 and y>-1800: continue
+        if abs(x)>1400 and y>-1050 and R.random()<.42: continue   # room for tents
+        if y>-1000 or min(abs(x-p[0])+abs(y-p[1])*.6 for p in C.E.MAIN[0])>70: tree(R.choice(['servi','cinar','cinar']),*C.unwarp(*C.gnd(x,y)),R.uniform(.6,1.35))
 proto={}
 for kd in('servi','cinar'):
     for i in range(3):
@@ -173,7 +179,7 @@ def sheet(name,X,Y,Z,mat,col=None):
     if col is not None: c=me.color_attributes.new('su','FLOAT_COLOR','POINT'); c.data.foreach_set('color',col.astype('f4').ravel())
     me.polygons.foreach_set('use_smooth',[True]*len(F)); me.materials.append(mat); o=bpy.data.objects.new(name,me); o.color=(0,0,0,1); S.collection.objects.link(o); return o
 m=bpy.data.materials.new('zemin'); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; b=N['Principled BSDF']; b.inputs['Roughness'].default_value=.95; b.inputs['Specular IOR Level'].default_value=.1
-im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.getcwd()+f'/r/zemin{n}.png'); L.new(im.outputs[0],b.inputs['Base Color']); bw=N.new('ShaderNodeRGBToBW'); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=.6; bu.inputs['Distance'].default_value=.12; L.new(im.outputs[0],bw.inputs[0]); L.new(bw.outputs[0],bu.inputs['Height']); L.new(bu.outputs[0],b.inputs['Normal'])
+im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.getcwd()+f'/r/zemin{n}{"_cevre" if "cevre" in sys.argv else ""}.png'); im.extension='MIRROR'; L.new(im.outputs[0],b.inputs['Base Color']); bw=N.new('ShaderNodeRGBToBW'); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=.6; bu.inputs['Distance'].default_value=.12; L.new(im.outputs[0],bw.inputs[0]); L.new(bw.outputs[0],bu.inputs['Height']); L.new(bu.outputs[0],b.inputs['Normal'])
 SEA=-9.
 def depths(X,Y):
     x=X[0]; co=np.array([C.E.coast(q) for q in x])[None]; qu=np.array([C.E.quay(q) for q in x])[None]; wide=np.array([1/(1+math.exp((abs(q)-C.E.HARB-30)/38)) for q in x])[None]; d=(Y-co)/C.K; qu=np.where(d>6,qu+(wide-qu)*np.clip((d-6)/60,0,1),qu); r=np.random.default_rng(3); bump=3*np.sin(X*.05+np.sin(Y*.04))+3*np.sin(Y*.083+X*.021)

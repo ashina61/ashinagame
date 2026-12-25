@@ -17,6 +17,18 @@ const DEEP := 1.35
 const REACH := Vector2(57.0, 33.06)
 ## Two figures stand at least this far from each other.
 const APART := 23.0
+## In streets they walk closer.
+const APART_IN_TOWN := 13.0
+## Goes up when the same orders would end another way: older raids cannot be played again.
+const RULES := 2
+const Yol := preload("res://scripts/core/akin_yol.gd")
+## So many new ways are looked for in one step; the others wait their turn.
+const MOST_WAYS := 6
+## Half the width of a building of a town on its plot, and of one on the quay: [across, into the picture].
+const YARD := 64.0
+const QUAY_YARD := Vector2(56.0, 20.0)
+## How flat the squares of the town lie.
+const FLAT := 0.58
 
 class Man:
 	var n: int
@@ -43,6 +55,9 @@ class Man:
 	var reach: float
 	var speed: float
 	var seat: Object       # the tower he shoots from
+	var way := PackedVector2Array()   # the points still to walk to
+	var leg := 0
+	var bound := Vector2.INF           # where that way leads
 
 class House:
 	var n: int
@@ -61,6 +76,9 @@ class House:
 	var cool := 0.0
 	var struck := -9.0
 	var aim := Vector2.ZERO
+	var ends: Array = []   # of a stretch of the wall
+	var yard := 0.0        # half the width of a building on its plot; 0: round, "radius"
+	var quay := false
 	func up() -> bool: return out < 0.0
 	func worth_a_bar() -> bool: return float(rule["worth"]) > 0.0
 
@@ -94,6 +112,9 @@ var _army := {}
 var _guard := {}
 var _up := {}
 var _strength := 0.0
+var yol: Yol
+var _sought := 0
+var _apart := APART
 
 static func rules() -> Dictionary:
 	return Battle._gd().akin
@@ -130,6 +151,7 @@ func setup(army: Dictionary, guard: Dictionary, camp_level: int, up := {}, seed_
 		_build_camp()
 	else:
 		_build_town()
+	_lay_ways()
 	_post_guard()
 
 static func _rule_of(unit_id: String) -> Dictionary:
@@ -180,8 +202,10 @@ func _build_camp() -> void:
 		# The gate takes the two middle stretches of the side towards the road.
 		if turn == 8 and done == front / 2 - 1:
 			_raise("kapi", at + step, 0, Vector2(0, -1))
+			houses[-1].ends = [at, at + step * 2.0]
 		elif turn != 8 or done != front / 2:
 			_raise("cit", at + step / 2.0, turn % 8, Vector2(-step.y / REACH.y, step.x / REACH.x).normalized())
+			houses[-1].ends = [at, at + step]
 		at += step
 		done += 1
 	fence = houses.duplicate()
@@ -192,15 +216,21 @@ func _build_camp() -> void:
 
 ## A place of the town map (data/city_layout.json, middle at zero) on this field, and back.
 static func from_town(at: Vector2) -> Vector2:
-	return (at + Battle._gd().town_size / 2.0) * float(rules()["town"]["scale"])
+	return (at + Battle._gd().town_size / 2.0) * float(rules()["town"]["scale"]) + corner()
+
+## Where the picture of the town itself begins on the field: open country lies round it.
+static func corner() -> Vector2:
+	var plan: Dictionary = rules()["town"]
+	return Vector2(plan["around"][0], plan["around"][1]) * float(plan["scale"])
 
 static func to_town(at: Vector2) -> Vector2:
-	return at / float(rules()["town"]["scale"]) - Battle._gd().town_size / 2.0
+	return (at - corner()) / float(rules()["town"]["scale"]) - Battle._gd().town_size / 2.0
 
 ## The town as its people see it: the wall in parts, every building on its own plot.
 func _build_town() -> void:
 	var plan: Dictionary = rules()["town"]
-	field = Battle._gd().town_size * float(plan["scale"])
+	var r: Array = plan["around"]
+	field = (Battle._gd().town_size + Vector2(float(r[0]) + float(r[2]), float(r[1]) + float(r[3]))) * float(plan["scale"])
 	for p in plan["ring"]:
 		ring.append(from_town(Vector2(p[0], p[1])))
 	var kinds: Array = plan["walls"][clampi(int(town["look"]), 0, 3)]
@@ -213,6 +243,7 @@ func _build_town() -> void:
 			in_ = -in_
 		var kind: String = kinds[2] if float(i) in plan["gates"] else (kinds[1] if float(i) in plan["towers"] else kinds[0])
 		_raise(kind, at, 0, in_)
+		houses[-1].ends = [a, b]
 	fence = houses.duplicate()
 	for p in Battle._gd().plots:
 		var here: Array = town["plots"].get(p["id"], ["", 0])
@@ -222,6 +253,43 @@ func _build_town() -> void:
 		houses[-1].look = here[0]
 		houses[-1].plot = p["id"]
 		houses[-1].lv = int(here[1])
+		houses[-1].quay = p["kind"] == "coast"
+		houses[-1].yard = YARD * float(p.get("size", 1.0))
+
+## Which picture of the ground a town has: 1-3, as many as the raid knows.
+static func quarter(town_: Dictionary) -> int:
+	var divan := 1
+	for id in town_["plots"]:
+		if town_["plots"][id][0] == "divan":
+			divan = int(town_["plots"][id][1])
+	return clampi(Battle._gd().ground_stage(mini(12, divan)) + 1, 1, 3)
+
+func _lay_ways() -> void:
+	yol = Yol.new()
+	if town.is_empty():
+		yol.setup(field)
+	else:
+		yol.setup(field, Yol.town_plan(), quarter(town) - 1)
+		_apart = APART_IN_TOWN
+	for h in houses:
+		if h.rule.has("fence"):
+			yol.fence(h.n, h.ends[0], h.ends[1])
+		elif h.yard > 0.0:
+			yol.build(h.pos, h.yard, func(p: Vector2) -> float: return _gap(h, p))
+		else:
+			yol.build(h.pos, float(h.rule["radius"]), func(p: Vector2) -> float: return _gap(h, p) + 5.0)
+	yol.close_pockets(Vector2(40, field.y / 2.0))
+
+## From this point to the outline of a man or a building.
+func _gap(o: Object, p: Vector2) -> float:
+	if o is Man:
+		return far(p, o.pos)
+	if o.yard <= 0.0:
+		return far(p, o.pos) - float(o.rule["radius"])
+	var d: Vector2 = (p - o.pos).abs()
+	if o.quay:
+		return maxf(d.x - QUAY_YARD.x, (d.y - QUAY_YARD.y) * DEEP)
+	return (d.x + d.y / FLAT - o.yard) * 0.707
 
 ## Everything in a greater camp or town is stronger.
 func _swell() -> float:
@@ -271,6 +339,7 @@ func _post_guard() -> void:
 				var by: House = places[spot % places.size()]
 				spot += 1
 				at = by.pos + Vector2(_dice.randf_range(-26, 26), float(by.rule["radius"]) * 0.62 + _dice.randf_range(10, 26))
+				at = yol.way_out(at, Vector2(at.x - by.pos.x, 30.0))
 			var m := _man(1, id, n, at)
 			m.seat = tower
 			m.post = at
@@ -312,16 +381,16 @@ func inside(at: Vector2) -> bool:
 
 ## Men can be set down anywhere round the camp, a little away from the palisade.
 func can_drop(at: Vector2) -> bool:
-	if at.x < 24 or at.x > field.x - 24 or at.y < 90 or at.y > field.y - 24 or inside(at):
+	if at.x < 24 or at.x > field.x - 24 or at.y < (90 if town.is_empty() else 40) or at.y > field.y - 24 or inside(at):
 		return false
 	if not town.is_empty():
 		if at.y > coast(at.x):
 			return false
-		for i in range(fence.size(), houses.size()):
-			if houses[i].up() and far(at, houses[i].pos) < float(houses[i].rule["radius"]) + 8.0:
-				return false
+		if not yol.open(at):
+			return false
+	var gap := rule("drop_gap") if town.is_empty() else float(rules()["town"]["drop_gap"])
 	for i in ring.size():
-		if far(at, Geometry2D.get_closest_point_to_segment(at, ring[i], ring[(i + 1) % ring.size()])) < rule("drop_gap"):
+		if far(at, Geometry2D.get_closest_point_to_segment(at, ring[i], ring[(i + 1) % ring.size()])) < gap:
 			return false
 	return true
 
@@ -385,6 +454,10 @@ func finish() -> void:
 		orders.append([ticks, "!bitir", 0, 0])
 		_end()
 
+## Whether an old raid ("akin" of its report) can be played again.
+static func can_replay(raid: Dictionary) -> bool:
+	return raid.has("orders") and int(raid.get("rules", 1)) == RULES
+
 ## The whole battle from its orders, as fast as the machine goes.
 func replay(all: Array) -> void:
 	var i := 0
@@ -413,6 +486,7 @@ func step() -> void:
 	if not begun:
 		return
 	time += STEP
+	_sought = 0
 	for m in men:
 		if m.out < 0.0:
 			_live(m)
@@ -450,17 +524,13 @@ func _live(m: Man) -> void:
 		var way: Vector2 = goal.inward * (30.0 if not inside(m.pos) else -30.0)
 		_walk(m, goal.pos + way)
 		return
-	var reach := m.reach + _girth(goal)
-	if far(m.pos, goal.pos) <= reach:
+	if _gap(goal, m.pos) <= m.reach:
 		if absf(goal.pos.x - m.pos.x) > 3.0:
 			m.face = signf(goal.pos.x - m.pos.x)
 		if m.cool <= 0.0:
 			_strike(m, goal)
 	else:
-		_walk(m, goal.pos)
-
-static func _girth(o: Object) -> float:
-	return float(o.rule["radius"]) if o is House else 0.0
+		_walk(m, goal.pos, goal)
 
 static func _stands(o: Object) -> bool:
 	return o != null and o.out < 0.0
@@ -470,16 +540,57 @@ func _useful(m: Man) -> bool:
 	var h: House = m.via
 	return h.up() or inside(m.pos) != inside(m.target.pos)
 
-func _walk(m: Man, to: Vector2) -> void:
+func _walk(m: Man, to: Vector2, goal: Object = null) -> void:
+	to = _next_step(m, to, goal)
 	var way := to - m.pos
 	var d := Vector2(way.x, way.y * DEEP).length()
 	if d < 1.0:
 		return
 	var go := m.speed * STEP * (float(rules()["commands"]["boru"]["speed"]) if m.side == 0 and time < horn else 1.0)
-	m.pos += way * minf(1.0, go / d)
+	var on := m.pos + way * minf(1.0, go / d)
+	if not yol.open(on) and yol.open(m.pos):
+		# Along the house front instead of into it.
+		if yol.open(Vector2(on.x, m.pos.y)) and absf(way.x) > 0.5:
+			on.y = m.pos.y
+		elif yol.open(Vector2(m.pos.x, on.y)) and absf(way.y) > 0.5:
+			on.x = m.pos.x
+		else:
+			m.bound = Vector2.INF
+			return
+	m.pos = on
 	m.moving = true
 	if absf(way.x) > 4.0:
 		m.face = signf(way.x)
+
+## The next point on the way to `to`, round everything that stands between.
+func _next_step(m: Man, to: Vector2, goal: Object) -> Vector2:
+	var there := to
+	if goal is House and not goal.rule.has("fence"):
+		# Not all to the same corner of it.
+		there = yol.way_out(to, (m.pos - to).rotated((m.n % 7 - 3) * 0.16))
+	elif goal is House:
+		there = yol.way_out(to, goal.inward * (1.0 if inside(m.pos) else -1.0))
+	elif not yol.open(to):
+		there = yol.nearest(to)
+	if m.bound == Vector2.INF or far(there, m.bound) > (60.0 if goal is House else 16.0):
+		if _sought >= MOST_WAYS:
+			if m.bound == Vector2.INF:
+				return m.pos
+		else:
+			_sought += 1
+			m.way = yol.find(m.pos, there)
+			m.leg = 0
+			m.bound = there
+	while m.leg < m.way.size():
+		var left := far(m.pos, m.way[m.leg])
+		# A corner is cut only where nothing stands in it.
+		if left < 1.5 or left < 9.0 and (m.leg == m.way.size() - 1 or yol.clear(m.pos, m.way[m.leg + 1])):
+			m.leg += 1
+		else:
+			break
+	if m.leg < m.way.size():
+		return m.way[m.leg]
+	return there
 
 ## Men of one side do not stand in each other.
 func _make_room() -> void:
@@ -493,19 +604,22 @@ func _make_room() -> void:
 			if b.out >= 0.0 or b.seat:
 				continue
 			var dx := b.pos.x - a.pos.x
-			if dx > APART or dx < -APART:
+			if dx > _apart or dx < -_apart:
 				continue
 			var dy := (b.pos.y - a.pos.y) * DEEP
 			var d := dx * dx + dy * dy
-			if d >= APART * APART:
+			if d >= _apart * _apart:
 				continue
 			d = sqrt(d)
-			var push := Vector2(dx, dy / DEEP) * (0.12 * (APART - d) / maxf(d, 1.0)) if d > 0.5 else Vector2(1.4 if (i + j) % 2 else -1.4, 0.8)
+			var push := Vector2(dx, dy / DEEP) * (0.12 * (_apart - d) / maxf(d, 1.0)) if d > 0.5 else Vector2(1.4 if (i + j) % 2 else -1.4, 0.8)
 			if not a.moving and b.moving or a.reach > 100.0 and b.reach < 100.0:
-				b.pos += push * 1.6
+				if yol.open(b.pos + push * 1.6):
+					b.pos += push * 1.6
 			else:
-				a.pos -= push
-				b.pos += push
+				if yol.open(a.pos - push):
+					a.pos -= push
+				if yol.open(b.pos + push):
+					b.pos += push
 
 # --- Choosing whom to strike ----------------------------------------------------------------
 
@@ -516,10 +630,14 @@ func _look_round(m: Man) -> void:
 		if m.target and not m.seat and far(m.target.pos, m.post) > 380.0:
 			m.target = null
 	else:
+		var before: Object = m.target
 		m.target = _choose(m)
+		# The way there may lead past something nearer: he stays with what he set out for.
+		if before is House and m.target is House and before != m.target and before.up() and not before.rule.has("fence") and not m.target.rule.has("fence") and _gap(before, m.pos) < _gap(m.target, m.pos) + 70.0:
+			m.target = before
 	if m.target == null or m.seat:
 		return
-	if far(m.pos, m.target.pos) <= m.reach + _girth(m.target):
+	if _gap(m.target, m.pos) <= m.reach:
 		return
 	# Somebody on the other side of the palisade: through a breach, or the wood must go.
 	var in_: bool = inside(m.pos)
@@ -776,6 +894,8 @@ func _hurt(o: Object, damage: float, by: Man) -> void:
 		return
 	var h: House = o
 	events.append({"k": "ruin", "at": h.pos, "h": h})
+	if h.rule.has("fence"):
+		yol.breach(h.n)
 	if h.rule.has("blast"):
 		# Powder does not ask whose man you are.
 		var d := float(h.rule["blast"]) * _swell()
@@ -871,5 +991,5 @@ func result() -> Dictionary:
 		"won": hilals() > 0, "rounds": [], "fled": "", "width": 0,
 		"attacker": Battle.ledger(_army, ends[0]), "defender": Battle.ledger(_guard, ends[1]),
 		"wall_start": 0, "wall_end": 0,
-		"akin": {"pct": floori(broken * 100.0 + 0.001), "hilal": hilals(), "seconds": roundi(time), "level": level}.merged(extra),
+		"akin": {"pct": floori(broken * 100.0 + 0.001), "hilal": hilals(), "seconds": roundi(time), "level": level, "rules": RULES}.merged(extra),
 	}

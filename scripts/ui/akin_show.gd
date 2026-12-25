@@ -13,7 +13,7 @@ const FLIGHT := preload("res://assets/map/halk/halk_kac.webp")
 const RUNNERS := 10
 const YOUNG := [5, 7]
 const FOLK_CELL := Life.FOLK_CELL
-const FOLK_MAN := 0.30
+const FOLK_MAN := 0.225
 const MOST_FOLK := 70
 ## As near as this and they run; as far as that and they slip into a house.
 const NEAR := 230.0
@@ -61,6 +61,8 @@ var _t := 0.0
 var _falls := {}              # {House: when it began to sink}
 var _tosses := {}             # {Man: [when, where to, how high]}
 var _arrows: Array = []
+## The soldiers against the size these pictures were made for.
+var small := 1.0
 var _sparks: Array = []
 var _rings: Array = []
 var _streets: Array[PackedVector2Array] = []
@@ -97,7 +99,7 @@ func setup(battle: Akin, air_: Object) -> void:
 		folk.append(s)
 		_place(s)
 		s.back = false
-	for i in 34:
+	for i in 46:
 		var x := randf_range(20, sim.field.x - 20)
 		_glints.append(Vector2(x, randf_range(Akin.coast(x) + 20.0, sim.field.y - 20.0)))
 
@@ -125,7 +127,7 @@ func alarm(at: Vector2) -> void:
 	var ships: Array = GameData.akin["town"]["ships"]
 	for i in ships.size():
 		var from: Vector2 = sim.from_town(Vector2(ships[i][0], ships[i][1])) + Vector2(24, 4)
-		var x := clampf(from.x + randf_range(-60, 60), 260.0, sim.field.x - 300.0)
+		var x := clampf(from.x + randf_range(-60, 60), sim.from_town(Vector2(-860, 0)).x, sim.from_town(Vector2(780, 0)).x)
 		_boats.append({"from": from, "to": Vector2(x, Akin.coast(x) + 46.0), "t": -0.5 * i, "life": randf_range(6.5, 9.0)})
 
 func ruin(h: Object) -> void:
@@ -223,14 +225,14 @@ func blast(at: Vector2, big: float) -> void:
 ## Whoever falls to a shell is thrown by it.
 func toss(m: Object, from: Vector2, power: float) -> void:
 	var way: Vector2 = (m.pos - from).normalized() if m.pos != from else Vector2.from_angle(randf() * TAU)
-	_tosses[m] = [_t, way * Vector2(1.0, 0.6) * randf_range(16.0, 34.0) * power, randf_range(20.0, 42.0) * power]
+	_tosses[m] = [_t, way * Vector2(1.0, 0.6) * randf_range(16.0, 34.0) * power * sqrt(small), randf_range(20.0, 42.0) * power * sqrt(small)]
 
 func sparks(at: Vector2) -> void:
 	if _sparks.size() < 40:
 		_sparks.append({"at": at, "t": 0.0, "a": randf() * TAU})
 
 func arrow(at: Vector2) -> void:
-	_arrows.append({"at": at + Vector2(randf_range(-9, 9), randf_range(-4, 8)), "lean": randf_range(-0.5, 0.5), "t": 0.0})
+	_arrows.append({"at": at + Vector2(randf_range(-9, 9), randf_range(-4, 8)) * small, "lean": randf_range(-0.5, 0.5), "t": 0.0})
 	if _arrows.size() > 70:
 		_arrows.pop_front()
 
@@ -425,7 +427,7 @@ func thrown(m: Object) -> Array:
 	return [(a[1] as Vector2) * u - Vector2(0, 4.0 * u * (1.0 - u) * float(a[2])), sin(u * PI) * 1.1 * signf(a[1].x)]
 
 func draw_soul(on: CanvasItem, s: Soul) -> void:
-	on.draw_texture_rect(_blot, Rect2(s.pos + Vector2(-8, -4), Vector2(18, 8)), false, Color(0.05, 0.04, 0.02, 0.5 * s.fade))
+	on.draw_texture_rect(_blot, Rect2(s.pos + Vector2(-6, -3), Vector2(13.5, 6)), false, Color(0.05, 0.04, 0.02, 0.5 * s.fade))
 	on.draw_set_transform(s.pos, 0.0, Vector2(-FOLK_MAN if s.flip else FOLK_MAN, FOLK_MAN))
 	var runs := s.flees and s.who != DONKEY
 	var tall := FOLK_CELL.y * FOLK_MAN * 0.8
@@ -439,7 +441,7 @@ func draw_ground(on: CanvasItem) -> void:
 	for a in _arrows:
 		var fade := clampf(12.0 - a["t"], 0.0, 1.0)
 		if fade > 0.0:
-			var tail: Vector2 = a["at"] + Vector2(a["lean"] * 9.0, -9.0)
+			var tail: Vector2 = a["at"] + Vector2(a["lean"] * 9.0, -9.0) * sqrt(small)
 			on.draw_line(a["at"], tail, Color(0.29, 0.20, 0.12, fade), 1.5, true)
 			on.draw_line(tail, tail.lerp(a["at"], 0.35), Color(0.93, 0.90, 0.82, fade), 2.6, true)
 	for r in _rings:
@@ -548,7 +550,7 @@ func draw_sky(on: CanvasItem) -> void:
 		if u < 1.0:
 			for i in 4:
 				var way := Vector2.from_angle(s["a"] + i * 1.7)
-				on.draw_line(s["at"] + way * (3.0 + 9.0 * u), s["at"] + way * (6.0 + 13.0 * u), Color(1.0, 0.9, 0.55, 1.0 - u), 1.6, true)
+				on.draw_line(s["at"] + way * (3.0 + 9.0 * u) * small, s["at"] + way * (6.0 + 13.0 * u) * small, Color(1.0, 0.9, 0.55, 1.0 - u), 1.6 * sqrt(small), true)
 	for f in fireworks:
 		var u: float = f["t"] / f["life"]
 		var open := 1.0 - pow(1.0 - u, 3.0)
