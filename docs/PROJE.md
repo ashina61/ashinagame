@@ -192,6 +192,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Ada meydanı (0.47): konular ve cevaplar; çevrimdışı valiler konuşur, oyuncularla olanı sunucuda kilitli (`scripts/core/meydan.gd`, `data/meydan.json`, sunucu `0014`)
 - [x] Akın, 1. adım (0.48): Eşkıya Yatağı baskınını oyuncu yönetir; asker bırakma, üç emir, hilaller, yıkılan kadar ganimet, raporda yeniden izleme (`scripts/core/akin.gd`, `scripts/ui/akin_page.gd`, `data/akin.json`)
 - [x] Akın, 2. adım (0.49): vali şehirlerine akın; şehrin kendi zemini, surları ve binaları savaş alanıdır, sur seviyesine göre hendek, duvar, ok atan ve top atan burçlar (`data/akin.json` `town`)
+- [x] Akın canlandırmaları (0.50): çöken binalar, alev, savrulan taş, kaçan halk, kayıklar, ağır çekim, açılış kamerası, zafer şenliği
 - [ ] Akın, 2. adımın kalanı: oyuncunun kendi savunma düzenini kurması
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)

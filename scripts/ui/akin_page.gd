@@ -88,6 +88,16 @@ var _press_at := Vector2.ZERO
 var _sliding := false
 var _colour := {}
 var _fleet: Texture2D
+var _show := preload("res://scripts/ui/akin_show.gd").new()
+var _flames := Control.new()
+var _coin: Texture2D = UI.resource_icon("akce")
+## The world holds its breath for so long (seconds of the player's own time).
+var _slow := 0.0
+## A flight of the camera over the town: {"eye", "zoom", "to", "zoom_to", "t", "life"}.
+var _flight := {}
+var _touched := 0.0           # since the finger last moved the picture
+var _flash := 0.0
+var _count_t := -1.0          # the last word: crescents fall into place, goods are counted
 var _volley := 9.0           # since the fleet was told to fire
 
 func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
@@ -99,9 +109,10 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	clip_contents = true
-	_air.most = 300
+	_air.most = 380 if not _show.lean() else 200
 	_town = not sim.town.is_empty()
 	_man = TOWN_MAN if _town else MAN
+	_show.setup(sim, _air)
 	# Everything is loaded now: a picture first loaded while drawing shows as a white box.
 	for key in GameData.akin["sprites"]:
 		_pictures[key] = load(DIR + key + ".webp")
@@ -129,9 +140,13 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.draw.connect(_draw_stage)
 	_world.add_child(_stage)
+	var fire := ShaderMaterial.new()
+	fire.shader = preload("res://scripts/fire.gdshader")
+	_flames.material = fire
+	_layer(_flames, func(): _show.draw_flames(_flames))
 	if _town:
 		_world.add_child(_wall(true))
-		_layer(_near, func(): _draw_layer(_near, 2))
+	_layer(_near, func(): _draw_layer(_near, 2 if _town else 3))
 	_touch.name = "Field"
 	_touch.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_touch.gui_input.connect(_on_touch)
@@ -142,6 +157,8 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	_build_panel()
 	resized.connect(_layout)
 	_layout()
+	if _town:
+		_open_view()
 	Audio.play("muster", -4.0)
 
 # --- The panel below ----------------------------------------------------------------------
@@ -223,6 +240,13 @@ func _build_panel() -> void:
 	_say("Askerini seç, çitin dışına dokun. Parmağını basılı tutarsan peş peşe gelirler." if not _town else "Askerini seç, surların dışına dokun. Şehri parmağınla kaydır, iki parmakla yaklaştır.")
 
 func pick(id: String) -> void:
+	if picked != id and _cards.has(id):
+		var b: Button = _cards[id]
+		b.pivot_offset = b.size * Vector2(0.5, 1.0)
+		b.scale = Vector2(1.0, 1.0)
+		var t := b.create_tween()
+		t.tween_property(b, "scale", Vector2(1.08, 1.12), 0.07)
+		t.tween_property(b, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	picked = id
 	armed = ""
 	_say("%s: %s" % [GameData.unit_name(id), GameData.akin["units"][id]["job" if not _town or not GameData.akin["units"][id].has("job_town") else "job_town"]])
@@ -243,6 +267,9 @@ func _on_command(id: String) -> void:
 		if sim.command(id):
 			Audio.play("nara", -2.0)
 			_shout("Hücum!")
+			for m in sim.men:
+				if m.side == 0 and m.out < 0.0 and m.n % 3 == 0:
+					_show.ring(m.pos, 6.0, 46.0, Color(1.0, 0.84, 0.45, 0.6), 0.5)
 	else:
 		armed = "" if armed == id else id
 		_say(String(GameData.akin["commands"][id]["about"]) + " Yerini göster." if armed != "" else "")
@@ -333,6 +360,14 @@ func _next_card() -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
+	_flash = maxf(0.0, _flash - delta * 2.2)
+	_touched += delta
+	if _count_t >= 0.0:
+		_count_t += delta
+	_fly(delta)
+	if _slow > 0.0:
+		_slow -= delta
+		delta *= 0.32
 	_time += delta
 	_word_t += delta
 	_wrong = maxf(0.0, _wrong - delta * 1.2)
@@ -378,14 +413,17 @@ func _process(delta: float) -> void:
 	_shown = lerpf(_shown, sim.broken, minf(1.0, delta * 5.0))
 	_live_fires(delta)
 	_air.step(delta)
+	if _show.step(delta, _rockets()):
+		_sound("top", -17.0, 0.2)
 	for m in _marks:
 		m["t"] += delta
 	_marks = _marks.filter(func(m): return m["t"] < 14.0).slice(-80)
 	_world.position = _home + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 7.0 * _world.scale.x
 	_stage.queue_redraw()
+	_near.queue_redraw()
+	_flames.queue_redraw()
 	if _town:
 		_far.queue_redraw()
-		_near.queue_redraw()
 		_open_breaches()
 	_top.queue_redraw()
 	_asked += delta
@@ -420,14 +458,18 @@ func _shout(text: String) -> void:
 
 ## What happened in the last step, in smoke, sound and words.
 func _hear() -> void:
+	var booms := sim.events.filter(func(e): return e["k"] == "boom")
 	for e in sim.events:
 		var at: Vector2 = e.get("at", Vector2.ZERO)
 		match e["k"]:
 			"drop":
+				_show.alarm(at)
 				for i in 4:
 					_air.puff(at + Vector2(randf_range(-12, 12), 0), Vector2(randf_range(-20, 20), -8), 6, 22, Color(0.72, 0.62, 0.48, 0.5), 0.7)
 			"blow":
 				_sound("kilic", -15.0, 0.22)
+				if randf() < 0.45:
+					_show.sparks(at + Vector2(e["m"].face * 13.0, -22.0) * _man / MAN)
 			"fire":
 				var way := ((e["to"] as Vector2) - at).normalized()
 				match e["kind"]:
@@ -444,14 +486,29 @@ func _hear() -> void:
 				var big: float = {"barut": 2.0, "fici": 1.3, "yagmur": 1.15, "gulle": 0.7}.get(e["kind"], 0.8)
 				_air.burst(at, big)
 				_marks.append({"at": at, "size": 13.0 * big, "t": 0.0})
+				_show.blast(at, big)
+				if big >= 1.8:
+					_flash = maxf(_flash, 0.5)
 				_shake = maxf(_shake, 0.35 * big)
 				_sound("top", -12.0 + 4.0 * big, 0.1)
+			"stick":
+				if e["kind"] == "ok":
+					_show.arrow(at)
 			"fall":
 				_sound("kilic", -17.0, 0.3)
+				for b in booms:
+					if Akin.far(at, b["at"]) < float(b["r"]) + 12.0:
+						_show.toss(e["m"], b["at"], 1.5 if b["kind"] == "barut" else 1.0)
+						break
 			"ruin":
 				_ruined(e["h"])
 			"chief":
 				_shout("Divanhane düştü!" if _town else "Reisin otağı düştü!")
+				_flash = 0.7
+				if not _replaying or _speed <= 1.0:
+					_slow = 1.7
+				if _town and _touched > 1.5 and not _held:
+					_look_there(at)
 			"yagmur":
 				_shout("Toplar konuşuyor!")
 				_sound("nara", -8.0)
@@ -470,9 +527,12 @@ func _hear() -> void:
 		_sound("victory" if _had == 3 else "reward", -6.0)
 
 func _ruined(h: Object) -> void:
+	_show.ruin(h)
+	if h.rule.has("loot") or h.kind == "ambar":
+		_show.plunder((_world.position + h.pos * _world.scale) / (size.x / WIDE))
 	var size_: float = h.rule["radius"]
-	for i in int(size_ / 9.0):
-		_air.burst(h.pos + Vector2(randf_range(-0.7, 0.7) * size_, randf_range(-1.2, 0.2) * size_), 0.9)
+	for i in int(size_ / (9.0 if size_ < 60.0 else 15.0)):
+		_air.burst(h.pos + Vector2(randf_range(-0.7, 0.7) * size_, randf_range(-1.2, 0.2) * size_), 0.9, h.kind != "baruthane")
 	_shake = maxf(_shake, size_ / 60.0)
 	_sound("yikim", -8.0, 0.2)
 	if h.rule.has("fence"):
@@ -490,11 +550,8 @@ func _live_fires(delta: float) -> void:
 		if h.kind == "ates":
 			_air.burn(h.pos + Vector2(-2, -14), delta, 5.0)
 		elif not h.up() and not h.rule.has("fence"):
-			var age: float = sim.time - h.out + maxf(0.0, _over_t)
-			if age < 26.0:
-				var r: float = h.rule["radius"] * 0.6
-				_air.burn(h.pos + Vector2(randf_range(-r, r), randf_range(-r * 0.5, r * 0.3)), delta, 9.0 * (1.0 - age / 28.0))
-		elif not h.kind in ["cit", "hendek", "duvar"] and h.hp < h.full * 0.5:
+			pass   # akin_show.gd has its flames
+		elif h.rule.has("fence") and not h.kind in ["cit", "hendek", "duvar"] and h.hp < h.full * 0.5:
 			_air.burn(h.pos + Vector2(randf_range(-12, 12), -30), delta, 3.5)
 	for s in sim.spells:
 		if randf() < delta * 14.0:
@@ -510,6 +567,10 @@ func _ended() -> void:
 		report = GameState.finish_akin(mission, sim)
 		mission = ""
 	Audio.play("victory" if sim.hilals() > 0 else "defeat", -3.0)
+	if sim.hilals() >= 2:
+		_show.rejoice(9.0 if sim.hilals() == 3 else 4.0)
+	if _town and _touched > 1.5:
+		_fly_to(Vector2(WIDE - sim.field.x * _least_zoom(), 0) / 2.0 + Vector2(0, 40), _least_zoom(), 1.4)
 	if not _replaying:
 		get_tree().create_timer(1.3).timeout.connect(_show_end)
 
@@ -553,7 +614,12 @@ func _show_end() -> void:
 			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			pic.custom_minimum_size = Vector2(40, 40)
 			goods.add_child(pic)
-			goods.add_child(UI.label(GameState.format_amount(int(loot[res])), 24, Color.WHITE, UI.bold_font()))
+			var much := UI.label(GameState.format_amount(int(loot[res])), 24, Color.WHITE, UI.bold_font())
+			much.custom_minimum_size.x = much.get_minimum_size().x
+			goods.add_child(much)
+			# The goods are counted aboard.
+			var all := int(loot[res])
+			much.create_tween().tween_method(func(u: float): much.text = GameState.format_amount(int(all * u)), 0.0, 1.0, 1.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else:
 		line.call("Ganimet almak için %s en az %%%d kadarını yık." % ["şehrin" if _town else "obanın", int(GameData.akin["hilal"][0])] if not won else "Taşınacak mal kalmamıştı." if not report.is_empty() else "Deneme akınıydı: ordun da ambarın da olduğu gibi duruyor.", 20, Color("d8c8a8"))
 	var go := UI.button("Ganimetle dön" if not loot.is_empty() else "Orduyu geri çek", true)
@@ -561,8 +627,40 @@ func _show_end() -> void:
 	go.custom_minimum_size.y = 68
 	go.pressed.connect(_leave)
 	v.add_child(go)
+	_count_t = 0.0
+	var moons := Control.new()
+	moons.name = "Moons"
+	moons.position = Vector2(WIDE / 2.0, -58)
+	moons.mouse_filter = MOUSE_FILTER_IGNORE
+	moons.draw.connect(_draw_moons.bind(moons))
+	_panel.add_child(moons)
+	_top.draw.connect(moons.queue_redraw)
+	go.pivot_offset = Vector2((WIDE - 48) / 2.0, 34)
+	var beat := go.create_tween().set_loops()
+	beat.tween_interval(1.6)
+	beat.tween_property(go, "scale", Vector2(1.03, 1.05), 0.16)
+	beat.tween_property(go, "scale", Vector2.ONE, 0.3)
 	v.modulate.a = 0.0
 	v.create_tween().tween_property(v, "modulate:a", 1.0, 0.35)
+
+## The three crescents over the last word drop into place one after the other.
+func _draw_moons(on: Control) -> void:
+	for i in 3:
+		var u := clampf((_count_t - 0.25 - i * 0.32) / 0.34, 0.0, 1.0)
+		var won: bool = i < sim.hilals()
+		var at := Vector2((i - 1) * 92.0, -10.0 if i == 1 else 4.0)
+		var r := 36.0 if i == 1 else 30.0
+		on.draw_circle(at, r * 1.25, Color(0.05, 0.12, 0.18, 0.82), true, -1.0, true)
+		on.draw_arc(at, r * 1.25, 0, TAU, 48, GOLD if won else Color("6d6448"), 2.5, true)
+		hilal(on, at, r * 0.8, Color(1, 1, 1, 0.13))
+		if not won or u <= 0.0:
+			continue
+		if u >= 1.0:
+			# Slow rays behind the ones that were won.
+			for k in 12:
+				var way := Vector2.from_angle(_time * 0.4 + k * TAU / 12.0)
+				on.draw_line(at + way * r * 1.34, at + way * r * (1.5 + 0.1 * sin(_time * 3.0 + k * 2.0)), Color(GOLD, 0.55), 2.5, true)
+		hilal(on, at, r * 0.8 * (1.0 + 2.2 * (1.0 - u) * (1.0 - u)), Color(GOLD, u))
 
 # --- Layout -----------------------------------------------------------------------------------
 
@@ -598,6 +696,58 @@ func _layout() -> void:
 	_world.position = _home
 
 # --- A town ----------------------------------------------------------------------------------
+
+## The picture glides to another spot; a finger on it takes over at once.
+func _fly_to(eye: Vector2, zoom: float, life: float) -> void:
+	_flight = {"eye": _eye, "zoom": _zoom, "to": eye, "zoom_to": zoom, "t": 0.0, "life": life}
+
+func _fly(delta: float) -> void:
+	if _flight.is_empty():
+		return
+	_flight["t"] += delta
+	if _flight["t"] < 0.0:
+		return
+	var u := clampf(_flight["t"] / _flight["life"], 0.0, 1.0)
+	var soft := u * u * (3.0 - 2.0 * u)
+	var next: Dictionary = _flight.get("next", {})
+	_look((_flight["eye"] as Vector2).lerp(_flight["to"], soft), lerpf(_flight["zoom"], _flight["zoom_to"], soft))
+	if u >= 1.0:
+		_flight = next
+
+## Where the field has to lie for this spot to be in the middle of the free screen.
+func _eye_on(at: Vector2, zoom: float) -> Vector2:
+	return Vector2(WIDE / 2.0, (size.y / (size.x / WIDE) - LOW) * 0.5) - at * zoom
+
+## The battle opens over the Divanhane and draws back until the whole town is seen.
+func _open_view() -> void:
+	var eye := _eye
+	var zoom := _zoom
+	_look(_eye_on(sim.from_town(Vector2(0, -60)), 1.05), 1.05)
+	_fly_to(eye, zoom, 1.7)
+	_flight["t"] = -0.7
+
+func _look_there(at: Vector2) -> void:
+	var back := {"to": _eye, "zoom_to": _zoom, "t": -0.5, "life": 0.9}
+	var near := maxf(_zoom, 0.82)
+	_fly_to(_eye_on(at, near), near, 0.55)
+	# What the player saw before comes back by itself.
+	back["eye"] = _eye_on(at, near)
+	back["zoom"] = near
+	_flight["next"] = back
+
+## The part of the field on the free screen.
+func _in_sight() -> Rect2:
+	var k := size.x / WIDE
+	return Rect2(_on_field(Vector2.ZERO), Vector2(size.x, maxf(100.0, size.y - LOW * k)) / _world.scale)
+
+## Rockets rise over the water when it is in sight: there they stand out best.
+func _rockets() -> Rect2:
+	var seen := _in_sight()
+	if _town:
+		var shore: float = sim.from_town(Vector2(0, 1120)).y
+		if seen.end.y - shore > 200.0:
+			return Rect2(seen.position.x, shore, seen.size.x, seen.end.y - shore)
+	return seen
 
 func _divan() -> int:
 	for id in sim.town["plots"]:
@@ -699,6 +849,8 @@ func _look(eye: Vector2, zoom: float) -> void:
 	_world.position = _home
 
 func _zoom_at(at: Vector2, by: float) -> void:
+	_flight = {}
+	_touched = 0.0
 	var spot := at / (size.x / WIDE)
 	var z := clampf(_zoom * by, _least_zoom(), 1.5)
 	_look(spot - (spot - _eye) * z / _zoom, z)
@@ -706,6 +858,9 @@ func _zoom_at(at: Vector2, by: float) -> void:
 ## A short tap sets men down, a finger that lies still pours them out, one that moves pushes
 ## the town about, two fingers bring it nearer.
 func _on_town_touch(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed or event is InputEventScreenTouch and event.pressed:
+		_flight = {}
+	_touched = 0.0
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if event.index == 0:
@@ -761,8 +916,9 @@ func _side_of(at: Vector2) -> int:
 func _draw_layer(on: Control, which: int) -> void:
 	var stage := _stage
 	_stage = on   # every drawing below goes there
-	_draw_things(which)
-	if which == 2:
+	if which < 3:
+		_draw_things(which)
+	if which >= 2:
 		_draw_sky()
 	_stage = stage
 
@@ -770,12 +926,15 @@ func _draw_layer(on: Control, which: int) -> void:
 func _draw_fleet() -> void:
 	var cell: Vector2 = Film.CUT["gemi"][0]
 	var ships: Array = GameData.akin["town"]["ships"]
+	_show.draw_sea(_far, _fleet)
 	for i in ships.size():
 		var at: Vector2 = sim.from_town(Vector2(ships[i][0], ships[i][1])) + Vector2(sin(_time * 0.5 + i * 2.1) * 3.0, sin(_time * 1.1 + i * 1.7) * 1.6)
+		# The broadside pushes the hull back.
+		at.x -= maxf(0.0, sin((_volley * 2.6 + i * 0.7) * PI)) * 3.0 if _volley < 3.5 else 0.0
 		var row := int(ships[i][2])
 		_far.draw_texture_rect(_blot, Rect2(at - Vector2(52, 9), Vector2(112, 26)), false, Color(0.02, 0.10, 0.14, 0.5))
 		var k := 0.27
-		_far.draw_texture_rect_region(_fleet, Rect2(at - Vector2(cell.x * 0.5, cell.y - float(Film.CUT["gemi"][1])) * k, cell * k), Rect2(Vector2(0, row) * cell, cell))
+		_far.draw_texture_rect_region(_fleet, Rect2(at - Vector2(cell.x * 0.5, cell.y - float(Film.CUT["gemi"][1])) * k, cell * k), Rect2(Vector2(int(_time * 0.8 + i * 0.3) % 2, row) * cell, cell))
 
 ## The owner's colours on his towers and over his palace, as long as they stand.
 func _draw_pennants(near: bool) -> void:
@@ -813,6 +972,8 @@ static func hilal(on: CanvasItem, at: Vector2, r: float, color: Color) -> void:
 	on.draw_polyline(line, Color(0.2, 0.1, 0.02, 0.75 * color.a), 1.6, true)
 
 func _draw_top() -> void:
+	if _flash > 0.0:
+		_top.draw_rect(Rect2(0, 0, WIDE, size.y / (size.x / WIDE)), Color(1.0, 0.93, 0.78, 0.6 * _flash))
 	var dark := Color(0.03, 0.06, 0.09, 0.92)
 	var clear_ := Color(dark, 0.0)
 	_top.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(WIDE, 0), Vector2(WIDE, 132), Vector2(0, 132)]), PackedColorArray([dark, dark, clear_, clear_]))
@@ -823,6 +984,17 @@ func _draw_top() -> void:
 	if w > 3.0:
 		_top.draw_rect(Rect2(bar.position + Vector2(2, 2), Vector2(w, 12)), Color("e08a2e"))
 		_top.draw_rect(Rect2(bar.position + Vector2(2, 2), Vector2(w, 5)), Color(1, 1, 1, 0.28))
+	if w > 3.0 and sim.broken - _shown > 0.004:
+		_top.draw_texture_rect(_blot, Rect2(bar.position + Vector2(w - 26, -18), Vector2(52, 52)), false, Color(1.0, 0.85, 0.45, 0.9))
+	# What the stores held is on its way to the ships.
+	for c in _show.coins:
+		var u: float = c["t"] / 1.0
+		if u >= 0.0:
+			var to := Vector2(210, 44)
+			var from: Vector2 = c["from"]
+			var at := from.lerp(to, u * u) + (to - from).normalized().orthogonal() * float(c["bow"]) * sin(u * PI)
+			var r := 15.0 - 4.0 * u
+			_top.draw_texture_rect(_coin, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, clampf((1.0 - u) * 6.0, 0.0, 1.0)))
 	for p in GameData.akin["hilal"]:
 		var x := bar.position.x + bar.size.x * float(p) / 100.0
 		if p < 100:
@@ -870,8 +1042,6 @@ func _draw_card(b: Button, id: String) -> void:
 func _draw_stage() -> void:
 	_draw_ground()
 	_draw_things(1 if _town else -1)
-	if not _town:
-		_draw_sky()
 
 ## Everything that stands, from the back to the front; at a town only one side of its wall (which).
 func _draw_things(which: int) -> void:
@@ -882,11 +1052,17 @@ func _draw_things(which: int) -> void:
 	for h in sim.houses:
 		if which >= 0 and which != (1 if h.rule.has("fence") else _side_of(h.pos)):
 			continue
-		if h.up():
+		if h.up() or _show.gone(h) < 1.0:
+			if not h.up():
+				_draw_ruin(h, _show.gone(h))
 			order.append(int(h.pos.y * 10.0) * 1000 + seen.size())
 			seen.append(h)
 		else:
-			_draw_house(h)
+			_draw_ruin(h, 1.0)
+	if which == 1 or which == -1:
+		for s in _show.folk:
+			order.append(int(s.pos.y * 10.0) * 1000 + seen.size())
+			seen.append(s)
 	for m in sim.men:
 		if which >= 0 and which != _side_of(m.pos):
 			continue
@@ -899,16 +1075,19 @@ func _draw_things(which: int) -> void:
 			_stage.draw_texture_rect(_blot, Rect2(_at(m) - r + Vector2(5, -1), r * 2.0), false, Color(0.05, 0.04, 0.02, 0.6))
 	order.sort()
 	for key in order:
-		var o: Object = seen[key % 1000]
+		var o: Object = seen[posmod(key, 1000)]
 		if o is Akin.Man:
 			_draw_man(o)
-		else:
+		elif o is Akin.House:
 			_draw_house(o)
+		else:
+			_show.draw_soul(_stage, o)
 	if sim.chief_down and which != 0 and which != 2:
 		_draw_colours()
 
 ## What is seen over everything: how much is left of whom, shots, smoke.
 func _draw_sky() -> void:
+	_show.draw_sky(_stage)
 	for h in sim.houses:
 		if h.up() and h.hp < h.full and h.kind != "ates" and (h.worth_a_bar() or sim.time - h.hurt < 2.0):
 			var high: float = {"kule": 156.0, "otag": 116.0, "ambar": 80.0, "cadir": 56.0, "divan": 150.0}.get(h.kind, 44.0 if not _town or h.rule.has("fence") else 74.0)
@@ -934,6 +1113,7 @@ func _draw_ground() -> void:
 	for m in _marks:
 		var r := Vector2(m["size"], m["size"] * 0.55)
 		_stage.draw_texture_rect(_blot, Rect2((m["at"] as Vector2) - r * 1.5, r * 3.0), false, Color(0.13, 0.09, 0.06, 0.75 * clampf(14.0 - m["t"], 0.0, 1.0)))
+	_show.draw_ground(_stage)
 	for s in sim.spells:
 		var r := Vector2(s["r"], float(s["r"]) / Akin.DEEP)
 		_ring(s["at"], r, Color(0.45, 1.0, 0.55, 0.75 * clampf(float(s["life"]) - float(s["t"]), 0.0, 1.0)))
@@ -963,33 +1143,41 @@ func _draw_house(h: Object) -> void:
 	var key: String = h.kind
 	if key == "cit":
 		key += "_%d" % h.way
-	if not h.up():
-		key += "_y"
 	if not _pictures.has(key):
 		return
 	var p: Array = GameData.akin["sprites"][key]
 	var at: Vector2 = h.pos
+	if not h.up():
+		_show.draw_sinking(_stage, _pictures[key], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), h)
+		return
 	var since: float = sim.time - h.hurt
 	if h.up() and since < 0.25 and not sim.over:
 		at.x += sin(_time * 70.0) * 2.2 * (1.0 - since / 0.25)
 	_stage.draw_texture_rect(_pictures[key], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1.25, 1.1, 1.0) if h.up() and since < 0.12 and not sim.over else Color.WHITE)
 
+## What is left of a house; much: how far the house itself has gone down over it.
+func _draw_ruin(h: Object, much: float) -> void:
+	if not _town:
+		var fallen: String = h.kind + ("_%d" % h.way if h.kind == "cit" else "") + "_y"
+		if _pictures.has(fallen):
+			var p: Array = GameData.akin["sprites"][fallen]
+			_stage.draw_texture_rect(_pictures[fallen], Rect2(h.pos - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1, 1, 1, much))
+		return
+	if h.rule.has("fence"):
+		if int(sim.town["look"]) > 0:
+			var key := "moloz_%d" % (h.n % 3)
+			var p: Array = GameData.akin["sprites"][key]
+			for x in ([-34.0, 34.0] if h.kind == "surkapi" else [0.0]):
+				_stage.draw_texture_rect(_pictures[key], Rect2(h.pos + Vector2(x, 4) - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1, 1, 1, much))
+		else:
+			_stage.draw_texture_rect(_blot, Rect2(h.pos - Vector2(44, 26), Vector2(88, 52)), false, Color(0.55, 0.44, 0.30, 0.95 * much))
+		return
+	var key: String = {"divan": "yikik_divan", "liman": "yikik_liman"}.get(h.kind, "yikik_%d" % (h.n % 2))
+	var p: Array = GameData.akin["sprites"][key]
+	_stage.draw_texture_rect(_pictures[key], Rect2(h.pos - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1, 1, 1, much))
+
 func _draw_building(h: Object) -> void:
 	var gate: bool = h.kind == "surkapi" and h.pos.y < sim.from_town(Vector2(0, -900)).y
-	if not h.up():
-		if h.rule.has("fence"):
-			if int(sim.town["look"]) > 0:
-				var key := "moloz_%d" % (h.n % 3)
-				var p: Array = GameData.akin["sprites"][key]
-				for x in ([-34.0, 34.0] if h.kind == "surkapi" else [0.0]):
-					_stage.draw_texture_rect(_pictures[key], Rect2(h.pos + Vector2(x, 4) - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false)
-			else:
-				_stage.draw_texture_rect(_blot, Rect2(h.pos - Vector2(44, 26), Vector2(88, 52)), false, Color(0.55, 0.44, 0.30, 0.95))
-			return
-		var key: String = {"divan": "yikik_divan", "liman": "yikik_liman"}.get(h.kind, "yikik_%d" % (h.n % 2))
-		var p: Array = GameData.akin["sprites"][key]
-		_stage.draw_texture_rect(_pictures[key], Rect2(h.pos - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false)
-		return
 	var plot: String = h.plot
 	if gate:
 		plot = "slot_08"
@@ -1001,6 +1189,9 @@ func _draw_building(h: Object) -> void:
 	if hit:
 		at.x += sin(_time * 70.0) * 2.2 * (1.0 - since / 0.25)
 	var r: Rect2 = _arts[plot][1]
+	if not h.up():
+		_show.draw_sinking(_stage, _arts[plot][0], Rect2(at + r.position, r.size), h)
+		return
 	# Black with smoke before it falls.
 	var worn := 1.0 - 0.35 * clampf(1.0 - h.hp / h.full * 1.6, 0.0, 1.0)
 	_stage.draw_texture_rect(_arts[plot][0], Rect2(at + r.position, r.size), false, Color(1.2, 1.1, 1.0) if hit and since < 0.12 else Color(worn, worn, worn))
@@ -1015,7 +1206,11 @@ func _draw_man(m: Object) -> void:
 	var beat: float = (m.n * 0.37)
 	var fade := 1.0
 	var column := 0
+	var turn := 0.0
 	if m.out >= 0.0:
+		var fly: Array = _show.thrown(m)
+		at += fly[0]
+		turn = fly[1]
 		var age: float = sim.time - m.out + maxf(0.0, _over_t)
 		fade = clampf(9.0 - age, 0.0, 1.0)
 		if fade <= 0.0:
@@ -1044,7 +1239,7 @@ func _draw_man(m: Object) -> void:
 		tone = Color(1.4, 1.0, 0.9)
 	tone.a = fade
 	var k := _man * float(cut[2]) / 0.66
-	_stage.draw_set_transform(at, 0.0, Vector2(k * m.face, k))
+	_stage.draw_set_transform(at, turn, Vector2(k * m.face, k))
 	_stage.draw_texture_rect_region(_sheets[[kind, m.side]], Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), cell), Rect2(Vector2(column, row) * cell, cell), tone)
 	_stage.draw_set_transform(Vector2.ZERO)
 

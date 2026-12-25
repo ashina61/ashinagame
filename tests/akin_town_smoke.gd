@@ -155,6 +155,8 @@ func _town_mission() -> void:
 	check(page != null and page.sim.town.get("name", "") == gs.neighbor_at(isl, spot)["city"] and page._arts.size() > 4, "the town itself is on the screen")
 	var k: float = page.size.x / 600.0
 	check(page.sim.field.x * page._zoom >= 600.0 - 0.1, "no edge of the ground shows")
+	check(not page._flight.is_empty() and page._zoom > page._least_zoom(), "it opens over the Divanhane and draws back")
+	check(page._show.folk.size() > 10, "people walk the streets")
 	# A slide moves the picture and sets nobody down; a short tap does.
 	page._zoom_at(Vector2(300, 400) * k, 1.6)
 	var eye: Vector2 = page._eye
@@ -167,6 +169,7 @@ func _town_mission() -> void:
 		page._on_touch(move)
 	press(page, Vector2(420, 400) * k, false)
 	check(page._eye.x > eye.x + 60.0 and not page.sim.begun, "a slide pushes the town about")
+	check(page._flight.is_empty(), "the finger takes the picture over")
 	page._look(Vector2.ZERO, page._least_zoom())
 	var ground: Vector2 = west(page.sim)
 	var tap: Vector2 = (page._eye + ground * page._zoom) * k
@@ -187,6 +190,13 @@ func _town_mission() -> void:
 		page._process(0.1)
 	await frames(2)
 	check(page.sim.over and page._fallen > 0, "the wall opened")
+	check(page._show.folk.is_empty(), "the streets are empty")
+	check(page.sim.houses.all(func(h): return h.up() or page._show._falls.has(h)), "whatever fell was seen to fall")
+	check(page._show._show > 0.0 or page._show.fireworks.size() > 0, "rockets over the bay")
+	page._show_end()
+	page._process(0.1)
+	await frames(3)
+	check(page.find_child("Moons", true, false) != null, "the crescents drop into place")
 	var r: Dictionary = gs.reports[0]
 	check(r["won"] and r["land"]["akin"].has("town") and gs.Battle.count(r["loot"]) > 0, "the town is plundered")
 	hud.go_back()

@@ -1,6 +1,7 @@
 {
 	"_note": "Giriş ekranındaki duyurular, en yenisi başta.",
 	"news": [
+		{"id": "0.50", "date": "25 Aralık", "tag": "Görüntü", "title": "Akınlar canlandı", "text": "Binalar toza gömülerek çöker, taş ve kiremit savrulur, damlar alev alır. Halk kaçışır, kayıklar kıyıya kürek çeker, zaferde donanma şenlik yapar."},
 		{"id": "0.49", "date": "25 Aralık", "tag": "Savaş", "title": "Komşu şehirlere akın", "text": "Artık şehirleri de kendin basarsın: gerçek surlarında gedik aç, burçların okundan sakın, Divanhane'yi düşür. Şehri parmağınla kaydır, iki parmakla yaklaştır."},
 		{"id": "0.48", "date": "25 Aralık", "tag": "Savaş", "title": "Akını sen yönet", "text": "Eşkıya Yatağı'na giderken “kendin yönet” de: askerini istediğin yere bırak, çiti patlat, top yağdır, hilalleri topla."},
 		{"id": "0.47", "date": "24 Aralık", "tag": "Yenilik", "title": "Vali, müttefik ve meydan", "text": "İşgal ettiğin şehre vali ata, sokaklarında gez. Müttefikine asker ve mal yolla. Ada meydanında komşularınla konuş. Savaşlar daha uzun, surlar daha geniş."},
