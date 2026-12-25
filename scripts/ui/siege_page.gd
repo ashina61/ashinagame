@@ -131,6 +131,11 @@ func _side(body: Control, side: String) -> void:
 		else:
 			d.open_report(report["id"]))
 	Paper.paint(strike, Paper.RED)
+	var led: Button = null
+	if side == "port":
+		led = p._btn("Lead_port", "Donanmayı kendin yönet", true, func(): d.sea_strike_wanted.emit())
+		Paper.paint(led, Paper.RED)
+		ways.add_child(led)
 	ways.add_child(strike)
 	var pay: Button = p._btn("Pay_" + side, "", true, func():
 		if _sure != side:
@@ -146,6 +151,8 @@ func _side(body: Control, side: String) -> void:
 	p._live(func():
 		var why: String = g.check_strike(side)
 		strike.disabled = why != ""
+		if led:
+			led.disabled = strike.disabled
 		mine.text = why if why != "" else "%s: %d" % [words["army"], GameState.Battle.count(g._home(GameState.current, "land" if side == "held" else "sea"))]
 		var ask: int = g.ransom(side)
 		pay.text = ("Emin misin? %s akçe öde" if _sure == side else "Fidye öde · %s akçe") % GameState.format_amount(ask)

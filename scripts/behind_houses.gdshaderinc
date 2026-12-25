@@ -11,11 +11,8 @@ uniform bool flat_things = false;
 varying vec2 at;
 varying float foot;
 
-
-void stands(mat4 model, vec2 vertex_) {
-	at = (model * vec4(vertex_, 0.0, 1.0)).xy;
-	foot = model[3].y;
-}
+// For vertex(): only that function may write what fragment() reads.
+#define STANDS at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy; foot = MODEL_MATRIX[3].y;
 
 // True where a house stands before the figure.
 bool hidden() {

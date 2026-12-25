@@ -6,7 +6,7 @@ from PIL import Image, ImageFilter
 src, out = sys.argv[1:3]
 for n in ("meydan", "kusatma", "deniz"):
     Image.open(f"{src}/{n}.png").convert("RGB").save(f"{out}/{n}.webp", quality=86, method=6)
-for n in ("er_%s", "agir_%s", "agir_%s_yon", "gemi_%s"):
+for n in ("er_%s", "agir_%s", "agir_%s_yon", "gemi_%s", "gemi_%s_yon"):
     for t in ("al", "mavi"):
         n_ = n % t
         Image.open(f"{src}/{n_}.png").convert("RGBA").save(f"{out}/{n_}.webp", quality=90, method=6)

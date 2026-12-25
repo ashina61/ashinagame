@@ -117,8 +117,8 @@ static func end_training() -> int:
 static func end_trips() -> int:
 	var n := 0
 	for m in GameState.missions:
-		var key: String = {"out": "arrive", "back": "back", "siege": "next_round", "gate": "next_round"}.get(m["phase"], "")
-		if key != "" and (m["phase"] == "gate" or not GameState.akin_waits(m["id"])):
+		var key: String = {"out": "arrive", "back": "back", "siege": "next_round", "gate": "next_round", "sea": "next_round"}.get(m["phase"], "")
+		if key != "" and (m["phase"] in ["gate", "sea"] or not GameState.akin_waits(m["id"])):
 			m[key] = minf(float(m[key]), GameState.now())
 			if m["kind"] == "attack_in":
 				m["back"] = m[key]

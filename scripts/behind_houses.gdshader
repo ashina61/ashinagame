@@ -3,7 +3,7 @@ shader_type canvas_item;
 #include "res://scripts/behind_houses.gdshaderinc"
 
 void vertex() {
-	stands(MODEL_MATRIX, VERTEX);
+	STANDS
 }
 
 void fragment() {

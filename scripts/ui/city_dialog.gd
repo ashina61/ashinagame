@@ -4,6 +4,9 @@ extends Control
 
 ## The player leads an army that waits before a camp / watches a raid of his again.
 signal akin_wanted(mission_id: String)
+## Lead the ships in an exercise / against the fleet that shuts the harbour.
+signal sea_practice_wanted
+signal sea_strike_wanted
 ## An exercise on the walls against an enemy so many times as strong as the garrison.
 signal drill_wanted(times: float)
 signal practice_wanted
@@ -1152,6 +1155,9 @@ func _fill_missions() -> void:
 			action.pressed.connect(func():
 				if GameState.retreat_battle(id):
 					notice.emit("Ordu geri çekiliyor", false))
+		elif m["phase"] == "sea" and m["kind"] != "attack_in":
+			text = "Deniz cengi · %s · donanman seni bekliyor" % target_name
+			color = UiTheme.C_ACCENT
 		elif m["phase"] == "station":
 			text = "%s · %s · %s" % [what, target_name, GameState.Battle.count(m["units"] if m["kind"] != "blockade" else m["fleet"])]
 			text += " asker" if m["kind"] != "blockade" else " gemi"
@@ -1178,6 +1184,8 @@ func _fill_missions() -> void:
 			var sea: bool = m.get("goal", "") == "blockade"
 			text = "%s · %s → %s · %d %s" % [{"occupy": "İşgale geliyorlar", "blockade": "Ablukaya geliyorlar"}.get(m.get("goal", ""), "Düşman saldırısı"), m.get("owner", ""),
 				GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["fleet"] if sea else m["units"]), "gemi" if sea else "asker"]
+			if m["phase"] == "sea":
+				text = "Düşman donanması liman ağzında · %s → %s · %d gemi" % [m.get("owner", ""), GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["fleet"])]
 			if m["phase"] == "gate":
 				text = "Düşman kapıda · %s → %s · %d asker" % [m.get("owner", ""), GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["units"])]
 			color = C_WARN
@@ -1198,7 +1206,7 @@ func _fill_missions() -> void:
 			else:
 				row.add_child(action)
 		if GameState.akin_waits(m["id"]):
-			var lead := _button("Akını yönet" if m["phase"] != "gate" else "Savunmayı yönet", true)
+			var lead := _button({"gate": "Savunmayı yönet", "sea": "Donanmayı yönet"}.get(m["phase"], "Akını yönet"), true)
 			lead.name = "Lead"
 			lead.custom_minimum_size.y = 62
 			lead.pressed.connect(func(): akin_wanted.emit(m["id"]))
@@ -1349,6 +1357,8 @@ func _refresh_sea() -> void:
 					match m["phase"]:
 						"siege":
 							_live_labels[key].text = ("Bekliyor " if m.get("akin", false) else "Sonraki tur ") + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
+						"sea":
+							_live_labels[key].text = "Bekliyor " + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
 						"gate":
 							_live_labels[key].text = "Hücuma " + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
 						"station":
@@ -1641,7 +1651,7 @@ func _send_raid(kind: String, lead := false) -> void:
 	if kind == "support":
 		result = GameState.allies.send_support(_raid["island"], _raid["spot"], _raid_army("land"))
 	elif kind == "blockade":
-		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"))
+		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"), lead)
 	else:
 		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind, lead)
 	if result == GameState.Mission.OK:

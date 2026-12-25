@@ -392,8 +392,12 @@ func raid(body: Control) -> void:
 	p._stats(body, "Sums", sums, sums.size())
 	if kind != "blockade":
 		_forecast(body, isl, spot)
-	var lead: bool = kind == "raid"
-	if lead:
+	var lead: bool = kind in ["raid", "blockade"]
+	if kind == "blockade":
+		_go(body, "Akin", "Donanmayı kendin yönet", func(): d._send_raid(kind, true), func():
+			return gs.check_blockade(isl, spot, d._raid_army("sea")))
+		p._add(body, p._text("Şehrin savaş gemisi varsa cengi sen yönetirsin: gemilerini rüzgâra göre sürer, borda ateşi açar, düşman gemisini ele geçirebilirsin.", 20, Paper.INK))
+	elif lead:
 		_go(body, "Akin", "Akına çık: kendin yönet", func(): d._send_raid(kind, true), func():
 			return gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
 		p._add(body, p._text("Ordun %s varınca savaşı sen yönetirsin: askerini istediğin yere bırakır, top yağdırır, hücum borusu çalarsın. Yakıp yıktığın kadar ganimet alırsın." % ("obaya" if camp else "şehre"), 20, Paper.INK))
@@ -403,7 +407,7 @@ func raid(body: Control) -> void:
 		return
 	var tip := "Kuşatma turlarla sürer: %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % gs.format_duration(gs.round_seconds(spot))
 	if held.is_empty() and (gs.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp):
-		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
+		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. Yanında savaş gemisi varsa onu da sen yönetirsin. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
 	p._add(body, p._text(tip, 20, Paper.MUTED))
 
 ## Soldiers for an ally's walls: nothing to spy out, nobody to fight on the way.

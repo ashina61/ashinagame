@@ -138,24 +138,26 @@ func goal_of(index: int, level: int, fleet: Dictionary, answer_to := "raid") -> 
 	return "loot"
 
 ## Enemy galleys before the harbour: the warships at home meet them.
-func resolve_blockade(m: Dictionary) -> void:
+func resolve_blockade(m: Dictionary, t := -1.0, led := {}) -> void:
+	t = float(m["arrive"]) if t < 0.0 else t
 	var i: int = gs.city_index(m["to"])
 	if i < 0:
 		return
-	var home := _home(i, "sea")
-	var report: Dictionary = gs._new_report("defense", float(m["arrive"]), {
+	var home: Dictionary = _home(i, "sea") if led.is_empty() else m["stood"]
+	var report: Dictionary = gs._new_report("defense", t, {
 		"island": m["island"], "spot": m["spot"], "target": gs.cities[i]["name"], "owner": m.get("owner", ""), "from": m.get("town", ""),
 		"mode": "blockade", "won": false, "land": {}, "sea": {}, "loot": {},
 	})
 	var left: Dictionary = m["fleet"]
 	if Battle.can_fight(home):
-		var sea := Battle.fight(m["fleet"], home, 0, {}, gs.battle_bonus())
+		var sea: Dictionary = Battle.fight(m["fleet"], home, 0, {}, gs.battle_bonus()) if led.is_empty() else led
 		report["sea"] = sea
 		report["won"] = not sea["won"]
 		_settle(i, home, sea["defender"]["end"])
 		left = sea["attacker"]["end"]
 	if not report["won"]:
-		seize(i, PORT, m.get("owner", ""), left, int(m.get("level", 1)), float(m["arrive"]))
+		seize(i, PORT, m.get("owner", ""), left, int(m.get("level", 1)), t)
+	m["report"] = report["id"]
 	gs._add_report(report)
 	gs.army_changed.emit()
 
@@ -169,8 +171,9 @@ func _home(index: int, kind: String) -> Dictionary:
 
 func _settle(index: int, before: Dictionary, after: Dictionary) -> void:
 	var units: Dictionary = gs.cities[index]["units"]
-	for id in before:
-		var left := int(after.get(id, 0))
+	# Ships taken from the enemy come on top; who joined while the battle went on stays.
+	for id in before.merged(after):
+		var left := int(units.get(id, 0)) - int(before.get(id, 0)) + int(after.get(id, 0))
 		if left > 0:
 			units[id] = left
 		else:
@@ -207,7 +210,7 @@ func _strikers(side: String) -> Dictionary:
 
 ## The garrison rises against the occupier, or the warships sail out against the
 ## blockade. Fought at once; what is left of the enemy stays. Returns the report or {}.
-func strike(side: String) -> Dictionary:
+func strike(side: String, led := {}) -> Dictionary:
 	gs.advance()
 	if check_strike(side) != "":
 		return {}
@@ -215,7 +218,7 @@ func strike(side: String) -> Dictionary:
 	var c := _city(i)
 	var ours := _home(i, "land" if side == TOWN else "sea")
 	var owner := holder(side)
-	var fight := Battle.fight(_strikers(side), force(side), 0, gs.battle_bonus())
+	var fight: Dictionary = Battle.fight(_strikers(side), force(side), 0, gs.battle_bonus()) if led.is_empty() else led
 	_settle(i, ours, gs.allies.shared(i, ours, fight["attacker"]["end"], gs.now()) if side == TOWN else fight["attacker"]["end"])
 	var report: Dictionary = gs._new_report("raid", gs.now(), {
 		"island": c["island"], "spot": c["spot"], "target": c["name"], "owner": owner, "level": int(c[side + "_level"]), "from": c["name"],

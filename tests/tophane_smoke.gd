@@ -64,6 +64,15 @@ func _test() -> void:
 	check(gs.from_dict(JSON.parse_string(JSON.stringify(saved))), "save loads")
 	check(gs.upgrade_level("yeniceri", "attack") == 1 and gs.forge_job.get("unit", "") == "kadirga", "upgrades and job saved")
 
+	# Fişekhane: better powder for whoever fights with it, and for nobody else.
+	const Fight := preload("res://scripts/core/battle.gd")
+	gs.new_game()
+	var before: Dictionary = gs.battle_bonus()
+	gs.plots["slot_03"] = {"building": "fisekhane", "level": 11}
+	var after: Dictionary = gs.battle_bonus()
+	check(Fight.attack_of("topcu", after) > Fight.attack_of("topcu", before) * 1.12 and Fight.attack_of("kalyon", after) > Fight.attack_of("kalyon", before) * 1.12, "the Fişekhane helps the guns")
+	check(Fight.attack_of("yeniceri", after) == Fight.attack_of("yeniceri", before), "but not the sword")
+
 	gs.delete_save()
 	print("Tophane: %d failures" % errors)
 	quit(1 if errors > 0 else 0)

@@ -348,7 +348,7 @@ func _route(m: Dictionary) -> void:
 	draw_dashed_line(a, b, Color("d0563ccc") if hostile else Color("e5b76d99"), 3.0, 14.0)
 	var t: float
 	var now := GameState.now()
-	if m["phase"] in ["siege", "gate"]:
+	if m["phase"] in ["siege", "gate", "sea"]:
 		t = 1.0
 	elif m["phase"] == "out":
 		t = clampf(inverse_lerp(float(m["depart"]) + float(m.get("load", 0)), float(m["arrive"]), now), 0.0, 1.0)

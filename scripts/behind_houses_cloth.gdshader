@@ -11,7 +11,7 @@ uniform float all_cloth = 0.0;
 #include "res://scripts/behind_houses.gdshaderinc"
 
 void vertex() {
-	stands(MODEL_MATRIX, VERTEX);
+	STANDS
 }
 
 void fragment() {

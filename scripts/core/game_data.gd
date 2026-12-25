@@ -56,6 +56,7 @@ var allies: Dictionary = {}
 var pazar: Dictionary = {}
 var ornaments: Dictionary = {}  # what the feasts sell for the town (data/ornaments.json)
 var akin: Dictionary = {}       # the raid led by the player, scripts/core/akin.gd
+var deniz: Dictionary = {}      # the sea battle led by the player, scripts/core/deniz.gd
 ## World size of the painted ground.
 var town_size := Vector2(1320, 2923)
 var island_size := Vector2(1200, 2160)
@@ -101,6 +102,7 @@ func _init() -> void:
 	allies = _read_json("res://data/yardim.json")
 	pazar = _read_json("res://data/pazar.json")
 	akin = _read_json("res://data/akin.json")
+	deniz = _read_json("res://data/deniz.json")
 	ornaments = _read_json("res://data/ornaments.json")
 	growth = layout.get("growth", [])
 	town_size = _vec(layout.get("size", [1320, 2923]))

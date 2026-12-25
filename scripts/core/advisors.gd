@@ -78,10 +78,15 @@ static func _serasker(gs: Node) -> Array:
 		if m["phase"] == "gate":
 			out.append(_w("%s askeri %s surlarının önünde: savunmayı sen yönet!" % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else ""], true, i, "missions"))
 			continue
+		if m["phase"] == "sea":
+			out.append(_w("%s donanması %s limanının ağzında: gemilerini sen yönet!" % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else ""], true, i, "missions"))
+			continue
 		out.append(_w("%s, %s şehrine saldırıyor: %s sonra varacak." % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else "",
 			gs.format_duration(maxi(0, int(float(m["arrive"]) - gs.now())))], true, i, "missions"))
 	for m in gs.missions:
-		if m["phase"] == "siege" and m.get("akin", false):
+		if m["phase"] == "sea" and m["kind"] != "attack_in":
+			out.append(_w("%s, %s: deniz cengini sen yönet." % [gs.akin_word(m), gs.neighbor_at(m["island"], m["spot"]).get("city", "")], true, -1, "missions"))
+		elif m["phase"] == "siege" and m.get("akin", false):
 			out.append(_w("%s, %s: akını sen yönet." % [gs.akin_word(m), gs.neighbor_at(m["island"], m["spot"]).get("city", "")], true, -1, "missions"))
 		elif m["phase"] == "siege":
 			var morale: Array = m["battle"]["morale"]

@@ -81,6 +81,8 @@ class Actor:
 	var fight := false   # in the front line
 	var up := false      # on the wall
 	var ladder := -1
+	var rung := -1             # the ladder it hangs on, also while climbing down from it
+	var high := 0.0            # how far up, 0 to 1
 	var hidden := false
 	var gone := false
 	var falling := -1.0
@@ -330,6 +332,10 @@ func _form_army(side: int, ranks: Dictionary) -> void:
 	lines.append(ranks["artillery"])
 	lines.append(ranks["support"])
 	var reach := 60.0
+	var climbing := siege and side == 0 and not _down
+	var climbers := _climbers(front) if climbing else []
+	if climbing:
+		lines = lines.map(func(l): return l.filter(func(a): return not a in climbers))
 	for i in lines.size():
 		var line: Array = lines[i]
 		if line.is_empty():
@@ -345,10 +351,6 @@ func _form_army(side: int, ranks: Dictionary) -> void:
 				reach = maxf(reach, absf(f))
 			a.fight = first and not guns and (not siege or _down)
 			a.home = centre - AHEAD * gap * way + ALONG * f + back * depth + Vector2(a.beat * 10.0 - 5.0, fmod(a.beat * 7.0, 1.0) * 10.0 - 5.0)
-			if siege and side == 0 and not _down and first and a.role == "front" and j < LADDERS.size() * 2:
-				a.ladder = j % LADDERS.size()
-				a.fight = true
-				a.home = _foot(LADDERS[a.ladder]) + Vector2(-20 - 14 * (j / LADDERS.size()), 30 + 12 * (j / LADDERS.size()))
 		first = false
 	var wing: Array = ranks["flank"]
 	for j in wing.size():
@@ -364,6 +366,29 @@ func _form_army(side: int, ranks: Dictionary) -> void:
 		for a in line:
 			var edge := 58.0 if a.role == "flank" else 34.0
 			a.home.x = clampf(a.home.x, edge, 600.0 - edge)
+
+## Two men to a ladder. Who hangs on one stays on it as long as he lives.
+func _climbers(front: Array) -> Array:
+	var out := []
+	for u in LADDERS.size():
+		var on := front.filter(func(a): return a.rung == u).slice(0, 2)
+		for a in front:
+			if on.size() >= 2:
+				break
+			if a.rung < 0 and not a in out and not a in on:
+				on.append(a)
+		for k in on.size():
+			on[k].ladder = u
+			on[k].fight = true
+			on[k].home = _ladder_foot(u) + Vector2(-14 * k, 12 * k)
+		out += on
+	return out
+
+func _ladder_foot(u: int) -> Vector2:
+	return _foot(LADDERS[u]) + Vector2(-20, 30)
+
+func _ladder_at(u: int, high: float) -> Vector2:
+	return _ladder_foot(u).lerp(_foot(LADDERS[u]) + Vector2(2, -112), high)
 
 func _foot(u: float) -> Vector2:
 	return WALL_FOOT + WALL_STEP * u
@@ -444,6 +469,8 @@ func _form_fleet(side: int, ships: Array) -> void:
 	var way := 1.0 if side == 0 else -1.0
 	var line := Vector2(0.97, 0.243)
 	var centre := Vector2(300, 548 + 106.0 * way - _push() * 0.7)
+	# Fire boats and tenders keep behind the line; the fire boats break out when their hour comes.
+	ships = ships.filter(func(a): return not a.id in ["ates_kayigi", "levazim"]) + ships.filter(func(a): return a.id in ["ates_kayigi", "levazim"])
 	for j in ships.size():
 		var a: Actor = ships[j]
 		var row := j / 4
@@ -485,6 +512,8 @@ func _reset(index: int) -> void:
 		a.gone = a.dies < index
 		a.falling = -1.0
 		a.struck = false
+		a.rung = -1
+		a.high = 0.0
 		a.spot = Vector3.ZERO
 		a.flee = false
 		a.turned = false
@@ -618,9 +647,9 @@ func _fell(a: Actor) -> void:
 	a.falling = 0.0
 	if a.up:
 		a.goal = _foot(a.spot.x) + Vector2(-14, 26) if a.sheet == "er" else a.pos
-	elif a.ladder >= 0:
-		a.up = true
-		a.goal = _foot(LADDERS[a.ladder]) + Vector2(-26, 32)
+	elif a.rung >= 0:
+		a.up = a.high > 0.1
+		a.goal = _ladder_foot(a.rung) + Vector2(-14 - 24 * a.beat, 8 + 14 * a.beat)
 	if a.sheet == "agir":
 		_burst(a.pos + Vector2(0, -14), 0.9)
 	elif a.sheet == "gemi":
@@ -643,8 +672,12 @@ func _topple() -> void:
 	for i in 24:
 		_shots.append({"kind": "rubble", "from": _foot(BREACH + randf_range(-40, 40)) + Vector2(0, randf_range(-130, -40)), "to": _foot(BREACH + randf_range(-60, 60)) + Vector2(randf_range(-70, -10), randf_range(20, 70)), "t": 0.0, "life": randf_range(0.45, 0.8), "arc": 34.0, "size": randf_range(2.5, 6.0)})
 	for a in _men:
-		if a.ladder >= 0:
-			a.ladder = -1
+		if a.rung >= 0 and a.falling < 0.0:
+			# The ladders go down with the wall; they jump clear of it.
+			a.pos = _ladder_foot(a.rung) + Vector2(-10, 10)
+		a.rung = -1
+		a.high = 0.0
+		a.ladder = -1
 	var inside := _men.filter(func(a): return a.hidden)
 	_form(false)
 	for a in inside:
@@ -801,12 +834,32 @@ func _move(a: Actor, delta: float) -> void:
 	if a.flee:
 		pace *= 1.25
 	var to := a.goal
-	if a.ladder >= 0 and phase == "round":
-		# Up the ladder, thrown back, and up again.
-		var climb := minf(1.0, fmod(_time * 0.26 + a.beat, 1.0) * 1.35)
-		to = a.home.lerp(_foot(LADDERS[a.ladder]) + Vector2(2, -112), clampf(climb, 0.0, 1.0))
-		a.pos = a.pos.move_toward(to, delta * (90.0 if climb < 0.98 else 240.0))
+	# Nobody walks across the face of the wall: up and down only by the ladder.
+	if a.rung >= 0 and (a.rung != a.ladder or phase != "round"):
+		a.high = move_toward(a.high, 0.0, delta * 1.6)
+		a.pos = _ladder_at(a.rung, a.high)
 		a.moving = true
+		if a.high <= 0.0:
+			a.rung = -1
+		return
+	if a.ladder >= 0 and phase == "round":
+		if a.rung < 0:
+			a.pos = a.pos.move_toward(_ladder_foot(a.ladder), delta * 120.0)
+			a.moving = true
+			if a.pos.distance_to(_ladder_foot(a.ladder)) < 2.0 and not _men.any(func(o): return o != a and o.rung == a.ladder and o.high < 0.45):
+				a.rung = a.ladder
+				a.high = 0.0
+			return
+		# Up, blows at the top, thrown back a few rungs, and up again; the second one behind the first.
+		var beat := fmod(_time * 0.22 + a.beat, 1.0)
+		var top := 1.0 if beat < 0.72 else 0.62
+		for o in _men:
+			if o != a and o.rung == a.rung and not o.gone and o.falling < 0.0 and o.high > a.high:
+				top = minf(top, o.high - 0.42)
+		var was := a.high
+		a.high = move_toward(a.high, maxf(top, 0.0), delta * (0.55 if top > a.high else 0.9))
+		a.pos = _ladder_at(a.rung, a.high)
+		a.moving = absf(a.high - was) > 0.0001
 		return
 	if a.role == "flank" and phase == "round":
 		var way := 1.0 if a.side == 0 else -1.0
@@ -842,7 +895,7 @@ func _frame(a: Actor) -> int:
 		return STAND
 	if a.role == "ranged" and (not a.shots.is_empty() or _time - a.shot < 2.0 or not a.fight or a.up):
 		return _shooting(a, _time - a.shot, a.shots[0] - clock if not a.shots.is_empty() else 9.0)
-	if a.fight or a.up and a.ladder >= 0:
+	if a.fight:
 		return FENCE[int(tick * 3.6) % FENCE.size()]
 	return CHEER if fmod(tick * 0.35, 1.0) < 0.12 else STAND
 

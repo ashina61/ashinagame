@@ -663,6 +663,7 @@ func _drill(body: VBoxContainer) -> void:
 	var wall := floori(_foe_level * float(GameData.army.get("ai", {}).get("wall_per_level", 0.5)))
 	body.add_child(_note("Ordunu göndermeden dene: kimse ölmez, bir şey harcanmaz. Tophane ve ilim artıların hesaba katılır. Yalnız kara savaşı denenir."))
 	_row(body, "Practice", UiTheme.icon("harp"), "Talim akını", "Serasker'in askerleriyle bir eşkıya obası. Her adımı o söyler.", _press("PracticeGo", "Başla", true, func(): d.practice_wanted.emit()))
+	_row(body, "SeaPractice", UiTheme.icon("gemi"), "Deniz talimi", "Ödünç gemilerle deniz cengi: rüzgâr, borda ateşi, ateş kayığı. Kimse batmaz.", _press("SeaPracticeGo", "Başla", true, func(): d.sea_practice_wanted.emit()))
 	_row(body, "Defend", UiTheme.icon("sancak"), "Şehrini savun", "Kendi şehrinde, kendi garnizonunla canlı savunma tatbikatı.", _press("DrillEven", "Başla", true, func(): d.drill_wanted.emit(1.2)))
 	body.add_child(_head("Düşman: %d. seviye vali" % _foe_level))
 	body.add_child(_stepper("FoeLevel", "Sv. %d · Sur %d" % [_foe_level, wall], [-5, -1, 1, 5], func(step: int):
