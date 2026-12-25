@@ -49,6 +49,7 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
 `beden.py` bütün insanların ve atların bedenidir (yuvarlak hatlar, dökümlü kumaş, adım atan bacaklar); `insan.py` halkı, kaçanları, işçileri, eylemcileri
 ve sur devriyesini çizer, `savas.py` aynı bedenle askerleri. Hepsi birden: `insanlar.sh`, sonra `insan_oyuna.py <oyun klasörü>` ve `eskiya_renk.py`.
 `yikik.sh` şehrin bütün evlerini yıkık çizer ve hangi noktanın hangi ev olduğunu çıkarır; `yikik_oyuna.py <oyun klasörü>` akına koyar.
+`akin.py` obayı, yıkıkları ve ordugâhı (`ordu_*`) çizer, `akin_oyuna.py` oyuna yazar (yalnız klasördeki çizimleri değiştirir). `mehter.py <çıktı> <örnek> mehter_al mehter_mavi` mehter takımını çizer (9 sıra, 6 kare) → `assets/map/savas/mehter_*.webp`.
 `cevre.sh <oyun klasörü>` akın için şehrin çevresindeki kırı çizer (`assets/map/akin/cevre_*.webp`); `yollar.py <oyun klasörü>` askerin basamayacağı kareleri yazar (`data/akin_yollar.json`).
 `sancaklar.py <oyun klasörü>` her hâlin sancak bezlerini, bayrak direklerini ve bacalarını `data/banners.json` içine yazar.
 Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti; saz, pedavra ve çini dokusunu `doku_yeni.py` çizer.

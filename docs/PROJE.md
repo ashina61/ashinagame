@@ -196,6 +196,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Mahalle evleri ve dükkânlar akında yanar, yıkılır; halk evlerden fırlayıp kaçar; bütün insan figürleri yeni bedenle, 6 adımlı yürüyüşle çizildi (0.51)
 - [x] Akında askerler binaların çevresinden, sokaklardan yürür; figürler şehrin ölçüsünde, kamera daha yakın, surların dışında asker koymak için geniş kır var (0.52)
 - [x] Şehir savunması (0.53): gelen düşman surların önünde 10 dakika bekler, oyuncu garnizonunu dizip savaşı kendi şehrinde yönetir; kayıpsız tatbikat; gece baskını, meşale, yağmur, şimşek, sis; merdivenle sur aşma, “Sancak dik” ve “Halkı çağır” emirleri, mehter (`scripts/core/akin.gd`, `scripts/ui/akin_sky.gd`)
+- [x] Ordugâh ve sur üstü vuruşma (0.54): akından önce otağ, çadırlar, metris, tabya, saf tutan ordu ve görünen mehter takımı; genişleyen surların üstünde çarpışma, burç alma, kapıyı içeriden açma; şehrin çevresindeki kır bir kat daha geniş (`scripts/core/akin.gd`, `scripts/ui/akin_camp.gd`)
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)
 - [ ] Play Console kaydı, imza anahtarı

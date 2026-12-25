@@ -2,6 +2,7 @@
 # zemin: the field with the trodden ground of the camp; cit_<0-7>[_y]: a stretch of palisade at 22.5 degrees each, whole and broken;
 # yikik_*: fallen buildings of a town, moloz_*: a breach in its wall;
 # kule, otag, cadir, ambar, topyeri, barut, ates and the first five in ruins (_y).
+# ordu_*: what an army sets up before the battle: ota/cad (al, mavi), revir, metris_<0-7> and tabya_<0-7> looking towards k * 45 degrees.
 import bpy,sys,os,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 import numpy as np
@@ -109,7 +110,63 @@ def moloz(K,seed):
 def moloz_0(K): moloz(K,1)
 def moloz_1(K): moloz(K,2)
 def moloz_2(K): moloz(K,7)
-SIZE=dict(yikik_0=330,yikik_1=330,yikik_divan=600,yikik_liman=300,moloz_0=190,moloz_1=190,moloz_2=190,kapi=110,kapi_y=110,otag=150,otag_y=110,cadir=74,cadir_y=60,ambar=96,ambar_y=80,kule=112,kule_y=76,topyeri=80,topyeri_y=72,barut=44,ates=62)   # the side of the square picture; its foot lies 30 hundredths above the lower edge
+# --- the camp of an army before the battle
+CREAM=(1.35,1.22,.98); AL=(.74,.085,.07); MAVI=(.10,.21,.48); ALTIN=(1.5,1.05,.35); YESIL=(.16,.42,.22)
+def drum(K,x,y,r,z0,z1,n,cols,k=4): cone(K,[(r,z0),(r*.985,z1)],n,cols,k,x,y)
+def alem(K,x,y,z,s=1.): K.lathe('altin',x,y,[(1.4*s,z),(2.6*s,z+2.4*s),(1.*s,z+4.6*s),(1.8*s,z+7*s),(.4*s,z+9*s),(0,z+13*s)],12,(1.2,1.,.7))
+def valance(K,x,y,r,z,h,n,cols):                                     # the scalloped edge that hangs from the roof
+    for i in range(n):
+        a,b=-2*math.pi*i/n,-2*math.pi*(i+1)/n; m=(a+b)/2; p=lambda t,q:(x+r*math.cos(t),y+r*math.sin(t),q); K.f('bez',[p(a,z),p(a,z-h*.55),p(m,z-h),p(b,z-h*.55),p(b,z)][::-1],None,cols[i%len(cols)])
+def door_(K,x,y,r,h,w,a,t):
+    c,n=math.cos(a),math.sin(a); p=lambda u,v,z:(x+u*c-v*n,y+u*n+v*c,z); f=lambda q,t:K.f('bez',q,None,t)
+    f([p(r+.5,-w,0),p(r+.5,w,0),p(r+.4,w,h*.72),p(r+.2,0,h),p(r+.4,-w,h*.72)],(.05,.035,.03)); f([p(r+.8,w,0),p(r+6,w+6,0),p(r+.6,w*.8,h*.84)],t); f([p(r+6,-w-6,0),p(r+.8,-w,0),p(r+.6,-w*.8,h*.84)],t); [tube_(K,[p(r+.7,s*w,0),p(r+.6,s*w,h*.72),p(r+.4,0,h)]) for s in(-1,1)]
+def tube_(K,P,r=.55,t=ALTIN): [pipe(K,'bez',a,b,r,t,None,5) for a,b in zip(P,P[1:])]
+def ordu_ota(K,T):
+    """The commander's pavilion: a great round tent with its porch, inside a wall of cloth."""
+    D_=tuple(c*.62 for c in T); W=64
+    def screen(P,n):
+        for (x0,y0),(x1,y1) in zip(P,P[1:]):
+            for i in range(n):
+                f=lambda q:(x0+(x1-x0)*q,y0+(y1-y0)*q); a,b=f(i/n),f((i+1)/n); c=T if i%2 else CREAM; q=[(*a,0),(*b,0),(*b,17),(*a,17)]; K.f('bez',q,None,c); q=[(a[0]+.3,a[1]+.3,12.6),(b[0]+.3,b[1]+.3,12.6),(b[0]+.3,b[1]+.3,15.4),(a[0]+.3,a[1]+.3,15.4)]; K.f('bez',q,None,ALTIN); m=f((i+.5)/n); K.f('bez',[(m[0]+.3,m[1]+.3,1.6),(*[v+.3 for v in f((i+.8)/n)],6.5),(m[0]+.3,m[1]+.3,11.4),(*[v+.3 for v in f((i+.2)/n)],6.5)],None,T if c is CREAM else CREAM); pipe(K,'ahsap',(*a,0),(*a,20.5),.75,WOOD,None,6); ball_(K,*a,21,1.2)
+    screen([(38,-W),(-W,-W),(-W,38)],9); screen([(W,-W+26),(W,-W),(38,-W)],2); screen([(-W,38),(-W,W),(-W+26,W)],2)
+    x=y=-8; K.lathe('bez',x,y,[(50,.2),(0,.4)],30,(.62,.12,.10) if T is AL else (.12,.17,.32)); drum(K,x,y,40,0,25,24,[CREAM,T]); R_=[(46,24),(33,38),(18,56),(5,76),(1.2,82)]; cone(K,[*R_,(0,82.5)],24,[T,D_],4,x,y); valance(K,x,y,46.2,24.6,7.5,40,[ALTIN,YESIL if T is AL else CREAM])
+    for i in range(24):                                               # gilt seams, and an arch sewn on every panel of the wall
+        a=-2*math.pi*i/24; [pipe(K,'bez',(x+r0*1.004*math.cos(a),y+r0*1.004*math.sin(a),z0+.3),(x+r1*1.004*math.cos(a),y+r1*1.004*math.sin(a),z1+.3),.42,ALTIN,None,4) for (r0,z0),(r1,z1) in zip(R_[:4],R_[1:4])]; m=a-math.pi/24; w_=.082; p=lambda q,z:(x+40.7*math.cos(m+q),y+40.7*math.sin(m+q),z); K.f('bez',[p(w_,2),p(w_,12),p(w_*.7,16),p(0,18.6),p(-w_*.7,16),p(-w_,12),p(-w_,2)],None,T if i%2==0 else ALTIN); K.f('bez',[(x+41*math.cos(m+q),y+41*math.sin(m+q),z) for q,z in((w_*.5,5),(0,14),(-w_*.5,5))],None,CREAM if i%2==0 else D_)
+    alem(K,x,y,81,1.5)
+    for a in(0,math.pi/2):                                             # the porch on two sides
+        c,n=math.cos(a),math.sin(a); p=lambda u,v,z:(x+u*c-v*n,y+u*n+v*c,z); door_(K,x,y,40,23,8,a,T)
+        for q,t in(([p(41,-15,27),p(41,15,27),p(68,15,23),p(68,-15,23)],T),([p(68,-15,23),p(68,15,23),p(68,15,19),p(68,-15,19)],ALTIN),([p(41,15,27),p(68,15,23),p(68,15,19),p(41,15,23)],ALTIN),([p(41,-15,27),p(68,-15,23),p(68,-15,19),p(41,-15,23)],ALTIN)): K.f('bez',q,None,t)
+        [pipe(K,'ahsap',p(67,s*14.4,0),p(67,s*14.4,26),.9,(1.2,.5,.3),None,7) for s in(-1,1)]; [ball_(K,*p(67,s*14.4,0)[:2],27,1.5) for s in(-1,1)]; K.f('bez',[p(41,-6,.6),p(41,6,.6),p(80,6,.6),p(80,-6,.6)],None,D_)
+    [(pipe(K,'bez',(x+45*math.cos(a),y+45*math.sin(a),24),(x+58*math.cos(a),y+58*math.sin(a),0),.3,(.8,.66,.45),None,4)) for a in[math.pi*(.62+i*.13) for i in range(10)]]
+def ball_(K,x,y,z,r): K.lathe('altin',x,y,[(r*math.sin(a),z-r*math.cos(a)) for a in[k*math.pi/6 for k in range(7)]],10,(1.2,1.,.7))
+def ordu_cad(K,T):
+    cone(K,[(19,0),(18.4,9)],14,[CREAM,CREAM,CREAM,T]); cone(K,[(21,8.4),(12.6,20),(1.6,35),(0,35.6)],14,[CREAM,CREAM,CREAM,T]); valance(K,0,0,21.1,8.8,3,28,[T]); alem(K,0,0,34.6,.75); ropes(K,20,8.6,28,8); [door_(K,0,0,18.8,12,4.6,a,CREAM) for a in(0,math.pi/2)]
+def ordu_revir(K):
+    W=(1.75,1.56,1.25); f=lambda q,t:K.f('bez',q,None,t); L,w,h=30,17,31      # a long white tent, its sides turned up
+    [f([(s*w,-L,9),(s*w,L,9),(0,L,h),(0,-L,h)],W) for s in(-1,1)]; [f([(-w,y,9),(w,y,9),(0,y,h)],(1.3,1.24,1.1)) for y in(-L,)]; f([(-w,-L,0),(-w,L,0),(-w,L,9),(-w,-L,9)],W); [pipe(K,'ahsap',(s*w,y,0),(s*w,y,9.4),.7,WOOD,None,6) for s in(-1,1) for y in(-L,-L/3,L/3,L)]; [pipe(K,'ahsap',(0,y,0),(0,y,h+3),.9,WOOD,None,6) for y in(-L,L)]; [ball_(K,0,y,h+3.6,1.6) for y in(-L,L)]; [f([(s*w,-L,9),(s*w,L,9),(s*w,L,6.4),(s*w,-L,6.4)],YESIL) for s in(-1,1)]
+    [(K.box('ahsap',-5,y-4,13,y+4,2.4,3.6,WOOD,20),K.box('bez',-4.6,y-3.6,12.6,y+3.6,3.6,5.4,W),K.box('bez',-4.6,y-3,-1,y+3,5.4,7,(1.2,1.1,.95)),K.box('bez',2,y-3.7,12.7,y+3.7,5.3,6.3,YESIL)) for y in(-20,-4,12)]; K.box('ahsap',23,-10,33,8,8,9.2,WOOD,20); [pipe(K,'ahsap',(a,b,0),(a,b,8),.7,DARK,None,5) for a in(24,32) for b in(-9,7)]; [K.lathe('siva',28+q,b,[(1.4,9.2),(2,11),(1.2,13.4),(1.5,14.4),(0,14.4)],10,t) for q,b,t in((0,-7,(.5,.8,.9)),(2,-2,(1.2,.6,.35)),(-1,3,(.6,.9,.6)))]; sack(K,26,22); K.lathe('ahsap',16,33,[(5,0),(6,6),(5.4,6),(0,4.6)],14,WOOD)
+def gabion(K,x,y,r=5.6,h=14):
+    q=.92+.16*math.sin(x*3.1+y*1.7); K.lathe('ahsap',x,y,[(r,0),(r*1.1,h*.5),(r,h),(0,h)],12,(1.6*q,1.15*q,.68*q)); [K.lathe('ahsap',x,y,[(r*1.1,z),(r*1.1,z+1)],12,DARK) for z in(h*.26,h*.66)]; K.lathe('toprak',x,y,[(r*.95,h),(r*.6,h+2.4),(0,h+3)],10,(.9,.8,.7))
+def facing(K,k): a=k*math.pi/4; c,n=math.cos(a),math.sin(a); K.warp=lambda x,y:uv(x*c-y*n,x*n+y*c)       # +x is the enemy; k * 45 degrees on the picture, clockwise
+def ordu_metris(K,k):
+    facing(K,k); R=random.Random(4); s=[(9*math.cos(b)-9+7,34*math.sin(b)) for b in[-1.25+2.5*i/40 for i in range(41)]]
+    for x,y in s[::2]: K.lathe('toprak',x+7,y,[(9,0),(6,5),(2.4,8.5),(0,9)],10,(.78*R.uniform(.9,1.1),.68,.55))
+    [gabion(K,*s[i],4.7,13.5) for i in(1,6,11,16,20,24,29,34,39)]; [K.box('bez',s[i][0]-4,s[i][1]-3,s[i][0]+3,s[i][1]+3,13.5,16.6,(1.1,.92,.64)) for i in(4,13,27,36)]
+    for i in range(7): y=-30+i*10; pipe(K,'ahsap',(9,y,3),(24+R.uniform(-2,2),y+R.uniform(-2,2),13),.95,LOG,.25,6)
+def ordu_tabya(K,k):
+    facing(K,k); K.lathe('toprak',0,0,[(38,0),(34,2.4),(0,2.8)],26,(.8,.7,.56)); K.box('ahsap',-22,-15,18,15,2.4,4.2,WOOD,24); R=random.Random(6)
+    for i in range(11):
+        a=-1.75+3.5*i/10
+        if abs(a)<.12: continue
+        x,y=31*math.cos(a),31*math.sin(a); K.lathe('toprak',x*1.16,y*1.16,[(9,0),(6.5,6),(2,10),(0,10)],10,(.78*R.uniform(.9,1.1),.68,.55)); gabion(K,x,y,5.8,16)
+    [K.lathe('demir',x,y,[(0,z-2.4),(2.4,z),(0,z+2.4)],9,(1,1,1)) for x,y,z in((-14,21,5),(-19,21,5),(-16.5,25,5),(-16.5,22.4,8.8))]; barrel(K,-18,-22,2.4,1.05,(1.35,.55,.34)); barrel(K,-26,-17,2.4,1.05,(1.35,.55,.34))
+def ordu_ota_al(K): ordu_ota(K,AL)
+def ordu_ota_mavi(K): ordu_ota(K,MAVI)
+def ordu_cad_al(K): ordu_cad(K,AL)
+def ordu_cad_mavi(K): ordu_cad(K,MAVI)
+def _faced(f,k): return lambda K:f(K,k)
+for k in range(8): globals()[f'ordu_metris_{k}']=_faced(ordu_metris,k); globals()[f'ordu_tabya_{k}']=_faced(ordu_tabya,k)
+SIZE=dict(yikik_0=330,yikik_1=330,yikik_divan=600,yikik_liman=300,moloz_0=190,moloz_1=190,moloz_2=190,kapi=110,kapi_y=110,otag=150,otag_y=110,cadir=74,cadir_y=60,ambar=96,ambar_y=80,kule=112,kule_y=76,topyeri=80,topyeri_y=72,barut=44,ates=62,ordu_ota_al=236,ordu_ota_mavi=236,ordu_cad_al=80,ordu_cad_mavi=80,ordu_revir=112,**{f'ordu_metris_{k}':104 for k in range(8)},**{f'ordu_tabya_{k}':120 for k in range(8)})   # the side of the square picture; its foot lies 30 hundredths above the lower edge
 def sprite(name):
     S,K=scene(); K.put(); w=64. if name[:3]=='cit' else float(SIZE[name])
     if name[:3]=='cit': cit(K,int(name[4]),name.endswith('_y'))

@@ -119,6 +119,10 @@ func battle(on: bool) -> void:
 			_drums.stop()
 			_pipes.stop())
 
+## Where the march of the band is, in seconds, for those who are seen playing it; -1: it is silent.
+func battle_beat() -> float:
+	return _drums.get_playback_position() if _drums and _drums.playing else -1.0
+
 ## 0: only the drums, 1: the whole band.
 func battle_heat(much: float) -> void:
 	if _pipes == null or not _pipes.playing:

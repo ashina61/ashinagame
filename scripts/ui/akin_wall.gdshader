@@ -7,6 +7,8 @@ uniform vec4 holes[48];
 uniform int count = 0;
 uniform float high = 40.0;
 // Men behind the near half of the wall are hidden by it: it is drawn a second time above them.
+// How far from its foot the wall reaches on either side.
+uniform float wide = 24.0;
 uniform float split = -200.0;
 uniform bool near_half = false;
 varying vec2 at;
@@ -45,7 +47,7 @@ void fragment() {
 				d = min(d, near_line(at, h.xy + up, h.zw + up));
 			}
 		}
-		float edge = 24.0 + 16.0 * rough(at / 13.0) + 6.0 * rough(at / 4.0);
+		float edge = wide + 16.0 * rough(at / 13.0) + 6.0 * rough(at / 4.0);
 		COLOR.a *= smoothstep(edge - 2.0, edge + 1.0, d);
 		COLOR.rgb *= mix(0.45, 1.0, smoothstep(edge, edge + 16.0, d));   // scorched rim
 	}

@@ -31,6 +31,7 @@ var _t := 0.0
 var _strike := -1.0           # since the lightning
 var _next := 5.0
 var _roll := -1.0             # until its thunder is heard
+var lamps: Array = []         # those of the camps, the same way
 var _lights: Array = []       # [at, radius, strength], in units of the field
 
 func setup(battle: Akin, field: Control, live: Object, size_of_men: float) -> void:
@@ -131,7 +132,7 @@ func _find_lights(part: float) -> void:
 	var town: bool = not sim.town.is_empty()
 	for m in sim.men:
 		if torch(m) and seen.has_point(m.pos):
-			var at: Vector2 = m.from.lerp(m.pos, part)
+			var at: Vector2 = m.from.lerp(m.pos, part) - Vector2(0, sim.rise(m))
 			_lights.append([at, 74.0 if town else 89.0, 0.62 + 0.06 * sin(_t * 9.0 + m.n)])
 	for w in sim._waves:
 		if (int(w[3].x) + int(w[3].y)) % 4 == 0 and seen.has_point(w[3]):
@@ -146,6 +147,9 @@ func _find_lights(part: float) -> void:
 				_lights.append([h.pos + Vector2(0, -18), 66.0, 0.5 + 0.05 * sin(_t * 8.0 + h.n)])
 		else:
 			_lights.append([h.pos + Vector2(0, -12), float(h.rule["radius"]) * (2.7 if h.rule.has("chief") else 1.9), 0.8])
+	for l in lamps:
+		if seen.has_point(l[0]):
+			_lights.append([l[0], l[1], float(l[2]) + 0.05 * sin(_t * 10.0 + l[0].x)])
 	for f in show_._blazes:
 		_lights.append([f[0], float(f[1]) * 7.0, float(f[2]) * (0.85 + 0.15 * sin(_t * 13.0 + f[3] * 40.0))])
 	for s in sim.spells:
@@ -171,7 +175,7 @@ func _draw_glow() -> void:
 		_glow.draw_texture_rect(_blot, Rect2((l[0] as Vector2) - r + Vector2(0, -r.y * 0.3), r * 2.0), false, Color(WARM, 0.13 * float(l[2])))
 	for m in sim.men:
 		if torch(m):
-			_flame(m.pos + Vector2(m.face * -9.0, -46.0) * small, m.n)
+			_flame(m.pos + Vector2(m.face * -9.0, -46.0) * small - Vector2(0, sim.rise(m)), m.n)
 	for w in sim._waves:
 		if (int(w[3].x) + int(w[3].y)) % 4 == 0:
 			_flame(w[3] + Vector2(-9.0, -46.0) * small, int(w[3].x))

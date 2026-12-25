@@ -94,6 +94,12 @@ if SUR==0:
     print('trenches',len(runs))
     for c in runs: sur.ditch(K,c,tree)
 elif SUR or KAP:
+    for c in J['wall']:                                          # where a length ends the next one goes on: no gap at the joint
+        for d in J['wall']:
+            if d is not c:
+                for e,k in((0,'before'),(-1,'after')):
+                    for f,h in((0,1),(-1,-2)):
+                        if math.dist(c['p'][e],d['p'][f])<1: c[k]=d['p'][h]
     for c in J['wall']: c.update(ka=1 if (SUR or 3)>1 else 9,kb=1 if (SUR or 3)>2 else 9); sur.citywall(K,c,1,lambda *a:0,tree)
     if SUR and win[3]>700:                                       # the harbour gate closes the ring where the main street comes out
         w0=K.warp; u,v=C.unwarp(*C.gnd(0,786)); c0=w0(u,v) if w0 else C.warp(u,v); K.warp=lambda x,y,c=c0:(x+c[0],y+c[1]); B.ALL['surlar'](K,lambda k,x,y,s,u=u,v=v:tree(k,x+u,y+v,s),(0,1,3,4)[SUR]); K.warp=w0
@@ -156,10 +162,10 @@ for _ in range(560 if SUR is None else 0):                                      
 for _ in range(170 if SUR is None else 0):
     x=R.choice((-1,1))*R.uniform(1185,1400); tree(R.choice(['servi','cinar']),*C.unwarp(*C.gnd(x,R.uniform(-1150,960))),R.uniform(.7,1.3))
 if 'cevre' in sys.argv:                                           # farther out, where only an army comes: assets/map/akin/cevre_*.webp
-    for _ in range(620):
-        x,y=R.uniform(-1960,1960),R.uniform(-2060,960)
+    for _ in range(980):
+        x,y=R.uniform(-2320,2320),R.uniform(-2300,960)
         if abs(x)<1400 and y>-1800: continue
-        if abs(x)>1400 and y>-1050 and R.random()<.42: continue   # room for tents
+        if abs(x)>1400 and y>-1050 and R.random()<.55: continue   # room for tents
         if y>-1000 or min(abs(x-p[0])+abs(y-p[1])*.6 for p in C.E.MAIN[0])>70: tree(R.choice(['servi','cinar','cinar']),*C.unwarp(*C.gnd(x,y)),R.uniform(.6,1.35))
 proto={}
 for kd in('servi','cinar'):

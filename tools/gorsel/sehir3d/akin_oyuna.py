@@ -38,5 +38,5 @@ for f in sorted(glob.glob(src + "/*.png")):
     Image.fromarray(a[y0:y1, x0:x1].astype("uint8")).save(f"{out}/{n}.webp", quality=92, method=6)
     places[n] = [round(v / (TOWN if town else PX), 1) for v in (x1 - x0, y1 - y0, w / 2 - x0, foot - y0)]
 d = json.load(open(rules))
-d["sprites"] = places
+d["sprites"] = dict(sorted({**d.get("sprites", {}), **places}.items()))   # yalnız çizilenler değişir
 write(d, rules)

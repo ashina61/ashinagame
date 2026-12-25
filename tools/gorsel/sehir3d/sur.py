@@ -33,16 +33,16 @@ def ditch(K,c,tree):
         a,b=at(i,-15.2),at(i+1,-15.2); B.pipe(K,'ahsap',(*a,18.5),(*b,18.5),.8,(1.2,.88,.58),None,6)
         if R.random()<.10: tree('cinar',*at(i,R.uniform(26,36)),R.uniform(.14,.28))
 def citywall(K,c,n,new,tree):
-    R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(22,34,54)[st]; TW=(19,33,43)[st]
+    R=random.Random(c['id']*7); st=(n>=c['ka'])+(n>=c['kb']); K.lvl=new(c['id'],c['ka'],c['kb']); H=(22,34,54)[st]; TW=(22,58,74)[st]; OUT=(0,9,11)[st]   # wide enough for men to fight on; most of it was gained from the fields
     g=[]                                                          # the line of the wall, smoothed and cut into short lengths
     P=[C.unwarp(*C.gnd(*p)) for p in c['p']]
     for (a,b),(e,d) in zip(P,P[1:]):
         k=max(1,round(math.hypot(e-a,d-b)/26)); g+=[(a+(e-a)*i/k,b+(d-b)*i/k) for i in range(k)]
-    g.append(P[-1]); m=len(g); T=[]
+    g.append(P[-1]); m=len(g); T=[]; near=lambda q,e:q and (lambda r,l:(e[0]+(r[0]-e[0])*26/l,e[1]+(r[1]-e[1])*26/l))(C.unwarp(*C.gnd(*q)),math.dist(C.unwarp(*C.gnd(*q)),e) or 1); before,after=near(c.get('before'),P[0]),near(c.get('after'),P[-1])
     for i in range(m):
-        a,b=g[max(0,i-1)],g[min(m-1,i+1)]; L=math.hypot(b[0]-a[0],b[1]-a[1]) or 1; T.append(((b[0]-a[0])/L,(b[1]-a[1])/L))
+        a,b=g[i-1] if i else before or g[0],g[i+1] if i<m-1 else after or g[-1]; L=math.hypot(b[0]-a[0],b[1]-a[1]) or 1; T.append(((b[0]-a[0])/L,(b[1]-a[1])/L))
     mid=g[m//2]; t=T[m//2]; s=1 if -t[1]*mid[0]+t[0]*mid[1]>0 else -1    # s: which side looks out to the fields
-    N=[(-t[1]*s,t[0]*s) for t in T]; at=lambda i,o:(g[i][0]+N[i][0]*o,g[i][1]+N[i][1]*o)
+    N=[(-t[1]*s,t[0]*s) for t in T]; at=lambda i,o:(g[i][0]+N[i][0]*(o+OUT),g[i][1]+N[i][1]*(o+OUT))
     tone=[R.uniform(.80,.97) for _ in range(m)]; tone=[(tone[max(0,i-1)]+tone[i]+tone[min(m-1,i+1)])/3 for i in range(m)]
     hs=[H+(R.uniform(-2,2) if st==0 else R.uniform(-.8,.8)) for _ in range(m)]
     off=0; Lh=TW/2
@@ -87,7 +87,7 @@ def citywall(K,c,n,new,tree):
                 skin(i,sd*(Lh+.2),sd*(Lh+.2),ha,hb,ha+h,hb+h,'moloz',W,46.); o=sd*(Lh-th); a_,b_=at(i,o),at(i+1,o); k=[(*a_,ha),(*b_,hb),(*b_,hb+h),(*a_,ha+h)]; k=k if (sd>0)!=(s>0) else k[::-1]; K.f('moloz',k,[(0,0),(.5,0),(.5,.1),(0,.1)],W); flat(i,o,sd*(Lh+.2),ha+h,hb+h,'tas',(q,q*.95,q*.85),40.)
             L=math.hypot(g[i+1][0]-g[i][0],g[i+1][1]-g[i][1]); k=max(1,round(L/15.5))
             gun=st==2 and i%5==2 and i not in(0,m-2)
-            if gun: a_=at(i,Lh*.18); b_=at(i+1,Lh*.18); cannon(K,(a_[0]+b_[0])/2,(a_[1]+b_[1])/2,ha+.3,N[i],1.42)
+            if gun: a_=at(i,Lh-17.6); b_=at(i+1,Lh-17.6); cannon(K,(a_[0]+b_[0])/2,(a_[1]+b_[1])/2,ha+.3,N[i],1.42)
             for j in range(k):
                 if gun and k>1 and abs((j+.5)/k-.5)<.3: continue      # an opening for the gun
                 if R.random()<(.13 if st==1 else .05): continue    # a tooth lost to the years
@@ -105,11 +105,11 @@ def citywall(K,c,n,new,tree):
             if R.random()<.35: x,y=at(i,sd*(Lh+foot*.6+R.uniform(1,12))); r=R.uniform(1.5,4); K.lathe('moloz',x,y,[(r*1.2,-1),(r,r*.5),(0,r*1.1)],R.randint(5,7),(.78,.74,.64),sc=30)
     if not st: return
     ends=([0] if abs(c['p'][0][0])>90 or c['p'][0][1]>0 else [])+([m-1] if abs(c['p'][-1][0])<120 and c['p'][-1][1]>0 else [])
-    for i in ends+[m//2]: tower(K,g[i],T[i],N[i],s,st,H,R,main=i!=m//2,tree=tree)
+    for i in ends+[m//2]: tower(K,at(i,0),T[i],N[i],s,st,H,R,main=i!=m//2,tree=tree)
 def tower(K,at,t,nn,s,st,H,R,main,tree):
     """Square, eight-sided or round, standing out towards the fields."""
-    kind=R.choice((0,0,1,2)) if main else R.choice((0,1)); r=((0,29,38) if main else (0,22,29))[st]; h=H+((0,18,28) if main else (0,8,13))[st]; q=R.uniform(.86,.98); W=(q,q*.94,q*.83); D=(q*1.02,q*.96,q*.86)
-    x,y=at[0]+nn[0]*r*.30,at[1]+nn[1]*r*.30; w0=K.warp; ca,sa=t; f=lambda a,b:(x+a*ca-b*sa,y+a*sa+b*ca); K.warp=(lambda a,b:w0(*f(a,b))) if w0 else f
+    kind=R.choice((0,0,1,2)) if main else R.choice((0,1)); r=((0,38,49) if main else (0,34,43))[st]; h=H+((0,18,28) if main else (0,8,13))[st]; q=R.uniform(.86,.98); W=(q,q*.94,q*.83); D=(q*1.02,q*.96,q*.86)
+    x,y=at[0]+nn[0]*r*.22,at[1]+nn[1]*r*.22; w0=K.warp; ca,sa=t; f=lambda a,b:(x+a*ca-b*sa,y+a*sa+b*ca); K.warp=(lambda a,b:w0(*f(a,b))) if w0 else f
     if kind==0:
         def ring(k,z0,z1,mat,tint,sc): K.box(mat,-k,-k,k,k,z0,z1,tint,sc,off=.3)
     else:

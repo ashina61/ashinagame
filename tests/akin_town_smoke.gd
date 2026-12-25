@@ -11,6 +11,8 @@ func _initialize() -> void:
 func _test() -> void:
 	Akin = load("res://scripts/core/akin.gd")
 	_town_battle()
+	_camp()
+	_on_the_wall()
 	await _town_mission()
 	print("AKIN_TOWN_SMOKE_OK" if errors == 0 else "AKIN_TOWN_SMOKE_FAILED: %d" % errors)
 	quit(mini(errors, 1))
@@ -73,7 +75,7 @@ func _town_battle() -> void:
 		check(stands.filter(func(h): return h.rule.has("chief")).size() == 1, "one Divanhane")
 		for h in c.houses:
 			check(not c.yol.open(h.pos), "nobody walks over %s" % h.kind)
-		check(c.men.all(func(m): return m.seat or c.yol.open(m.pos)), "the guards stand in the streets")
+		check(c.men.all(func(m): return m.seat or m.top or c.yol.open(m.pos)), "the guards stand in the streets or on the wall")
 		var road: PackedVector2Array = c.yol.find(west(c), c.from_town(Vector2(0, -60)))
 		check(c.inside(west(c)) or not c.inside(road[-1]), "no way in while the wall stands")
 		c._hurt(c._in_the_way(west(c), c.from_town(Vector2(0, -60))), 1e9, null)
@@ -119,6 +121,103 @@ func _town_battle() -> void:
 				check(m.target.rule.has("chief"), "the deli for the Divanhane")
 	for x in [a, b, few, w]:
 		x.let_go()
+
+func whole(a: RefCounted) -> void:
+	while not a.over:
+		a.step()
+
+## The pavilion far from the town, lines dug and men in their ranks before anything begins.
+func _camp() -> void:
+	var gs: Node = root.get_node("GameState")
+	var View: GDScript = load("res://scripts/town_view.gd")
+	var at := town_of(10)
+	var t: Dictionary = View.for_akin(at[0], at[1])
+	var guard: Dictionary = gs._ai_base(at[0], at[2])["units"]
+	var army := {"yeniceri": 120, "azap": 60, "kemankes": 60, "lagimci": 12, "topcu": 3, "sipahi": 10}
+	var a: RefCounted = Akin.new()
+	a.setup(army, guard, at[2], {}, 5, t)
+	var place: Vector2 = a.best_pitch()
+	check(a._from_ring(place) >= 290.0 and a._camp_plan(place)["parts"].size() >= 9, "a place far from the wall with room for every tent")
+	check(not a.can_pitch(west(a)) and not a.can_dig("metris", place), "no camp under the wall, no lines without a camp")
+	check(a.pitch(place) and not a.pitch(place) and not a.begun, "the camp is pitched once and nothing begins")
+	for p in a.camp["parts"]:
+		check(p["k"] == "mehter" or not a.can_drop(p["at"]), "nobody stands in the %s" % p["k"])
+	check(a.camp["parts"].any(func(p): return p["k"] == "mehter") and not a.can_drop(a.camp["parts"].filter(func(p): return p["k"] == "mehter")[0]["at"]), "the band has its place")
+	var fore: Vector2 = place + a.camp["way"] * 170.0
+	check(a.dig("tabya", fore) and not a.dig("tabya", fore + Vector2(8, 0)) and a.tools["tabya"] == 1, "a battery, and none on top of it")
+	check(a.dig("metris", fore + Vector2(0, 60)), "a breastwork")
+	check(not a.command("boru") and a.line_up() > 20, "the army falls in")
+	var gun: Object = a.men.filter(func(m): return m.unit == "topcu")[0]
+	check(gun.pos.distance_to(fore) < 2.0 and gun.reach > float(gun.rule["range"]) * 1.1, "the first gun stands in the battery and carries farther")
+	check(int(a.hand["sipahi"]) > 0 and int(a.hand["yeniceri"]) == 0, "the riders wait")
+	for i in 30:
+		a.step()
+	check(a.time == 0.0 and a.men.all(func(m): return m.pos == m.post or m.side == 1), "all stand still until the word is given")
+	a.start()
+	check(a.begun and not a.can_dig("metris", fore + Vector2(0, -60)), "it begins, the digging is over")
+	whole(a)
+	var r: Dictionary = a.result()
+	check(r["won"], "from the camp the town is taken")
+	var b: RefCounted = Akin.new()
+	b.setup(army, guard, at[2], {}, 5, t)
+	b.replay(a.orders)
+	check(b.ticks == a.ticks and var_to_str(b.result()) == var_to_str(r), "camp, lines and all: the same battle again")
+	a.let_go()
+	b.let_go()
+
+## Up on the broad wall: over the ladders, along the walk, the towers, the gate.
+func _on_the_wall() -> void:
+	var View: GDScript = load("res://scripts/town_view.gd")
+	for level in [10, 18]:
+		var at := town_of(level)
+		var t: Dictionary = View.for_akin(at[0], at[1])
+		var a: RefCounted = Akin.new()
+		a.setup({"yeniceri": 160}, {"azap": 60, "kemankes": 20}, at[2], {}, 5, t)
+		var guards: Array = a.men.filter(func(m): return m.top)
+		check(guards.size() > 2 and guards.all(func(m): return m.side == 1 and m.unit == "azap"), "spearmen walk the wall of look %d" % t["look"])
+		check(guards.all(func(m): return a.fence[a._piece(m.s)].kind == "surkapi" or a.wall_at(m.pos - Vector2(0, a._walk_high())) >= 0.0), "and a finger finds them there")
+		var spot := west(a)
+		for i in 60:
+			a.drop("yeniceri", spot + Vector2(-4, i * 37 % 120 - 60))
+		var seen := {}
+		var fell := 0
+		while not a.over and a.time < 90.0:
+			a.step()
+			for e in a.events:
+				seen[e["k"]] = true
+				if e["k"] == "burc":
+					check(e["h"].taken and e["h"].up(), "a tower changes hands")
+			a.events.clear()
+			for m in a.men:
+				if m.top and m.out < 0.0:
+					check(a.fence[a._piece(m.s)].up(), "nobody stands on air")
+					seen["ust%d" % m.side] = true
+					fell += int(m.side == 0)
+		check(seen.has("ust0") and fell > 40, "they fight up there (%d)" % fell)
+		check(seen.has("burc"), "a tower is taken")
+		# A gate opened from within lets everybody in.
+		var gate: Object = a.fence.filter(func(h): return h.kind == "surkapi" and h.up())[0] if a.fence.any(func(h): return h.kind == "surkapi" and h.up()) else null
+		if gate:
+			var m: Object = a.men[-1]
+			m.top = true
+			a._put_on_wall(m, gate.n + 0.5, 0.0)
+			m.side = 0
+			for i in 40:
+				a._grip(m, gate)
+			check(gate.opened and gate.up() and not gate.shut(), "the bars are drawn")
+		a.let_go()
+	# He who holds the town posts his own men up there.
+	var at := town_of(10)
+	var t: Dictionary = View.for_akin(at[0], at[1])
+	var d: RefCounted = Akin.new()
+	d.setup({"yeniceri": 30, "azap": 30}, {"azap": 10, "sipahi": 4, "kemankes": 60}, 10, {}, 5, t, {"defend": true})
+	var up: Vector2 = d._on_wall(5.5, 0.0) - Vector2(0, d._walk_high())
+	check(d.can_drop(up, "azap") and not d.can_drop(up, "sipahi"), "spearmen may stand on the wall, horses not")
+	check(d.drop("azap", up) and d.men[-1].top and absf(d.men[-1].s - 5.5) < 0.3, "and there he stands")
+	check(not d.foe_camp.is_empty(), "the enemy has his camp out there")
+	d.start()
+	whole(d)
+	d.let_go()
 
 func _town_mission() -> void:
 	var gs: Node = root.get_node("GameState")
@@ -192,6 +291,7 @@ func _town_mission() -> void:
 	var ground: Vector2 = west(page.sim)
 	var tap: Vector2 = (page._eye + ground * page._zoom) * k
 	check(page._on_field(tap).distance_to(ground) < 1.0, "the finger finds its spot")
+	page.pick(page._cards.keys()[0])
 	press(page, tap, true)
 	press(page, tap, false)
 	check(page.sim.begun and page.sim.men.filter(func(m): return m.side == 0).size() > 0, "a tap sets men down")
