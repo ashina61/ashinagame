@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/surlar_lvl14.png-42055094347e89e696565776b6ac
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

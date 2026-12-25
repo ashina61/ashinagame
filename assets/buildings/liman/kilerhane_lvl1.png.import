@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/kilerhane_lvl1.png-2077b18c57f4ef42fa0e5a0469
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

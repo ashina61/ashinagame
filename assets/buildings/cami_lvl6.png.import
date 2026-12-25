@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/cami_lvl6.png-a0574a3a06cc1639f61b310bf268587
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
