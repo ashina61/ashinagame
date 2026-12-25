@@ -1,5 +1,6 @@
 # The bandits' camp of the Akın, same sun and view as the town: b3/bin/python v40/akin.py <out dir> <spp> [names]
 # zemin: the field with the trodden ground of the camp; cit_<0-7>[_y]: a stretch of palisade at 22.5 degrees each, whole and broken;
+# yikik_*: fallen buildings of a town, moloz_*: a breach in its wall;
 # kule, otag, cadir, ambar, topyeri, barut, ates and the first five in ruins (_y).
 import bpy,sys,os,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
@@ -75,13 +76,46 @@ def kapi(K):                                                         # the gate,
     for j in range(13): s=-31.5+j*5.25; h=25+3*math.sin(j*1.7); K.lathe('ahsap',*P(s),[(2.6,1),(2.5,h),(0,h+3)],7,(1.45,1.0,.64))
     [pipe(K,'ahsap',(*P(a,3),z0),(*P(b,3),z1),1.2,DARK,None,6) for a,b,z0,z1 in((-32,-2,7,7),(2,32,7,7),(-32,-2,21,21),(2,32,21,21),(-32,-2,7,21),(32,2,7,21))]; K.box('demir',*P(-2,3.6),P(-2,3.6)[0]+2,P(-2,3.6)[1]+2,12,15,(2,2,2)); skull(K,*P(0,2),40,1.5); [skull(K,*P(s,1),45,1.) for s in(-35,35)]; [K.f('bez',[(*P(s-5,3),38),(*P(s+5,3),38),(*P(s+4,3),20),(*P(s,3),16),(*P(s-4,3),20)],None,RED) for s in(-22,22)]
 def kapi_y(K): R=random.Random(9); P=lambda s,o=0.:uv(s,o); pipe(K,'ahsap',(*P(-35),0),(*P(-34),27),3.4,LOG,3.0,9); pipe(K,'ahsap',(*P(35),0),(*P(36),11),3.4,LOG,2.4,9); [pipe(K,'ahsap',(*P(a,b),2),(*P(c,d),4),2.3,(1.2,.84,.54),None,7) for a,b,c,d in((-30,14,6,22),(-8,-10,28,-3),(12,16,30,4),(-26,-6,-12,16),(2,2,20,26))]
-SIZE=dict(kapi=110,kapi_y=110,otag=150,otag_y=110,cadir=74,cadir_y=60,ambar=96,ambar_y=80,kule=112,kule_y=76,topyeri=80,topyeri_y=72,barut=44,ates=62)   # the side of the square picture; its foot lies 30 hundredths above the lower edge
+# --- a town in ruins: buildings that fell and the rubble of its wall
+TILE=((.52,.47,.44),(.36,.33,.31),(.66,.58,.52)); STONE=(.90,.83,.72)
+def wreck(K,h,R,dome=0,n=1.):
+    """Broken walls round a court (h: half its side), the roof fallen in between."""
+    K.lathe('bez',0,0,[(h*1.12,.1),(h*.7,.8),(0,1.4)],24,(.20,.18,.16)); T=9*n
+    def wall(x0,y0,x1,y1,top):
+        L=math.hypot(x1-x0,y1-y0); k=max(3,round(L/9)); z=top*R.uniform(.5,1)
+        for i in range(k):
+            z=max(4,min(top,z+R.uniform(-.34,.30)*top)); a,b=i/k,(i+1)/k; xa,ya,xb,yb=x0+(x1-x0)*a,y0+(y1-y0)*a,x0+(x1-x0)*b,y0+(y1-y0)*b; q=R.uniform(.62,.95); t=T/2
+            K.box('moloz',min(xa,xb)-(t if x0==x1 else 0),min(ya,yb)-(t if y0==y1 else 0),max(xa,xb)+(t if x0==x1 else 0),max(ya,yb)+(t if y0==y1 else 0),0,z,(STONE[0]*q,STONE[1]*q,STONE[2]*q),46.)
+            if R.random()<.7: x,y=(xa+xb)/2+R.uniform(-3,3),(ya+yb)/2; e=R.uniform(2,6); K.lathe('moloz',x,y,[(t*1.05,z-1),(t*.8,z+e*.7),(t*.3,z+e),(0,z+e)],5,(STONE[0]*q,STONE[1]*q,STONE[2]*q),sc=30)
+    H=34*n; wall(-h,-h,h,-h,H*1.25); wall(-h,-h,-h,h,H*1.25); wall(-h,h,h,h,H*.62); wall(h,-h,h,h,H*.62); wall(-h*.1,-h,-h*.1,h*.5,H*.9)
+    for _ in range(int(34*n*h/70)):                                  # tiles in heaps
+        a,b=R.uniform(-h,h)*.86,R.uniform(-h,h)*.86; r=R.uniform(6,19)*n; K.lathe('kiremit' if 'kiremit' in K.tex else 'bez',a,b,[(r,.5),(r*.72,r*.2),(r*.3,r*.34),(0,r*.36)],7,tuple(c*R.uniform(.55,.95) for c in R.choice(TILE)),sc=26)
+    for _ in range(int(20*h/70)):                                    # burnt beams, leaning and lying
+        a,b,w=R.uniform(-h,h)*.8,R.uniform(-h,h)*.8,R.uniform(0,6.28); l=R.uniform(20,48)*n; pipe(K,'ahsap',(a,b,3),(a+l*math.cos(w),b+l*math.sin(w),R.choice((5,8,26*n,34*n))),1.9*n,R.choice(((.18,.13,.10),(.34,.24,.17),(.11,.09,.08))),None,6)
+    for _ in range(int(46*h/70)):                                    # stones thrown out of the court
+        a=R.uniform(0,6.28); d=h*R.uniform(.7,1.32); r=R.uniform(2,6.5)*n; q=R.uniform(.6,.95); K.lathe('moloz',d*math.cos(a),d*math.sin(a),[(r*1.2,-1),(r,r*.6),(0,r*1.1)],R.randint(5,7),(STONE[0]*q,STONE[1]*q,STONE[2]*q),sc=30)
+    if dome:                                                          # a lead dome that came down whole, cracked, on its side
+        for x,y,r in((h*.30,h*.28,dome),(-h*.45,-h*.30,dome*.7)): K.lathe('kursun' if 'kursun' in K.tex else 'bez',x,y,[(r*math.cos(i*math.pi/16),2+r*.72*math.sin(i*math.pi/16)) for i in range(7)],20,(.55,.55,.56)); K.lathe('bez',x,y,[(r*.40,2+r*.70),(0,2+r*.5)],14,(.07,.06,.06))
+def yikik_0(K): wreck(K,74,random.Random(3))
+def yikik_1(K): wreck(K,74,random.Random(11),24)
+def yikik_divan(K): wreck(K,140,random.Random(5),40,1.35)
+def yikik_liman(K):
+    c=math.sqrt(.5); K.warp=lambda a,b:(a*c+b*c,-a*c+b*c); wreck(K,66,random.Random(8)); K.warp=None
+def moloz(K,seed):
+    """What a breach leaves of the town wall."""
+    R=random.Random(seed); K.lathe('toprak',0,0,[(58,.1),(40,5),(18,10),(0,11)],22,(.80,.74,.62))
+    for _ in range(120): a=R.uniform(0,6.28); d=62*math.sqrt(R.random()); r=R.uniform(3,10)*(1.15-d/90); q=R.uniform(.62,1.0); z=max(0,11-d*.2); x,y=d*math.cos(a),d*math.sin(a); K.lathe('moloz',x,y,[(r*1.15,z-1),(r,z+r*.6),(r*.3,z+r*1.05),(0,z+r*1.05)],R.randint(5,7),(STONE[0]*q,STONE[1]*q,STONE[2]*q),sc=30)
+    for _ in range(9): a=R.uniform(0,6.28); d=R.uniform(8,48); w=R.uniform(0,3.1); x,y=d*math.cos(a),d*math.sin(a); s=R.uniform(6,11); K.box('moloz',x-s,y-s*.6,x+s,y+s*.6,0,R.uniform(9,19),(.80,.75,.65),46.)
+def moloz_0(K): moloz(K,1)
+def moloz_1(K): moloz(K,2)
+def moloz_2(K): moloz(K,7)
+SIZE=dict(yikik_0=330,yikik_1=330,yikik_divan=600,yikik_liman=300,moloz_0=190,moloz_1=190,moloz_2=190,kapi=110,kapi_y=110,otag=150,otag_y=110,cadir=74,cadir_y=60,ambar=96,ambar_y=80,kule=112,kule_y=76,topyeri=80,topyeri_y=72,barut=44,ates=62)   # the side of the square picture; its foot lies 30 hundredths above the lower edge
 def sprite(name):
     S,K=scene(); K.put(); w=64. if name[:3]=='cit' else float(SIZE[name])
     if name[:3]=='cit': cit(K,int(name[4]),name.endswith('_y'))
     else: globals()[name](K)
     K.build(); m=bpy.data.meshes.new('g'); q=w; m.from_pydata([(-q*SC,-q*SC,0),(q*SC,-q*SC,0),(q*SC,q*SC,0),(-q*SC,q*SC,0)],[],[(0,1,2,3)]); g=bpy.data.objects.new('g',m); g.is_shadow_catcher=True; S.collection.objects.link(g)
-    sahne(S,.35); camera(S,-w/2,-w*(.7 if name!='kule' else 1.0),w/2,w*(.3 if name!='kule' else .25),PX,f'{out}/{name}.png',spp,int(os.environ.get('THR','4')),True); bpy.ops.render.render(write_still=True); print('oldu',name,flush=True)
+    sahne(S,.35); camera(S,-w/2,-w*(.7 if name!='kule' else 1.0),w/2,w*(.3 if name!='kule' else .25),1.2 if name[:3] in('yik','mol') else PX,f'{out}/{name}.png',spp,int(os.environ.get('THR','4')),True); bpy.ops.render.render(write_still=True); print('oldu',name,flush=True)
 def zemin():
     import importlib.util as iu
     src=open('v40/alan.py').read().split("def ground")[0]; src='\n'.join(l for l in src.split('\n') if not l.startswith(('out,px','os.chdir'))); ns=dict(globals()); exec(src,ns); gf,picture,keep,noise=(ns[k] for k in('gf','picture','keep','noise'))

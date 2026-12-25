@@ -392,11 +392,11 @@ func raid(body: Control) -> void:
 	p._stats(body, "Sums", sums, sums.size())
 	if kind != "blockade":
 		_forecast(body, isl, spot)
-	var lead: bool = camp and kind == "raid"
+	var lead: bool = kind == "raid"
 	if lead:
 		_go(body, "Akin", "Akına çık: kendin yönet", func(): d._send_raid(kind, true), func():
 			return gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
-		p._add(body, p._text("Ordun obaya varınca savaşı sen yönetirsin: askerini istediğin yere bırakır, top yağdırır, hücum borusu çalarsın. Yakıp yıktığın kadar ganimet alırsın.", 20, Paper.INK))
+		p._add(body, p._text("Ordun %s varınca savaşı sen yönetirsin: askerini istediğin yere bırakır, top yağdırır, hücum borusu çalarsın. Yakıp yıktığın kadar ganimet alırsın." % ("obaya" if camp else "şehre"), 20, Paper.INK))
 	_go(body, words[2], words[1] if not lead else "Serasker yönetsin", func(): d._send_raid(kind), func():
 		return gs.check_blockade(isl, spot, d._raid_army("sea")) if kind == "blockade" else gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind), not lead)
 	if kind == "blockade":
@@ -603,7 +603,7 @@ func _akin(v: VBoxContainer, fight: Dictionary) -> void:
 	h.add_child(moons)
 	var c: VBoxContainer = p._column(h, 0)
 	p._head(c, "Akını sen yönettin", 24)
-	c.add_child(p._text("Obanın %%%d kadarı yıkıldı · %d:%02d sürdü" % [int(a["pct"]), int(a["seconds"]) / 60, int(a["seconds"]) % 60], 20, Paper.MUTED))
+	c.add_child(p._text("%s %%%d kadarı yıkıldı · %d:%02d sürdü" % ["Şehrin" if a.has("town") else "Obanın", int(a["pct"]), int(a["seconds"]) / 60, int(a["seconds"]) % 60], 20, Paper.MUTED))
 	if a.has("orders"):
 		v.add_child(p._btn("AkinReplay", "Akını yeniden izle", true, func(): p.d.akin_film.emit(fight)))
 

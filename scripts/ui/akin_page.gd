@@ -4,6 +4,8 @@ extends Control
 ## commands help them. The battle itself is core/akin.gd; this page shows it and passes
 ## the orders on. Pictures: tools/gorsel/sehir3d/akin.py, places in data/akin.json "sprites".
 ## With orders of an old raid it only plays them again.
+## A town (sim.town) is shown as it stands on its own map: ground, wall and buildings of the
+## city scene; the finger pushes the picture about, two fingers bring it nearer.
 
 signal closed
 
@@ -20,6 +22,14 @@ const PALE := Color("fff4dc")
 ## Bandits wear no tall caps: their best men are drawn as plain spearmen, their riders as wild ones.
 const BANDS := {"yeniceri": "azap", "sipahi": "deli"}
 const MAN := 0.62
+## Figures at a town, which is seen from farther away.
+const TOWN_MAN := 0.58
+## The open water and the hills go on where the picture of the ground ends.
+const SEA := Color("266d80")
+const HILLS := Color("4d471e")
+const CityWall := preload("res://scripts/city_wall.gd")
+## Down in the town burning roofs would lie under the soldiers' feet: never more houses than this.
+const MOST_HOUSES := 12
 const POUR := 0.13            # seconds between two men of a held finger
 const FACES := {"yagmur": "topcu", "boru": "saldir"}
 
@@ -62,6 +72,23 @@ var _moons := [9.0, 9.0, 9.0]
 var _had := 0
 var _over_t := -1.0
 var _asked := 0.0
+var _town := false
+var _man := MAN
+## Behind the far wall and before the near one: men outside a town.
+var _far := Control.new()
+var _near := Control.new()
+var _walls: Array[ShaderMaterial] = []
+var _fallen := 0
+var _arts := {}               # {plot: [picture, rect]}
+var _zoom := 0.6
+var _eye := Vector2.ZERO      # the field's corner on the page, in units of 600
+var _fingers := {}
+var _press := -1.0            # how long the finger has lain there without a move
+var _press_at := Vector2.ZERO
+var _sliding := false
+var _colour := {}
+var _fleet: Texture2D
+var _volley := 9.0           # since the fleet was told to fire
 
 func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	name = "AkinPage"
@@ -73,30 +100,38 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	clip_contents = true
 	_air.most = 300
+	_town = not sim.town.is_empty()
+	_man = TOWN_MAN if _town else MAN
 	# Everything is loaded now: a picture first loaded while drawing shows as a white box.
 	for key in GameData.akin["sprites"]:
 		_pictures[key] = load(DIR + key + ".webp")
-	for tone in ["al", "eskiya"]:
+	var foe := "mavi" if _town else "eskiya"
+	for tone in ["al", foe]:
 		for kind in ["er", "agir"]:
 			_sheets[[kind, 0 if tone == "al" else 1]] = load(Film.DIR + "%s_%s.webp" % [kind, tone])
 	var back := ColorRect.new()
-	back.color = Color("1c2414")
+	back.color = Color("1c2414") if not _town else SEA
 	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	back.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(back)
-	_world.size = Akin.FIELD
+	_world.size = sim.field
 	_world.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_world)
-	_ground.texture = load(DIR + "zemin.webp")
+	_ground.texture = load(DIR + "zemin.webp") if not _town else GameData.ground_texture(mini(MOST_HOUSES, _divan()))
 	_ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_ground.size = Akin.FIELD
+	_ground.size = sim.field
 	_ground.mouse_filter = MOUSE_FILTER_IGNORE
 	_world.add_child(_ground)
-	_stage.size = Akin.FIELD
+	if _town:
+		_build_town()
+	_stage.size = sim.field
 	_stage.mouse_filter = MOUSE_FILTER_IGNORE
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.draw.connect(_draw_stage)
 	_world.add_child(_stage)
+	if _town:
+		_world.add_child(_wall(true))
+		_layer(_near, func(): _draw_layer(_near, 2))
 	_touch.name = "Field"
 	_touch.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_touch.gui_input.connect(_on_touch)
@@ -185,12 +220,12 @@ func _build_panel() -> void:
 		_cards[id] = b
 	if not _cards.is_empty():
 		pick(_cards.keys()[0])
-	_say("Askerini seç, çitin dışına dokun. Parmağını basılı tutarsan peş peşe gelirler.")
+	_say("Askerini seç, çitin dışına dokun. Parmağını basılı tutarsan peş peşe gelirler." if not _town else "Askerini seç, surların dışına dokun. Şehri parmağınla kaydır, iki parmakla yaklaştır.")
 
 func pick(id: String) -> void:
 	picked = id
 	armed = ""
-	_say("%s: %s" % [GameData.unit_name(id), GameData.akin["units"][id]["job"]])
+	_say("%s: %s" % [GameData.unit_name(id), GameData.akin["units"][id]["job" if not _town or not GameData.akin["units"][id].has("job_town") else "job_town"]])
 	_refresh_panel()
 
 func _say(text: String) -> void:
@@ -238,6 +273,9 @@ func go_back() -> void:
 # --- The finger --------------------------------------------------------------------------------
 
 func _on_touch(event: InputEvent) -> void:
+	if _town:
+		_on_town_touch(event)
+		return
 	if _replaying or sim.over:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -266,7 +304,7 @@ func touch_field(at: Vector2) -> void:
 		return
 	if not sim.can_drop(at):
 		_wrong = 1.0
-		_say("Oraya bırakılmaz: çitten biraz uzağa, açık araziye dokun.")
+		_say("Oraya bırakılmaz: %s biraz uzağa, açık araziye dokun." % ("surlardan" if _town else "çitten"))
 		_sound("error", -8.0, 0.5)
 		return
 	if not sim.begun:
@@ -299,8 +337,22 @@ func _process(delta: float) -> void:
 	_word_t += delta
 	_wrong = maxf(0.0, _wrong - delta * 1.2)
 	_shake = maxf(0.0, _shake - delta * 2.6)
+	if _volley < 3.5:
+		_volley += delta
+		if _volley > 0.5 and randf() < delta * 5.0:
+			var ship: Array = GameData.akin["town"]["ships"].pick_random()
+			_air.flash(sim.from_town(Vector2(ship[0], ship[1])) + Vector2(randf_range(-30, 30), -16), 0.7, Vector2(randf_range(-0.2, 0.2), -1).normalized())
+			_sound("top", -11.0, 0.15)
 	for i in 3:
 		_moons[i] += delta
+	if _press >= 0.0:
+		_press += delta
+		if _press > 0.28 and not _sliding and not _held:
+			# The finger lies still: men keep coming under it.
+			_held = true
+			_pour = 0.0
+			_finger = _on_field(_press_at)
+			touch_field(_finger)
 	if _held and not sim.over and picked != "" and armed == "":
 		_pour -= delta
 		if _pour <= 0.0:
@@ -331,6 +383,10 @@ func _process(delta: float) -> void:
 	_marks = _marks.filter(func(m): return m["t"] < 14.0).slice(-80)
 	_world.position = _home + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 7.0 * _world.scale.x
 	_stage.queue_redraw()
+	if _town:
+		_far.queue_redraw()
+		_near.queue_redraw()
+		_open_breaches()
 	_top.queue_redraw()
 	_asked += delta
 	if _asked > 0.25:
@@ -395,10 +451,11 @@ func _hear() -> void:
 			"ruin":
 				_ruined(e["h"])
 			"chief":
-				_shout("Reisin otağı düştü!")
+				_shout("Divanhane düştü!" if _town else "Reisin otağı düştü!")
 			"yagmur":
 				_shout("Toplar konuşuyor!")
 				_sound("nara", -8.0)
+				_volley = 0.0 if _town else 9.0
 			"cerrah":
 				_sound("reward", -10.0)
 			"heal":
@@ -418,25 +475,26 @@ func _ruined(h: Object) -> void:
 		_air.burst(h.pos + Vector2(randf_range(-0.7, 0.7) * size_, randf_range(-1.2, 0.2) * size_), 0.9)
 	_shake = maxf(_shake, size_ / 60.0)
 	_sound("yikim", -8.0, 0.2)
-	match h.kind:
-		"cit", "kapi":
-			if sim.fence.filter(func(f): return not f.up()).size() == 1:
-				_shout("Gedik açıldı!")
-		"ambar":
-			_shout("Ambar ele geçti!")
-			_sound("coins", -5.0)
+	if h.rule.has("fence"):
+		if sim.fence.filter(func(f): return not f.up()).size() == 1:
+			_shout("Gedik açıldı!" if not _town or int(sim.town["look"]) > 0 else "Hendek geçildi!")
+	elif h.kind in ["ambar", "depo"]:
+		_shout("Ambar ele geçti!" if h.look in ["", "ambar"] else "%s ele geçti!" % GameData.building_name(h.look))
+		_sound("coins", -5.0)
+	elif h.kind == "baruthane":
+		_shout("Baruthane havaya uçtu!")
 
 ## Hearths, burning ruins, the healers' ground, the shells' whistle.
 func _live_fires(delta: float) -> void:
 	for h in sim.houses:
 		if h.kind == "ates":
 			_air.burn(h.pos + Vector2(-2, -14), delta, 5.0)
-		elif not h.up() and sim.fence.find(h) < 0:
+		elif not h.up() and not h.rule.has("fence"):
 			var age: float = sim.time - h.out + maxf(0.0, _over_t)
 			if age < 26.0:
 				var r: float = h.rule["radius"] * 0.6
 				_air.burn(h.pos + Vector2(randf_range(-r, r), randf_range(-r * 0.5, r * 0.3)), delta, 9.0 * (1.0 - age / 28.0))
-		elif h.kind != "cit" and h.hp < h.full * 0.5:
+		elif not h.kind in ["cit", "hendek", "duvar"] and h.hp < h.full * 0.5:
 			_air.burn(h.pos + Vector2(randf_range(-12, 12), -30), delta, 3.5)
 	for s in sim.spells:
 		if randf() < delta * 14.0:
@@ -479,8 +537,8 @@ func _show_end() -> void:
 		l.custom_minimum_size.x = WIDE - 48
 		v.add_child(l)
 		return l
-	line.call({0: "Oba dayandı", 1: "Akın başarılı", 2: "Büyük zafer!", 3: "Oba yerle bir!"}[int(fight["akin"]["hilal"])], 40, GOLD if won else Color("ff9b7d"), UI.title_font())
-	line.call("Obanın %%%d kadarı yıkıldı  ·  Kaybımız %d  ·  Eşkıya kaybı %d" % [fight["akin"]["pct"], Battle.count(fight["attacker"]["lost"]), Battle.count(fight["defender"]["lost"])], 20, PALE)
+	line.call({0: "Oba dayandı" if not _town else "Şehir dayandı", 1: "Akın başarılı", 2: "Büyük zafer!", 3: "Oba yerle bir!" if not _town else "%s düştü!" % sim.town["name"]}[int(fight["akin"]["hilal"])], 40, GOLD if won else Color("ff9b7d"), UI.title_font())
+	line.call("%s %%%d kadarı yıkıldı  ·  Kaybımız %d  ·  %s kaybı %d" % ["Şehrin" if _town else "Obanın", fight["akin"]["pct"], Battle.count(fight["attacker"]["lost"]), "Düşman" if _town else "Eşkıya", Battle.count(fight["defender"]["lost"])], 20, PALE)
 	var loot: Dictionary = report.get("loot", {})
 	if not loot.is_empty():
 		var goods := HBoxContainer.new()
@@ -497,7 +555,7 @@ func _show_end() -> void:
 			goods.add_child(pic)
 			goods.add_child(UI.label(GameState.format_amount(int(loot[res])), 24, Color.WHITE, UI.bold_font()))
 	else:
-		line.call("Ganimet almak için obanın en az %%%d kadarını yık." % int(GameData.akin["hilal"][0]) if not won else "Taşınacak mal kalmamıştı." if not report.is_empty() else "Deneme akınıydı: ordun da ambarın da olduğu gibi duruyor.", 20, Color("d8c8a8"))
+		line.call("Ganimet almak için %s en az %%%d kadarını yık." % ["şehrin" if _town else "obanın", int(GameData.akin["hilal"][0])] if not won else "Taşınacak mal kalmamıştı." if not report.is_empty() else "Deneme akınıydı: ordun da ambarın da olduğu gibi duruyor.", 20, Color("d8c8a8"))
 	var go := UI.button("Ganimetle dön" if not loot.is_empty() else "Orduyu geri çek", true)
 	go.name = "Home"
 	go.custom_minimum_size.y = 68
@@ -514,15 +572,11 @@ func _layout() -> void:
 	var k := size.x / WIDE
 	var h := size.y / k
 	var room := h - LOW + 26.0
-	var left := Akin.FIELD.x
+	var left := sim.field.x
 	for p in sim.ring:
 		left = minf(left, p.x)
 	# As near as the camp allows, with room on both sides to set men down.
-	var s := maxf(maxf(WIDE / Akin.FIELD.x, room / Akin.FIELD.y), WIDE / (Akin.FIELD.x - 2.0 * left + 250.0))
-	_world.scale = Vector2(s, s) * k
-	# On a short screen the camp stays in the middle and the wood is cut off.
-	_home = Vector2((WIDE - Akin.FIELD.x * s) / 2.0, clampf(room * 0.5 - 6.0 - float(GameData.akin["centre"][1]) * s, room - Akin.FIELD.y * s, 0.0)) * k
-	_world.position = _home
+	var s := maxf(maxf(WIDE / sim.field.x, room / sim.field.y), WIDE / (sim.field.x - 2.0 * left + 250.0))
 	_top.scale = Vector2(k, k)
 	_top.size = Vector2(WIDE, 200)
 	_panel.scale = Vector2(k, k)
@@ -532,6 +586,207 @@ func _layout() -> void:
 	_hint.size = Vector2(WIDE - 40, 76)
 	_finish.position = Vector2(452, 18)
 	_finish.size = Vector2(132, 54)
+	if _town:
+		if _eye == Vector2.ZERO:
+			_zoom = _least_zoom()
+			_eye = Vector2(WIDE - sim.field.x * _zoom, 0) / 2.0 + Vector2(0, 40)
+		_look(_eye, _zoom)
+		return
+	_world.scale = Vector2(s, s) * k
+	# On a short screen the camp stays in the middle and the wood is cut off.
+	_home = Vector2((WIDE - sim.field.x * s) / 2.0, clampf(room * 0.5 - 6.0 - float(GameData.akin["centre"][1]) * s, room - sim.field.y * s, 0.0)) * k
+	_world.position = _home
+
+# --- A town ----------------------------------------------------------------------------------
+
+func _divan() -> int:
+	for id in sim.town["plots"]:
+		if sim.town["plots"][id][0] == "divan":
+			return int(sim.town["plots"][id][1])
+	return 1
+
+func _layer(on: Control, draw_: Callable) -> void:
+	on.size = sim.field
+	on.mouse_filter = MOUSE_FILTER_IGNORE
+	on.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	on.draw.connect(draw_)
+	_world.add_child(on)
+
+func _build_town() -> void:
+	var hills := ColorRect.new()
+	hills.color = HILLS
+	hills.position = Vector2(-20, -400)
+	hills.size = Vector2(sim.field.x + 40, 402)
+	hills.mouse_filter = MOUSE_FILTER_IGNORE
+	_world.add_child(hills)
+	var fade := TextureRect.new()
+	var ramp := GradientTexture2D.new()
+	ramp.gradient = Gradient.new()
+	ramp.gradient.colors = PackedColorArray([Color(SEA, 0.0), SEA])
+	ramp.fill_to = Vector2(0, 1)
+	fade.texture = ramp
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade.position = Vector2(-20, sim.field.y - 220)
+	fade.size = Vector2(sim.field.x + 40, 222)
+	fade.mouse_filter = MOUSE_FILTER_IGNORE
+	_world.add_child(fade)
+	_colour = GameState.banner_of(sim.town["owner"])
+	var k := float(GameData.akin["town"]["scale"])
+	for id in sim.town["plots"]:
+		var b: Array = sim.town["plots"][id]
+		var plot := GameData.plot(id)
+		if plot.is_empty() or b[0] == "":
+			continue
+		var pic := GameData.building_texture(b[0], int(b[1]), plot["kind"] in ["coast", "wall"])
+		if pic == null:
+			continue
+		# As building_slot.gd sets the picture on its plot.
+		var size_ := pic.get_size()
+		var ratio := 264.0 * float(plot.get("size", 1.0)) / (size_.x * 180.0 / 256.0) * k
+		_arts[id] = [pic, Rect2(-Vector2(size_.x * 0.5, size_.x * 186.0 / 256.0) * ratio, size_ * ratio)]
+	_fleet = load(Film.DIR + "gemi_al.webp")
+	_layer(_far, func():
+		_draw_fleet()
+		_draw_layer(_far, 0))
+	_world.add_child(_wall(false))
+
+## One half of the wall: the far one lies under the town's men, the near one over them.
+func _wall(near: bool) -> Node2D:
+	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/city_wall.json"))
+	var look := int(sim.town["look"])
+	var tex: Texture2D = load("res://assets/map/sur/sur_%d.webp" % look)
+	var n := Node2D.new()
+	n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	n.position = sim.from_town(Vector2.ZERO)
+	n.scale = Vector2.ONE * float(GameData.akin["town"]["scale"])
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://scripts/ui/akin_wall.gdshader")
+	paint.set_shader_parameter("near_half", near)
+	paint.set_shader_parameter("cloth", _colour["color"])
+	paint.set_shader_parameter("high", float(GameData.akin["town"]["high"][look]) / float(GameData.akin["town"]["scale"]))
+	n.material = paint
+	n.draw.connect(func(): CityWall.tiles(n, plan, tex, look))
+	_walls.append(paint)
+	return n
+
+func _open_breaches() -> void:
+	var holes := PackedVector4Array()
+	for i in sim.fence.size():
+		if not sim.fence[i].up():
+			var a: Vector2 = sim.to_town(sim.ring[i])
+			var b: Vector2 = sim.to_town(sim.ring[(i + 1) % sim.ring.size()])
+			holes.append(Vector4(a.x, a.y, b.x, b.y))
+	if holes.size() == _fallen:
+		return
+	_fallen = holes.size()
+	holes.resize(48)
+	for w in _walls:
+		w.set_shader_parameter("holes", holes)
+		w.set_shader_parameter("count", mini(_fallen, 48))
+
+## The whole width of the wall fits the screen.
+func _least_zoom() -> float:
+	return WIDE / 1210.0
+
+func _look(eye: Vector2, zoom: float) -> void:
+	var k := size.x / WIDE
+	_zoom = clampf(zoom, _least_zoom(), 1.5)
+	var room := size.y / k - LOW
+	var all := sim.field * _zoom
+	_eye = Vector2(clampf(eye.x, WIDE - all.x, 0.0), clampf(eye.y, minf(0.0, room - all.y), 100.0))
+	_world.scale = Vector2(_zoom, _zoom) * k
+	_home = _eye * k
+	_world.position = _home
+
+func _zoom_at(at: Vector2, by: float) -> void:
+	var spot := at / (size.x / WIDE)
+	var z := clampf(_zoom * by, _least_zoom(), 1.5)
+	_look(spot - (spot - _eye) * z / _zoom, z)
+
+## A short tap sets men down, a finger that lies still pours them out, one that moves pushes
+## the town about, two fingers bring it nearer.
+func _on_town_touch(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.index == 0:
+				_fingers.clear()
+			_fingers[event.index] = event.position
+			if _fingers.size() > 1:
+				_lift()
+		else:
+			_fingers.erase(event.index)
+	elif event is InputEventScreenDrag and _fingers.has(event.index):
+		var before: Array = _fingers.values()
+		_fingers[event.index] = event.position
+		if before.size() == 2:
+			var after: Array = _fingers.values()
+			var mid: Vector2 = (after[0] + after[1]) / 2.0
+			_look(_eye + (mid - (before[0] + before[1]) / 2.0) / (size.x / WIDE), _zoom)
+			_zoom_at(mid, (after[0] as Vector2).distance_to(after[1]) / maxf(20.0, (before[0] as Vector2).distance_to(before[1])))
+	elif event is InputEventMouseButton:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				_zoom_at(event.position, 1.1)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				_zoom_at(event.position, 1.0 / 1.1)
+			MOUSE_BUTTON_LEFT:
+				if event.pressed and _fingers.size() < 2:
+					_press = 0.0 if not (_replaying or sim.over) else -1.0
+					_press_at = event.position
+					_sliding = false
+				elif not event.pressed:
+					var tap := _press >= 0.0 and not _sliding and not _held
+					_lift()
+					if tap:
+						touch_field(_on_field(event.position))
+	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT and _fingers.size() < 2:
+		if _held:
+			_finger = _on_field(event.position)
+		elif _sliding:
+			_look(_eye + event.relative / (size.x / WIDE), _zoom)
+		elif event.position.distance_to(_press_at) > 14.0 * size.x / WIDE:
+			_sliding = true
+			_press = -1.0
+
+func _lift() -> void:
+	_press = -1.0
+	_held = false
+
+## 0: outside, beyond the far wall; 1: within the wall; 2: outside, on this side of it.
+func _side_of(at: Vector2) -> int:
+	if sim.inside(at):
+		return 1
+	return 0 if at.y < sim.from_town(Vector2(0, -900)).y else 2
+
+func _draw_layer(on: Control, which: int) -> void:
+	var stage := _stage
+	_stage = on   # every drawing below goes there
+	_draw_things(which)
+	if which == 2:
+		_draw_sky()
+	_stage = stage
+
+## The ships that brought the army lie off the harbour; the guns the captain calls are theirs.
+func _draw_fleet() -> void:
+	var cell: Vector2 = Film.CUT["gemi"][0]
+	var ships: Array = GameData.akin["town"]["ships"]
+	for i in ships.size():
+		var at: Vector2 = sim.from_town(Vector2(ships[i][0], ships[i][1])) + Vector2(sin(_time * 0.5 + i * 2.1) * 3.0, sin(_time * 1.1 + i * 1.7) * 1.6)
+		var row := int(ships[i][2])
+		_far.draw_texture_rect(_blot, Rect2(at - Vector2(52, 9), Vector2(112, 26)), false, Color(0.02, 0.10, 0.14, 0.5))
+		var k := 0.27
+		_far.draw_texture_rect_region(_fleet, Rect2(at - Vector2(cell.x * 0.5, cell.y - float(Film.CUT["gemi"][1])) * k, cell * k), Rect2(Vector2(0, row) * cell, cell))
+
+## The owner's colours on his towers and over his palace, as long as they stand.
+func _draw_pennants(near: bool) -> void:
+	var look := int(sim.town["look"])
+	if look < 2:
+		return
+	var high := float(GameData.akin["town"]["high"][look])
+	for h in sim.fence:
+		if h.rule.has("shot") and h.up() and (h.pos.y > sim.from_town(Vector2(0, -200)).y) == near:
+			var top: Vector2 = Sancak.pole(_stage, h.pos - Vector2(0, high + 6.0), 26.0, 1.8)
+			Sancak.fly(_stage, top + Vector2(0, 2), 19.0, 11.0, _time * 5.0 + h.pos.x, _colour["color"])
 
 # --- Drawing: bars and cards ----------------------------------------------------------------
 
@@ -614,15 +869,27 @@ func _draw_card(b: Button, id: String) -> void:
 
 func _draw_stage() -> void:
 	_draw_ground()
+	_draw_things(1 if _town else -1)
+	if not _town:
+		_draw_sky()
+
+## Everything that stands, from the back to the front; at a town only one side of its wall (which).
+func _draw_things(which: int) -> void:
 	var seen: Array = []
+	if _town and which > 0:
+		_draw_pennants(which == 2)
 	var order := PackedInt64Array()
 	for h in sim.houses:
+		if which >= 0 and which != (1 if h.rule.has("fence") else _side_of(h.pos)):
+			continue
 		if h.up():
 			order.append(int(h.pos.y * 10.0) * 1000 + seen.size())
 			seen.append(h)
 		else:
 			_draw_house(h)
 	for m in sim.men:
+		if which >= 0 and which != _side_of(m.pos):
+			continue
 		if m.out >= 0.0:
 			_draw_man(m)
 		elif not m.seat:
@@ -637,15 +904,18 @@ func _draw_stage() -> void:
 			_draw_man(o)
 		else:
 			_draw_house(o)
-	if sim.chief_down:
+	if sim.chief_down and which != 0 and which != 2:
 		_draw_colours()
+
+## What is seen over everything: how much is left of whom, shots, smoke.
+func _draw_sky() -> void:
 	for h in sim.houses:
 		if h.up() and h.hp < h.full and h.kind != "ates" and (h.worth_a_bar() or sim.time - h.hurt < 2.0):
-			var high: float = {"kule": 156.0, "otag": 116.0, "ambar": 80.0, "cadir": 56.0}.get(h.kind, 44.0)
-			_bar(h.pos + Vector2(0, -high), 52.0 if h.kind != "cit" else 34.0, h.hp / h.full, Color("e4715a"))
+			var high: float = {"kule": 156.0, "otag": 116.0, "ambar": 80.0, "cadir": 56.0, "divan": 150.0}.get(h.kind, 44.0 if not _town or h.rule.has("fence") else 74.0)
+			_bar(h.pos + Vector2(0, -high), 52.0 if not h.rule.has("fence") else 34.0, h.hp / h.full, Color("e4715a"))
 	for m in sim.men:
 		if m.out < 0.0 and not m.seat and m.hp < m.full * 0.6:
-			_bar(_at(m) + Vector2(0, -54), 18.0, m.hp / m.full, Color("58d68a") if m.side == 0 else Color("e4715a"))
+			_bar(_at(m) + Vector2(0, -54.0 * _man / MAN), 18.0, m.hp / m.full, Color("58d68a") if m.side == 0 else Color("e4715a"))
 	for s in sim.shots:
 		if float(s["t"]) + _part * Akin.STEP >= 0.0:
 			_draw_shot(s)
@@ -670,7 +940,7 @@ func _draw_ground() -> void:
 	if armed != "":
 		var c: Dictionary = GameData.akin["commands"][armed]
 		var beat := 0.5 + 0.5 * sin(_time * 6.0)
-		_ring(Vector2(GameData.akin["centre"][0], GameData.akin["centre"][1]), Vector2(float(c["radius"]), float(c["radius"]) / Akin.DEEP), Color(1, 0.85, 0.4, 0.35 + 0.35 * beat))
+		_ring(Vector2(GameData.akin["centre"][0], GameData.akin["centre"][1]) if not _town else _on_field(Vector2(size.x / 2.0, size.y * 0.42)), Vector2(float(c["radius"]), float(c["radius"]) / Akin.DEEP), Color(1, 0.85, 0.4, 0.35 + 0.35 * beat))
 
 func _ring(at: Vector2, r: Vector2, color: Color) -> void:
 	var line := PackedVector2Array()
@@ -687,6 +957,9 @@ func _bar(at: Vector2, wide: float, share: float, color: Color) -> void:
 	_stage.draw_rect(Rect2(at - Vector2(wide / 2, 0), Vector2(wide * clampf(share, 0.0, 1.0), 5)), color)
 
 func _draw_house(h: Object) -> void:
+	if _town:
+		_draw_building(h)
+		return
 	var key: String = h.kind
 	if key == "cit":
 		key += "_%d" % h.way
@@ -700,6 +973,37 @@ func _draw_house(h: Object) -> void:
 	if h.up() and since < 0.25 and not sim.over:
 		at.x += sin(_time * 70.0) * 2.2 * (1.0 - since / 0.25)
 	_stage.draw_texture_rect(_pictures[key], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1.25, 1.1, 1.0) if h.up() and since < 0.12 and not sim.over else Color.WHITE)
+
+func _draw_building(h: Object) -> void:
+	var gate: bool = h.kind == "surkapi" and h.pos.y < sim.from_town(Vector2(0, -900)).y
+	if not h.up():
+		if h.rule.has("fence"):
+			if int(sim.town["look"]) > 0:
+				var key := "moloz_%d" % (h.n % 3)
+				var p: Array = GameData.akin["sprites"][key]
+				for x in ([-34.0, 34.0] if h.kind == "surkapi" else [0.0]):
+					_stage.draw_texture_rect(_pictures[key], Rect2(h.pos + Vector2(x, 4) - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false)
+			else:
+				_stage.draw_texture_rect(_blot, Rect2(h.pos - Vector2(44, 26), Vector2(88, 52)), false, Color(0.55, 0.44, 0.30, 0.95))
+			return
+		var key: String = {"divan": "yikik_divan", "liman": "yikik_liman"}.get(h.kind, "yikik_%d" % (h.n % 2))
+		var p: Array = GameData.akin["sprites"][key]
+		_stage.draw_texture_rect(_pictures[key], Rect2(h.pos - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false)
+		return
+	var plot: String = h.plot
+	if gate:
+		plot = "slot_08"
+	if not _arts.has(plot):
+		return
+	var at: Vector2 = h.pos if not gate else sim.from_town(GameData.plot(plot)["pos"])
+	var since: float = sim.time - h.hurt
+	var hit: bool = since < 0.25 and not sim.over
+	if hit:
+		at.x += sin(_time * 70.0) * 2.2 * (1.0 - since / 0.25)
+	var r: Rect2 = _arts[plot][1]
+	# Black with smoke before it falls.
+	var worn := 1.0 - 0.35 * clampf(1.0 - h.hp / h.full * 1.6, 0.0, 1.0)
+	_stage.draw_texture_rect(_arts[plot][0], Rect2(at + r.position, r.size), false, Color(1.2, 1.1, 1.0) if hit and since < 0.12 else Color(worn, worn, worn))
 
 func _draw_man(m: Object) -> void:
 	var heavy: bool = m.unit in Film.GUNS
@@ -730,7 +1034,7 @@ func _draw_man(m: Object) -> void:
 		column = _striking(m, since)
 	else:
 		column = Film.WALK + 1
-	var row: int = Film.GUNS.find(m.unit) if heavy else Film.ROWS.find(m.unit if m.side == 0 else BANDS.get(m.unit, m.unit))
+	var row: int = Film.GUNS.find(m.unit) if heavy else Film.ROWS.find(m.unit if m.side == 0 or _town else BANDS.get(m.unit, m.unit))
 	if row < 0:
 		return
 	var tone := Color.WHITE
@@ -739,7 +1043,7 @@ func _draw_man(m: Object) -> void:
 	if sim.time - m.hurt < 0.1 and not sim.over:
 		tone = Color(1.4, 1.0, 0.9)
 	tone.a = fade
-	var k := MAN * float(cut[2]) / 0.66
+	var k := _man * float(cut[2]) / 0.66
 	_stage.draw_set_transform(at, 0.0, Vector2(k * m.face, k))
 	_stage.draw_texture_rect_region(_sheets[[kind, m.side]], Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), cell), Rect2(Vector2(column, row) * cell, cell), tone)
 	_stage.draw_set_transform(Vector2.ZERO)
@@ -760,7 +1064,7 @@ func _striking(m: Object, since: float) -> int:
 ## The player's own sancak goes up where the chief's tent stood.
 func _draw_colours() -> void:
 	for h in sim.houses:
-		if h.kind == "otag":
+		if h.rule.has("chief"):
 			var up := clampf(sim.time - h.out + maxf(0.0, _over_t), 0.0, 1.0)
 			var flag: Dictionary = GameState.my_banner()
 			var top: Vector2 = Sancak.pole(_stage, h.pos + Vector2(0, 6), 120.0, 3.0)
@@ -781,7 +1085,7 @@ func _draw_shot(s: Dictionary) -> void:
 	if s["kind"] != "yagmur":
 		from.y -= 30.0 if s.get("m") and not s["m"].seat else 0.0
 		to.y -= 14.0
-	var arc: float = {"ok": from.distance_to(to) * 0.2, "humbara": 90.0, "tas": 150.0, "gulle": 14.0}.get(s["kind"], 0.0)
+	var arc: float = {"ok": from.distance_to(to) * 0.2, "humbara": 90.0, "tas": 150.0, "gulle": 14.0, "yagmur": 150.0 if _town else 0.0}.get(s["kind"], 0.0)
 	var spot := func(u: float) -> Vector2: return from.lerp(to, u) - Vector2(0, 4.0 * u * (1.0 - u) * arc)
 	var at: Vector2 = spot.call(t)
 	var past: Vector2 = spot.call(maxf(0.0, t - 0.06))

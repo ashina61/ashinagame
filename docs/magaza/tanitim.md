@@ -35,7 +35,7 @@ ORDUNU YÖNET
 
 İnternet olmadan da oynanır. Reklam yoktur. Oyunun müzikleri kanun, ud ve ney için yazıldı.
 
-## Sürüm notu (0.48.0, ilk sürüm)
+## Sürüm notu (0.49.0, ilk sürüm)
 
 Payitaht ilk kez Google Play'de! Şehrini kur, adalara yelken aç, bize ne düşündüğünü yaz.
 

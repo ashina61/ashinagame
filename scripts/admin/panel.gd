@@ -336,14 +336,19 @@ func _trouble() -> void:
 		["Raid12", "Büyük ordu", func(): return come.call("loot", 12)],
 		["Occupy", "İşgale gelsin", func(): return come.call("occupy", 12)],
 		["Blockade", "Donanma gelsin", func(): return come.call("blockade", 8)]], Paper.RED)
-	var try_ := func(level: int) -> String:
+	var try_ := func(level: int, town := false) -> String:
 		var hud: Node = get_tree().root.find_child("UiHud", true, false)
 		if hud == null:
 			return "Önce oyuna gir."
-		hud.show_akin(Cheats.try_akin(level))
+		hud.show_akin(Cheats.try_akin(level, town))
 		go_back()
 		return ""
-	_card("Akın dene", "Hazır orduyla oba baskını. Yalnız deneme: asker eksilmez, ganimet gelmez.", [
+	_card("Şehre akın dene", "Hazır orduyla gerçek bir şehre baskın. Yalnız deneme: asker eksilmez, ganimet gelmez.", [
+		["Town2", "Hendekli köy · sv. 1", func(): return try_.call(1, true)],
+		["Town5", "Küçük şehir · sv. 5", func(): return try_.call(5, true)],
+		["Town9", "Surlu şehir · sv. 9", func(): return try_.call(9, true)],
+		["Town16", "Toplu surlar · sv. 16", func(): return try_.call(16, true)]], Paper.RED)
+	_card("Oba akını dene", "Hazır orduyla oba baskını. Yalnız deneme: asker eksilmez, ganimet gelmez.", [
 		["Akin1", "Küçük oba · sv. 1", func(): return try_.call(1)],
 		["Akin5", "Orta oba · sv. 5", func(): return try_.call(5)],
 		["Akin8", "Toplu oba · sv. 8", func(): return try_.call(8)],

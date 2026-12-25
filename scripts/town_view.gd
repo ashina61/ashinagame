@@ -31,10 +31,7 @@ static func level_of(plot_id: String) -> int:
 static func plot_with(building_id: String) -> String:
 	if not visiting():
 		return GameState.plot_with(building_id)
-	for id in guest["plots"]:
-		if guest["plots"][id][0] == building_id:
-			return id
-	return ""
+	return plot_of(guest["plots"], building_id)
 
 static func building_level(building_id: String) -> int:
 	return level_of(plot_with(building_id)) if visiting() else GameState.building_level(building_id)
@@ -108,3 +105,17 @@ static func of_governor(island: String, spot: String) -> Dictionary:
 	for i in mini(mini(4 + level, works.size()), free.size()):
 		plots[free[i]] = [works[i], clampi(level - rng.randi_range(0, 3), 1, GameData.max_level(works[i]))]
 	return {"island": island, "spot": spot, "name": n["city"], "owner": n["owner"], "level": level, "plots": plots}
+
+## The same town as the battle of an akın needs it (core/akin.gd): its plots and the look of its wall.
+static func for_akin(island: String, spot: String) -> Dictionary:
+	var t := of_governor(island, spot)
+	if t.is_empty():
+		return {}
+	var wall: Array = t["plots"].get(plot_of(t["plots"], "surlar"), ["", 0])
+	return {"name": t["name"], "owner": t["owner"], "plots": t["plots"], "look": preload("res://scripts/city_wall.gd").look_of(int(wall[1]))}
+
+static func plot_of(plots: Dictionary, building_id: String) -> String:
+	for id in plots:
+		if plots[id][0] == building_id:
+			return id
+	return ""

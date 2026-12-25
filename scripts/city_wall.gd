@@ -66,16 +66,17 @@ func show_now() -> void:
 
 func _draw() -> void:
 	if _old and _fade < 1.0:
-		_tiles(_old, _old_look, 1.0)
-	_tiles(_tex, look, _fade)
+		tiles(self, _plan, _old, _old_look, 1.0)
+	tiles(self, _plan, _tex, look, _fade)
 
-func _tiles(tex: Texture2D, which: int, alpha: float) -> void:
-	var plan: Dictionary = _plan["looks"][str(which)]
+## The whole wall of one look, on any canvas (the akın draws it too).
+static func tiles(on: CanvasItem, all: Dictionary, tex: Texture2D, which: int, alpha := 1.0) -> void:
+	var plan: Dictionary = all["looks"][str(which)]
 	var cols := int(plan["cols"])
-	var cell := float(_plan["cell"])
-	var rim := float(_plan["rim"])
-	var size := Vector2.ONE * float(_plan["size"])
+	var cell := float(all["cell"])
+	var rim := float(all["rim"])
+	var size := Vector2.ONE * float(all["size"])
 	for i in plan["at"].size():
 		var at: Array = plan["at"][i]
 		var from := Vector2(i % cols, i / cols) * (cell + rim * 2.0) + Vector2(rim, rim)
-		draw_texture_rect_region(tex, Rect2(Vector2(at[0], at[1]), size), Rect2(from, Vector2(cell, cell)), Color(1, 1, 1, alpha))
+		on.draw_texture_rect_region(tex, Rect2(Vector2(at[0], at[1]), size), Rect2(from, Vector2(cell, cell)), Color(1, 1, 1, alpha))

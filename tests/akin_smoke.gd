@@ -157,7 +157,7 @@ func _missions() -> void:
 		check(gs.reports.size() == n + 1 and not gs.reports[0]["land"].has("akin") and not gs.reports[0]["land"]["rounds"].is_empty(), "the Serasker leads it%s" % (" after a broken start" if begun else ""))
 		gs.clock_offset += 2000.0
 		gs.advance()
-	# The old way is still there, and towns know no akın.
+	# The old way is still there.
 	gs.city["units"] = {"yeniceri": 300}
 	gs.send_raid(isl, "eskiya", {"yeniceri": 300})
 	check(not gs.missions[0].has("akin"), "without a word the Serasker leads")
