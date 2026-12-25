@@ -8,6 +8,9 @@ uniform sampler2D who : filter_nearest;
 uniform sampler2D state : filter_nearest;
 // Where "ruins" and "who" begin and end, in the picture's own height.
 uniform vec2 span = vec2(0.09, 0.84);
+uniform vec2 extent = vec2(2760.0, 3120.0);
+#include "res://scripts/ground_part.gdshaderinc"
+#include "res://scripts/water.gdshaderinc"
 
 float number(vec2 q) {
 	vec2 c = floor(texture(who, q).rg * 255.0 + 0.5);
@@ -19,8 +22,14 @@ vec3 house(float n) {
 }
 
 void fragment() {
+	vec2 g = on_ground(UV);
 	vec4 whole = texture(TEXTURE, UV);
-	vec2 q = vec2(UV.x, (UV.y - span.x) / (span.y - span.x));
+	Water w = water(g, g * extent, TIME);
+	w.sea *= smoothstep(0.02, 0.12, whole.b - whole.r);
+	if (w.sea > 0.0) {
+		whole = texture(TEXTURE, UV + w.bend * 3.4 * w.sea / (extent * part.zw));
+	}
+	vec2 q = vec2(g.x, (g.y - span.x) / (span.y - span.x));
 	if (q.y > 0.0 && q.y < 1.0) {
 		vec2 size = vec2(textureSize(who, 0));
 		vec2 at = q * size - 0.5;
@@ -45,9 +54,10 @@ void fragment() {
 			// What is left standing has slid down by as much as the house has sunk.
 			vec2 up = vec2(q.x, q.y - its.r * its.b / (span.y - span.x));
 			bool still = its.r < 1.0 && abs(number(up) - near) < 0.5;
-			vec3 seen = still ? textureLod(TEXTURE, vec2(up.x, mix(span.x, span.y, up.y)), 0.0).rgb * (1.0 - 0.6 * its.g) : textureLod(ruins, q, 0.0).rgb;
+			vec3 seen = still ? textureLod(TEXTURE, (vec2(up.x, mix(span.x, span.y, up.y)) - part.xy) / part.zw, 0.0).rgb * (1.0 - 0.6 * its.g) : textureLod(ruins, q, 0.0).rgb;
 			whole.rgb = mix(whole.rgb, still ? seen : texture(ruins, q).rgb, smoothstep(0.25, 0.75, down));
 		}
 	}
-	COLOR = whole;
+	COLOR.rgb = watered(whole.rgb, w, g * extent, TIME, 1.0);
+	COLOR.a = melting(UV);
 }

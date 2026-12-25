@@ -44,6 +44,9 @@ var stage := 0
 ## The people standing before the Divan (0 = a quiet town) and why.
 var crowd: Array[Sprite2D] = []
 var cause := ""
+const Works := preload("res://scripts/city_works.gd")
+const Akin := preload("res://scripts/core/akin.gd")
+var _posts := PackedVector2Array()   # the guard posts in the streets: people walk round them
 var _streets: Array = []     # Array of PackedVector2Array
 var _lengths: Array = []     # total length per street
 var _piers: Array = []
@@ -53,7 +56,6 @@ var _sailers: Array = []
 ## The part of the town on the screen.
 var _seen := Rect2()
 var _time := 0.0
-var _gate := false
 var _guards: Array = []
 var _enemy := false
 var _watch := ""
@@ -104,6 +106,9 @@ func _ready() -> void:
 	refresh()
 
 func refresh() -> void:
+	_posts.clear()
+	for w in Akin.works_of(Town.building_level("surlar")):
+		_posts.append(Vector2(w[1], w[2]))
 	_sync_walkers()
 	_sync_guards()
 	_sync_crowd()
@@ -188,7 +193,6 @@ func _walk(w: Dictionary, delta: float) -> void:
 		node.flip_h = at.x < before.x
 	stride(node, _time * w["speed"] / (20.0 if w["donkey"] else (9.0 if w["child"] else 13.0)) + w["phase"])
 	node.position = at
-	node.visible = not (_gate and CityWall.HARBOUR_GATE.has_point(at))   # under the arch
 
 ## The picture for this moment of the walk; at: strides taken.
 static func stride(node: Sprite2D, at: float) -> void:
@@ -199,7 +203,7 @@ func _walker_pos(w: Dictionary) -> Vector2:
 	var p := _at(line, w["d"])
 	var ahead := _at(line, minf(w["d"] + 2.0, _lengths[w["street"]])) - _at(line, maxf(w["d"] - 2.0, 0.0))
 	var side: Vector2 = ahead.normalized().orthogonal() * float(w["side"]) if ahead.length() > 0.01 else Vector2.ZERO
-	return p + side * Vector2(1.0, 0.5)
+	return Works.round_works(p + side * Vector2(1.0, 0.5), _posts)
 
 # --- The watch on the wall ---------------------------------------------------------------
 
@@ -207,7 +211,6 @@ func _walker_pos(w: Dictionary) -> Vector2:
 ## full height has them all, the battlements before it every second one.
 func _sync_guards() -> void:
 	var look: int = CityWall.look_of(Town.building_level("surlar"))
-	_gate = look > 0
 	var beats: Array = GameData.city_life.get("patrols", []) if look >= 2 else []
 	if look == 2:
 		beats = range(0, beats.size(), 2).map(func(i: int): return beats[i])

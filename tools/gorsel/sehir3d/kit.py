@@ -2,6 +2,11 @@
 import bpy,math,random,numpy as np
 from mathutils import Vector
 SC=.1
+# How much finer than drawn each texture is laid, its colour (hue, saturation, brightness) and its age (stains, runs, damp foot, dirt in corners).
+FINE=dict(kiremit=1.9,tas=1.55,moloz=1.3,ahsap=1.5,kayrak=1.3,kursun=1.35,pedavra=1.3,saz=1.2,arnavut=1.5)
+TONE=dict(kiremit=(.521,.80,.80),kursun=(.495,.36,.98),siva=(.5,.85,1.0),tas=(.5,.85,.98),moloz=(.5,.9,.95))
+AGED=dict(kiremit=(.34,0,0,.5),kursun=(.18,.24,0,.35),siva=(.12,.22,.34,.42),tas=(.14,.20,.26,.42),moloz=(.18,.14,.30,.45),ahsap=(.20,.18,.25,.45),kayrak=(.14,0,0,.35),pedavra=(.22,0,0,.4),saz=(.18,0,0,.4),mermer=(.08,.12,.12,.35),cini=(.05,0,0,.3))
+MOSS=dict(kiremit=.38,moloz=.22,pedavra=.35)
 class Mesh:
     def __init__(s): s.v=[];s.f=[];s.uv=[];s.t=[];s.l=[]
     def face(s,ps,uvs,tint,lvl=0):
@@ -30,6 +35,12 @@ class Kit:
             s.f(mat,ps,[(off+(Vector(k)-p).dot(ax)/sc,off*.7+(Vector(k)-p).dot(up)/sc) for k in ps],tint)
         if w>=d: slope([c[3],c[2],B,A]); slope([c[1],c[0],A,B]); slope([c[2],c[1],B]); slope([c[0],c[3],A])
         else: slope([c[2],c[1],A,B]); slope([c[0],c[3],B,A]); slope([c[3],c[2],B]); slope([c[1],c[0],A])
+        if mat=='kiremit' and min(w,d)>14:
+            for P_,Q_ in((A,B),)+tuple(zip(c,(A,B,B,A) if w>=d else (A,A,B,B))):
+                L=math.hypot(Q_[0]-P_[0],Q_[1]-P_[1])
+                if L<2: continue
+                nx,ny=-(Q_[1]-P_[1])/L*.95,(Q_[0]-P_[0])/L*.95; u_=L/14; t_=(tint[0]*1.12,tint[1]*1.14,tint[2]*1.16); up=lambda p,k,o:(p[0]+nx*k,p[1]+ny*k,p[2]+o)
+                for k in(1,-1): e=[up(P_,k,.1),up(Q_,k,.1),up(Q_,0,1.),up(P_,0,1.)]; s.f(mat,e if k<0 else e[::-1],[(0,0),(u_,0),(u_,.05),(0,.05)],t_)
         for i in range(4):
             p,q=c[(3-i)%4],c[(2-i)%4]; s.f('ahsap',[(p[0],p[1],lo-thick),(q[0],q[1],lo-thick),(q[0],q[1],lo),(p[0],p[1],lo)],[(0,0),(1,0),(1,.05),(0,.05)],(.7,.6,.5))
         s.f('ahsap',[(c[0][0],c[0][1],lo-thick),(c[1][0],c[1][1],lo-thick),(c[2][0],c[2][1],lo-thick),(c[3][0],c[3][1],lo-thick)],None,(.45,.38,.32))
@@ -85,17 +96,39 @@ class Kit:
     # ---- to Blender
     def material(s,n):
         if n in s.mats: return s.mats[n]
-        m=bpy.data.materials.new(n); m.use_nodes=True; T=m.node_tree; N=T.nodes; b=N['Principled BSDF']; b.inputs['Roughness'].default_value=.9; b.inputs['Specular IOR Level'].default_value=.2
-        at=N.new('ShaderNodeAttribute'); at.attribute_name='tint'; mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; T.links.new(at.outputs['Color'],mx.inputs[7])
-        plain=dict(cam=(.022,.026,.03),altin=(.8,.52,.16),boya=(.25,.3,.24),kumas=(.62,.12,.09),yaprak=(.09,.12,.035),servi=(.035,.06,.022),su=(.05,.2,.22),demir=(.05,.05,.055),bakir=(.5,.2,.09),cicek=(.6,.08,.07))
+        m=bpy.data.materials.new(n); m.use_nodes=True; T=m.node_tree; N=T.nodes; b=N['Principled BSDF']; b.inputs['Roughness'].default_value=.9; b.inputs['Specular IOR Level'].default_value=.2; Lk=T.links.new
+        at=N.new('ShaderNodeAttribute'); at.attribute_name='tint'; mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; Lk(at.outputs['Color'],mx.inputs[7])
+        plain=dict(cam=(.022,.026,.03),altin=(.62,.42,.17),boya=(.25,.3,.24),kumas=(.62,.12,.09),yaprak=(.10,.12,.04),servi=(.035,.055,.024),erguvan=(.42,.13,.24),su=(.05,.2,.22),hendeksu=(.040,.062,.034),demir=(.05,.05,.055),bakir=(.5,.2,.09),cicek=(.6,.08,.07))
         if n in s.tex:
-            im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(s.tex[n]); im.extension='REPEAT'; T.links.new(im.outputs['Color'],mx.inputs[6])
-            bw=N.new('ShaderNodeRGBToBW'); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=dict(saz=1.,pedavra=.9,kiremit=.9,moloz=.8,arnavut=.7,tas=.5).get(n,.35); bu.inputs['Distance'].default_value=.22 if n in('kiremit','saz','pedavra') else .1
-            T.links.new(im.outputs['Color'],bw.inputs[0]); T.links.new(bw.outputs[0],bu.inputs['Height']); T.links.new(bu.outputs[0],b.inputs['Normal'])
+            im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(s.tex[n]); im.extension='REPEAT'; hs=N.new('ShaderNodeHueSaturation'); h,q,v=TONE.get(n,(.5,1,1)); hs.inputs['Hue'].default_value=h; hs.inputs['Saturation'].default_value=q; hs.inputs['Value'].default_value=v; Lk(im.outputs['Color'],hs.inputs['Color']); Lk(hs.outputs[0],mx.inputs[6])
+            if n in FINE: uv=N.new('ShaderNodeUVMap'); mp=N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(FINE[n],)*3; Lk(uv.outputs[0],mp.inputs[0]); Lk(mp.outputs[0],im.inputs[0])      # stones and tiles of a size a man could lift
+            bw=N.new('ShaderNodeRGBToBW'); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=dict(saz=1.,pedavra=.9,kiremit=1.,moloz=.9,arnavut=.8,tas=.6).get(n,.4); bu.inputs['Distance'].default_value=.16 if n in('kiremit','saz','pedavra') else .08
+            Lk(im.outputs['Color'],bw.inputs[0]); Lk(bw.outputs[0],bu.inputs['Height']); Lk(bu.outputs[0],b.inputs['Normal'])
         else: mx.inputs[6].default_value=(*plain.get(n,(.5,.5,.5)),1)
-        T.links.new(mx.outputs[2],b.inputs['Base Color'])
-        if n=='altin': b.inputs['Metallic'].default_value=1; b.inputs['Roughness'].default_value=.35
-        if n in('kursun',): b.inputs['Roughness'].default_value=.55; b.inputs['Metallic'].default_value=.25
+        out=mx.outputs[2]
+        if n in AGED:                                                # years of rain, soot and sun: broad stains, runs down the walls, damp at the foot, dirt in the corners
+            def math_(op,x,y,cl=False):
+                q=N.new('ShaderNodeMath'); q.operation=op; q.use_clamp=cl
+                for i,k in enumerate((x,y)):
+                    if isinstance(k,(int,float)): q.inputs[i].default_value=k
+                    else: Lk(k,q.inputs[i])
+                return q.outputs[0]
+            def ramp(x,a,b_,lo,hi): q=N.new('ShaderNodeMapRange'); [setattr(q.inputs[i+1],'default_value',v_) for i,v_ in enumerate((a,b_,lo,hi))]; Lk(x,q.inputs[0]); return q.outputs[0]
+            def cloud(sc,det,stretch=None,seed=0.):
+                q=N.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value=1.; q.inputs['Detail'].default_value=det; mp=N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=stretch or (sc,)*3; mp.inputs['Location'].default_value=(seed,)*3; Lk(geo.outputs['Position'],mp.inputs[0]); Lk(mp.outputs[0],q.inputs['Vector']); return q.outputs[0]
+            geo=N.new('ShaderNodeNewGeometry'); wide,run,foot,dirt=AGED[n]; k=ramp(cloud(.16,4),.34,.66,1-wide,1+wide*.55)
+            if run: k=math_('MULTIPLY',k,ramp(cloud(0,3,(1.5,1.5,.12),7.),.38,.66,1+run*.25,1-run))
+            if foot: z=N.new('ShaderNodeSeparateXYZ'); Lk(geo.outputs['Position'],z.inputs[0]); k=math_('MULTIPLY',k,ramp(math_('ADD',z.outputs[2],math_('MULTIPLY',cloud(.9,3,None,3.),.9)),.35,1.5,1-foot,1.))
+            if dirt: ao=N.new('ShaderNodeAmbientOcclusion'); ao.samples=6; ao.inputs['Distance'].default_value=.9; k=math_('MULTIPLY',k,ramp(ao.outputs['AO'],.25,.95,1-dirt,1.03))
+            v=N.new('ShaderNodeVectorMath'); v.operation='SCALE'; Lk(out,v.inputs[0]); Lk(k,v.inputs['Scale']); out=v.outputs[0]
+            if n in MOSS:                                            # moss and lichen where the damp stays
+                mo=N.new('ShaderNodeMix'); mo.data_type='RGBA'; Lk(math_('MULTIPLY',ramp(cloud(.42,5,None,11.),.56,.72,0,1),MOSS[n]),mo.inputs[0]); Lk(out,mo.inputs[6]); mo.inputs[7].default_value=(.095,.095,.042,1); out=mo.outputs[2]
+        Lk(out,b.inputs['Base Color'])
+        if n in('yaprak','servi','erguvan'):                         # light shines through leaves; no two trees are of one green
+            ob=N.new('ShaderNodeObjectInfo'); hs=N.new('ShaderNodeHueSaturation'); q=N.new('ShaderNodeMapRange'); [setattr(q.inputs[i+1],'default_value',v_) for i,v_ in enumerate((0,1,.468,.515))]; Lk(ob.outputs['Random'],q.inputs[0]); Lk(q.outputs[0],hs.inputs['Hue']); q=N.new('ShaderNodeMapRange'); [setattr(q.inputs[i+1],'default_value',v_) for i,v_ in enumerate((0,1,1.35,.8))]; Lk(ob.outputs['Random'],q.inputs[0]); Lk(q.outputs[0],hs.inputs['Value']); hs.inputs['Saturation'].default_value=.9; Lk(out,hs.inputs['Color']); Lk(hs.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.6
+        if n=='altin': b.inputs['Metallic'].default_value=1; b.inputs['Roughness'].default_value=.42
+        if n=='kursun': b.inputs['Roughness'].default_value=.5; b.inputs['Metallic'].default_value=.3
+        if n=='hendeksu': b.inputs['Roughness'].default_value=.08; b.inputs['Specular IOR Level'].default_value=.6; no=N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=1.1; no.inputs['Detail'].default_value=3; ge=N.new('ShaderNodeNewGeometry'); Lk(ge.outputs['Position'],no.inputs['Vector']); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=.25; Lk(no.outputs[0],bu.inputs['Height']); Lk(bu.outputs[0],b.inputs['Normal'])
         if n in('cam','su'): b.inputs['Roughness'].default_value=.12; b.inputs['Specular IOR Level'].default_value=.6
         s.mats[n]=m; return m
     def build(s,name='kent',col=None):
@@ -104,19 +137,44 @@ class Kit:
             me=bpy.data.meshes.new(name+'_'+n); me.from_pydata(q.v,[],q.f); me.uv_layers.new(name='uv').data.foreach_set('uv',[c for p in q.uv for c in p])
             c=me.color_attributes.new('tint','FLOAT_COLOR','CORNER'); c.data.foreach_set('color',[x for p in q.t for x in (*p,1)]); c=me.color_attributes.new('lvl','FLOAT_COLOR','CORNER'); c.data.foreach_set('color',[x for p in q.l for x in ((*(e/255. for e in p),1) if isinstance(p,tuple) else (p/255.,p/255.,p/255.,1))]); me.materials.append(s.material(n))
             ob=bpy.data.objects.new(me.name,me); (col or bpy.context.scene.collection).objects.link(ob); o.append(ob)
-            if n in('kursun','altin','yaprak','servi'):
+            if n in('kursun','altin','yaprak','servi','erguvan'):
                 me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
         return o
+def tufts(k,kind,R):
+    """A sheep in its fleece or a stack of hay: a body of locks and straws laid down its sides."""
+    if kind=='saman':
+        n=5200; t=R.random(n)**.85; pr=np.array([(0,7.6),(.22,9.2),(.5,8.0),(.75,4.9),(.92,2.0),(1,.3)]); r=np.interp(t,pr[:,0],pr[:,1])*R.uniform(.93,1.05,n); a=R.uniform(0,6.283,n); N_=np.c_[np.cos(a),np.sin(a),t*.9-.1]; P=np.c_[r*np.cos(a),r*np.sin(a),.4+t*19.5]; sz,wd=3.4,.42; col=(.98,.66,.29); k.lathe('bez',0,0,[(7.2,0),(8.6,4.4),(7.5,10),(4.4,15),(.2,19)],18,(.55,.36,.15)); k.lathe('ahsap',0,0,[(.45,18),(.4,23)],6)
+    else:
+        s=1.3; n=2600; d=R.normal(size=(n,3)); d/=np.linalg.norm(d,axis=1)[:,None]; lump=1+.10*np.sin(d[:,0]*7+seed_(R))*np.sin(d[:,1]*9)
+        P=np.array([0,0,5.2*s])+d*np.array([4.9,2.7,2.6])*s*lump[:,None]*R.uniform(.9,1.05,n)[:,None]; N_=d; sz,wd=1.15,.75; col=(1.16,1.04,.84)
+        skin=(.30,.25,.22) if R.random()<.7 else (1.2,1.1,.92); ell=lambda x,y,z,a_,b_,c_,t: [k.f('bez',[(x+a_*s*math.cos(p)*math.sin(q),y+b_*s*math.sin(p)*math.sin(q),z+c_*s*math.cos(q)) for p,q in((i*.524,j*.45),((i+1)*.524,j*.45),((i+1)*.524,(j+1)*.45),(i*.524,(j+1)*.45))][::-1],None,t) for i in range(12) for j in range(7)]
+        low=R.random()<.5; ell(5.9*s,0,(3.4 if low else 6.6)*s,1.9,1.0,1.15,skin); ell(4.6*s,0,(4.8 if low else 6.2)*s,1.8,1.3,1.5,tuple(.8*c for c in col)); ell(0,0,5.2*s,4.6,2.5,2.4,tuple(.6*c for c in col))
+        for x in(-2.8,2.8):
+            for y in(-1.3,1.3): k.lathe('bez',x*s,y*s,[(.42*s,0),(.38*s,1.6*s),(.62*s,3.6*s)],6,tuple(.8*c for c in skin))
+        for y in(-1.25,1.25): ell(5.2*s,y*s,(3.9 if low else 7.0)*s,.35,.75,.3,skin)
+    for p,q in zip(P,N_):                                        # each lock hangs down the side it grows on
+        q=q/np.linalg.norm(q); down=np.array([0,0,-1.])-q*-q[2]; down/=np.linalg.norm(down)+1e-6; down=down+R.normal(size=3)*(.28 if kind=='saman' else .75); down/=np.linalg.norm(down); b=np.cross(q,down); b/=np.linalg.norm(b)+1e-6; g=R.uniform(.72,1.16); u=q*R.uniform(.1,.5)*sz*.4
+        k.f('bez',[tuple(map(float,v)) for v in(p-b*sz*wd*.2,p+b*sz*wd*.2,p+down*sz+u+b*sz*wd*.12,p+down*sz+u-b*sz*wd*.12)],None,tuple(float(c*g) for c in col))
+    return k
+seed_=lambda R: float(R.uniform(0,6))
 def leaves(kind,seed):
     """A tree of real leaves: thousands of small turned cards."""
     R=np.random.default_rng(seed); k=Kit({}); 
+    if kind in('koyun','saman'): return tufts(k,kind,R)
     if kind=='servi':
         h=64; n=2600; t=R.random(n)**.8; r=8.6*np.sin(np.pi*np.clip(t*.93+.06,0,1))**.7*(1-t*.35)*np.sqrt(R.uniform(.55,1,n)); z=4+t*h; sz=2.5; mat='servi'
         a=R.uniform(0,6.283,n); P=np.c_[r*np.cos(a),r*np.sin(a),z]
+    elif kind=='kavak':                                            # a poplar: high, loose, silver green
+        n=2600; h=70; t=R.random(n)**.9; r=11*np.sin(np.pi*np.clip(t*.9+.08,0,1))**.8*np.sqrt(R.uniform(.35,1,n)); a=R.uniform(0,6.283,n); P=np.c_[r*np.cos(a),r*np.sin(a),12+t*h]+R.normal(size=(n,3))*1.2; sz=2.4; mat='yaprak'
     else:
-        n=3400; C=R.normal(size=(13,3))*[9,9,5]+[0,0,34]; C[0]=[0,0,40]; i=R.integers(0,13,n); d=R.normal(size=(n,3)); d/=np.linalg.norm(d,axis=1)[:,None]; P=C[i]+d*(R.uniform(6,10,13)[i]*np.sqrt(R.uniform(.5,1,n)))[:,None]*[1,1,.8]; sz=2.7; mat='yaprak'
+        big=kind=='cinar'; n=5200 if big else 2400; m=19 if big else 9; C=R.normal(size=(m,3))*([11,11,6.5] if big else [6,6,3.5])+[0,0,36 if big else 21]; C[0]=[0,0,43 if big else 25]; i=R.integers(0,m,n); d=R.normal(size=(n,3)); d/=np.linalg.norm(d,axis=1)[:,None]; P=C[i]+d*((R.uniform(5,9,m) if big else R.uniform(3.6,6,m))[i]*np.sqrt(R.uniform(.5,1,n)))[:,None]*[1,1,.8]; sz=2.1 if big else 1.8; mat='erguvan' if kind=='erguvan' else 'yaprak'
     for p in P:
         a=R.normal(size=3); a/=np.linalg.norm(a); b=np.cross(a,R.normal(size=3)); b/=np.linalg.norm(b); g=R.uniform(.6,1.5); y=R.uniform(.85,1.2)
         q=[p-a*sz*.5-b*sz*.35,p+a*sz*.5-b*sz*.35,p+a*sz*.5+b*sz*.35,p-a*sz*.5+b*sz*.35]; k.f(mat,[tuple(map(float,v)) for v in q],None,(float(g*y),float(g),float(g*.8)))
-    k.lathe('ahsap',0,0,[(2.4 if kind!='servi' else 1.6,0),(1.6,14),(1.0,30)],8,(.8,.7,.6))
+    if kind in('cinar','meyve','erguvan'):                         # trunk and boughs
+        q=1. if kind=='cinar' else .6; k.lathe('ahsap',0,0,[(3.0*q,0),(1.9*q,5*q),(1.6*q,15*q),(1.0*q,34*q)],8,(.95,.86,.76))
+        for c in C[1:7]:
+            b0=np.array([0,0,13*q]); e=c-b0; s1=np.cross(e,[0,0,1.]); s1/=np.linalg.norm(s1)+1e-6; s2=np.cross(e,s1); s2/=np.linalg.norm(s2); V=[s1,s2,-s1,-s2]
+            for j in range(4): k.f('ahsap',[tuple(map(float,v)) for v in(b0+V[j]*q,b0+V[(j+1)%4]*q,c+V[(j+1)%4]*.3*q,c+V[j]*.3*q)],None,(.95,.86,.76))
+    else: k.lathe('ahsap',0,0,[(1.6,0),(1.5,14),(1.0,30)],8,(.8,.7,.6))
     return k

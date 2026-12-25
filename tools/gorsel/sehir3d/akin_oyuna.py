@@ -10,6 +10,7 @@ src, out, rules = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)
 PX = 2.1 / 1.5
 TOWN = 1.2 / .5          # yikik_*, moloz_*: 1.2 nokta bir şehir birimi, şehir alanda yarı boy
+GUARD = 2.4 / .5 / 1.35  # savun_*: 2.4 nokta bir şehir birimi; yanlarındaki askerlere göre biraz büyük
 places = {}
 for f in sorted(glob.glob(src + "/*.png")):
     n = os.path.basename(f)[:-4]
@@ -31,12 +32,17 @@ for f in sorted(glob.glob(src + "/*.png")):
         k = .58 - .38 * blue
         light = np.array([1.12, 1.03, .88]) * (1.12 if n[0] == "m" else .95)
         a[..., :3] = np.clip((grey + (a[..., :3] - grey) * k) * light, 0, 255)
+    if n[:5] == "savun":         # as dull as the houses round them
+        fade = np.clip((al.shape[1] - np.arange(al.shape[1])) / (al.shape[1] * .3), 0, 1)     # the long shadow thins out
+        al = np.where(shadow, al * fade, al); a[..., 3] = al * 255
+        grey = a[..., :3].mean(-1, keepdims=True)
+        a[..., :3] = np.clip((grey + (a[..., :3] - grey) * .74) * np.array([.93, .88, .79]), 0, 255)
     ys, xs = np.where(al > .03)
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     h, w = al.shape
     foot = h * (.7 if n != "kule" else .8)
     Image.fromarray(a[y0:y1, x0:x1].astype("uint8")).save(f"{out}/{n}.webp", quality=92, method=6)
-    places[n] = [round(v / (TOWN if town else PX), 1) for v in (x1 - x0, y1 - y0, w / 2 - x0, foot - y0)]
+    places[n] = [round(v / (GUARD if n[:5] == "savun" else TOWN if town else PX), 1) for v in (x1 - x0, y1 - y0, w / 2 - x0, foot - y0)]
 d = json.load(open(rules))
 d["sprites"] = dict(sorted({**d.get("sprites", {}), **places}.items()))   # yalnız çizilenler değişir
 write(d, rules)

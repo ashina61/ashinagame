@@ -35,6 +35,9 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
   ve hâlâ yeri olan ada seçilir. Başkent bu yere taşınır (`GameState.relocate_capital`).
 - Kayıt her dakika ve uygulama arka plana geçince `saves` tablosuna yüklenir. Yeni telefonda
   aynı hesapla açılınca buluttaki oyun yüklenir (`game_id` ile aynı oyun mu anlaşılır).
+- Buluttaki kayıt okunamadıysa (hata, kopan bağlantı, tanınmayan içerik) hiçbir şey yüklenmez; oyun 20 saniyeden
+  başlayıp en çok 5 dakikada bir kendiliğinden yeniden dener. Her yükleme kayda bir `mark` yazar: buluttaki işaret bu
+  telefonunki değilse başka telefonda oynanmıştır, daha çok ilerlemiş oyun sürer, öbürü telefonda `.eski` olarak kalır.
 - Şehirlerin adı ve Divan seviyesi `report_cities` ile haritaya yazılır; ada görünümü diğer
   oyuncuların şehirlerini 30 saniyede bir çeker ve yeşil bayrakla gösterir.
 - Sancak kurmadan önce yer `claim_spot` ile sunucuda ayrılır; başkası aldıysa sefer çıkmaz.

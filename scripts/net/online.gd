@@ -18,6 +18,9 @@ const LOCAL_CONFIG_PATH := "user://online_config.json"
 const SESSION_PATH := "user://payitaht_online.json"
 const SYNC_SECONDS := 60.0
 const MAP_SECONDS := 30.0
+## Without a connection it is tried again by itself, ever more seldom.
+const RETRY_FIRST := 20.0
+const RETRY_LONGEST := 300.0
 
 var url := ""
 var anon_key := ""
@@ -41,6 +44,11 @@ var _banner_sent := []
 var _map: Dictionary = {}
 var _sync_timer := 0.0
 var _busy := false
+var _retry_in := 0.0
+var _retry_wait := RETRY_FIRST
+## The mark in the cloud save this phone last sent or took: another one there means
+## that another phone has played on since.
+var _mark := ""
 
 func _ready() -> void:
 	_load_config()
@@ -48,6 +56,12 @@ func _ready() -> void:
 		connect_and_sync.call_deferred()
 
 func _process(delta: float) -> void:
+	if status == Status.ERROR and not _busy:
+		_retry_in -= delta
+		if _retry_in <= 0.0:
+			_retry_wait = minf(_retry_wait * 2.0, RETRY_LONGEST)
+			_retry_in = _retry_wait
+			connect_and_sync()
 	if status != Status.ONLINE:
 		return
 	_sync_timer += delta
@@ -87,6 +101,9 @@ func connect_and_sync() -> bool:
 	_set_status(Status.CONNECTING)
 	var ok := await _start()
 	_busy = false
+	if ok:
+		_retry_wait = RETRY_FIRST
+	_retry_in = _retry_wait
 	_set_status(Status.ONLINE if ok else Status.ERROR)
 	return ok
 
@@ -94,10 +111,21 @@ func _start() -> bool:
 	if not await sign_in():
 		return false
 	var gs := _gs()
-	var cloud := await download_save()
-	if not cloud.is_empty() and _cloud_is_newer(cloud):
-		if gs.from_dict(cloud):
+	# Only a sure answer may lead to an upload: a cloud save that could not be read
+	# is still the player's, and sending this phone's over it would wipe it out.
+	var got := await download_save()
+	if got["state"] == "error":
+		return _fail("Buluttaki kayıt okunamadı", got["answer"])
+	var cloud: Dictionary = got["data"]
+	if not cloud.is_empty():
+		if not gs.readable(cloud):
+			return _fail("Buluttaki kayıt bu sürümle açılmıyor, oyunu güncelle", got["answer"])
+		if _cloud_wins(cloud):
+			gs.keep_aside(gs.to_dict())
+			gs.from_dict(cloud)
 			gs.save_game()
+		elif String(cloud.get("mark", "")) != _mark:
+			gs.keep_aside(cloud)
 	if player_name == "":
 		player_name = "Paşa %s" % user_id.substr(0, 4).to_upper()
 	# The map must know a moved capital before the server names the home spot.
@@ -115,13 +143,19 @@ func _start() -> bool:
 	await fetch_island(gs.city.get("island", ""))
 	return true
 
-## The cloud save replaces the local one when it is the same game played further on
-## another device, or when this device only holds a game that has not really started.
-func _cloud_is_newer(cloud: Dictionary) -> bool:
+## Which of two saves goes on. The time in them says little: a phone's own game runs on
+## to this minute as soon as it is opened. So: nobody else played since this phone's last
+## upload, then its own game; else the one that has come further.
+func _cloud_wins(cloud: Dictionary) -> bool:
 	var gs := _gs()
-	if String(cloud.get("game_id", "")) == gs.game_id:
-		return float(cloud.get("last_tick", 0.0)) > gs.last_tick + 1.0
-	return gs.quest_step == 0 and gs.cities.size() == 1 and gs.reports.is_empty()
+	var same: bool = String(cloud.get("game_id", "")) == gs.game_id
+	if same and _mark != "" and String(cloud.get("mark", "")) == _mark:
+		return false
+	if not same and gs.quest_step == 0 and gs.cities.size() == 1 and gs.reports.is_empty():
+		return true    # a game that has not really started
+	var theirs: int = gs.worth(cloud)
+	var ours: int = gs.worth(gs.to_dict())
+	return theirs > ours or (theirs == ours and same and float(cloud.get("last_tick", 0.0)) > gs.last_tick + 1.0)
 
 func sign_in() -> bool:
 	_load_session()
@@ -151,21 +185,31 @@ func _take_session(data: Variant) -> bool:
 
 # --- Saves and map ----------------------------------------------------------------
 
+## {"state": "ok", "none" (surely no save there) or "error", "data", "answer"}
 func download_save() -> Dictionary:
 	var r := await _request("GET", "/rest/v1/saves?select=data&user_id=eq.%s" % user_id, null)
-	if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY and not r["data"].is_empty():
-		return r["data"][0].get("data", {})
-	return {}
+	var out := {"state": "error", "data": {}, "answer": r}
+	if r["code"] >= 200 and r["code"] < 300 and r["data"] is Array:
+		if r["data"].is_empty():
+			out["state"] = "none"
+		elif r["data"][0] is Dictionary and r["data"][0].get("data") is Dictionary and not r["data"][0]["data"].is_empty():
+			out["state"] = "ok"
+			out["data"] = r["data"][0]["data"]
+	return out
 
 ## Uploads the save and the cities' names and sizes for the shared map.
 func push_state() -> bool:
 	var gs := _gs()
 	var save: Dictionary = gs.to_dict()
+	var mark := "%08x%08x" % [randi(), randi()]
+	save["mark"] = mark
 	var r := await _request("POST", "/rest/v1/saves?on_conflict=user_id",
 		{"user_id": user_id, "version": int(save["version"]), "data": save}, true,
 		["Prefer: resolution=merge-duplicates,return=minimal"])
-	if r["code"] >= 300:
+	if r["code"] >= 300 or r["code"] == 0:
 		return _fail("Kayıt sunucuya gönderilemedi", r)
+	_mark = mark
+	_save_session()
 	var report: Array = []
 	for i in range(gs.cities.size()):
 		var c: Dictionary = gs.cities[i]
@@ -371,17 +415,19 @@ func _load_session() -> void:
 		refresh_token = String(s.get("refresh_token", ""))
 		user_id = String(s.get("user_id", ""))
 		player_name = String(s.get("name", ""))
+		_mark = String(s.get("mark", ""))
 
 func _save_session() -> void:
 	var f := FileAccess.open(session_path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"url": url, "refresh_token": refresh_token, "user_id": user_id, "name": player_name}))
+		f.store_string(JSON.stringify({"url": url, "refresh_token": refresh_token, "user_id": user_id, "name": player_name, "mark": _mark}))
 
 func forget_session() -> void:
 	access_token = ""
 	refresh_token = ""
 	user_id = ""
 	player_name = ""
+	_mark = ""
 	_map.clear()
 	if FileAccess.file_exists(session_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(session_path))

@@ -3,7 +3,8 @@
 #   13-14: bow taking an arrow and nocking it, musket rammed (rod up, rod down), the rest guard and backhand
 # er_al_arka: the same men going away from us: 0-5 walk, 6 stands, 7-9 strike, 10-11 load. Inside this file a pose is a number
 #   as of old (0-3 walk, 4-11 the rest); the six steps are pose 0 with beden.POSE['gait'].
-# agir_*: guns (0 ready, 1 firing, 2 wrecked, 3 loading); gemi_*: ships (two strokes of the oars, 2 shot to pieces)
+# agir_*: guns (0 ready, 1 firing, 2 wrecked, 3 loading); agir_*_yon: the same guns laid other ways, a row for each of LAID
+#   (ready, firing, loading), the ways to the left are their mirror pictures; gemi_*: ships (two strokes of the oars, 2 shot to pieces)
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from insan import *
 from mathutils import Matrix
@@ -183,11 +184,11 @@ FLEET=['cektiri','kadirga','bastarda','kalyon','mavna','ates_kayigi','levazim']
 def sheet2(name,who,cw,ch,cols,tall,foot=12,turn=17.,px=1.):
     """Every figure in its own cell, its feet `foot` pixels above the lower edge."""
     bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; rows=(len(who)+cols-1)//cols; e=math.asin(C.K); view=Vector((1,-1,0)).normalized(); d=view*math.cos(e)+Vector((0,0,math.sin(e))); up=(Vector((0,0,1))-d*d.z).normalized(); right=Vector((1,1,0)).normalized(); u=tall*math.cos(e)*SC/(ch-foot-4)
-    base=None; a=math.radians(turn); w=lambda x,y:(lambda p:((p[0]+p[1])*.7071,(-p[0]+p[1])*.7071))((x*math.cos(a)-y*math.sin(a),x*math.sin(a)+y*math.cos(a))); hx,hy=w(1,0); head=Vector((hx,-hy,0)).normalized(); Z=Vector((0,0,1))
+    base=None; ways=lambda t,a=0:(lambda x,y,a=math.radians(t):(lambda p:((p[0]+p[1])*.7071,(-p[0]+p[1])*.7071))((x*math.cos(a)-y*math.sin(a),x*math.sin(a)+y*math.cos(a)))); w=ways(turn if not isinstance(turn,list) else 0); hx,hy=w(1,0); head=Vector((hx,-hy,0)).normalized(); Z=Vector((0,0,1))
     for i,(f,pose) in enumerate(who):
         K=Kit2({k:D+k+'.png' for k in('ahsap','siva')})
         if base: K.mats=base
-        K.warp=w; f(K); o=K.build(name+str(i)); base=K.mats; c,r=i%cols,i//cols; at=right*((c+.5)*cw-cols*cw/2)*u+up*((rows*ch/2-(r+1)*ch+foot))*u
+        K.warp=ways(turn[i]) if isinstance(turn,list) else w; f(K); o=K.build(name+str(i)); base=K.mats; c,r=i%cols,i//cols; at=right*((c+.5)*cw-cols*cw/2)*u+up*((rows*ch/2-(r+1)*ch+foot))*u
         M=Matrix.Identity(4)
         if pose=='fall': M=Matrix.Translation(head*.6)@Matrix.Rotation(math.radians(34),4,Z.cross(-head))
         if pose=='down': M=Matrix.Translation(head*2.2+Z*.5)@Matrix.Rotation(math.radians(86),4,Z.cross(-head))
@@ -203,7 +204,9 @@ for tn,T in(('al',RED),('mavi',BLUE)):
     SETS['er_'+tn]=lambda n,T=T:sheet2(n,[soldier(r,T,i) for r in WHO for i in POSES],CW,CH,15,TALL,20,26.,px=PX)
     SETS['er_'+tn+'_arka']=lambda n,T=T:sheet2(n,[soldier(r,T,i) for r in WHO for i in POSES[:10]+POSES[13:]],CW,CH,12,TALL,20,-52.,px=PX)
     SETS['agir_'+tn]=lambda n,T=T:sheet2(n,[heavy(r,T,i) for r in HEAVY for i in range(4)],288,176,4,77,20,px=PX)
+    SETS['agir_'+tn+'_yon']=lambda n,T=T:sheet2(n,[heavy(r,T,i) for r in HEAVY for _ in LAID for i in(0,1,3)],256,216,3,77,60,[t for _ in HEAVY for t in LAID for _ in range(3)],px=PX)
     SETS['gemi_'+tn]=lambda n,T=T:sheet2(n,[ship(r,T,i) for r in FLEET for i in range(3)],448,352,3,180,56,14.,px=PX)
+LAID=[55,90,-40,-88]      # degrees: 0 right, 90 towards us
 PX=float(os.environ.get('PX','1'))
 if __name__=='__main__':
     for n in sys.argv[3:] or SETS: SETS[n](n)

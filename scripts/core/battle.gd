@@ -338,4 +338,8 @@ static func _rule(key: String, fallback: Variant) -> Variant:
 
 ## The GameData autoload, looked up at run time so this file also loads in tools and tests.
 static func _gd() -> Node:
-	return (Engine.get_main_loop() as SceneTree).root.get_node("GameData")
+	if not is_instance_valid(_data):
+		_data = (Engine.get_main_loop() as SceneTree).root.get_node("GameData")
+	return _data
+
+static var _data: Node

@@ -3,7 +3,7 @@ import bpy,sys,os,json,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from kit import *; import kent as C; import binalar as B
 n=int(sys.argv[1]); out=sys.argv[2]; A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); scale=float(A.get('scale',.5)); spp=int(A.get('spp',24)); PASS='pass' in sys.argv; ID='kimlik' in sys.argv; WRECK='yikik' in sys.argv; PASS=PASS or ID      # kimlik: which house drew this point (r + 200 g, from 1); yikik: every house in ruins
-SUR=int(A['sur']) if 'sur' in A else None      # the wall alone, on a clear ground: 0 the ditch, 1 the first low wall, 2 battlements, 3 full height
+SUR=int(A['sur']) if 'sur' in A else None      # the wall alone, on a clear ground: 0 the ditch, 1 the first low wall, 2 battlements, 3 full height; 4 the moat before it while dry, 5 full of water
 KAP='kapak' in sys.argv                                           # the cover: the whole town seen from the sea
 win=[float(v) for v in A['win'].split(',')] if 'win' in A else [-C.E.ART[0]/2,-C.E.ART[1]/2,C.E.ART[0]/2,C.E.ART[1]/2]
 t0=time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene
@@ -47,7 +47,8 @@ if SUR is None:
         if C.depth(x,yy)<60: continue
         m=u0+(u1-u0)*R.uniform(.35,.65); gwall(m,v0,m+2.6,v1,8)
         if v1-v0>70: q=v0+(v1-v0)*R.uniform(.35,.65); gwall(u0,q,m,q+2.6,8)
-        for _ in range(max(1,int((u1-u0)*(v1-v0)/1100))): tree(R.choice(['servi','servi','cinar','cinar','cinar']),R.uniform(u0+8,u1-8),R.uniform(v0+8,v1-8),R.uniform(.55,.95))
+        if not WRECK: ev.garden(K,R,u0,v0,u1,v1,tree)
+        for _ in range(max(1,int((u1-u0)*(v1-v0)/1250))): tree(R.choice(['servi','cinar','cinar','cinar','meyve','meyve','erguvan' if R.random()<.45 else 'meyve']),R.uniform(u0+8,u1-8),R.uniform(v0+8,v1-8),R.uniform(.55,.95))
 # land nobody has built on yet: scattered trees and brush, an orchard, a flock, hay
 K.lvl=0
 for c in J['cells'] if SUR is None else []:
@@ -57,20 +58,19 @@ for c in J['cells'] if SUR is None else []:
         if ok(u,v): tree(k,u,v,s)
     if q==4:                                                     # an orchard in rows
         for i in range(4):
-            for j in range(4): put('cinar',u0+34+i*46+R.uniform(-4,4),v0+34+j*46+R.uniform(-4,4),R.uniform(.42,.56))
+            for j in range(4): put('meyve',u0+34+i*46+R.uniform(-4,4),v0+34+j*46+R.uniform(-4,4),R.uniform(.62,.8))
         continue
     for _ in range(R.randint(1,3) if q in(0,3) else R.randint(3,7)):  # round a field they keep to its edge
         u,v=at(); 
         if q in(0,3): u,v=(R.choice((u0+8,u1-8)),v) if R.random()<.5 else (u,R.choice((v0+8,v1-8)))
-        put(R.choice(('cinar','cinar','servi')),u,v,R.uniform(.5,.95))
+        put(R.choice(('cinar','cinar','servi','kavak','meyve')),u,v,R.uniform(.5,.95))
     for _ in range(R.randint(3,8)): u,v=at(4) if q not in(0,3) else (R.choice((u0+6,u1-6)),R.uniform(v0,v1)); put('cinar',u,v,R.uniform(.15,.28))
     if q==1 and R.random()<.6:                                   # sheep at pasture
         a,b=at(50)
         for _ in range(R.randint(6,11)):
-            u,v=a+R.uniform(-30,30),b+R.uniform(-30,30); s=1.25; w=(1.5,1.45,1.3)
-            if ok(u,v): B.pipe(K,'bez',(u-3*s,v,4.6*s),(u+3*s,v,4.6*s),2.5*s,w,2.4*s,9); B.pipe(K,'bez',(u+4.2*s,v,5.6*s),(u+6.4*s,v,4.4*s),1.2*s,(.35,.3,.27),.8*s,7); [B.pipe(K,'bez',(u+i*s,v+j*s,3*s),(u+i*s,v+j*s,0),.45*s,(.35,.3,.27),None,5) for i in(-2,2) for j in(-1.2,1.2)]
+            u,v=a+R.uniform(-30,30),b+R.uniform(-30,30); put('koyun',u,v,R.uniform(.8,1.1))
     if q==3 and c['id']%3!=0:
-        for i in range(3): u,v=u0+40+i*52,v1-26; ok(u,v) and K.lathe('siva',u,v,[(8,0),(9,6),(7,13),(2.4,19),(0,20)],14,(1.1,.88,.5),sc=20)
+        for i in range(3): u,v=u0+40+i*52,v1-26; put('saman',u,v,(1.,.86,1.08)[i])
 # parcels and the square: a low kerb, cypresses at the corners
 K.lvl=0; R=random.Random(2)
 for p in J['parcels'] if SUR is None else []:
@@ -93,6 +93,7 @@ if SUR==0:
         else: runs.append(dict(c))
     print('trenches',len(runs))
     for c in runs: sur.ditch(K,c,tree)
+elif SUR in(4,5): sur.moat(K,SUR==5)
 elif SUR or KAP:
     for c in J['wall']:                                          # where a length ends the next one goes on: no gap at the joint
         for d in J['wall']:
@@ -101,9 +102,12 @@ elif SUR or KAP:
                     for f,h in((0,1),(-1,-2)):
                         if math.dist(c['p'][e],d['p'][f])<1: c[k]=d['p'][h]
     for c in J['wall']: c.update(ka=1 if (SUR or 3)>1 else 9,kb=1 if (SUR or 3)>2 else 9); sur.citywall(K,c,1,lambda *a:0,tree)
-    if SUR and win[3]>700:                                       # the harbour gate closes the ring where the main street comes out
+    if 0:                                                        # until 0.56 a gate stood between the town and its harbour
         w0=K.warp; u,v=C.unwarp(*C.gnd(0,786)); c0=w0(u,v) if w0 else C.warp(u,v); K.warp=lambda x,y,c=c0:(x+c[0],y+c[1]); B.ALL['surlar'](K,lambda k,x,y,s,u=u,v=v:tree(k,x+u,y+v,s),(0,1,3,4)[SUR]); K.warp=w0
 K.lvl=0
+for w_ in C.E.TOWN_S if SUR is None else []:                        # plane trees along the street above the harbour
+    for i,p in enumerate(w_[2:-1:3]):
+        if min(abs(p[0]-q['x']) for q in J['coast'])>60 or 1: tree('cinar',*C.unwarp(*C.gnd(p[0],p[1]+4)),.8+.08*(i%3))
 # ---- the stores of the harbour, straight along the quay
 def straight(x,y):
     w=C.warp(*C.unwarp(*C.gnd(x,y))); f=lambda p,q:(p*.70710678+q*.70710678,-p*.70710678+q*.70710678); K.warp=lambda p,q:(lambda a:(a[0]+w[0],a[1]+w[1]))(f(p,q))
@@ -158,9 +162,9 @@ K.build(); print('built',round(time.time()-t0,1),sum(len(m.f) for m in K.m.value
 R=random.Random(4)
 for _ in range(560 if SUR is None else 0):                                              # the woods outside
     x,y=R.uniform(-1400,1400),R.uniform(-1800,C.E.GATE[1]-40)
-    if min(abs(x-p[0])+abs(y-p[1])*.6 for p in C.E.MAIN[0])>70: tree(R.choice(['servi','cinar','cinar']),*C.unwarp(*C.gnd(x,y)),R.uniform(.7,1.35))
+    if min(abs(x-p[0])+abs(y-p[1])*.6 for p in C.E.MAIN[0])>70 and C.line(x,y)>150: tree(R.choice(['servi','cinar','cinar','cinar','kavak','erguvan' if R.random()<.3 else 'cinar']),*C.unwarp(*C.gnd(x,y)),R.uniform(.7,1.35))
 for _ in range(170 if SUR is None else 0):
-    x=R.choice((-1,1))*R.uniform(1185,1400); tree(R.choice(['servi','cinar']),*C.unwarp(*C.gnd(x,R.uniform(-1150,960))),R.uniform(.7,1.3))
+    x=R.choice((-1,1))*R.uniform(1200,1400); y=R.uniform(-1150,960); C.line(x,y)>150 and abs(y-C.E.SEA_ROAD)>45 and tree(R.choice(['servi','cinar','cinar','kavak']),*C.unwarp(*C.gnd(x,y)),R.uniform(.7,1.3))
 if 'cevre' in sys.argv:                                           # farther out, where only an army comes: assets/map/akin/cevre_*.webp
     for _ in range(980):
         x,y=R.uniform(-2320,2320),R.uniform(-2300,960)
@@ -168,7 +172,7 @@ if 'cevre' in sys.argv:                                           # farther out,
         if abs(x)>1400 and y>-1050 and R.random()<.55: continue   # room for tents
         if y>-1000 or min(abs(x-p[0])+abs(y-p[1])*.6 for p in C.E.MAIN[0])>70: tree(R.choice(['servi','cinar','cinar']),*C.unwarp(*C.gnd(x,y)),R.uniform(.6,1.35))
 proto={}
-for kd in('servi','cinar'):
+for kd in sorted({t[0] for t in TREES}):
     for i in range(3):
         k=leaves(kd,i+5); k.mats=K.mats; k.tex=K.tex; c=bpy.data.collections.new(f'{kd}{i}'); k.build(f'{kd}{i}',c); proto[kd,i]=c
 for i,(kd,u,v,s,lv) in enumerate(TREES):
@@ -185,15 +189,32 @@ def sheet(name,X,Y,Z,mat,col=None):
     if col is not None: c=me.color_attributes.new('su','FLOAT_COLOR','POINT'); c.data.foreach_set('color',col.astype('f4').ravel())
     me.polygons.foreach_set('use_smooth',[True]*len(F)); me.materials.append(mat); o=bpy.data.objects.new(name,me); o.color=(0,0,0,1); S.collection.objects.link(o); return o
 m=bpy.data.materials.new('zemin'); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; b=N['Principled BSDF']; b.inputs['Roughness'].default_value=.95; b.inputs['Specular IOR Level'].default_value=.1
-im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.getcwd()+f'/r/zemin{n}{"_cevre" if "cevre" in sys.argv else ""}.png'); im.extension='MIRROR'; L.new(im.outputs[0],b.inputs['Base Color']); bw=N.new('ShaderNodeRGBToBW'); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=.6; bu.inputs['Distance'].default_value=.12; L.new(im.outputs[0],bw.inputs[0]); L.new(bw.outputs[0],bu.inputs['Height']); L.new(bu.outputs[0],b.inputs['Normal'])
+im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.getcwd()+f'/r/zemin{n}{"_cevre" if "cevre" in sys.argv else ""}.png'); im.extension='MIRROR'; pos=N.new('ShaderNodeNewGeometry'); g1=N.new('ShaderNodeTexNoise'); g1.inputs['Scale'].default_value=3.4; g1.inputs['Detail'].default_value=8; g1.inputs['Roughness'].default_value=.68; L.new(pos.outputs['Position'],g1.inputs['Vector']); g2=N.new('ShaderNodeTexNoise'); g2.inputs['Scale'].default_value=.22; g2.inputs['Detail'].default_value=4; L.new(pos.outputs['Position'],g2.inputs['Vector'])
+q1=N.new('ShaderNodeMapRange'); [setattr(q1.inputs[i+1],'default_value',v_) for i,v_ in enumerate((.3,.7,.66,1.32))]; L.new(g1.outputs[0],q1.inputs[0]); q2=N.new('ShaderNodeMapRange'); [setattr(q2.inputs[i+1],'default_value',v_) for i,v_ in enumerate((.32,.68,.86,1.1))]; L.new(g2.outputs[0],q2.inputs[0]); ao=N.new('ShaderNodeAmbientOcclusion'); ao.samples=6; ao.inputs['Distance'].default_value=1.1; q3=N.new('ShaderNodeMapRange'); [setattr(q3.inputs[i+1],'default_value',v_) for i,v_ in enumerate((.3,1,.55,1.02))]; L.new(ao.outputs['AO'],q3.inputs[0])
+mu=N.new('ShaderNodeMath'); mu.operation='MULTIPLY'; L.new(q1.outputs[0],mu.inputs[0]); L.new(q2.outputs[0],mu.inputs[1]); mv=N.new('ShaderNodeMath'); mv.operation='MULTIPLY'; L.new(mu.outputs[0],mv.inputs[0]); L.new(q3.outputs[0],mv.inputs[1]); sc_=N.new('ShaderNodeVectorMath'); sc_.operation='SCALE'; L.new(im.outputs[0],sc_.inputs[0]); L.new(mv.outputs[0],sc_.inputs['Scale']); L.new(sc_.outputs[0],b.inputs['Base Color']); bw=N.new('ShaderNodeRGBToBW'); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=.7; bu.inputs['Distance'].default_value=.12; L.new(sc_.outputs[0],bw.inputs[0]); L.new(bw.outputs[0],bu.inputs['Height']); L.new(bu.outputs[0],b.inputs['Normal'])
 SEA=-9.
 def depths(X,Y):
     x=X[0]; co=np.array([C.E.coast(q) for q in x])[None]; qu=np.array([C.E.quay(q) for q in x])[None]; wide=np.array([1/(1+math.exp((abs(q)-C.E.HARB-30)/38)) for q in x])[None]; d=(Y-co)/C.K; qu=np.where(d>6,qu+(wide-qu)*np.clip((d-6)/60,0,1),qu); r=np.random.default_rng(3); bump=3*np.sin(X*.05+np.sin(Y*.04))+3*np.sin(Y*.083+X*.021)
     z=-np.clip((d+4)/9,0,1)*48*qu-np.clip((d+30)/190,0,1)*46*(1-qu)-np.clip((d-60)/500,0,1)*40
     dx,dy=X-C.E.PIRATE[0],(Y-C.E.PIRATE[1])/C.K; an=np.arctan2(dy,dx); il=np.hypot(dx,dy)/(C.E.ISLE*(1+.07*np.sin(3*an+1)+.05*np.sin(7*an))); zi=np.where(il<.9,0,-(il-.9)*95+bump*np.clip((il-.9)*8,0,1)*np.clip((1.6-il)*3,0,1)*.9)
     return np.maximum(z,np.where(il<1.9,zi,-200)),d,il
-x=np.arange(win[0]-330,win[2]+331,6.); y=np.arange(win[1]-260,win[3]+420,3.); X,Y=np.meshgrid(x,y); Z,_,_=depths(X,Y); g_=sheet('zemin',X,Y,Z if SUR is None else Z*0,m)
+x=np.arange(win[0]-330,win[2]+331,6.); y=np.arange(win[1]-260,win[3]+420,3.); X,Y=np.meshgrid(x,y); Z,_,_=depths(X,Y); 
+if SUR in(4,5): Z=np.where(sur.in_moat(X,Y),-34.,0.)
+g_=sheet('zemin',X,Y,Z if SUR is None or SUR>3 else Z*0,m)
 if SUR is not None: g_.is_shadow_catcher=True; S.render.film_transparent=True; S.render.image_settings.color_mode='RGBA'
+if SUR is None and not PASS:                                       # grass that stands up, stones that lie about; each takes the colour of its ground
+    p_=np.load(f'r/zemin{n}{"_cevre" if "cevre" in sys.argv else ""}_k.npy').astype('f4')/255; q_=p_.shape[0]; Rn=np.random.default_rng(9); m_=int(3000000); U,V=Rn.uniform(-3100,3100,(2,m_)); kind=Rn.random(m_); X=(U-V)/C.Q2; Y=(U+V)/C.Q2*C.K; ok=(X>win[0]-20)&(X<win[2]+20)&(Y>win[1]-20)&(Y<win[3]+30); U,V,kind,X,Y=(a[ok] for a in(U,V,kind,X,Y))
+    c_=p_[np.clip(((V+3100)/6200*q_).astype(int),0,q_-1),np.clip(((U+3100)/6200*q_).astype(int),0,q_-1)]; green=np.clip((c_[:,1]-c_[:,0])*9+.75,0,1); grey=np.abs(c_[:,0]-c_[:,2])<.20; z_=depths(X[None],Y[None])[0][0] if len(X)<200000 else np.zeros(len(X))
+    land=np.array([C.E.coast(a) for a in np.arange(-2600,2601,10)]); dry=Y<np.interp(X,np.arange(-2600,2601,10),land)-12; lin=lambda a:np.where(a<.04,a/12.9,((a+.055)/1.055)**2.4)
+    grass=dry&(kind<.85*green**1.5)&~grey; stone=dry&~grass&(kind>.965)&~grey; 
+    def scatter(name,sel,tall):
+        k=int(sel.sum()); 
+        if not k: return
+        r_=Rn; a=r_.uniform(0,6.283,(k,3)); h=(r_.uniform(.18,.42,(k,3)) if tall else r_.uniform(.03,.09,(k,3))); w_=(r_.uniform(.05,.11,(k,3)) if tall else r_.uniform(.05,.14,(k,3))); base=np.stack([U[sel]*SC,-V[sel]*SC,np.zeros(k)],-1)[:,None]+np.concatenate([r_.uniform(-.13,.13,(k,3,2)),np.zeros((k,3,1))],-1)*(1 if tall else 0); side=np.stack([np.cos(a),np.sin(a),0*a],-1); lean=np.stack([np.cos(a+1.3),np.sin(a+1.3),0*a],-1)
+        P=np.stack([base-side*w_[...,None],base+side*w_[...,None],base+lean*(h*.45 if tall else w_)[...,None]+np.stack([0*h,0*h,h],-1)],2).reshape(-1,3); me=bpy.data.meshes.new(name); F=np.arange(len(P)); me.vertices.add(len(P)); me.vertices.foreach_set('co',P.astype('f4').ravel()); me.loops.add(len(P)); me.loops.foreach_set('vertex_index',F.astype('i4')); me.polygons.add(len(P)//3); me.polygons.foreach_set('loop_start',F[::3].astype('i4')); me.update(calc_edges=True)
+        col_=lin(c_[sel])*(r_.uniform(.95,1.75,(k,1)) if tall else r_.uniform(1.0,1.9,(k,1))); col_=np.repeat(np.concatenate([col_,np.ones((k,1))],-1),9,0); ca=me.color_attributes.new('su','FLOAT_COLOR','POINT'); ca.data.foreach_set('color',col_.astype('f4').ravel())
+        ma=bpy.data.materials.new(name); ma.use_nodes=True; b=ma.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=.9; b.inputs['Specular IOR Level'].default_value=.1; at_=ma.node_tree.nodes.new('ShaderNodeAttribute'); at_.attribute_name='su'; ma.node_tree.links.new(at_.outputs['Color'],b.inputs['Base Color']); me.materials.append(ma); S.collection.objects.link(bpy.data.objects.new(name,me)); print(name,k)
+    scatter('ot',grass,True); scatter('tas_',stone,False)
 if win[3]>C.E.QUAYY-80 and SUR is None:
     y=np.arange(max(win[1]-260,C.E.QUAYY-20),win[3]+420,3.); X,Y=np.meshgrid(x,y); Z,d,il=depths(X,Y); D=np.clip((SEA-Z)/58,0,1); deep=np.array([.012,.085,.115]); shal=np.array([.10,.30,.27]); t_=D[...,None]**.55; col=shal*(1-t_)+deep*t_
     q=np.clip(1-D*13,0,1)[...,None]; q=q*(Z<SEA+1.5)[...,None]*(.45+.4*np.sin(X*.11+np.sin(Y*.13)*2))[...,None].clip(0,1); col=col*(1-q)+np.array([.75,.8,.78])*q; al=np.clip(.36+D*1.5,0,1)[...,None]; al=np.maximum(al,q); col=np.concatenate([col,al],-1)

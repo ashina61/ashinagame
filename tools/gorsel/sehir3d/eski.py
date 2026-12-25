@@ -97,7 +97,7 @@ if __name__!='__main__':
     def _t(p): return (p[0]*1.34,(p[1]+150)*1.24-150)
     WALL_N,WALL_E,WALL_S=[[[_t(p) for p in w] for w in q] for q in(WALL_N,WALL_E,WALL_S)]
     MAIN=[[_t(p) for p in MAIN[0]]]; MAIN[0]=[(p[0],p[1]) for p in MAIN[0]]
-    DROP=_t((0,596))[1]-596
+    DROP=_t((0,596))[1]-596; SEA_ROAD=824
     _c=coast; coast=lambda x:_c(x/1.34)+DROP
     QUAY=[(p[0]*1.45,p[1]+DROP) for p in QUAY]; COAST={k:(x*1.34,y+DROP) for k,(x,y) in COAST.items()}; GATE=_t(GATE); PIRATE=(PIRATE[0]*1.25,PIRATE[1]+DROP)
     W,H=2560,3280; ART=(2760,3408); PX=1.2
@@ -105,6 +105,8 @@ if __name__!='__main__':
     QUAYY=742+DROP+66; HARB=960
     def quay(x): return 1/(1+math.exp((abs(x)-HARB)/9))
     def coast(x): q=quay(x); return QUAYY*q+(1-q)*(QUAYY+64+12*math.sin(x*.012+1)+8*math.sin(x*.031))
+    # The wall comes down to the water on both sides, so that the harbour lies inside it (0.57); TOWN_S is where the houses end.
+    TOWN_S=WALL_S; WALL_S=[curve(*[(s*x,y) for x,y in((abs(WALL_E[i][-1][0]),WALL_E[i][-1][1]),(1084,716),(1094,SEA_ROAD),(1096,925),(1090,1024))],n=5) for i,s in((0,-1),(1,1))]
     PIRATE=(610,1300); ISLE=145; ART=(2760,3120); PX=1.31; TOP,BOTTOM=-1430,1500
     def isle(x,y,K=.58):
         """Below 1 on the corsairs' island."""

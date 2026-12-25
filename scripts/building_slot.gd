@@ -219,7 +219,9 @@ func _draw() -> void:
 
 ## Bronze progress bar under the footprint while construction runs.
 func _draw_progress() -> void:
-	var bar := Rect2(-48, footprint().y * 0.5 + 6, 96, 10)
+	# Harbour works run down into the sea: there the bar goes with the name.
+	var afloat := art.texture != null and art.texture.get_height() > art.texture.get_width()
+	var bar := Rect2(-48, footprint().y * (1.1 if afloat else 0.5) + 6, 96, 10)
 	draw_rect(bar.grow(2), Color("#2b2116e6"))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * build_progress, bar.size.y)), Color("#d9a54f"))
 	draw_rect(bar.grow(2), Color("#e8ca93"), false, 1.5)

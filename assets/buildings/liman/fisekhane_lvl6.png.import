@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/fisekhane_lvl6.png-6317c178ddd330eb0675c5ae70
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

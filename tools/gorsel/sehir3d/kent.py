@@ -13,7 +13,7 @@ def unwarp(u,v):
     return a,b
 def scr(u,v): return ((u-v)/Q2,(u+v)/Q2*K)
 def gnd(x,y): return ((x+y/K)/Q2,(y/K-x)/Q2)
-OUT=E.WALL_N[1]+E.WALL_E[1]+E.WALL_S[1][:]+E.WALL_S[0][::-1]+E.WALL_E[0][::-1]+E.WALL_N[0][::-1]
+OUT=E.WALL_N[1]+E.WALL_E[1]+E.TOWN_S[1][:]+E.TOWN_S[0][::-1]+E.WALL_E[0][::-1]+E.WALL_N[0][::-1]
 def depth(x,y):
     """How far inside the town wall (screen units, y stretched to the ground); negative outside."""
     ins=False; best=1e9; n=len(OUT)
@@ -22,6 +22,12 @@ def depth(x,y):
         if (b>y)!=(d>y) and x<(c-a)*(y-b)/(d-b)+a: ins=not ins
         dx,dy=c-a,(d-b)/K; px,py=x-a,(y-b)/K; L=dx*dx+dy*dy or 1; t=max(0,min(1,(px*dx+py*dy)/L)); best=min(best,math.hypot(px-t*dx,py-t*dy))
     return best if ins else -best
+def line(x,y):
+    """How far from the middle of the wall, on the ground."""
+    best=1e9
+    for w in E.WALL_N+E.WALL_E+E.WALL_S:
+        for (a,b),(c,d) in zip(w,w[1:]): dx,dy=c-a,(d-b)/K; px,py=x-a,(y-b)/K; t=max(0,min(1,(px*dx+py*dy)/(dx*dx+dy*dy or 1))); best=min(best,math.hypot(px-t*dx,py-t*dy))
+    return best
 def under_wall(u,v):
     """So close behind the northern wall that a roof would cover its foot."""
     x,y=scr(u,v); return y<-560 and depth(x,y)<92
@@ -29,6 +35,22 @@ P_,B_,ST_=196,206,40                               # building site, block of hou
 T=B_+ST_; O=E.DIVAN[1]/K/Q2-B_-ST_/2
 at=lambda i:O+i*T
 RANGE=range(-9,11)
+def course(c):
+    """The line of one length of the wall cut into short pieces: on the ground, and the same points in the picture."""
+    g=[]; q=[]; P=[unwarp(*gnd(*p)) for p in c['p']]
+    for (a,b),(e,d),(x,y),(z,w) in zip(P,P[1:],c['p'],c['p'][1:]):
+        k=max(1,round(math.hypot(e-a,d-b)/26)); g+=[(a+(e-a)*i/k,b+(d-b)*i/k) for i in range(k)]; q+=[(x+(z-x)*i/k,y+(w-y)*i/k) for i in range(k)]
+    return g+[P[-1]],q+[tuple(c['p'][-1])]
+def stairs(c):
+    """The piece of this length with the head of the stairs on the town side (they go down along the wall behind it), None at the water."""
+    return None if c['p'][-1][1]>1000 or c['p'][0][1]>1000 else len(course(c)[0])//2+2
+def stair_ends(c,H=54):
+    """Head and foot of the stairs on the middle line of the wall, in the picture."""
+    i=stairs(c)
+    if i is None: return None
+    g,q=course(c); at=lambda d:next(((q[k][0]+(q[k+1][0]-q[k][0])*(d-a)/l,q[k][1]+(q[k+1][1]-q[k][1])*(d-a)/l) for k,a,l in L if a<=d<=a+l),q[-1]); L=[]; a=0.
+    for k in range(i,len(g)-1): l=math.dist(g[k],g[k+1]); L.append((k,a,l)); a+=l
+    return at(13),at(26+H)
 # The town is seen at seven moments; between two of them a few blocks change with every level of the Divan.
 SPAN=[(1,1),(2,4),(5,8),(9,12),(13,16),(17,20),(21,24)]
 def make():
@@ -41,7 +63,7 @@ def make():
             if max(c+[depth(*m)])<16: continue
             cells[i,j]=dict(r=r,m=m)
             if i%2==0 and j%2==0 and min(c+[depth(*m)])>16 and m[1]>E.GATE[1]+120: sites.append((i,j))
-    sites.sort(key=lambda q:math.hypot(cells[q]['m'][0],(cells[q]['m'][1]-E.DIVAN[1])*1.3)); print('possible sites',len(sites)); return D,cells,sites[:18]
+    sites.sort(key=lambda q:math.hypot(cells[q]['m'][0],(cells[q]['m'][1]-E.DIVAN[1])*1.3)); print('possible sites',len(sites)); return D,cells,sites[:19]      # the last one opens with a study (slot_25)
 if __name__=='__main__':
     D,C,S=make(); R=random.Random(5); near=lambda m:math.hypot(m[0],(m[1]+150)*.8); H=[]; YARD=[]; EV={}; WALL=[]
     ids={q:n for n,q in enumerate(C)}; order=sorted(C,key=lambda q:near(C[q]['m'])+R.uniform(-130,130))
@@ -70,7 +92,7 @@ if __name__=='__main__':
         H+=hs; u0,v0,u1,v1=c['r']; YARD.append(dict(r=[round(z,1) for z in(u0+dep,v0+dep,u1-dep,v1-dep)],ks=min(6,kb+1),b=c['id'],k=R.randrange(10**6))); ev(c['id'],c['m'],min(6,kb+1)); ev(c['id'],c['m'],c['kp']); ev(c['id'],c['m'],kb)
     # the wall, stretch by stretch: low rubble at first, then battlements, at last its full height
     for w,W_ in enumerate(E.WALL_N+E.WALL_E+E.WALL_S):
-        for i in range(0,len(W_)-1,10):
+        for i in range(0,len(W_)-1,10):                             # the arms to the sea: one length down to the gate of the quay road, one to the water
             p=W_[i:i+11]
             if len(p)<3: continue
             c=dict(p=[[round(x,1),round(y,1)] for x,y in p],id=2000+len(WALL),ka=R.randint(1,3),kb=R.randint(4,6)); m=p[len(p)//2]; ev(c['id'],m,c['ka']); ev(c['id'],m,c['kb']); WALL.append(c)

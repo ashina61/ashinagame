@@ -476,7 +476,7 @@ func draw_sea(on: CanvasItem, fleet: Texture2D) -> void:
 func _find_blazes() -> Array:
 	var out := []
 	if quarter:
-		for h in quarter.huts:
+		for h in quarter.burnt:
 			var much := 0.0
 			if h.burns():
 				much = clampf(h.fire / 2.0, 0.15, 1.0)
@@ -507,13 +507,19 @@ func _find_blazes() -> Array:
 ## Drawn on a canvas with fire.gdshader; low: the houses of the ground, under everybody's feet.
 func draw_flames(on: CanvasItem, low := false) -> void:
 	for f in _blazes:
-		if (f.size() > 4) != low:
+		if (f.size() > 4) != low or not _in_view(f[0]):
 			continue
 		for k in 3:
 			# A tall tongue between two low ones, wide enough to lick along the beams.
 			var size: Vector2 = Vector2([1.15, 0.9, 0.85][k], [1.5, 1.0, 0.85][k]) * float(f[1]) * (0.45 + 0.55 * float(f[2]))
 			var at: Vector2 = f[0] + Vector2([0.0, -0.52, 0.5][k], [0.0, 0.05, 0.1][k]) * float(f[1])
 			on.draw_rect(Rect2(at - Vector2(size.x * 0.5, size.y), size), Color(fposmod(f[3] + k * 0.37, 1.0), 0, 0, f[2]))
+
+## The part of the field that is on the screen; nothing given: all of it.
+var view := Rect2()
+
+func _in_view(at: Vector2) -> bool:
+	return not view.has_area() or view.has_point(at)
 
 ## Over everybody: the glow and smoke of the fires, what flies, the rockets.
 func draw_sky(on: CanvasItem) -> void:
@@ -523,6 +529,8 @@ func draw_sky(on: CanvasItem) -> void:
 		var at := Vector2(fposmod(_t * 13.0 + i * span / 3.0, span) - 450.0, sim.field.y * (0.2 + 0.27 * i))
 		on.draw_texture_rect(_blot, Rect2(at - Vector2(300, 130), Vector2(600, 260)), false, Color(0.02, 0.04, 0.06, 0.15))
 	for f in _blazes:
+		if not _in_view(f[0]) and not _in_view(f[0] - Vector2(0, 150)):
+			continue
 		var at: Vector2 = f[0]
 		var w: float = f[1]
 		var much: float = f[2]
@@ -538,6 +546,8 @@ func draw_sky(on: CanvasItem) -> void:
 			var t := fposmod(_t * 0.6 + i * 0.33 + f[3], 1.0)
 			on.draw_circle(at + Vector2(sin(i * 12.9 + floorf(_t * 0.6 + i * 0.33 + f[3]) * 4.0) * w * 0.5 + t * 16.0, -w - t * 56.0), 1.5 * (1.0 - t) + 0.3, Color(1.0, 0.75 - 0.3 * t, 0.3, (1.0 - t) * much))
 	for b in bits:
+		if not _in_view(b["at"]):
+			continue
 		var c: Color = b["color"]
 		c.a = clampf((b["life"] - b["t"]) * 2.0, 0.0, 1.0)
 		var s: Vector2 = b["size"]

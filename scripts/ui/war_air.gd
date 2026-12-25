@@ -4,6 +4,8 @@ extends RefCounted
 
 var most := 380
 var _puffs: Array = []
+## Only what lies in here is drawn; without an area everything is.
+var view := Rect2()
 ## Four billows in a row, white: tools/gorsel/duman.py.
 const CLOUDS := preload("res://assets/map/savas/duman.webp")
 const CLOUD := 192.0
@@ -50,9 +52,10 @@ static func cloud(on: CanvasItem, at: Vector2, r: float, color: Color, n: int) -
 
 func draw(on: CanvasItem) -> void:
 	# Fire shines through its smoke: it is drawn last.
+	var all := not view.has_area()
 	for fire in 2:
 		for p in _puffs:
-			if p["t"] >= 0.0 and (p["cloud"] < 0) == (fire == 1):
+			if p["t"] >= 0.0 and (all or view.has_point(p["at"])) and (p["cloud"] < 0) == (fire == 1):
 				_one(on, p)
 
 func _one(on: CanvasItem, p: Dictionary) -> void:

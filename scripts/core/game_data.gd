@@ -60,6 +60,8 @@ var island_size := Vector2(1200, 2160)
 ## The town's ground art by Divan level: few houses and dirt roads at first,
 ## stone streets, then walls with towers, then a grand flagged city.
 var ground_stages: Array = []
+## Where the two sharper pictures of the town lie on it (scripts/town_ground.gd).
+var ground_halves: Array[Rect2] = []
 const ART_DIR := "res://assets/buildings/"
 const RECENT_ART := 10
 var art_bounds: Dictionary = {}
@@ -99,6 +101,8 @@ func _init() -> void:
 	growth = layout.get("growth", [])
 	town_size = _vec(layout.get("size", [1320, 2923]))
 	ground_stages = layout.get("ground_stages", [])
+	for r in layout.get("ground_halves", []):
+		ground_halves.append(Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1]))
 	for raw in layout.get("plots", []):
 		var plot: Dictionary = raw.duplicate(true)
 		plot["pos"] = _vec(plot["pos"])
@@ -380,12 +384,6 @@ func ground_stage(divan_level: int) -> int:
 		if divan_level >= int(ground_stages[i]["level"]):
 			stage = i
 	return stage
-
-func ground_texture(divan_level: int) -> Texture2D:
-	if ground_stages.is_empty():
-		return null
-	var path: String = _delivered(ground_stages[ground_stage(divan_level)]["art"])
-	return load(path)
 
 func abide(abide_id: String) -> Dictionary:
 	for a in abides.get("abides", []):

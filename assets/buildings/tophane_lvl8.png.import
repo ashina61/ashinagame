@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/tophane_lvl8.png-146d6f1b47cd8d7f6e5a490791c8
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

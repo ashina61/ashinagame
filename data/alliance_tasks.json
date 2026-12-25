@@ -6,7 +6,7 @@
 	"hazine_steps": [500, 2000],
 	"tasks": [
 		{"key": "hazine", "title": "İttifak hazinesi", "text": "Hazineye akçe bağışla", "per_member": 3000, "unit": "akçe", "icon": "hazine", "reward": {"kereste": 700, "mermer": 350}},
-		{"key": "builds", "title": "Ustalar seferberliği", "text": "İnşaat ya da yükseltme başlat", "per_member": 5, "unit": "inşaat", "icon": "insa", "reward": {"akce": 1200, "kereste": 300}},
+		{"key": "builds", "title": "Ustalar seferberliği", "text": "İnşaat ya da yükseltme bitir", "per_member": 5, "unit": "inşaat", "icon": "insa", "reward": {"akce": 1200, "kereste": 300}},
 		{"key": "trained", "title": "Ortak talim", "text": "Asker yetiştir", "per_member": 30, "unit": "asker", "icon": "piyade", "reward": {"akce": 900, "kereste": 500}},
 		{"key": "researched", "title": "İlim meclisi", "text": "Medresede araştırma tamamla", "per_member": 2, "unit": "araştırma", "icon": "ilim", "reward": {"akce": 1500}},
 		{"key": "donated", "title": "Ada ocakları", "text": "Adadaki ocaklara bağış yap", "per_member": 1500, "unit": "birim", "icon": "kaynaklar", "reward": {"akce": 900, "mermer": 300}},

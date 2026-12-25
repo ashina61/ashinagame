@@ -217,7 +217,7 @@ func desk(body: Control, to: Dictionary) -> void:
 	var c: VBoxContainer = p._column(h, 2)
 	c.add_child(p._text("Kime", 18, Paper.MUTED))
 	p._head(c, owner, 27)
-	c.add_child(p._text("%s · %s" % [to.get("name", ""), "Oyuncu" if player else "Vali"], 20, Paper.INK))
+	c.add_child(p._text(" · ".join([to.get("name", ""), "Oyuncu" if player else "Vali"].filter(func(w): return w != "")), 20, Paper.INK))
 	var shut: String = Social.why_closed("mail") if player else ""
 	if shut != "":
 		p._add(body, p._text("Oyunculara mektup, oyun çevrimiçi açılınca yola çıkacak. Mektubunu şimdiden yazabilirsin.", 19, Paper.RED))

@@ -112,7 +112,7 @@ static func for_akin(island: String, spot: String) -> Dictionary:
 	if t.is_empty():
 		return {}
 	var wall: Array = t["plots"].get(plot_of(t["plots"], "surlar"), ["", 0])
-	return {"name": t["name"], "owner": t["owner"], "plots": t["plots"], "look": preload("res://scripts/city_wall.gd").look_of(int(wall[1]))}
+	return {"name": t["name"], "owner": t["owner"], "plots": t["plots"], "wall": int(wall[1]), "look": preload("res://scripts/city_wall.gd").look_of(int(wall[1]))}
 
 ## A city of the player's own as its defenders see it. foe: who comes.
 static func for_home(index: int, foe := "") -> Dictionary:
@@ -125,7 +125,7 @@ static func for_home(index: int, foe := "") -> Dictionary:
 			plots[id] = [b["building"], int(b["level"])]
 			if b["building"] == "surlar":
 				wall = int(b["level"])
-	return {"name": c["name"], "owner": GameState.ME, "plots": plots, "look": preload("res://scripts/city_wall.gd").look_of(wall), "foe": foe}
+	return {"name": c["name"], "owner": GameState.ME, "plots": plots, "wall": wall, "look": preload("res://scripts/city_wall.gd").look_of(wall), "foe": foe}
 
 static func plot_of(plots: Dictionary, building_id: String) -> String:
 	for id in plots:

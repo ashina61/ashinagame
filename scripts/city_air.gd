@@ -7,9 +7,6 @@ const Town := preload("res://scripts/town_view.gd")
 const CityWall := preload("res://scripts/city_wall.gd")
 const Sancak := preload("res://scripts/sancak.gd")
 
-## Tops of the two flag poles on the harbour gate, from its foot, and how the gate rises with the wall.
-const GATE_POLES := [Vector3(-71, 25, 126), Vector3(63, 25, 126)]
-const GATE_RISE := [0.0, 1.0, 1.23, 1.51]
 ## Fire burns before these.
 const FORGES := ["tophane", "baruthane"]
 
@@ -19,6 +16,9 @@ var _wall := 0
 var stage := 0
 var _time := 0.0
 var _smoke: Array[Vector2] = []
+## Hearths of the quarters: every so many houses one has its fire lit.
+var _hearths: Array[Vector2] = []
+const HEARTH_OF := 34
 var _sparks: Array[Vector2] = []
 var _domes: Array[Vector2] = []
 ## Flag poles on the roofs: the top of the pole and the length of the cloth.
@@ -48,11 +48,17 @@ static func blot() -> GradientTexture2D:
 
 func refresh() -> void:
 	_smoke.clear()
+	_hearths.clear()
 	_sparks.clear()
 	_domes.clear()
 	_flags.clear()
 	_wall = CityWall.look_of(Town.building_level("surlar"))
+	var houses := 0
 	for g in GameData.growth:
+		if g[0] == "ev" and int(g[3]) <= Town.building_level("divan"):
+			houses += 1
+			if houses % HEARTH_OF == 9:
+				_hearths.append(Vector2(g[1], float(g[2]) - 24.0))
 		if g[0] == "mescit" and int(g[3]) <= Town.building_level("divan"):
 			_domes.append(Vector2(g[1], g[2]))
 	for p in GameData.plots:
@@ -66,9 +72,6 @@ func refresh() -> void:
 				_flags.append([Vector2(p["pos"]) + Vector2(top[0], top[1]), Vector2(50, 26) if id == "divan" else Vector2(48, 28)])
 			for top in Sancak.places("smoke", id, level, straight):
 				_smoke.append(Vector2(p["pos"]) + Vector2(top[0], top[1]))
-		if level > 0 and id == "surlar":
-			for pole in GATE_POLES:
-				_flags.append([CityWall.HARBOUR_GATE_FOOT + Vector2(pole.x, pole.y * 0.58 - pole.z * GATE_RISE[_wall] * 0.815), Vector2(48, 28)])
 		if id == "cami" and Town.level_of(p["id"]) > 0:
 			_domes.append(Vector2(p["pos"]))
 
@@ -92,6 +95,12 @@ func _draw() -> void:
 			var t := fposmod(_time * 0.22 + i * 0.2 + s * 0.37, 1.0)
 			var drift := Vector2(sin(t * 5.0 + s) * 5.0 + t * 26.0, -t * 74.0)
 			_puff(_smoke[s] + drift, 7.0 + t * 17.0, Color(0.93, 0.93, 0.95, 0.5 * sin(t * PI)))
+	for s in _hearths.size():
+		# A thin blue thread over the roofs that the wind lays down.
+		for i in 4:
+			var t := fposmod(_time * 0.13 + i * 0.25 + s * 0.29, 1.0)
+			var drift := Vector2(sin(t * 4.0 + s * 1.7) * 3.0 + t * t * 34.0, -t * 46.0)
+			_puff(_hearths[s] + drift, 2.6 + t * 9.0, Color(0.86, 0.89, 0.94, 0.42 * sin(t * PI)))
 	for s in _sparks.size():
 		# The furnace breathes: a warm glow and a few sparks that rise and die.
 		_puff(_sparks[s] + Vector2(0, 12), 26.0 + 5.0 * sin(_time * 5.0 + s) + 3.0 * sin(_time * 13.0), Color(1.0, 0.55, 0.18, 0.30))

@@ -16,6 +16,8 @@ var life: Node2D
 var siege: Node2D
 var wall: Node2D
 var air: Node2D
+## The guard posts and batteries in the streets.
+var works: Node2D
 ## Lamps after sunset and the rain.
 var night: Node2D
 var fire: Node2D
@@ -33,8 +35,11 @@ func _ready() -> void:
 		growth = preload("res://scripts/city_growth.gd").new()
 		growth.name = "CityGrowth"
 		add_child(growth)
+		growth.lay(island_art)
 		wall = _layer("CityWall", preload("res://scripts/city_wall.gd"))
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
+		_layer("CityTroop", preload("res://scripts/city_troop.gd"))
+		works = _layer("CityWorks", preload("res://scripts/city_works.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
 		fire = _layer("CityFire", preload("res://scripts/city_fire.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
@@ -104,11 +109,7 @@ func _refresh_ground() -> void:
 		life.stage = GameData.ground_stage(level)
 		air.stage = life.stage
 		air.refresh()
-		growth.set_level(level, island_art)
-	var tex := GameData.ground_texture(level)
-	if tex and island_art.texture != tex:
-		island_art.texture = tex
-		island_art.scale = Vector2.ONE * GameData.town_size.x / tex.get_width()
+		growth.set_level(level)
 
 func slot_by_id(plot_id: String) -> Node2D:
 	return _slots.get(plot_id)
@@ -143,7 +144,7 @@ func visit(town: Dictionary) -> void:
 		slot.visible = not Town.visiting() or slot.building_level > 0
 	_refresh_ground()
 	wall.show_now()
-	for layer in [life, siege, night, fire]:
+	for layer in [life, works, siege, night, fire]:
 		layer.refresh()
 	preload("res://scripts/sancak.gd").dye()
 	_refresh_progress()

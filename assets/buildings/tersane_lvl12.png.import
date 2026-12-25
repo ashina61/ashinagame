@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/tersane_lvl12.png-53c2bd5625aa48e9718758d8247
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

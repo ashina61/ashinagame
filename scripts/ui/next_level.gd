@@ -2,6 +2,11 @@ extends RefCounted
 ## What a building gives once it has its next level, in words a player understands:
 ## [{"text", "icon" or "unit", "fresh": something that was not there before}].
 
+const Akin := preload("res://scripts/core/akin.gd")
+const Wall := preload("res://scripts/city_wall.gd")
+const Chain := preload("res://scripts/city_chain.gd")
+const MOAT := ["Surun önüne kazıklı bir hendek kazılır: içinden geçen yavaşlar, merdiven daha geç dayanır",
+	"Hendeğe su verilir: düşman suda ağır yürür, lağımcının barutu ıslanır"]
 const GOODS := {"kereste": "kereste", "mermer": "mermer", "cini": "çini", "guherchile": "güherçile"}
 
 static func lines(gs: Node, id: String, level: int) -> Array:
@@ -43,6 +48,21 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 			out.append({"icon": "harp", "text": "Dayanıklılık %s (şimdi %s)" % [gs.format_amount(up * hp), gs.format_amount(level * hp)]})
 			if minf(up * cover, most) > minf(level * cover, most):
 				out.append({"icon": "destek", "text": "Surdaki askerin %%%d daha az kayıp verir" % int(minf(up * cover, most))})
+			if Wall.look_of(up) > Wall.look_of(level) and Wall.look_of(up) == Chain.LOOK:
+				out.append({"icon": "gemi", "fresh": true, "text": "Surlar yükselir, limanın ağzına zincir gerilir"})
+			if Akin.moat_of(up) > Akin.moat_of(level):
+				out.append({"icon": "destek", "fresh": true, "text": MOAT[Akin.moat_of(up) - 1]})
+			for w in Akin.works_of(up).slice(Akin.works_of(level).size()):
+				out.append({"icon": "destek" if w[0] == "karakol" else "topcu", "fresh": true, "text": Akin.WORK_WORDS[w[0]][1]})
+			for w in GameData.akin["town"]["works"]:
+				if int(w[3]) > up:
+					out.append({"icon": "destek" if w[0] == "karakol" else "topcu", "text": "%s %d. seviyede kurulur" % [Akin.WORK_WORDS[w[0]][0], int(w[3])]})
+					break
+			for i in MOAT.size():
+				var at := int(GameData.akin["town"]["moat"]["levels"][i])
+				if at > up:
+					out.append({"icon": "destek", "text": "%s %d. seviyede" % [["Kuru hendek", "Su dolu hendek"][i], at]})
+					break
 		"ambar":
 			for other in GameData.buildings:
 				if int(GameData.building(other).get("needs", {}).get("ambar", 0)) == up:

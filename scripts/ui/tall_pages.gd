@@ -364,7 +364,9 @@ func _building(body: Control) -> void:
 	var level: int = gs.level_of(plot)
 	d.title_label.text = GameData.building_name(id)
 	var v := _card(body, "Sides")
-	v.add_child(_framed(_building_pic(id, level), Vector2(0, 300), 4))
+	var pic := _framed(_building_pic(id, level), Vector2(0, 300), 4)
+	pic.name = "BigPicture"
+	v.add_child(pic)
 	_head(v, "Seviye %d" % level, 28).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var about := _text(GameData.building(id).get("summary", ""), 21, Paper.MUTED)
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

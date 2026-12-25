@@ -28,28 +28,30 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
 
 1. `kent.py` plan: eşit aralıklı sokak ağı, meydan, 18 eşit arsa, evler, surlar. Her şeyin geldiği Divan seviyesi burada
    belirlenir. Şehir yedi ana bölünür (`SPAN`); aynı aşamada öndeki bina arkadakinden sonra gelmez, yoksa damı kesilir.
-2. `zeminler.sh` yer resimleri (`zemin.py <0-6>`: çayır, toprak yol, arnavut kaldırımı, döşeme). 7 GB bellek ister, tek tek çalışır.
-3. `uret.sh` şehrin yedi hâlini şerit şerit çizer (`sehir.py`); `pass` hangi noktanın hangi seviyede değiştiğinin listesidir.
+2. `boya.sh sur|zemin|yer|bina` bütün boyamayı yapar, var olan parçayı yeniden boyamaz (`P`: aynı anda kaç iş, `TH`: iş başına çekirdek):
+   `sur` surun dört, hendeğin iki hâli (`r/yer/sur<hâl><şerit>`); `zemin` yedi anın toprağı (`zemin.py`, 7 GB bellek, tek tek);
+   `yer` çevredeki kır bir kez (`taban*`), şehrin içi yedi anda ve daha keskin (`dolu*`, `sev*`: hangi nokta hangi seviyede değişir); `bina` bütün binalar.
+3. Sonra oyuna: `oyuna.py`, `surlar.py`, `akin_sehir.py`, `su.py` (deniz haritası ve dalga dokusu), `sancaklar.py`, `yikik.sh` + `yikik_oyuna.py`, `yollar.py`.
 4. `toplu.sh tek 8 4 1..10` 31 binanın on hâli (1, 2, 4, 6, 8, 10, 12, 14, 17 ve 20. seviyede başlar; `tek.py <1-10>`), sonra kara binalarının rıhtıma düz duran hâli (`toplu.sh lim 8 4 1..10`).
    Tarifler `binalar.py` içindedir: her binanın mesleği tek bakışta belli olmalı, tabelası gerçek boyda durmalı.
-5. `oyuna.py plan|zemin|bina <oyun klasörü>` hepsini oyuna yazar: `data/city_layout.json`, `data/roofs.json` (her resimde çatının başladığı yer), `city_ground_0..6`,
-   `city_reveal_1..6`, `assets/buildings/` ve `assets/buildings/liman/`.
+5. `oyuna.py plan|zemin|bina <oyun klasörü>` hepsini oyuna yazar: `data/city_layout.json`, `data/roofs.json` (her resimde çatının başladığı yer), `city_ground` (kır),
+   `city_ground_0..6l/r` ve `city_reveal_1..6l/r` (şehrin sol ve sağ yarısı), `assets/buildings/` ve `assets/buildings/liman/`.
 
-6. `surlu.sh` surların dört hâlini (hendek, alçak, kuleli, toplu) ayrı saydam katman olarak çizer; `surlar.py <oyun klasörü>`
-   bunları karolara böler: `assets/map/sur/`, `data/city_wall.json`. Zeminde artık sur yoktur.
+6. Surlar ve hendek zeminde değildir, ayrı saydam katmanlardır; `surlar.py <oyun klasörü>` karolara böler: `assets/map/sur/`
+   (0 kazıklı çukur, 1 alçak, 2 kuleli, 3 toplu sur, 4 kuru, 5 sulu hendek), `data/city_wall.json`. `zincir.py` limanın zinciri, `kol.py` sokaktaki asker kolu.
 7. `santiye.py` inşaatın üç hâli, `santiyeler.py` oyuna yazar (`assets/map/santiye/`, `assets/map/halk/isci.webp`).
 8. `arazi.py` ada arazisi, `ada.py` / `ada_son.sh` adalar, `maket.py` ada ve deniz haritasındaki küçük şehirler, ocaklar,
    abideler ve gemiler, `deniz_doku.py` deniz dokusu; `haritaya.py <oyun klasörü> ada|dunya|maket` oyuna yazar.
 9. `kapak_yap.py` şehir manzarası (`assets/ui/kapak/sehir.webp`), `kapak_boya.py` göğü ve pusu, `yazi.py` + `yazi_son.py` logo (Cinzel Black, SIL OFL 1.1).
 
-10. `savas.py <çıktı> <örnek> <sayfa adları>` savaş figürlerini (asker, top, gemi; kırmızı biz, mavi düşman), `alan.py` savaş yerlerini çizer;
+10. `savas.py <çıktı> <örnek> <sayfa adları>` savaş figürlerini (asker, top, gemi; kırmızı biz, mavi düşman; `agir_*_yon` topun öbür yönleri), `alan.py` savaş yerlerini çizer;
    `savas_oyuna.py <çıktı> assets/map/savas 325,320,235,262` oyuna yazar. Son dört sayı gediğin yeridir (`battle_film.gd` içindeki `GEDIK`).
 
 `sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
 `beden.py` bütün insanların ve atların bedenidir (yuvarlak hatlar, dökümlü kumaş, adım atan bacaklar); `insan.py` halkı, kaçanları, işçileri, eylemcileri
 ve sur devriyesini çizer, `savas.py` aynı bedenle askerleri. Hepsi birden: `insanlar.sh`, sonra `insan_oyuna.py <oyun klasörü>` ve `eskiya_renk.py`.
 `yikik.sh` şehrin bütün evlerini yıkık çizer ve hangi noktanın hangi ev olduğunu çıkarır; `yikik_oyuna.py <oyun klasörü>` akına koyar.
-`akin.py` obayı, yıkıkları ve ordugâhı (`ordu_*`) çizer, `akin_oyuna.py` oyuna yazar (yalnız klasördeki çizimleri değiştirir). `mehter.py <çıktı> <örnek> mehter_al mehter_mavi` mehter takımını çizer (9 sıra, 6 kare) → `assets/map/savas/mehter_*.webp`.
+`akin.py` obayı, yıkıkları ordugâhı (`ordu_*`) ve sokak savunmasını (`savun_*`) çizer, `akin_oyuna.py` oyuna yazar (yalnız klasördeki çizimleri değiştirir). `mehter.py <çıktı> <örnek> mehter_al mehter_mavi` mehter takımını çizer (9 sıra, 6 kare) → `assets/map/savas/mehter_*.webp`.
 `cevre.sh <oyun klasörü>` akın için şehrin çevresindeki kırı çizer (`assets/map/akin/cevre_*.webp`); `yollar.py <oyun klasörü>` askerin basamayacağı kareleri yazar (`data/akin_yollar.json`).
 `sancaklar.py <oyun klasörü>` her hâlin sancak bezlerini, bayrak direklerini ve bacalarını `data/banners.json` içine yazar.
 Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti; saz, pedavra ve çini dokusunu `doku_yeni.py` çizer.

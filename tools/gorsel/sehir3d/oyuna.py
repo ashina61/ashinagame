@@ -5,6 +5,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from PIL import Image; from scipy import ndimage as nd; from scipy.optimize import linear_sum_assignment
 import kent as C; what,G=sys.argv[1],sys.argv[2]; J=json.load(open('r/kent.json')); LV={int(k):{int(i):l for i,l in v.items()} for k,v in J['lv'].items()}
 S=lambda u,v:C.scr(*C.warp(u,v))
+HALVES=[(-1240,-1170,16,1070),(-16,-1170,1240,1070)]             # the town itself, drawn sharper than the country round it: two pictures that no phone finds too large
 def patrols():
     """Where the janissaries walk: [from level, feet..] on the finished wall, between the towers; a single point is a sentry on a tower."""
     o=[]
@@ -22,7 +23,7 @@ def plan():
     i,j=linear_sum_assignment(((A[:,None]-Bp[None])**2).sum(-1)); pos={old[a]['id']:[int(Bp[b][0]),int(Bp[b][1])] for a,b in zip(i,j)}
     co=sorted((q['x'],q['y']) for q in J['coast']); pos.update(slot_01=J['divan'],slot_08=[0,round(C.E.GATE[1])],slot_22=list(C.E.PIRATE),slot_23=list(co[0]),slot_24=list(co[1]),slot_04=list(co[2]))
     for q in d['plots']: q['pos']=pos[q['id']]
-    d['version']=6; d['ground']='res://assets/map/city_ground_1.webp'; d['ground_stages']=[{"level":l,"art":f"res://assets/map/city_ground_{n+1}.webp"} for n,l in enumerate((1,5,9,13,17,21))]; d['size']=[C.E.ART[0],C.E.ART[1]]; d['ground_size']=[round(C.E.ART[0]*C.E.PX),round(C.E.ART[1]*C.E.PX)]
+    d['version']=6; d['ground']='res://assets/map/city_ground.webp'; d['ground_stages']=[{"level":l} for l in(1,5,9,13,17,21)]; d['ground_halves']=[list(q) for q in HALVES]; d['size']=[C.E.ART[0],C.E.ART[1]]; d.pop('ground_size',None)
     # where people walk: along the lanes, close to the house fronts behind them, where no roof hides their feet
     D=J['square']; st=[]; o=13
     for i in C.RANGE:
@@ -40,8 +41,11 @@ def plan():
     T=[]; 
     for c in J['wall']:
         p=c['p'][0]
-        if abs(p[0])>90 or p[1]>0: T.append([p[0],round(p[1]-66,1),min(c['kb'],5)])
-    d['life']=dict(streets=st,piers=[[-430,q+44],[430,q+44],[735,q+52]],sea_lane=[[-1420,1440],[1420,1440]],towers=T,patrols=patrols())
+        if (abs(p[0])>90 or p[1]>0) and abs(p[1]-C.E.SEA_ROAD)>9: T.append([p[0],round(p[1]-66,1),min(c['kb'],5)])
+        p=c['p'][-1]
+        if p[1]>1000: T.append([p[0],round(p[1]-66,1),min(c['kb'],5)])
+    ring=[p for w in C.E.WALL_S[:1]+C.E.WALL_E[:1]+C.E.WALL_N[:1] for p in w[::-1]]+[p for w in C.E.WALL_N[1:]+C.E.WALL_E[1:]+C.E.WALL_S[1:] for p in w]; ring=[r(p) for i,p in enumerate(ring) if i==0 or math.dist(p,ring[i-1])>1]
+    d['life']=dict(streets=st,piers=[[-430,q+44],[430,q+44],[735,q+52]],sea_lane=[[-1420,1440],[1420,1440]],towers=T,patrols=patrols(),stairs=[[r(p) for p in(*C.stair_ends(c,34),C.stair_ends(c)[1])] for c in J['wall'] if C.stairs(c) is not None],wall=ring,gates=[[0,-1117],[-1094,C.E.SEA_ROAD],[1094,C.E.SEA_ROAD]])
     g=[]
     for h in J['houses']:
         if C.under_wall(h['u'],h['v']): continue
@@ -57,42 +61,49 @@ def plan():
         elif k=='life': o.append(' "life": {\n  %s\n }%s'%(',\n  '.join('%s: %s'%(K(a),('[\n   '+',\n   '.join(map(K,b))+'\n  ]') if a=='streets' else K(b)) for a,b in v.items()),e))
         else: o.append(' %s: %s%s'%(K(k),K(v),e))
     open(path,'w').write('\n'.join(o)+'\n}\n'); print('streets',len(st),'growth',len(g),{q['id']:q['pos'] for q in d['plots']})
-PX=C.E.PX; X0,Y0=-C.E.ART[0]/2,-C.E.ART[1]/2; Wt,Ht=round(C.E.ART[0]*PX),round(C.E.ART[1]*PX)
-STR=[('ust',-1560,-1230),('1',-1270,-420),('2',-440,330),('3',310,1070),('deniz',1050,1560)]
-def whole(kind,n):
-    """The strips of one moment as one picture; neighbours melt into each other over their overlap."""
-    out=np.zeros((Ht,Wt,3),np.float32)
-    for name,a,b in STR:
-        f=f'r/son/{name}.png' if name in('ust','deniz') else f'r/sursuz/{kind}{n}{name}.png'
-        if kind=='sev' and name in('ust','deniz'): continue
-        im=np.asarray(Image.open(f).convert('RGB')).astype(np.float32); y=round((a-Y0)*PX); h=min(im.shape[0],Ht-y); im=im[:h,:Wt]
-        if im.shape[1]<Wt: im=np.pad(im,((0,0),(0,Wt-im.shape[1]),(0,0)),'edge')
-        if kind=='sev' or y==0: out[y:y+h]=im; continue
-        k=round(20*PX)-2; w=np.clip(np.arange(h)/k,0,1)[:,None,None]; out[y:y+h]=out[y:y+h]*(1-w)+im*w
+PX=C.E.PX*1.34; X0,Y0,X1,Y1=-1240,-1170,1240,1070; Wt,Ht=round((X1-X0)*PX),round((Y1-Y0)*PX)
+def straw(a):
+    """Ripe corn is the colour of straw, not of a lemon: the strongest yellows are drawn back."""
+    R_,G_,B_=a[...,0],a[...,1],a[...,2]; t=(np.clip((.40-B_/np.maximum(R_,1))/.16,0,1)*np.clip((R_-85)/40,0,1)*np.clip((G_/np.maximum(R_,1)-.70)/.1,0,1)*.55)[...,None]; L_=a@np.array([.3,.59,.11],np.float32)
+    return a*(1-t)+L_[...,None]*np.array([1.20,.98,.56],np.float32)*t
+def join(parts,px,w,h,y0,kind=''):
+    """Strips over each other as one picture; neighbours melt into each other over their overlap."""
+    out=np.zeros((h,w,3),np.float32)
+    for f,a in parts:
+        im=np.asarray(Image.open(f'r/yer/{f}.png').convert('RGB')).astype(np.float32); im=im if kind=='sev' else straw(im); y=round((a-y0)*px); q=min(im.shape[0],h-y); im=im[:q,:w]
+        if im.shape[1]<w: im=np.pad(im,((0,0),(0,w-im.shape[1]),(0,0)),'edge')
+        if kind=='sev' or y==0: out[y:y+q]=im; continue
+        k=round(20*px)-2; m=np.clip(np.arange(q)/k,0,1)[:,None,None]; out[y:y+q]=out[y:y+q]*(1-m)+im*m
     return out
+whole=lambda kind,n:join([(f'{kind}{n}{k}',a) for k,a in((1,-1170),(2,-440),(3,310))],PX,Wt,Ht,Y0,kind)
 def touched(n):
     """Where the plan changes at this moment; everything else keeps its old look, down to the leaves of the trees."""
     from PIL import ImageDraw
     im=Image.new('L',(Wt//4,Ht//4)); d=ImageDraw.Draw(im); g=lambda x,y:((x-X0)*PX/4,(y-Y0)*PX/4)
     def rect(r,e=0): d.polygon([g(*S(*p)) for p in((r[0]-e,r[1]-e),(r[2]+e,r[1]-e),(r[2]+e,r[3]+e),(r[0]-e,r[3]+e))],fill=255)
     [rect(c['r'],24) for c in J['cells'] if c['kb']==n]; [rect(q['r'],8) for q in J['lanes'] if n in(q['kb'],q['kp'])]; [rect(q['r'],8) for q in J['yards'] if q['ks']==n]
-    a=C.P_/2+12; [rect((p['u']-a,p['v']-a,p['u']+a,p['v']+a)) for p in J['parcels'] if p['kp']==n]; d.rectangle([*g(-1180,790),*g(1180,1070)],fill=255)
-    a=np.asarray(im)>0; up=a.copy()
-    for s in range(4,18,4): up[:-s]|=a[s:]                       # a tree that goes stood taller than its block
+    a=C.P_/2+12; [rect((p['u']-a,p['v']-a,p['u']+a,p['v']+a)) for p in J['parcels'] if p['kp']==n]; d.rectangle([*g(-1180,640),*g(1180,1070)],fill=255)
+    a=np.asarray(im)>0; up=a.copy(); j=round(4*PX/1.31)//4 or 1
+    for s in range(j,4*j+2,j): up[:-s]|=a[s:]                       # a tree that goes stood taller than its block
     return np.asarray(Image.fromarray(up).resize((Wt,Ht)))
 def ground():
-    old=whole('dolu',0); save=lambda a,n:Image.fromarray(a.clip(0,255).astype('uint8')).save(f'{G}/assets/map/city_ground_{n}.webp',quality=88,method=5); save(old,0)
+    if not os.path.exists('r/yer/kaldi'): px=C.E.PX; w,h=round(C.E.ART[0]*px),round(C.E.ART[1]*px); Image.fromarray(join([('taban1',-1560),('taban2',-1270),('taban3',-440),('taban4',310),('taban5',1050)],px,w,h,-1560).clip(0,255).astype('uint8')).save(f'{G}/assets/map/city_ground.webp',quality=88,method=5)
+    cut=lambda a,q,k=1:a[:,round((q[0]-X0)*PX)//k:round((q[2]-X0)*PX)//k]
+    def save(a,n):
+        for q,s in zip(HALVES,'lr'): Image.fromarray(cut(a,q).clip(0,255).astype('uint8')).save(f'{G}/assets/map/city_ground_{n}{s}.webp',quality=88,method=5)
+    old=whole('dolu',0); save(old,0); z=PX/1.31
     for n in range(1,7):
         new=whole('dolu',n); lv=np.rint(whole('sev',n)[...,0]).astype(np.uint8); a,b=C.SPAN[n]; diff=np.abs(nd.uniform_filter(new,(3,3,1))-nd.uniform_filter(old,(3,3,1))).max(-1)
-        lv[(lv>24)]=0; own=np.where((lv>=a)&(lv<=b),lv,0); need=(nd.gaussian_filter((diff>8).astype(np.float32),4)>.3)&(own==0); dark=(new.sum(-1)-old.sum(-1))<-40     # shadows belong to what throws them: look back towards the sun
-        got=np.zeros_like(own); T_=touched(n)
-        for s in range(3,170,5):
+        lv[(lv>24)]=0; own=np.where((lv>=a)&(lv<=b),lv,0); need=(nd.gaussian_filter((diff>8).astype(np.float32),4*z)>.3)&(own==0); T_=touched(n)     # shadows belong to what throws them: look back towards the sun
+        got=np.zeros_like(own)
+        for s in range(3,round(170*z),5):
             dx,dy=round(s*.94),round(s*.30); sh=np.zeros_like(own); sh[:Ht-dy,dx:]=own[dy:,:Wt-dx]; m=need&(got==0)&(sh>0); got[m]=sh[m]
-        i=nd.distance_transform_edt(own==0,return_distances=True,return_indices=True); far,near=i[0],own[i[1][0],i[1][1]]; res=np.where(own>0,own,np.where(need&(got>0),got,np.where(need&(far<60)&T_,near,np.where(need&T_,a,0))))
+        i=nd.distance_transform_edt(own==0,return_distances=True,return_indices=True); far,near=i[0],own[i[1][0],i[1][1]]; res=np.where(own>0,own,np.where(need&(got>0),got,np.where(need&(far<60*z)&T_,near,np.where(need&T_,a,0)))); del i,far,near
         sm=np.zeros(res.shape,np.uint8); best=np.full(res.shape,.0,np.float32)
-        for q in [0]+list(range(a,b+1)): s_=nd.gaussian_filter((res==q).astype(np.float32),3); m=s_>best; best[m]=s_[m]; sm[m]=q
-        res=np.where(own>0,own,sm); w=nd.gaussian_filter((res>0).astype(np.float32),1.2)[...,None]; new=old*(1-w)+new*w
-        res_=res; res=res[::2,::2]; Image.fromarray(res.astype('uint8')).save(f'{G}/assets/map/city_reveal_{n}.png',optimize=True); save(new,n); print(n,'levels',{int(l):int((res==l).sum()) for l in np.unique(res)},'left as it was',int((need&(res_==0)).sum())); old=new
+        for q in [0]+list(range(a,b+1)): s_=nd.gaussian_filter((res==q).astype(np.float32),3*z); m=s_>best; best[m]=s_[m]; sm[m]=q
+        res=np.where(own>0,own,sm); w=nd.gaussian_filter((res>0).astype(np.float32),1.2*z)[...,None]; new=old*(1-w)+new*w
+        for q,s in zip(HALVES,'lr'): Image.fromarray(cut(res,q)[::2,::2].astype('uint8')).save(f'{G}/assets/map/city_reveal_{n}{s}.png',optimize=True)
+        save(new,n); print(n,'levels',{int(l):int((res[::4,::4]==l).sum()) for l in np.unique(res)},flush=True); old=new
 def building(job):
     src,dst=job; a=np.asarray(Image.open(src).convert('RGBA')).astype(np.float32); h,w=a.shape[:2]; y,x=np.mgrid[0:h,0:w]; e=np.minimum(np.minimum(x,w-1-x),np.minimum(y,h-1-y))/(w*.07)
     sh=a[...,3]<200; a[...,3]=np.where(sh,a[...,3]*np.clip(e,0,1),a[...,3]); a[...,3]=np.where(a[...,3]<6,0,a[...,3]); a[a[...,3]==0]=0        # a long shadow fades before the edge of its picture

@@ -47,6 +47,22 @@ static func _find(t: float) -> Dictionary:
 				return s.merged({"key": "%s_%s" % [s["id"], Time.get_date_string_from_unix_time(int(span[0] + _bias()))], "starts": span[0], "ends": span[1]})
 	return {}
 
+static var _edge := {}      # {"from", "at"}
+
+## The next moment a feast begins or ends.
+static func edge(t: float) -> float:
+	if fixed != "" or _under_test():
+		return INF
+	if _edge.is_empty() or t < _edge["from"] or t >= _edge["at"]:
+		var at_ := INF
+		for s in list():
+			for span in _spans(s, t):
+				for x in span:
+					if x > t:
+						at_ = minf(at_, x)
+		_edge = {"from": t, "at": at_}
+	return _edge["at"]
+
 ## The next feast to come: [its rule, when it starts], or [].
 static func next(t: float) -> Array:
 	var best := []

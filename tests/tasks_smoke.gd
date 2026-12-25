@@ -52,7 +52,9 @@ func _test() -> void:
 	gs.resources["mermer"] = 5000.0
 	gs.resources["akce"] = 50000.0
 	gs.start_upgrade("slot_01")
-	check(int(gs.stats.get("builds", 0)) == builds + 1, "starting an upgrade counts")
+	check(int(gs.stats.get("builds", 0)) == builds, "an upgrade does not count while it is being built")
+	gs.finish_now("slot_01")
+	check(int(gs.stats.get("builds", 0)) == builds + 1, "a finished upgrade counts")
 	gs.save_game()
 	var saved_tasks: Dictionary = gs.tasks.duplicate(true)
 	gs.new_game()

@@ -55,6 +55,7 @@ func _dress() -> void:
 	var growth := get_parent().get_node_or_null("CityGrowth")
 	if growth:
 		growth.set_snow(snow)
+		get_parent().wall.set_snow(snow)
 	refresh()
 
 func refresh() -> void:

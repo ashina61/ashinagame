@@ -10,6 +10,8 @@ extends Control
 ## enemy before them, and opens the battle himself.
 
 signal closed
+## The time to prepare ran out before a camp stood: the Serasker has fought alone.
+signal waited_out
 
 const UI := preload("res://scripts/ui/ui_theme.gd")
 const Akin := preload("res://scripts/core/akin.gd")
@@ -39,9 +41,13 @@ const HEART := Vector2(0, -60)
 ## The open water and the hills go on where the picture of the ground ends.
 const SEA := Color("266d80")
 const HILLS := Color("4d471e")
+const Chain := preload("res://scripts/city_chain.gd")
+const Ground := preload("res://scripts/town_ground.gd")
 const CityWall := preload("res://scripts/city_wall.gd")
 ## Down in the town burning roofs would lie under the soldiers' feet: never more houses than this.
 const MOST_HOUSES := 12
+const CROWD := 60              # so many figures are a crowd
+const WORKS := ["karakol", "tabya"]
 const POUR := 0.13            # seconds between two men of a held finger
 const FACES := {"yagmur": "topcu", "boru": "saldir", "sancak": "sancak", "halk": "memnuniyet"}
 
@@ -123,7 +129,17 @@ var _tools := {}              # the cards of the camp: {"!ordugah" / "!metris" /
 var _camp := Camp.new()
 var _marches := {}            # {Man: [from, when, how long]}: he comes out of the camp to his place
 var _hour: Button
+var _shapes: Control          # the orders of battle, over the panel while the army is made ready
+static var shape := "saf"     # the one chosen last
 var _told := {}
+## What is to be seen, sorted from the back to the front once for every picture, for each side of the
+## wall (_side_of; without a town all lies in the first list).
+var _seen: Array = []
+var _order: Array = []         # [PackedInt64Array]: place in the picture and number in _seen
+var _under: Array = []         # [[what lies under them all: [draw, what]]]
+var _sides := {}               # {house or tent: its side}: they do not walk
+var _far_line := 0.0
+var _mid_line := 0.0
 
 func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	name = "AkinPage"
@@ -136,6 +152,9 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	clip_contents = true
 	_air.most = 380 if not _show.lean() else 200
 	_town = not sim.town.is_empty()
+	if _town:
+		_far_line = sim.from_town(Vector2(0, -900)).y
+		_mid_line = sim.from_town(Vector2(0, -200)).y
 	_man = TOWN_MAN if _town else MAN
 	_part_of = _man / DRAWN
 	_stride = pow(_part_of, 0.6)
@@ -153,6 +172,8 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	for tone in ["al", foe]:
 		for kind in ["er", "agir"]:
 			_sheets[[kind, sim.mine if tone == "al" else 1 - sim.mine]] = load(Film.DIR + "%s_%s.webp" % [kind, tone])
+		if tone != "eskiya":
+			_sheets[["yon", sim.mine if tone == "al" else 1 - sim.mine]] = load(Film.DIR + "agir_%s_yon.webp" % tone)
 	_had = sim.hilals() if sim.defend else 0
 	_sheets["back"] = load(Film.DIR + "er_al_arka.webp")
 	var back := ColorRect.new()
@@ -163,7 +184,7 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	_world.size = sim.field
 	_world.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_world)
-	_ground.texture = load(DIR + "zemin.webp") if not _town else GameData.ground_texture(mini(MOST_HOUSES, _divan()))
+	_ground.texture = load(DIR + "zemin.webp") if not _town else load("res://assets/map/city_ground.webp")
 	_ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_ground.size = sim.field if not _town else GameData.town_size * float(GameData.akin["town"]["scale"])
 	if _town:
@@ -206,6 +227,38 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	Audio.play("muster", -4.0)
 	Audio.battle(true)
 	tree_exiting.connect(func(): Audio.battle(false))
+
+## The bigger pictures this battle needs: loaded behind a curtain (ui_hud.gd), so that the phone does
+## not stand still while they are read.
+static func art(battle: RefCounted) -> PackedStringArray:
+	var out := PackedStringArray()
+	var in_town: bool = not battle.town.is_empty()
+	for key: String in GameData.akin["sprites"]:
+		out.append(DIR + key + ".webp")
+	for tone in ["al", "mavi" if in_town else "eskiya"]:
+		for kind in ["er", "agir"]:
+			out.append(Film.DIR + "%s_%s.webp" % [kind, tone])
+		if tone != "eskiya":
+			out.append(Film.DIR + "agir_%s_yon.webp" % tone)
+			out.append(Film.DIR + "mehter_%s.webp" % tone)
+	out.append(Film.DIR + "er_al_arka.webp")
+	if not in_town:
+		out.append(DIR + "zemin.webp")
+		return out
+	for part in ["cevre_sol", "cevre_sag", "cevre_ust", "sehir_yikik"]:
+		out.append(DIR + part + ".webp")
+	out.append(Film.DIR + ("gemi_mavi.webp" if battle.defend else "gemi_al.webp"))
+	out.append("res://assets/map/sur/sur_%d.webp" % int(battle.town["look"]))
+	if battle.moat > 0:
+		out.append("res://assets/map/sur/sur_%d.webp" % (3 + battle.moat))
+	for id in battle.town["plots"]:
+		var b: Array = battle.town["plots"][id]
+		var plot := GameData.plot(id)
+		if not plot.is_empty() and b[0] != "":
+			var path: String = GameData.building_art_path(b[0], int(b[1]), plot["kind"] in ["coast", "wall"])
+			if path != "" and not path in out:
+				out.append(path)
+	return out
 
 # --- The panel below ----------------------------------------------------------------------
 
@@ -275,18 +328,26 @@ func _build_panel() -> void:
 		_cards[id] = _card(row, id, pick.bind(id), _draw_card)
 	# While everything is being made ready the captain has no orders to give: the way to the battle
 	# itself lies in their place.
-	_start = UI.button("Savunma hazır, başlat!" if sim.defend else "Hücum!", true)
+	_start = UI.button("Savaşı başlat!" if sim.defend else "Hücum!", true)
 	_start.name = "Start"
-	_start.position = Vector2(12, 12) if sim.defend else Vector2(306, 12)
-	_start.size = Vector2(576 if sim.defend else 282, 62)
+	_start.position = Vector2(306, 12)
+	_start.size = Vector2(282, 62)
 	_start.pressed.connect(_on_start)
 	_panel.add_child(_start)
+	_line = UI.button("", false)
+	_line.name = "Line"
+	_line.position = Vector2(12, 12)
+	_line.size = Vector2(282, 62)
+	_line.pressed.connect(_on_line)
+	_panel.add_child(_line)
+	if not sim.defend:
+		_shape_row()
 	_finish.text = "Çık"
 	if sim.defend:
 		if not _cards.is_empty():
 			pick(_cards.keys()[0])
 		_ready_row()
-		_say("Düşman surların önünde. Askerini seç, şehrin içinde tutacağı yere dokun; hazır olunca başlat.")
+		_say("Düşman surların önünde. Askerini seç, tutacağı yere dokun ya da Garnizonu diz; hazır olunca başlat.")
 		return
 	_hour = UI.button("", false)
 	_hour.name = "Hour"
@@ -300,12 +361,6 @@ func _build_panel() -> void:
 		_say("Gece baskını: burçlar da okçuların da daha az görür. Yakın dövüşen kazanır." if sim.night else "Gün ışığı: herkes uzağı görür."))
 	_top.add_child(_hour)
 	_tell_hour()
-	_line = UI.button("", false)
-	_line.name = "Line"
-	_line.position = Vector2(12, 12)
-	_line.size = Vector2(282, 62)
-	_line.pressed.connect(_on_line)
-	_panel.add_child(_line)
 	pick("!ordugah")
 	_say("Önce otağını kur: %s uzakta, açık bir yere dokun.%s" % (["surlardan", " Şehri parmağınla kaydırabilirsin."] if _town else ["çitten", ""]))
 
@@ -332,10 +387,17 @@ func _ready_row() -> void:
 	_start.visible = before and (sim.defend or not sim.camp.is_empty())
 	if _line:
 		_line.visible = before
-		_line.text = "Otağı benim yerime kur" if sim.camp.is_empty() else "Orduyu diz"
-		_line.size.x = 576 if sim.camp.is_empty() else 282
-		_line.disabled = not sim.camp.is_empty() and _left_to_set() == 0
-		_hour.visible = before
+		var pitched := sim.defend or not sim.camp.is_empty()
+		_line.text = "Garnizonu diz" if sim.defend else "Orduyu diz" if pitched else "Otağı benim yerime kur"
+		_line.size.x = 282 if pitched else 576
+		_line.disabled = pitched and _left_to_set() == 0
+		if _hour:
+			_hour.visible = before
+		if _shapes:
+			_shapes.visible = before and pitched
+			_hint.position.y = _hint_y()
+			for b in _shapes.get_children():
+				b.queue_redraw()
 	for key in _tools:
 		_tools[key].visible = before and (sim.camp.is_empty() == (key == "!ordugah")) and _tools_left(key) > 0
 
@@ -346,16 +408,91 @@ func _tools_left(key: String) -> int:
 func _left_to_set() -> int:
 	var n := 0
 	for id in sim.hand:
-		n += int(sim.hand[id]) if not id in ["sipahi", "deli"] else 0
+		n += int(sim.hand[id]) if sim.defend or not id in ["sipahi", "deli"] else 0
 	return n
 
+const SHAPE_NAMES := {"saf": "Düz saf", "kama": "Kama", "hilal": "Hilal", "kollar": "Üç kol"}
+const SHAPE_WORDS := {"saf": "Düz saf: kalkanlılar önde, okçular arkada, toplar en geride. Her yerde iş görür.",
+	"kama": "Kama: sivri uç surun tek noktasına yüklenir, toplar iki yanda. Gediği çabuk açar, okların hepsini üstüne çeker.",
+	"hilal": "Hilal: iki kanat önden sarar, toplar ortadaki boşlukta korunur.",
+	"kollar": "Üç kol: sura üç ayrı yerden vurulur, burçların ateşi bölünür. Kalabalık ordunun düzenidir."}
+
+func _shape_row() -> void:
+	_shapes = Control.new()
+	_shapes.name = "Shapes"
+	_shapes.position = Vector2(12, -92)
+	_shapes.size = Vector2(576, 84)
+	_shapes.mouse_filter = MOUSE_FILTER_IGNORE
+	_panel.add_child(_shapes)
+	for i in Akin.SHAPES.size():
+		var id: String = Akin.SHAPES[i]
+		var b := Button.new()
+		b.name = "Shape_" + id
+		b.focus_mode = FOCUS_NONE
+		b.position = Vector2(i * 146, 0)
+		b.size = Vector2(138, 84)
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		b.draw.connect(_draw_shape.bind(b, id))
+		b.pressed.connect(_on_shape.bind(id))
+		_shapes.add_child(b)
+
+## The words stand over the panel, or over the orders of battle while they can be chosen.
+func _hint_y() -> float:
+	return -174.0 if _shapes and _shapes.visible else -84.0
+
+## The order from above, the enemy at the upper edge: men as dots, guns as short strokes.
+func _draw_shape(b: Button, id: String) -> void:
+	var on := id == shape
+	b.draw_style_box(UI.box(Color(0.05, 0.16, 0.22, 0.92), GOLD if on else Color(0.55, 0.49, 0.36, 0.8), 3 if on else 2, 10), Rect2(Vector2.ZERO, b.size))
+	var tone := GOLD if on else Color(PALE, 0.75)
+	var many := 24
+	var k := 3.7
+	var spots := []
+	for gun in [false, true]:
+		for i in (3 if gun else many):
+			var at: Vector2 = Akin.place(id, i, gun)
+			if gun and id == "saf":
+				at.y += 4.6
+			spots.append([at, gun])
+	var least := INF
+	var most := -INF
+	for x in spots:
+		least = minf(least, x[0].y)
+		most = maxf(most, x[0].y)
+	k = minf(k, 40.0 / (most - least))
+	for x in spots:
+		var at := Vector2(b.size.x * 0.5 + x[0].x * k, 12.0 + (x[0].y - least) * k)
+		if x[1]:
+			b.draw_line(at + Vector2(0, 4), at + Vector2(0, -4), tone, 4.0)
+		else:
+			b.draw_circle(at, 1.9, tone, true, -1.0, true)
+	_text(b, Vector2(b.size.x * 0.5, 75), SHAPE_NAMES[id], 17, tone, true)
+
+## Everyone who stands already is called back, and the army falls in anew.
+func _on_shape(id: String) -> void:
+	if sim.begun or sim.over or sim.camp.is_empty():
+		return
+	shape = id
+	sim.take_back()
+	_marches.clear()
+	_lays.clear()
+	_on_line()
+	_say(SHAPE_WORDS[id])
+
 func _on_line() -> void:
+	if sim.defend:
+		if sim.line_up() > 0:
+			_sound("muster", -5.0)
+			_next_card()
+		_refresh_panel()
+		return
 	if sim.camp.is_empty():
 		var at := sim.best_pitch()
 		if at == Vector2.INF or not _pitch(at):
 			_say("Burada otağ kuracak yer yok. Askerini seç, araziye dokun: savaş hemen başlar.")
 		return
-	if sim.line_up() > 0:
+	if sim.line_up(shape) > 0:
 		_sound("muster", -5.0)
 		_next_card()
 		_say("Ordu saf tuttu. Atlılar gedik açılınca girmek için ordugâhta bekler. Hazırsan Hücum!" if sim.hand.keys().any(func(id): return int(sim.hand[id]) > 0) else "Ordu saf tuttu. Hazırsan Hücum!")
@@ -583,6 +720,7 @@ func _next_card() -> void:
 # --- Time -------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_watch_pace(delta)
 	delta = minf(delta, 0.1)
 	_flash = maxf(0.0, _flash - delta * 2.2)
 	_touched += delta
@@ -624,8 +762,13 @@ func _process(delta: float) -> void:
 		while _part >= 1.0 and not sim.over:
 			_part -= 1.0
 			_orders_due()
-			sim.step()
+			sim.settle(true)
+			sim.show_now()
 			_hear()
+		if not sim.over:
+			# The next step in good time, a little of it in every picture.
+			_orders_due()
+			sim.work(ceili(sim.men.size() * delta * _speed / Akin.STEP * 1.3))
 	else:
 		_part = 1.0
 		_over_t += delta
@@ -641,8 +784,12 @@ func _process(delta: float) -> void:
 		_quarter.step(delta)
 	_air.step(delta)
 	_sky.step(delta, clampf(_part, 0.0, 1.0))
-	if _show.step(delta, _rockets()):
-		_sound("top", -17.0, 0.2)
+	# The people and the flames move as often as they are drawn.
+	_show_due += delta
+	if (_frame + 1) % (_ease + 1) == 0:
+		if _show.step(_show_due, _rockets()):
+			_sound("top", -17.0, 0.2)
+		_show_due = 0.0
 	for m in _marches.keys():
 		if _time > float(_marches[m][1]) + float(_marches[m][2]):
 			_marches.erase(m)
@@ -650,25 +797,86 @@ func _process(delta: float) -> void:
 		m["t"] += delta
 	_marks = _marks.filter(func(m): return m["t"] < 14.0).slice(-80)
 	_world.position = _home + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 7.0 * _world.scale.x
-	_stage.queue_redraw()
-	_near.queue_redraw()
-	_flames.queue_redraw()
-	_embers.queue_redraw()
+	_paint()
 	if _town:
-		_far.queue_redraw()
 		_open_breaches()
-	_top.queue_redraw()
 	_asked += delta
 	if _asked > 0.25:
 		_asked = 0.0
 		_refresh_panel()
-		if mission != "" and report.is_empty() and not GameState.akin_waits(mission):
-			# The army waited too long: the Serasker has led it himself.
-			mission = ""
-			_leave()
+		_watch_wait()
+
+## How much the phone is spared: 0 everything anew in every picture, 1 by turns in every second one,
+## 2 in every third and with little smoke. The camera moves in every picture all the same.
+var _ease := 0
+var _pace := 0.0       # how long a picture takes, evened out
+var _pace_t := 0.0     # how long it has been too long, or (below zero) short enough
+var _frame := 0
+var _show_due := 0.0
+const SMOKE := [380, 220, 110]
+
+func _watch_pace(delta: float) -> void:
+	var due := 1.0 / (Engine.max_fps if Engine.max_fps > 0 else 60)
+	_pace = lerpf(_pace, minf(delta, 0.25), 0.06) if _pace > 0.0 else due
+	if _pace > due * 1.5:
+		_pace_t = maxf(_pace_t, 0.0) + delta
+	elif _pace < due * 1.15:
+		_pace_t = minf(_pace_t, 0.0) - delta
+	else:
+		_pace_t = move_toward(_pace_t, 0.0, delta)
+	if _pace_t > 0.7 and _ease < 2:
+		_set_ease(_ease + 1)
+	elif _pace_t < -8.0 and _ease > (1 if sim.men.size() > CROWD else 0):
+		_set_ease(_ease - 1)
+	elif _ease == 0 and sim.men.size() > CROWD:
+		_set_ease(1)
+
+func _set_ease(to: int) -> void:
+	_ease = to
+	_pace_t = 0.0
+	_air.most = mini(SMOKE[to], 200 if _show.lean() else 380)
+
+## The layers take turns when there is much to draw.
+func _paint() -> void:
+	_frame += 1
+	var turn := _frame % (_ease + 1)
+	if turn == 0:
+		_gather()
+		_stage.queue_redraw()
+	if turn == mini(1, _ease):
+		_near.queue_redraw()
+		if _town:
+			_far.queue_redraw()
+	if turn == _ease:
+		_flames.queue_redraw()
+		_embers.queue_redraw()
+		_top.queue_redraw()
+
+## The army does not wait for ever. The last minute is counted down; when it runs out with a camp
+## standing, or at the player's own walls, the battle begins with him, not behind his back.
+const LAST_CALL := 60.0
+var _patience := INF
+
+func _watch_wait() -> void:
+	if mission == "" or not report.is_empty():
+		return
+	_patience = GameState.akin_left(mission) if not sim.begun else INF
+	if _patience < 3.0 and not sim.over and GameState.akin_waits(mission) and (sim.defend or not sim.camp.is_empty()):
+		if sim.hand.values().any(func(n): return int(n) > 0) and (sim.defend or sim.men.all(func(m): return m.side != sim.mine)):
+			sim.line_up(shape)
+		_on_start()
+		if sim.begun:
+			_patience = INF
+			_say("Bekleme doldu, savaş başladı. Komut sende!")
+			return
+	if not GameState.akin_waits(mission):
+		# The army waited too long: the Serasker has led it himself.
+		mission = ""
+		waited_out.emit()
+		_leave()
 
 func _orders_due() -> void:
-	if not _replaying:
+	if not _replaying or not sim.idle():
 		return
 	while not _replay.is_empty() and int(_replay[0][0]) <= sim.ticks:
 		sim.obey(_replay.pop_front())
@@ -711,7 +919,8 @@ func _hear() -> void:
 						_air.flash(at + (Vector2(0, -30) + way * 20.0) * _part_of, 0.45 * _part_of, way)
 						_sound("tufek", -13.0, 0.1)
 					"gulle":
-						_air.flash(at + ((Vector2(0, -24) + way * 34.0) * _part_of if e.has("m") else way * 30.0), maxf(0.55, _part_of), way)
+						var mouth := _mouth(e)
+						_air.flash(mouth if mouth != Vector2.INF else at + way * 30.0, maxf(0.55, _part_of), way)
 						_shake = maxf(_shake, 0.35)
 						_sky.flash(at, 130.0)
 						_sound("top", -8.0, 0.15)
@@ -822,6 +1031,8 @@ func _ruined(h: Object) -> void:
 	elif h.kind in ["ambar", "depo"]:
 		_shout(("Ambar" if h.look in ["", "ambar"] else GameData.building_name(h.look)) + (" yağmalandı!" if sim.defend else " ele geçti!"))
 		_sound("coins", -5.0)
+	elif h.kind in WORKS:
+		_shout({"karakol": "Karakol", "tabya": "Top tabyası"}[h.kind] + (" elden gitti!" if sim.defend else " susturuldu!"))
 	elif h.kind == "baruthane":
 		_shout("Baruthane havaya uçtu!")
 
@@ -1002,7 +1213,7 @@ func _layout() -> void:
 	var low := maxf(LOW, end.get_combined_minimum_size().y + 36.0) if end else LOW
 	_panel.position = Vector2(0, (h - low) * k)
 	_panel.size = Vector2(WIDE, low)
-	_hint.position = Vector2(20, -84)
+	_hint.position = Vector2(20, _hint_y())
 	_hint.size = Vector2(WIDE - 40, 76)
 	_finish.position = Vector2(452, 18)
 	_finish.size = Vector2(132, 54)
@@ -1138,10 +1349,34 @@ func _build_town() -> void:
 	_layer(_far, func():
 		_draw_fleet()
 		_draw_layer(_far, 0))
+	if sim.moat > 0:
+		var ditch := CityWall.moat_layer(JSON.parse_string(FileAccess.get_file_as_string("res://data/city_wall.json")))
+		ditch.set_meta("deep", sim.moat)
+		ditch.position = sim.from_town(Vector2.ZERO)
+		ditch.scale = Vector2.ONE * k
+		_world.add_child(ditch)
+		_world.move_child(ditch, _far.get_index())
+	if int(sim.town["look"]) >= Chain.LOOK:
+		var chain := Chain.new()
+		chain.position = sim.from_town(Vector2.ZERO)
+		chain.scale = Vector2.ONE * k
+		_world.add_child(chain)
+		_world.move_child(chain, _far.get_index())
 	_world.add_child(_wall(false))
 	_quarter = preload("res://scripts/ui/akin_town.gd").new()
 	_quarter.setup(sim, GameData.ground_stage(mini(MOST_HOUSES, _divan())) + 1)
-	_ground.material = _quarter.paint
+	_ground.material = _quarter.paints[2]
+	for i in [1, 0]:
+		var land := TextureRect.new()
+		var r: Rect2 = GameData.ground_halves[i]
+		land.texture = Ground.half(GameData.ground_stage(mini(MOST_HOUSES, _divan())) + 1, Ground.SIDES[i])
+		land.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		land.position = sim.from_town(r.position)
+		land.size = r.size * k
+		land.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		land.mouse_filter = MOUSE_FILTER_IGNORE
+		land.material = _quarter.paints[i]
+		_ground.add_sibling(land)
 	_show.quarter = _quarter
 	_quarter.lit.connect(func(h): _show.pour_out(h.pos, 2 + randi() % 3))
 	_quarter.down.connect(func(h):
@@ -1161,7 +1396,7 @@ func _wall(near: bool) -> Node2D:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://scripts/ui/akin_wall.gdshader")
 	paint.set_shader_parameter("near_half", near)
-	paint.set_shader_parameter("wide", [24.0, 24.0, 32.0, 38.0][look])
+	paint.set_shader_parameter("wide", [24.0, 24.0, 37.0, 44.0][look])
 	paint.set_shader_parameter("cloth", _colour["color"])
 	paint.set_shader_parameter("high", float(GameData.akin["town"]["high"][look]) / float(GameData.akin["town"]["scale"]))
 	n.material = paint
@@ -1171,18 +1406,21 @@ func _wall(near: bool) -> Node2D:
 
 func _open_breaches() -> void:
 	var holes := PackedVector4Array()
+	# The broad walls stand a little outside the line they are built on.
+	var off := 6.0 if int(sim.town["look"]) >= 2 else 0.0
 	for i in sim.fence.size():
 		if not sim.fence[i].up():
-			var a: Vector2 = sim.to_town(sim.ring[i])
-			var b: Vector2 = sim.to_town(sim.ring[(i + 1) % sim.ring.size()])
+			var a: Vector2 = sim.to_town(sim.ring[i] + sim._outs[i] * off)
+			var j: int = (i + 1) % sim.ring.size()
+			var b: Vector2 = sim.to_town(sim.ring[j] + sim._outs[j] * off)
 			holes.append(Vector4(a.x, a.y, b.x, b.y))
 	if holes.size() == _fallen:
 		return
 	_fallen = holes.size()
-	holes.resize(48)
+	holes.resize(56)
 	for w in _walls:
 		w.set_shader_parameter("holes", holes)
-		w.set_shader_parameter("count", mini(_fallen, 48))
+		w.set_shader_parameter("count", mini(_fallen, 56))
 
 ## The whole width of the wall and the country before it fit the screen.
 func _least_zoom() -> float:
@@ -1261,7 +1499,7 @@ func _lift() -> void:
 func _side_of(at: Vector2) -> int:
 	if sim.inside(at):
 		return 1
-	return 0 if at.y < sim.from_town(Vector2(0, -900)).y else 2
+	return 0 if at.y < _far_line else 2
 
 func _draw_layer(on: Control, which: int) -> void:
 	var stage := _stage
@@ -1292,13 +1530,13 @@ func _draw_pennants(near: bool) -> void:
 	var high := float(GameData.akin["town"]["high"][look])
 	if look >= 2:
 		for h in sim.fence:
-			if h.opened and h.up() and (h.pos.y > sim.from_town(Vector2(0, -200)).y) == near:
+			if h.opened and h.up() and (h.pos.y > _mid_line) == near:
 				var mark: Vector2 = Sancak.pole(_stage, h.pos - Vector2(0, high), 24.0, 1.8)
 				Sancak.fly(_stage, mark + Vector2(0, 2), 20.0, 12.0, _time * 5.0, _stormers()["color"])
 	if look < 2:
 		return
 	for h in sim.fence:
-		if h.rule.has("shot") and h.up() and (h.pos.y > sim.from_town(Vector2(0, -200)).y) == near:
+		if h.rule.has("shot") and h.up() and (h.pos.y > _mid_line) == near and _view.has_point(h.pos):
 			var top: Vector2 = Sancak.pole(_stage, h.pos - Vector2(0, high + 6.0), 26.0, 1.8)
 			Sancak.fly(_stage, top + Vector2(0, 2), 19.0, 11.0, _time * 5.0 + h.pos.x, _stormers()["color"] if h.taken else _colour["color"])
 
@@ -1372,6 +1610,9 @@ func _draw_top() -> void:
 			if at.y > 90.0 and at.y < size.y / (size.x / WIDE) - LOW:
 				_top.draw_colored_polygon(PackedVector2Array([at + Vector2(-13, 8), at + Vector2(13, 8), at + Vector2(0, 26)]), Color("d8432f"))
 				_text(_top, Vector2(clampf(at.x, 76.0, WIDE - 76.0), at.y), "%d düşman" % c[1], 23, Color("ffc2b0"), true)
+	if _patience < LAST_CALL and not sim.begun and not sim.over:
+		var call_ := "%d saniye sonra %s" % [ceili(_patience), "savaş başlar" if sim.defend or not sim.camp.is_empty() else "Serasker sensiz başlar"]
+		_text(_top, Vector2(WIDE / 2, 214), call_, 26, Color("ff8a70") if fmod(_time, 1.0) < 0.6 else Color.WHITE, true)
 	if sim.defend:
 		_text(_top, Vector2(24, 128), "Yıkılan", 18, PALE)
 		_text(_top, Vector2(444, 128), "Düşman %d" % _foes(), 20, Color("9cc4ee"))
@@ -1441,62 +1682,91 @@ func _draw_stage() -> void:
 
 ## On which side of the wall a man is drawn: those up on it stand before its far half and over its near one.
 func _side_of_man(m: Object) -> int:
-	if m.top or m.seat != null:
-		return 1 if m.pos.y < sim.from_town(Vector2(0, -200)).y else 2
+	if m.top or m.seat != null or m.stair >= 0 and m.climb >= 0.0:
+		return 1 if m.pos.y < _mid_line else 2
 	return _side_of(m.pos)
+
+## The part of the field the finger has brought into the picture, with a border as wide as a building.
+var _view := Rect2()
+
+## What stands in the picture and in which order. Whatever lies outside the screen is left out.
+func _gather() -> void:
+	_view = _in_sight().grow(150.0)
+	_view.size.y += 60.0
+	_show.view = _view
+	_air.view = _view
+	_seen.clear()
+	_order = [PackedInt64Array(), PackedInt64Array(), PackedInt64Array()]
+	_under = [[], [], []]
+	for h in sim.houses:
+		if not _view.has_point(h.pos):
+			continue
+		var side := _side_of_house(h)
+		if h.up() or _show.gone(h) < 1.0:
+			if not h.up():
+				_under[side].append([_draw_ruin.bind(_show.gone(h)), h])
+			_stand(side, h.pos.y, h)
+		else:
+			_under[side].append([_draw_ruin.bind(1.0), h])
+	for h in sim.fence:
+		if h.ladder > 0.0 and h.up() and _view.has_point(h.pos):
+			_under[_side_of(h.pos - h.inward * 24.0) if _town else 0].append([_draw_ladder, h])
+	for w in sim._waves:
+		if _view.has_point(w[3]):
+			_stand(_side_of(w[3]) if _town else 0, w[3].y, w)
+	if not sim.flag.is_empty() and sim.shown < float(sim.flag["until"]):
+		_stand(_side_of(sim.flag["at"]) if _town else 0, sim.flag["at"].y, sim.flag)
+	for s in _show.folk:
+		if _view.has_point(s.pos):
+			_stand(1 if _town else 0, s.pos.y, s)
+	for t in _camp.things:
+		if _view.has_point(t.pos):
+			if not _sides.has(t):
+				_sides[t] = _side_of(t.pos) if _town else 0
+			_stand(_sides[t], t.pos.y, t)
+	for m in sim.men:
+		if not _view.has_point(m.pos) and not _marches.has(m) and not sim.routed:
+			continue
+		var side := _side_of_man(m) if _town else 0
+		if m.out >= 0.0:
+			if sim.shown - m.out + maxf(0.0, _over_t) < 9.0:
+				_under[side].append([_draw_man, m])
+		elif not m.seat:
+			_stand(side, m.pos.y, m)
+			if m.climb < 0.0:
+				_under[side].append([_draw_shade, m])
+		elif _town and int(sim.town["look"]) >= 2:
+			# Those who keep the towers are seen on them.
+			_stand(side, m.pos.y, m)
+	for o in _order:
+		o.sort()
+
+func _stand(side: int, y: float, what: Variant) -> void:
+	_order[side].append(int(y * 10.0) * 10000 + _seen.size())
+	_seen.append(what)
+
+func _side_of_house(h: Object) -> int:
+	if not _town or h.rule.has("fence"):
+		return 1 if _town else 0
+	if not _sides.has(h):
+		_sides[h] = _side_of(h.pos)
+	return _sides[h]
+
+func _draw_shade(m: Object) -> void:
+	var r := Vector2(15, 6) if not m.unit in Film.GUNS else Vector2(40, 12)
+	_stage.draw_texture_rect(_blot, Rect2(_at(m) - Vector2(0, sim.rise(m)) + (Vector2(5, -1) - r) * _part_of, r * 2.0 * _part_of), false, Color(0.05, 0.04, 0.02, 0.6))
 
 ## Everything that stands, from the back to the front; at a town only one side of its wall (which).
 func _draw_things(which: int) -> void:
-	var seen: Array = []
+	if _order.is_empty():
+		_gather()
+	var side := maxi(0, which)
 	if _town and which > 0:
 		_draw_pennants(which == 2)
-	var order := PackedInt64Array()
-	for h in sim.houses:
-		if which >= 0 and which != (1 if h.rule.has("fence") else _side_of(h.pos)):
-			continue
-		if h.up() or _show.gone(h) < 1.0:
-			if not h.up():
-				_draw_ruin(h, _show.gone(h))
-			order.append(int(h.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(h)
-		else:
-			_draw_ruin(h, 1.0)
-	for h in sim.fence:
-		if h.ladder > 0.0 and h.up() and which == _side_of(h.pos - h.inward * 24.0):
-			_draw_ladder(h)
-	for w in sim._waves:
-		if which < 0 or which == _side_of(w[3]):
-			order.append(int(w[3].y * 10.0) * 1000 + seen.size())
-			seen.append(w)
-	if not sim.flag.is_empty() and sim.time < float(sim.flag["until"]) and (which < 0 or which == _side_of(sim.flag["at"])):
-		order.append(int(sim.flag["at"].y * 10.0) * 1000 + seen.size())
-		seen.append(sim.flag)
-	if which == 1 or which == -1:
-		for s in _show.folk:
-			order.append(int(s.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(s)
-	for t in _camp.things:
-		if which < 0 or which == _side_of(t.pos):
-			order.append(int(t.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(t)
-	for m in sim.men:
-		if which >= 0 and which != _side_of_man(m):
-			continue
-		if m.out >= 0.0:
-			_draw_man(m)
-		elif not m.seat:
-			order.append(int(m.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(m)
-			var r := Vector2(15, 6) if not m.unit in Film.GUNS else Vector2(40, 12)
-			if m.climb < 0.0:
-				_stage.draw_texture_rect(_blot, Rect2(_at(m) - Vector2(0, sim.rise(m)) + (Vector2(5, -1) - r) * _part_of, r * 2.0 * _part_of), false, Color(0.05, 0.04, 0.02, 0.6))
-		elif _town and int(sim.town["look"]) >= 2:
-			# Those who keep the towers are seen on them.
-			order.append(int(m.pos.y * 10.0) * 1000 + seen.size())
-			seen.append(m)
-	order.sort()
-	for key in order:
-		var o: Variant = seen[posmod(key, 1000)]
+	for u in _under[side]:
+		u[0].call(u[1])
+	for key in _order[side]:
+		var o: Variant = _seen[posmod(key, 10000)]
 		if o is Array:
 			_draw_waiting(o)
 		elif o is Dictionary:
@@ -1516,16 +1786,27 @@ func _draw_things(which: int) -> void:
 func _draw_sky() -> void:
 	_show.draw_sky(_stage)
 	for h in sim.houses:
-		if h.up() and h.hp < h.full and h.kind != "ates" and (h.worth_a_bar() or sim.time - h.hurt < 2.0):
-			var high: float = {"kule": 156.0, "otag": 116.0, "ambar": 80.0, "cadir": 56.0, "divan": 150.0}.get(h.kind, 44.0 if not _town or h.rule.has("fence") else 74.0)
-			_bar(h.pos + Vector2(0, -high), 52.0 if not h.rule.has("fence") else 34.0, h.hp / h.full, Color("e4715a"))
+		if h.hp < h.full and h.up() and h.kind != "ates" and _view.has_point(h.pos) and (h.worth_a_bar() or sim.shown - h.hurt < 2.0):
+			var high: float = {"kule": 156.0, "otag": 116.0, "ambar": 80.0, "cadir": 56.0, "divan": 150.0, "karakol": 68.0 if int(sim.town.get("look", 0)) >= 2 else 60.0, "tabya": 48.0}.get(h.kind, 44.0 if not _town or h.rule.has("fence") else 74.0)
+			_bar(h.pos + Vector2(0, -high), 52.0 if not h.rule.has("fence") else 34.0, h.hp / h.full, Color("e4715a") if not _town or not sim.kept(h) else Color("a9b6c8"))
+			if _town and sim.kept(h):
+				_shield(h.pos + Vector2(-33, -high + 2.0))
 	for m in sim.men:
-		if m.out < 0.0 and not m.seat and m.hp < m.full * 0.6:
+		if m.out < 0.0 and m.hp < m.full * 0.6 and not m.seat and _view.has_point(m.pos):
 			_bar(_at(m) + Vector2(0, -54.0 * _part_of - 3.0 - sim.rise(m)), 18.0 * sqrt(_part_of), m.hp / m.full, Color("58d68a") if m.side == sim.mine else Color("e4715a"))
 	for s in sim.shots:
 		if float(s["t"]) + _part * Akin.STEP >= 0.0:
 			_draw_shot(s)
 	_air.draw(_stage)
+
+## A building that a guard post or a battery still covers takes only half the harm.
+func _shield(at: Vector2) -> void:
+	var line := PackedVector2Array([Vector2(-6, -7), Vector2(0, -9), Vector2(6, -7), Vector2(5.4, 1), Vector2(0, 8), Vector2(-5.4, 1)])
+	for i in line.size():
+		line[i] += at
+	_stage.draw_colored_polygon(line, Color("5d7596"))
+	line.append(line[0])
+	_stage.draw_polyline(line, Color("f2e2b4"), 1.6, true)
 
 func _draw_ground() -> void:
 	# Where nobody can be set down: shown before the first man and after a wrong tap.
@@ -1566,13 +1847,16 @@ func _at(m: Object) -> Vector2:
 	if _marches.has(m) and m.out < 0.0:
 		var way: Array = _marches[m]
 		return (way[0] as Vector2).lerp(m.pos, clampf((_time - float(way[1])) / float(way[2]), 0.0, 1.0))
-	return m.from.lerp(m.pos, clampf(_part, 0.0, 1.0)) if m.out < 0.0 else m.pos
+	return m.seen_from.lerp(m.seen, clampf(_part, 0.0, 1.0)) if m.out < 0.0 else m.seen
 
 func _bar(at: Vector2, wide: float, share: float, color: Color) -> void:
 	_stage.draw_rect(Rect2(at - Vector2(wide / 2 + 1, 1), Vector2(wide + 2, 7)), Color(0.05, 0.03, 0.02, 0.8))
 	_stage.draw_rect(Rect2(at - Vector2(wide / 2, 0), Vector2(wide * clampf(share, 0.0, 1.0), 5)), color)
 
 func _draw_house(h: Object) -> void:
+	if h.kind in WORKS:
+		_draw_work(h)
+		return
 	if _town:
 		_draw_building(h)
 		return
@@ -1586,7 +1870,7 @@ func _draw_house(h: Object) -> void:
 	if not h.up():
 		_show.draw_sinking(_stage, _pictures[key], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), h)
 		return
-	var since: float = sim.time - h.hurt
+	var since: float = sim.shown - h.hurt
 	if h.up() and since < 0.25 and not sim.over:
 		at.x += sin(_time * 70.0) * 2.2 * (1.0 - since / 0.25)
 	_stage.draw_texture_rect(_pictures[key], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1.25, 1.1, 1.0) if h.up() and since < 0.12 and not sim.over else Color.WHITE)
@@ -1608,19 +1892,19 @@ func _draw_ruin(h: Object, much: float) -> void:
 		else:
 			_stage.draw_texture_rect(_blot, Rect2(h.pos - Vector2(44, 26), Vector2(88, 52)), false, Color(0.55, 0.44, 0.30, 0.95 * much))
 		return
-	var key: String = {"divan": "yikik_divan", "liman": "yikik_liman"}.get(h.kind, "yikik_%d" % (h.n % 2))
+	var key: String = {"divan": "yikik_divan", "liman": "yikik_liman", "karakol": "savun_karakol_y", "tabya": "savun_tabya_y"}.get(h.kind, "yikik_%d" % (h.n % 2))
 	var p: Array = GameData.akin["sprites"][key]
 	_stage.draw_texture_rect(_pictures[key], Rect2(h.pos - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, Color(1, 1, 1, much))
 
 func _draw_building(h: Object) -> void:
-	var gate: bool = h.kind == "surkapi" and h.pos.y < sim.from_town(Vector2(0, -900)).y
+	var gate: bool = h.kind == "surkapi" and h.pos.y < _far_line
 	var plot: String = h.plot
 	if gate:
 		plot = "slot_08"
 	if not _arts.has(plot):
 		return
 	var at: Vector2 = h.pos if not gate else sim.from_town(GameData.plot(plot)["pos"])
-	var since: float = sim.time - h.hurt
+	var since: float = sim.shown - h.hurt
 	var hit: bool = since < 0.25 and not sim.over
 	if hit:
 		at.x += sin(_time * 70.0) * 2.2 * (1.0 - since / 0.25)
@@ -1664,6 +1948,10 @@ func _draw_waiting(w: Array) -> void:
 	_stage.draw_texture_rect(_blot, Rect2(at + (Vector2(5, -1) - r) * _part_of, r * 2.0 * _part_of), false, Color(0.05, 0.04, 0.02, 0.6))
 	var k := _man * float(cut[2]) / 0.66
 	var shout := not heavy and fmod(_time * 0.35 + at.x * 0.013, 1.0) < 0.16
+	if heavy and _sheets.has(["yon", 0]):
+		var to: Vector2 = sim.from_town(HEART) - at
+		_piece(at, w[1], 0, Vector2(to.x, to.y / FLAT).angle(), 9.0, k)
+		return
 	_stage.draw_set_transform(at, 0.0, Vector2(k * (1.0 if at.x < sim.field.x / 2.0 else -1.0), k))
 	_stage.draw_texture_rect_region(_sheets[["agir" if heavy else "er", 0]], Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), cell), Rect2(Vector2(0 if heavy else (Film.CHEER if shout else Film.STAND), row) * cell, cell))
 	_stage.draw_set_transform(Vector2.ZERO)
@@ -1673,7 +1961,7 @@ func _draw_flag() -> void:
 	var k := 0.72 if _town else 1.15
 	var mine: Dictionary = GameState.my_banner()
 	var at: Vector2 = sim.flag["at"]
-	var left := clampf((float(sim.flag["until"]) - sim.time) / float(GameData.akin["commands"]["sancak"]["seconds"]), 0.0, 1.0)
+	var left := clampf((float(sim.flag["until"]) - sim.shown) / float(GameData.akin["commands"]["sancak"]["seconds"]), 0.0, 1.0)
 	_stage.draw_texture_rect(_blot, Rect2(at - Vector2(16, 6) * k, Vector2(38, 13) * k), false, Color(0.05, 0.04, 0.02, 0.6))
 	var line := PackedVector2Array()
 	for i in 33:
@@ -1690,11 +1978,16 @@ func _runs(m: Object) -> Vector2:
 	return (Vector2(way.x * 0.35, absf(way.y)) if way.y > absf(way.x) * 1.2 else way).normalized()
 
 func _draw_man(m: Object) -> void:
+	if m.unit in Film.GUNS and m.out < 0.0 and _sheets.has(["yon", m.side]) and not (sim.routed and m.side == 0):
+		_draw_gun(m)
+		return
 	var heavy: bool = m.unit in Film.GUNS
 	var kind := "agir" if heavy else "er"
 	var cut: Array = Film.CUT[kind]
 	var cell: Vector2 = cut[0]
-	var since: float = sim.time + _part * Akin.STEP - m.struck
+	var since: float = sim.shown + _part * Akin.STEP - m.struck
+	if since < 0.0:
+		since = 9.0   # that blow is still to come
 	var at := _at(m) - Vector2(0, sim.rise(m))
 	if m.seat:
 		at = m.post
@@ -1706,7 +1999,7 @@ func _draw_man(m: Object) -> void:
 		var fly: Array = _show.thrown(m)
 		at += fly[0]
 		turn = fly[1]
-		var age: float = sim.time - m.out + maxf(0.0, _over_t)
+		var age: float = sim.shown - m.out + maxf(0.0, _over_t)
 		fade = clampf(9.0 - age, 0.0, 1.0)
 		if fade <= 0.0:
 			return
@@ -1735,9 +2028,9 @@ func _draw_man(m: Object) -> void:
 	if row < 0:
 		return
 	var tone := Color.WHITE
-	if m.side == sim.mine and sim.time < sim.horn and m.out < 0.0:
+	if m.side == sim.mine and sim.shown < sim.horn and m.out < 0.0:
 		tone = Color(1.25, 1.12, 0.9)
-	if sim.time - m.hurt < 0.1 and not sim.over:
+	if sim.shown - m.hurt < 0.1 and not sim.over:
 		tone = Color(1.4, 1.0, 0.9)
 	tone.a = fade
 	var k := _man * float(cut[2]) / 0.66
@@ -1745,9 +2038,131 @@ func _draw_man(m: Object) -> void:
 	if m.side == sim.mine and not heavy and _turns_back(m) and Film.BACK.has(column):
 		sheet = _sheets["back"]
 		column = Film.BACK[column]
+	var seen := cell.y
+	if m.out < 0.0 and m.climb < 0.0 and not m.top and m.seat == null and sim.wades(m.pos):
+		# In the moat: he is seen from the knees up, or from the belt when it is full.
+		var deep := 6.0 if sim.moat == 2 else 4.0
+		at.y += deep * 0.7
+		seen = cell.y - float(cut[1]) - deep / k
+		if sim.moat == 2:
+			var beat_ := fmod(_time * 1.3 + beat, 1.0)
+			_stage.draw_set_transform(at - Vector2(0, deep), 0.0, Vector2(1.0, 0.45))
+			_stage.draw_arc(Vector2.ZERO, 4.0 + beat_ * 7.0, 0.0, TAU, 14, Color(0.86, 0.95, 0.92, 0.6 * (1.0 - beat_)), 1.6)
 	_stage.draw_set_transform(at, turn, Vector2(k * m.face, k))
-	_stage.draw_texture_rect_region(sheet, Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), cell), Rect2(Vector2(column, row) * cell, cell), tone)
+	_stage.draw_texture_rect_region(sheet, Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), Vector2(cell.x, seen)), Rect2(Vector2(column, row) * cell, Vector2(cell.x, seen)), tone)
 	_stage.draw_set_transform(Vector2.ZERO)
+
+# A gun is seen from the way it is laid: the ways of the sheet in degrees on the ground, 0 to the right, 90
+# towards us; those to the left are the mirror pictures. 17 is the way of the sheet it stands in the film with.
+const WAYS := [55.0, 90.0, -40.0, -88.0]
+const FLAT := 0.63             # how much shorter the depth of the ground is seen
+const YON := Vector2(256, 216)
+const YON_FOOT := 60.0
+var _lays := {}                # gun or battery -> [its way, when it was last seen]
+
+## Which way it points: at what it aims at, else where it goes; it takes a moment to be turned.
+func _laid(o: Object) -> float:
+	var way := Vector2.ZERO
+	var at: Vector2 = o.pos
+	if o is Akin.House:
+		if o.struck > -50.0:
+			way = o.aim - at
+	elif _marches.has(o):
+		way = at - (_marches[o][0] as Vector2)
+	elif o.target != null:
+		way = o.target.pos - at
+	elif o.moving:
+		way = o.seen - o.seen_from
+	var new := not _lays.has(o)
+	if new:
+		# Not a word yet: ours look at the town, theirs out of it.
+		var heart: Vector2 = sim.from_town(HEART) if _town else sim.field * 0.4
+		_lays[o] = [((heart - at) * (1.0 if o is Akin.Man and o.side == 0 else -1.0)).angle(), _time]
+	var lay: Array = _lays[o]
+	if way.length_squared() > 0.5:
+		var to := Vector2(way.x, way.y / FLAT).angle()
+		lay[0] = to if new else rotate_toward(lay[0], to, (_time - float(lay[1])) * 2.6)
+	lay[1] = _time
+	return lay[0]
+
+## Where the mouth of the barrel is, seen from the foot of the piece; k: the size it is drawn in.
+static func muzzle(turn: float, unit: String, k: float) -> Vector2:
+	return Vector2(62.0 * cos(turn), 39.0 * sin(turn) - 45.0) * k * (1.32 if unit == "sahi" else 1.0)
+
+func _gun_size() -> float:
+	return _man * float(Film.CUT["agir"][2]) / 0.66
+
+func _draw_gun(m: Object) -> void:
+	var since: float = sim.shown + _part * Akin.STEP - m.struck
+	if since < 0.0:
+		since = 9.0
+	var tone := Color.WHITE
+	if m.side == sim.mine and sim.shown < sim.horn:
+		tone = Color(1.25, 1.12, 0.9)
+	if sim.shown - m.hurt < 0.1 and not sim.over:
+		tone = Color(1.4, 1.0, 0.9)
+	_piece(_at(m) - Vector2(0, sim.rise(m)), m.unit, m.side, _laid(m), since, _gun_size(), tone)
+
+## A gun with its crew; since: how long ago it fired.
+func _piece(at: Vector2, unit: String, side: int, turn: float, since: float, k: float, tone := Color.WHITE) -> void:
+	var column := 1 if since < 0.3 else (2 if since < 2.4 else 0)
+	if since < 1.0 and unit != "mancinik":
+		at -= Vector2(cos(turn), sin(turn) * FLAT) * 24.0 * k * (1.0 - since) * minf(1.0, since * 14.0)
+	var row := Film.GUNS.find(unit)
+	var left := cos(turn) < 0.0
+	var slope := rad_to_deg(atan2(sin(turn), absf(cos(turn))))
+	var best := -1
+	var least := absf(slope - 17.0)
+	for i in WAYS.size():
+		if absf(slope - WAYS[i]) < least:
+			least = absf(slope - WAYS[i])
+			best = i
+	_stage.draw_set_transform(at, 0.0, Vector2(-k if left else k, k))
+	if best < 0:
+		var cell: Vector2 = Film.CUT["agir"][0]
+		_stage.draw_texture_rect_region(_sheets[["agir", side]], Rect2(Vector2(-cell.x / 2.0, float(Film.CUT["agir"][1]) - cell.y), cell), Rect2(Vector2([0, 1, 3][column], row) * cell, cell), tone)
+	else:
+		_stage.draw_texture_rect_region(_sheets[["yon", side]], Rect2(Vector2(-YON.x / 2.0, YON_FOOT - YON.y), YON), Rect2(Vector2(column, row * WAYS.size() + best) * YON, YON), tone)
+	_stage.draw_set_transform(Vector2.ZERO)
+
+## Where a shot leaves: the mouth of the gun that fired it, or the man's hands.
+func _mouth(e: Dictionary) -> Vector2:
+	if e.get("h") and e["h"].kind == "tabya":
+		return e["h"].pos + muzzle(_laid(e["h"]), "topcu", _gun_size() * BATTERY)
+	var m: Object = e.get("m")
+	if m == null:
+		return Vector2.INF
+	if m.unit in ["topcu", "sahi"] and _sheets.has(["yon", m.side]):
+		return m.pos - Vector2(0, sim.rise(m)) + muzzle(_laid(m), m.unit, _gun_size())
+	return Vector2.INF
+
+const BATTERY := 0.86          # the size of a gun in a street battery
+
+## A guard post or a battery in the streets.
+func _draw_work(h: Object) -> void:
+	var gun: bool = h.kind == "tabya"
+	var key: String = "savun_tabya" if gun else ("savun_karakol_1" if int(sim.town["look"]) < 2 else "savun_karakol_2")
+	var p: Array = GameData.akin["sprites"][key]
+	var at: Vector2 = h.pos
+	var since: float = sim.shown - h.hurt
+	var hit: bool = since < 0.25 and not sim.over
+	if hit:
+		at.x += sin(_time * 70.0) * 1.6 * (1.0 - since / 0.25)
+	if not h.up():
+		_show.draw_sinking(_stage, _pictures[key], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), h)
+		return
+	var worn := 1.0 - 0.35 * clampf(1.0 - h.hp / h.full * 1.6, 0.0, 1.0)
+	var tone := Color(1.2, 1.1, 1.0) if hit and since < 0.12 else Color(worn, worn, worn)
+	_stage.draw_texture_rect(_pictures[key], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, tone)
+	if gun:
+		var fired: float = sim.shown + _part * Akin.STEP - h.struck
+		_piece(at + Vector2(0, 2), "topcu", 1, _laid(h), fired if fired >= 0.0 else 9.0, _gun_size() * BATTERY, tone)
+		p = GameData.akin["sprites"]["savun_tabya_on"]
+		_stage.draw_texture_rect(_pictures["savun_tabya_on"], Rect2(at - Vector2(p[2], p[3]), Vector2(p[0], p[1])), false, tone)
+	else:
+		# The owner's colours over the roof.
+		var top: Vector2 = Sancak.pole(_stage, at + Vector2(-2, -float(p[3]) + 2.0), 17.0, 1.4)
+		Sancak.fly(_stage, top + Vector2(0, 1), 14.0, 8.5, _time * 5.0 + h.n, _colour["color"])
 
 ## Who climbs the picture, or strikes at something above him, is seen from behind.
 func _turns_back(m: Object) -> bool:
@@ -1755,7 +2170,7 @@ func _turns_back(m: Object) -> bool:
 		return false
 	var way := Vector2.ZERO
 	if m.moving:
-		way = m.pos - m.from
+		way = m.seen - m.seen_from
 	elif _marches.has(m):
 		way = m.pos - (_marches[m][0] as Vector2)
 	elif m.target != null:
@@ -1785,7 +2200,7 @@ func _striking(m: Object, since: float) -> int:
 func _draw_colours() -> void:
 	for h in sim.houses:
 		if h.rule.has("chief"):
-			var up := clampf(sim.time - h.out + maxf(0.0, _over_t) - 1.4, 0.0, 1.0)
+			var up := clampf(sim.shown - h.out + maxf(0.0, _over_t) - 1.4, 0.0, 1.0)
 			if up <= 0.0:
 				return   # first the dust has to settle
 			var flag: Dictionary = GameState.my_banner() if not sim.defend else GameState.banner_of(sim.town.get("foe", ""))
@@ -1807,8 +2222,15 @@ func _draw_shot(s: Dictionary) -> void:
 		_stage.draw_set_transform(Vector2.ZERO)
 		return
 	if s["kind"] != "yagmur":
-		from.y -= 30.0 * _part_of if s.get("m") and not s["m"].seat else 0.0
-		to.y -= 14.0 * _part_of
+		if not s.has("mouth"):
+			s["mouth"] = _mouth(s)
+		if s["mouth"] != Vector2.INF:
+			from = s["mouth"]
+		else:
+			from.y -= 30.0 * _part_of if s.get("m") and not s["m"].seat else 0.0
+		# Into the wall or the house itself, not before its feet.
+		var goal: Variant = s.get("goal")
+		to.y -= 14.0 * _part_of if not goal is Akin.House else minf(26.0, float(goal.rule["radius"]) * 0.8) if not goal.rule.has("fence") else 12.0
 	var arc: float = {"ok": from.distance_to(to) * 0.2, "humbara": 90.0, "tas": 150.0, "gulle": 14.0, "yagmur": 150.0 if _town else 0.0}.get(s["kind"], 0.0)
 	var spot := func(u: float) -> Vector2: return from.lerp(to, u) - Vector2(0, 4.0 * u * (1.0 - u) * arc)
 	var at: Vector2 = spot.call(t)

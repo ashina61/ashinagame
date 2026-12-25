@@ -1,9 +1,9 @@
 shader_type canvas_item;
 // The town wall during an akın: dyed in the owner's colours, and open where a part of it fell.
 uniform vec4 cloth : source_color = vec4(0.70, 0.15, 0.17, 1.0);
-const int MOST = 48;
+const int MOST = 56;
 // The two ends of every fallen part on the ground, in the units of the town.
-uniform vec4 holes[48];
+uniform vec4 holes[56];
 uniform int count = 0;
 uniform float high = 40.0;
 // Men behind the near half of the wall are hidden by it: it is drawn a second time above them.
@@ -45,6 +45,15 @@ void fragment() {
 			for (float s = 0.0; s < 1.1; s += 0.5) {
 				vec2 up = vec2(0.0, 14.0 - s * (high + 26.0));
 				d = min(d, near_line(at, h.xy + up, h.zw + up));
+			}
+		}
+		// The long shadow of what fell goes with it: it lies to the right of the wall that threw it.
+		if (COLOR.a < 0.9) {
+			for (int i = 0; i < min(count, MOST); i++) {
+				vec4 h = holes[i];
+				for (float s = 34.0; s < wide * 3.2; s += 30.0) {
+					d = min(d, near_line(at - vec2(0.95, -0.30) * s, h.xy, h.zw) + 6.0);
+				}
 			}
 		}
 		float edge = wide + 16.0 * rough(at / 13.0) + 6.0 * rough(at / 4.0);

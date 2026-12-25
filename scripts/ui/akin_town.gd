@@ -34,11 +34,13 @@ signal down(h: Hut)
 var sim: Akin
 var huts: Array[Hut] = []
 var fallen := 0
-var paint := ShaderMaterial.new()
+## The left and the right half of the town, and the country round it (scripts/town_ground.gd).
+var paints: Array[ShaderMaterial] = []
 var _state: ImageTexture
 var _bytes := PackedByteArray()
 var _look := 0.0
 var _live: Array[Hut] = []     # whose picture still changes
+var burnt: Array[Hut] = []     # all that ever caught fire
 var _due: Array = []           # [seconds left, hut, how hard]
 
 func setup(battle: Akin, stage: int) -> void:
@@ -61,11 +63,15 @@ func setup(battle: Akin, stage: int) -> void:
 		_bytes[i * 3 + 2] = clampi(roundi(float(p[3]) / tall * 255.0), 1, 255)
 		huts.append(h)
 	_state = ImageTexture.create_from_image(_image())
-	paint.shader = preload("res://scripts/ui/akin_ground.gdshader")
-	paint.set_shader_parameter("ruins", load(DIR + "sehir_yikik.webp"))
-	paint.set_shader_parameter("who", load(DIR + "sehir_ev_%d.png" % stage))
-	paint.set_shader_parameter("state", _state)
-	paint.set_shader_parameter("span", Vector2(float(plan["top"]) / tall + 0.5, float(plan["bottom"]) / tall + 0.5))
+	for i in 3:
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://scripts/ui/akin_ground.gdshader")
+		paint.set_shader_parameter("ruins", load(DIR + "sehir_yikik.webp"))
+		paint.set_shader_parameter("who", load(DIR + "sehir_ev_%d.png" % stage))
+		paint.set_shader_parameter("state", _state)
+		paint.set_shader_parameter("span", Vector2(float(plan["top"]) / tall + 0.5, float(plan["bottom"]) / tall + 0.5))
+		preload("res://scripts/town_ground.gd").place(paint, i if i < 2 else -1)
+		paints.append(paint)
 
 func _image() -> Image:
 	return Image.create_from_data(STATES, 1, false, Image.FORMAT_RGB8, _bytes)
@@ -80,6 +86,8 @@ func light(h: Hut) -> void:
 		h.fire = 0.0
 		h.last = randf_range(5.0, 10.0)
 		_live.append(h)
+		if not h in burnt:
+			burnt.append(h)
 		lit.emit(h)
 
 func hit(h: Hut, hard: float) -> void:
@@ -96,6 +104,8 @@ func _fall(h: Hut) -> void:
 	fallen += 1
 	if not h in _live:
 		_live.append(h)
+		if not h in burnt:
+			burnt.append(h)
 	down.emit(h)
 
 ## A shell or a keg of powder; r: as far as it reaches on the field.

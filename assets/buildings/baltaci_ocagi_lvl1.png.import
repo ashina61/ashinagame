@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/baltaci_ocagi_lvl1.png-a4983c481f1c4ab6c7e204
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
