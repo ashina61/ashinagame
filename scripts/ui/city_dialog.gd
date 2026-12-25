@@ -6,6 +6,7 @@ extends Control
 signal akin_wanted(mission_id: String)
 ## An exercise on the walls against an enemy so many times as strong as the garrison.
 signal drill_wanted(times: float)
+signal practice_wanted
 signal akin_film(fight: Dictionary)
 signal closed
 signal notice(text: String, warn: bool)

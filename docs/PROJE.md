@@ -201,6 +201,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] İç savunma ve savaş düzenleri (0.56): surla gelen karakollar ve sokak tabyaları (akında, kendi şehrinde ve Surlar sayfasında), dört savaş düzeni, hedefin çevresine dağılan asker, hedefe dönen toplar, kalabalıkta takılmayan savaş, akın açılırken yükleme perdesi
 - [x] Hendek ve kapalı liman (0.57): 10. seviyede kazıklı kuru, 16. seviyede sulu hendek; denize inen surlar, deniz burçları, limanın ağzında zincir; keskin ve daha gerçekçi yeni şehir çizimi, kıpırdayan deniz, rüzgârda ağaçlar, sokakta yeniçeri kolu ve atlı devriye; surların iç yüzünde askerin inip çıktığı taş merdivenler
 - [x] Adil oyun ve sağlam kayıt (0.57): iptal edilen iş ödül saymaz, Berat ve ferman oyun kapalıyken de son saniyesine kadar işler, saat oynamak kazandırmaz, iki nesil yedek, okunamayan bulut kaydının üstüne yazılmaz, kendiliğinden yeniden bağlanma
+- [x] İlk oturum (0.58): isteğe bağlı talim akını (ödünç asker, adım adım yol gösteren Serasker, bir kerelik hediye), Savaş provası menüsü Divanhane 2'de açılır, 3-6. seviye şehirlerde daha dirençli muhafızlar (`scripts/ui/akin_coach.gd`, `scripts/ui/practice_card.gd`, `data/akin.json` → `zeal`)
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)
 - [ ] Play Console kaydı, imza anahtarı
