@@ -1396,7 +1396,7 @@ func _wall(near: bool) -> Node2D:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://scripts/ui/akin_wall.gdshader")
 	paint.set_shader_parameter("near_half", near)
-	paint.set_shader_parameter("wide", [24.0, 24.0, 32.0, 38.0][look])
+	paint.set_shader_parameter("wide", [24.0, 24.0, 37.0, 44.0][look])
 	paint.set_shader_parameter("cloth", _colour["color"])
 	paint.set_shader_parameter("high", float(GameData.akin["town"]["high"][look]) / float(GameData.akin["town"]["scale"]))
 	n.material = paint
@@ -1406,10 +1406,13 @@ func _wall(near: bool) -> Node2D:
 
 func _open_breaches() -> void:
 	var holes := PackedVector4Array()
+	# The broad walls stand a little outside the line they are built on.
+	var off := 6.0 if int(sim.town["look"]) >= 2 else 0.0
 	for i in sim.fence.size():
 		if not sim.fence[i].up():
-			var a: Vector2 = sim.to_town(sim.ring[i])
-			var b: Vector2 = sim.to_town(sim.ring[(i + 1) % sim.ring.size()])
+			var a: Vector2 = sim.to_town(sim.ring[i] + sim._outs[i] * off)
+			var j: int = (i + 1) % sim.ring.size()
+			var b: Vector2 = sim.to_town(sim.ring[j] + sim._outs[j] * off)
 			holes.append(Vector4(a.x, a.y, b.x, b.y))
 	if holes.size() == _fallen:
 		return
