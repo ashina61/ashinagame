@@ -178,6 +178,8 @@
 		"towers": [0, 3, 5, 9, 13, 16, 18, 21, 24, 30, 33, 36, 38, 41, 45, 49, 51, 54],
 		"gates": [1, 27, 53],
 		"_works": "İç savunma: [tür, x, y, surun kaçıncı seviyesinden beri]; yerler şehir biriminde, her zemin aşamasında boş. guarded: ayakta bir karakolun ya da tabyanın çevresindeki (cover) binaya vurulanın bu kadarı işler. rush: bir bina saniyede en çok bu kadar yıkılır (canının payı).",
+		"_zeal": "Saldırılan şehirde muhafızın canı ve vuruşu bununla çarpılır; sıra şehrin seviyesi, sonuncusu daha büyüklerin hepsi.",
+		"zeal": [1.0, 1.1, 1.5, 1.5, 1.5, 1.4, 1.0],
 		"works": [["karakol", -316, -152, 2], ["karakol", 304, -152, 4], ["karakol", 508, 348, 6], ["tabya", 8, 12, 7], ["karakol", -512, -664, 9], ["tabya", -6, -346, 11], ["karakol", -520, 346, 12], ["karakol", 508, -655, 14], ["tabya", -694, -552, 16], ["tabya", 694, 252, 18]],
 		"guarded": 0.5,
 		"rush": 0.1,

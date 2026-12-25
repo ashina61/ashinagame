@@ -169,8 +169,8 @@ func _city_name(id: String) -> String:
 
 ## The Divanhane level that opens each entry of the menu; those not named are open
 ## from the first day. A new ruler is not met by twenty doors at once.
-const OPENS := {"Sıralama": 2, "Raporlar": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Ada meydanı": 3, "Şehirlerim": 3, "Unvanlar": 3,
-	"Nizam": 4, "Anlaşmalar": 4, "Abide": 5, "Loncalar": 5, "Savaş provası": 6, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Kemal": 8}
+const OPENS := {"Sıralama": 2, "Raporlar": 2, "Savaş provası": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Ada meydanı": 3, "Şehirlerim": 3, "Unvanlar": 3,
+	"Nizam": 4, "Anlaşmalar": 4, "Abide": 5, "Loncalar": 5, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Kemal": 8}
 
 ## What the menu gains when the Divanhane reaches this level.
 static func opened_at(level: int) -> Array:
@@ -657,7 +657,8 @@ func _drill(body: VBoxContainer) -> void:
 	var foe: Dictionary = g._ai_base(g.city["island"], _foe_level)
 	var wall := floori(_foe_level * float(GameData.army.get("ai", {}).get("wall_per_level", 0.5)))
 	body.add_child(_note("Ordunu göndermeden dene: kimse ölmez, bir şey harcanmaz. Tophane ve ilim artıların hesaba katılır. Yalnız kara savaşı denenir."))
-	_row(body, "Defend", UiTheme.icon("harp"), "Şehrini savun", "Kendi şehrinde, kendi garnizonunla canlı savunma tatbikatı.", _press("DrillEven", "Başla", true, func(): d.drill_wanted.emit(1.2)))
+	_row(body, "Practice", UiTheme.icon("harp"), "Talim akını", "Serasker'in askerleriyle bir eşkıya obası. Her adımı o söyler.", _press("PracticeGo", "Başla", true, func(): d.practice_wanted.emit()))
+	_row(body, "Defend", UiTheme.icon("sancak"), "Şehrini savun", "Kendi şehrinde, kendi garnizonunla canlı savunma tatbikatı.", _press("DrillEven", "Başla", true, func(): d.drill_wanted.emit(1.2)))
 	body.add_child(_head("Düşman: %d. seviye vali" % _foe_level))
 	body.add_child(_stepper("FoeLevel", "Sv. %d · Sur %d" % [_foe_level, wall], [-5, -1, 1, 5], func(step: int):
 		_foe_level = clampi(_foe_level + step, 1, 40)

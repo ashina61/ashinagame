@@ -128,6 +128,8 @@ func _ready() -> void:
 	add_child(dialog)
 	dialog.akin_wanted.connect(open_akin)
 	dialog.drill_wanted.connect(func(times: float): show_akin(GameState.drill_defense(times)))
+	dialog.practice_wanted.connect(open_practice)
+	dialog.closed.connect(func(): _offer_practice.call_deferred())
 	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))
 	dialog.notice.connect(show_toast)
 	dialog.map_target.connect(func(id: String): island_requested.emit(id))
@@ -1769,6 +1771,8 @@ func go_back() -> bool:
 	if is_instance_valid(raid_page):
 		if raid_page.is_inside_tree():
 			raid_page.go_back()
+	elif has_node("PracticeCard"):
+		get_node("PracticeCard").answer(false)
 	elif _moving != "":
 		_moving = ""
 		show_toast("Taşıma bırakıldı")
@@ -1795,7 +1799,27 @@ func open_akin(mission_id := "") -> void:
 		show_akin(battle, mission_id)
 
 ## orders: an old raid of a report, only to be watched.
-func show_akin(battle: RefCounted, mission_id := "", orders := []) -> void:
+## The Serasker's own raid for a new player: lent men, a mock camp, a word at every step.
+func open_practice() -> void:
+	GameState.practice_asked()
+	close_panel()
+	show_akin(GameState.practice_raid(), "", [], true)
+
+## Asked once, when the town lies open and nothing else is up.
+func _offer_practice() -> void:
+	if not GameState.practice_due() or has_node("PracticeCard") or is_instance_valid(raid_page) or dialog.visible or build_sheet.visible \
+			or city_sheet.visible or _view != "city" or not is_visible_in_tree():
+		return
+	GameState.practice_asked()
+	var card: Control = preload("res://scripts/ui/practice_card.gd").new()
+	add_child(card)
+	card.chosen.connect(func(go: bool):
+		if go:
+			open_practice()
+		else:
+			show_toast("Talim akını Menü › Savaş provası'nda bekliyor"))
+
+func show_akin(battle: RefCounted, mission_id := "", orders := [], practice := false) -> void:
 	if is_instance_valid(raid_page):
 		return
 	const Page := preload("res://scripts/ui/akin_page.gd")
@@ -1804,6 +1828,7 @@ func show_akin(battle: RefCounted, mission_id := "", orders := []) -> void:
 	if DisplayServer.get_name() != "headless":
 		hold = await _behind_curtain(Page.art(battle))
 	add_child(raid_page)
+	raid_page.practice = practice
 	raid_page.setup(battle, mission_id, orders)
 	hold.clear()
 	raid_page.closed.connect(func(): raid_page = null)

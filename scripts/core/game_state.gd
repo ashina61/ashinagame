@@ -2353,6 +2353,44 @@ func drill_defense(times: float, index := -1) -> Akin:
 		foe[unit_id] = maxi(1, roundi(int(foe[unit_id]) * ratio))
 	return _defense(foe, garrison, i, "", randi() % 100000)
 
+## The first raid of all, with men lent by the Serasker against a mock camp: nothing of the player's
+## is at stake and the Sultan's protection goes on.
+const PRACTICE_ARMY := {"azap": 16, "yeniceri": 6, "kemankes": 8}
+const PRACTICE_CAMP := 2
+const PRACTICE_GIFT := {"kereste": 200, "akce": 200}
+const PRACTICE_AFTER := "q_kese"   # the invitation comes after this advice
+
+func practice_raid() -> Akin:
+	var a := Akin.new()
+	a.setup(PRACTICE_ARMY.duplicate(), _ai_base(cities[0]["island"], PRACTICE_CAMP, true)["units"], PRACTICE_CAMP, {}, randi() % 100000)
+	return a
+
+## Whether the Serasker still has to ask: once only, and never him who has fought already.
+func practice_due() -> bool:
+	if tutor_step() >= 0 or stats.has("practice_asked") or int(stats.get("raids_won", 0)) > 0 or int(stats.get("practice", 0)) > 0:
+		return false
+	for i in mini(quest_step, GameData.quests.size()):
+		if GameData.quests[i]["id"] == PRACTICE_AFTER:
+			return true
+	return false
+
+func practice_asked() -> void:
+	stats["practice_asked"] = 1
+	_dirty = true
+
+## The first practice won has its reward; the others are for the skill alone. Returns what was given.
+func finish_practice(a: Akin) -> Dictionary:
+	if a.hilals() <= 0:
+		return {}
+	stats["practice"] = int(stats.get("practice", 0)) + 1
+	_dirty = true
+	if int(stats["practice"]) > 1:
+		return {}
+	for res in PRACTICE_GIFT:
+		resources[res] = float(resources.get(res, 0.0)) + float(PRACTICE_GIFT[res])
+	resources_changed.emit()
+	return PRACTICE_GIFT.duplicate()
+
 static func _force(army: Dictionary) -> float:
 	var hit := 0.0
 	var stand := 0.0

@@ -20,7 +20,7 @@ const APART := 23.0
 ## In streets they walk closer.
 const APART_IN_TOWN := 13.0
 ## Goes up when the same orders would end another way: older raids cannot be played again.
-const RULES := 7
+const RULES := 8
 const POWDER := ["tufekci", "topcu", "sahi", "humbaraci", "lagimci"]
 const GUNS := ["topcu", "sahi", "mancinik"]
 ## Who fights up on the wall, and who can be sent there.
@@ -672,6 +672,13 @@ func _man(side: int, id: String, count: int, at: Vector2) -> Man:
 		m.full *= rule("storm_hp") * more
 		m.hp = m.full
 		m.damage *= rule("storm_hit") * more
+	elif side == 1 and not defend and not town.is_empty():
+		# A small town is few men, but they stand before their own doors.
+		var zeal: Array = rules()["town"]["zeal"]
+		var k := float(zeal[mini(level, zeal.size()) - 1])
+		m.full *= k
+		m.hp = m.full
+		m.damage *= k
 	m.reach = float(m.rule["range"])
 	m.speed = float(m.rule["speed"])
 	m.cool = _dice.randf() * 0.6

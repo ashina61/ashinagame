@@ -29,7 +29,7 @@ func _init(ui: Control) -> void:
 	name = "Tutor"
 	steps = [
 		{"say": "Geldik %s! Burası senin şehrin. Gel, birlikte ayağa kaldıralım; iki dakika sürmez." % GameState.profile["name"]},
-		{"say": "Burası hazinen: akçe, kereste, mermer ve öbür mallar. Hepsi sen yokken de birikir.", "at": func(): return hud.top_bar_rect()},
+		{"say": "Burası hazinen: kereste, mermer ve öbür mallar; üstünde akçen durur. Hepsi sen yokken de birikir.", "at": func(): return hud.top_bar_rect()},
 		{"say": "Önce kereste lazım. Şehrin kalbi olan Divanhane'ye dokun.", "at": func(): return _slot(_plot_of("divan")),
 			"until": func(): return hud.dialog.visible or hud.selected_plot() == _plot_of("divan")},
 		{"say": "Şimdi parlayan düğmeye bas: yönetim odası orada.", "at": func(): return _rect(hud.manage_btn),
@@ -45,7 +45,7 @@ func _init(ui: Control) -> void:
 			"until": func(): return hud.build_sheet.visible or _built("ambar")},
 		{"say": "Ambar'ı seç. Ambar malını saklar, yağmadan da korur.", "at": func(): return _card(),
 			"until": func(): return _built("ambar")},
-		{"say": "Ustalar işe koyuldu! Kalan süreyi buradan izlersin. Her inşaat akçe ve mal ister.", "clear": true, "at": func(): return _rect(hud.queue_chip)},
+		{"say": "Ustalar işe koyuldu! Kalan süreyi buradan izlersin. İnşaat mal ister: önce kereste, sonra mermer.", "clear": true, "at": func(): return _rect(hud.queue_chip)},
 		{"say": "Korkma, Sultan'ın himayesindesin: Divanhane 5. seviyeye gelene kadar kimse sana saldıramaz.", "at": func(): return hud.shield_rect()},
 		{"say": "Danışmanların sağda. Biri kırmızı yanarsa ona kulak ver.", "at": func(): return _rect(hud.advisor_bar)},
 		{"say": "Bu düğme seni adaya götürür: ocaklar, komşular ve deniz orada.", "at": func(): return _rect(hud.view_btn)},
