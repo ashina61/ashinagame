@@ -99,7 +99,7 @@ func bonus(key: String) -> float:
 
 ## While the simulation catches up, bonuses follow its clock.
 func clock() -> float:
-	return gs.last_tick if gs._in_simulation else gs.now()
+	return gs.clock()
 
 func next_event(t: float) -> float:
 	if resting():

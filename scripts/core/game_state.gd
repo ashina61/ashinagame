@@ -188,6 +188,10 @@ var sites: Dictionary:
 	get: return island_sites.get(city.get("island", ""), {})
 var created_at := 0.0
 var last_tick := 0.0
+## How far this game was moved back because the phone's clock was ("skew"), and how much
+## of that the town has lived ahead of its time and still has to stand still for ("owed").
+var time_debt := {"skew": 0.0, "owed": 0.0}
+var _catching := false
 var _dirty := false
 var _save_timer := 0.0
 ## The town moves on and the counters are drawn this often, not on every frame.
@@ -200,6 +204,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if absf(now() - last_tick) >= PULSE:
+		if time_debt["skew"] > 0.0 and now() - last_tick > CLOCK_SLACK:
+			from_dict(to_dict())   # back from an absence: the debt is paid first
 		advance()
 		resources_changed.emit()
 	_save_timer += delta
@@ -249,6 +255,7 @@ func new_game() -> void:
 	_next_id = 1
 	created_at = now()
 	last_tick = created_at
+	time_debt = {"skew": 0.0, "owed": 0.0}
 	ilim = 0.0
 	researched.clear()
 	var start_res: Dictionary = GameData.econ("start", {})
@@ -795,6 +802,11 @@ func can_afford(cost: Dictionary) -> bool:
 			return false
 	return true
 
+## The moment being lived: behind the phone's clock while an absence is made up for.
+## Whatever runs out (Berat, ferman, feast) has to be asked by this one.
+func clock() -> float:
+	return last_tick if _in_simulation or _catching else now()
+
 ## Moves the simulation to `to` (default: now) for every city, stopping at each
 ## finished job and sea mission so their effects count from that moment on.
 func advance(to := -1.0) -> void:
@@ -839,20 +851,32 @@ func _next_event_after(t: float) -> float:
 		var until := float(abides[island_id].get("active_until", 0.0))
 		if until > t:
 			next = minf(next, until)
+	# Paid and festive bonuses count to their last second and no longer.
+	for until in [profile.get("berat_until", 0)] + profile.get("boosts", {}).values():
+		if float(until) > t:
+			next = minf(next, float(until))
+	next = minf(next, Season.edge(t))
 	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(_pirate_next_event(t), realm.next_event(t)))
 
 func _handle_events(t: float) -> void:
+	var before := _catching
+	_catching = t < now() - 1.0
+	_events(t)
+	_catching = before
+
+func _events(t: float) -> void:
 	var keep := current
 	var done: Array[Dictionary] = []
-	var trained := false
+	var trained := 0
 	for i in range(cities.size()):
 		current = i
 		for job in _finish_jobs(t):
 			job["city"] = cities[i]["name"]
 			job["city_index"] = i
 			done.append(job)
-		if _finish_training(t):
-			trained = true
+		var came := _finish_training(t)
+		if came > 0:
+			trained += came
 			add_news("serasker", "%s: talim bitti, yeni birlikler garnizona katıldı." % cities[i]["name"], t, i)
 	current = keep
 	for job in done:
@@ -864,9 +888,12 @@ func _handle_events(t: float) -> void:
 	for job in done:
 		if job["city_index"] == current:
 			plot_changed.emit(job["plot"])
+		# Counted when it stands, not when it starts: a job called off is worth nothing.
+		_count("builds")
 		_count("built_event")
 		job_finished.emit(job)
-	if trained:
+	if trained > 0:
+		_count("trained", trained)
 		army_changed.emit()
 	siege.tick(t)
 	_process_missions(t)
@@ -1077,7 +1104,6 @@ func begin_upgrade(plot_id: String, building_id: String, start: float) -> void:
 		"start": start, "finish": start + build_time(target, target_level), "cost": cost,
 	})
 	_dirty = true
-	_count("builds")
 
 ## Stops a running job and returns its full cost.
 func cancel_job(plot_id: String) -> bool:
@@ -1104,20 +1130,50 @@ func to_dict() -> Dictionary:
 		"ilim": ilim, "researched": researched.duplicate(), "ships": ships,
 		"missions": missions.duplicate(true), "next_id": _next_id,
 		"ai_cities": ai_cities.duplicate(true), "reports": reports.duplicate(true),
-		"game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
+		"time_debt": time_debt.duplicate(), "game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
 		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(),
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
-## standing still until that far day. Every time in the save moves back with it.
+## standing still until that far day. Every time in the save moves back with it. What the
+## town lived too early it owes: it stands still for as long while the player is away, so
+## nobody gains by turning the clock on and back (or back and on) again.
 const CLOCK_SLACK := 300.0
+const CLOCK_LEAP := 7.0 * 86400.0
 
 func _mend_clock(data: Dictionary) -> Dictionary:
 	var last := float(data.get("last_tick", data.get("saved_at", 0.0)))
 	var ahead := last - now()
-	return data if ahead < CLOCK_SLACK else _moved_back(data, ahead, last)
+	var debt: Dictionary = data.get("time_debt", {}) if data.get("time_debt") is Dictionary else {}
+	var skew := maxf(0.0, float(debt.get("skew", 0.0)))
+	var owed := clampf(float(debt.get("owed", 0.0)), 0.0, skew)
+	if ahead > CLOCK_SLACK:
+		# A game begun under a wrong clock owes no more than it has lived.
+		owed += minf(ahead, maxf(0.0, last - float(data.get("created_at", last))))
+		skew += ahead
+		data = _moved_back(data, ahead, last)
+		_mend_days(data, owed)
+	elif -ahead > CLOCK_SLACK and skew > 0.0:
+		var stand := minf(skew if -ahead > CLOCK_LEAP else owed, -ahead)
+		data = _moved_back(data, -stand, last)
+		skew -= stand
+		owed = maxf(0.0, owed - stand)
+		if owed <= 0.0 and -ahead <= CLOCK_LEAP:
+			skew = 0.0
+	data["time_debt"] = {"skew": skew, "owed": owed}
+	return data
+
+## Presents taken on days that have not come yet stay taken until those days are over.
+func _mend_days(data: Dictionary, owed: float) -> void:
+	var latest := day_key(now() + owed)
+	var kept: Array = [[data.get("daily"), "last"], [data.get("tasks"), "day"]]
+	if data.get("profile") is Dictionary:
+		kept.append([data["profile"].get("season"), "last"])
+	for pair in kept:
+		if pair[0] is Dictionary and String(pair[0].get(pair[1], "")) > latest:
+			pair[0][pair[1]] = latest
 
 func _moved_back(v: Variant, by: float, last: float) -> Variant:
 	if v is Dictionary:
@@ -1132,20 +1188,29 @@ func _moved_back(v: Variant, by: float, last: float) -> Variant:
 		return v - by if v is float else v - int(by)
 	return v
 
-func from_dict(data: Dictionary) -> bool:
+## Whether this version can open the save at all.
+func readable(data: Dictionary) -> bool:
 	var version := int(data.get("version", 0))
 	if version < 1 or version > SAVE_VERSION:
 		return false
+	if version < 5:
+		return data.get("plots") is Dictionary
+	return data.get("cities") is Array and data["cities"].any(func(c):
+		return c is Dictionary and not GameData.island_data(String(c.get("island", ""))).is_empty())
+
+func from_dict(data: Dictionary) -> bool:
+	if not readable(data):
+		return false
+	var version := int(data["version"])
+	var owed := float(data["time_debt"].get("owed", 0.0)) if data.get("time_debt") is Dictionary else 0.0
 	data = _mend_clock(data)
 	if version >= 5:
-		if typeof(data.get("cities")) != TYPE_ARRAY or data["cities"].is_empty():
-			return false
 		_load_empire(data)
 		_hurry_skirmishes()
 	else:
-		if typeof(data.get("plots")) != TYPE_DICTIONARY:
-			return false
 		_load_single_city(data, version)
+	if time_debt["owed"] > owed + 3600.0:
+		add_news("divan", "Telefonun saati ileri gitmiş. Şehir fazladan yaşadığı süreyi (%s) sen yokken dinlenerek kapatacak." % format_span(int(time_debt["owed"])), now(), 0)
 	_emit_all()
 	advance()
 	return true
@@ -1154,6 +1219,7 @@ func _load_empire(data: Dictionary) -> void:
 	new_game()
 	created_at = float(data.get("created_at", now()))
 	last_tick = float(data.get("last_tick", data.get("saved_at", now())))
+	time_debt = data["time_debt"]
 	_next_id = int(data.get("next_id", 1))
 	ilim = float(data.get("ilim", 0.0))
 	for research_id in data.get("researched", []):
@@ -1804,7 +1870,6 @@ func train(unit_id: String, n: int) -> Army:
 	_dirty = true
 	resources_changed.emit()
 	army_changed.emit()
-	_count("trained", n)
 	training_started.emit(unit_id)
 	return Army.OK
 
@@ -1829,16 +1894,18 @@ func cancel_training(building_id: String, index := 0) -> bool:
 	army_changed.emit()
 	return true
 
-## Moves the current city's finished batches into its garrison.
-func _finish_training(t: float) -> bool:
+## Moves the current city's finished batches into its garrison; returns how many men and ships.
+func _finish_training(t: float) -> int:
+	var came := 0
 	var done := training().filter(func(b): return float(b["finish"]) <= t)
 	for batch in done:
 		training().erase(batch)
 		var home := units_home()
 		home[batch["unit"]] = int(home.get(batch["unit"], 0)) + int(batch["count"])
+		came += int(batch["count"])
 	if not done.is_empty():
 		_dirty = true
-	return not done.is_empty()
+	return came
 
 # --- Raids on neighbour towns ------------------------------------------------
 
@@ -2598,14 +2665,14 @@ func daily_rewards() -> Array:
 	return GameData.econ("daily", {}).get("rewards", [])
 
 func can_claim_daily() -> bool:
-	return not daily_rewards().is_empty() and String(daily.get("last", "")) != day_key(now())
+	return not daily_rewards().is_empty() and String(daily.get("last", "")) < day_key(now())
 
 ## The day of the 7-day row that today pays (1-based); a missed day starts over.
 func daily_day() -> int:
 	var count := maxi(1, daily_rewards().size())
 	var streak := int(daily.get("streak", 0))
 	var last := String(daily.get("last", ""))
-	if last == day_key(now()):
+	if last >= day_key(now()):
 		return (streak - 1) % count + 1
 	if last == day_key(now() - 86400.0):
 		return streak % count + 1
@@ -2794,14 +2861,14 @@ func collect_gift(plot_id: String) -> Dictionary:
 
 ## The feast of these days, or {} (scripts/core/season.gd).
 func season() -> Dictionary:
-	return Season.at(last_tick if _in_simulation else now())
+	return Season.at(clock())
 
 ## {"days": presents taken, "taken": today's is taken, "prize": the last one is taken}
 func season_state() -> Dictionary:
 	var kept: Dictionary = profile.get("season", {})
 	if season().is_empty() or kept.get("key", "") != season()["key"]:
 		return {"days": 0, "taken": false, "prize": false}
-	return {"days": int(kept.get("days", 0)), "taken": kept.get("last", "") == day_key(now()), "prize": bool(kept.get("prize", false))}
+	return {"days": int(kept.get("days", 0)), "taken": String(kept.get("last", "")) >= day_key(now()), "prize": bool(kept.get("prize", false))}
 
 func _season_scale() -> float:
 	return 1.0 + maxi(0, building_level("divan", 0) - 1) * 0.2
@@ -2902,7 +2969,7 @@ func _count(key: String, n := 1) -> void:
 ## A day's tasks: the gift task always, two more the town can already do.
 const DAY_TASKS := [
 	{"id": "gifts", "text": "%d hediye kesesi topla", "need": 3, "icon": "akce"},
-	{"id": "builds", "text": "%d inşaat ya da yükseltme başlat", "need": 2, "icon": "insa"},
+	{"id": "builds", "text": "%d inşaat ya da yükseltme bitir", "need": 2, "icon": "insa"},
 	{"id": "donated", "text": "Adadaki ocaklara %d kereste bağışla", "need": 150, "icon": "kereste"},
 	{"id": "trained", "text": "%d asker ya da gemi yetiştir", "need": 5, "icon": "seferler", "needs": ["kisla", "tersane"]},
 	{"id": "trades", "text": "Bedesten'de %d alışveriş yap", "need": 2, "icon": "akce", "needs": ["bedesten"]},
@@ -2916,9 +2983,9 @@ const ACHIEVEMENTS := [
 	{"id": "divan_10", "text": "Divan'ı 10. seviyeye çıkar", "kind": "divan", "need": 10, "title": "Kurucu", "reward": {"akce": 4000, "mermer": 1000}},
 	{"id": "divan_15", "text": "Divan'ı 15. seviyeye çıkar", "kind": "divan", "need": 15, "title": "Şehremini", "reward": {"akce": 9000, "mermer": 2500}},
 	{"id": "divan_20", "text": "Divan'ı 20. seviyeye çıkar", "kind": "divan", "need": 20, "title": "Devletlü", "reward": {"akce": 20000, "mermer": 6000}},
-	{"id": "builds_10", "text": "10 inşaat ya da yükseltme başlat", "kind": "builds", "need": 10, "reward": {"kereste": 800}},
-	{"id": "builds_50", "text": "50 inşaat ya da yükseltme başlat", "kind": "builds", "need": 50, "title": "Kalfa", "reward": {"kereste": 3000, "mermer": 600}},
-	{"id": "builds_150", "text": "150 inşaat ya da yükseltme başlat", "kind": "builds", "need": 150, "title": "Mimarbaşı", "reward": {"kereste": 9000, "mermer": 3000}},
+	{"id": "builds_10", "text": "10 inşaat ya da yükseltme bitir", "kind": "builds", "need": 10, "reward": {"kereste": 800}},
+	{"id": "builds_50", "text": "50 inşaat ya da yükseltme bitir", "kind": "builds", "need": 50, "title": "Kalfa", "reward": {"kereste": 3000, "mermer": 600}},
+	{"id": "builds_150", "text": "150 inşaat ya da yükseltme bitir", "kind": "builds", "need": 150, "title": "Mimarbaşı", "reward": {"kereste": 9000, "mermer": 3000}},
 	{"id": "gifts_25", "text": "25 hediye kesesi topla", "kind": "gifts", "need": 25, "reward": {"akce": 1000}},
 	{"id": "gifts_200", "text": "200 hediye kesesi topla", "kind": "gifts", "need": 200, "title": "Bahtı Açık", "reward": {"akce": 5000}},
 	{"id": "donated_5000", "text": "Adadaki ocaklara 5.000 kereste bağışla", "kind": "donated", "need": 5000, "title": "Hayırsever", "reward": {"akce": 4000}},
@@ -2953,7 +3020,7 @@ func _achievement_def(id: String) -> Dictionary:
 ## Draws today's tasks once a day.
 func _ensure_tasks() -> void:
 	var key := day_key(now())
-	if String(tasks.get("day", "")) == key:
+	if String(tasks.get("day", "")) >= key:
 		return
 	var pool: Array = []
 	for t in DAY_TASKS:
@@ -3647,7 +3714,7 @@ func activate_abide() -> Abide:
 ## Blessing of the current city's island monument for one bonus key.
 func _abide_bonus(key: String) -> float:
 	var id: String = city.get("island", "")
-	if GameData.island_abide(id).get("key", "") != key or not _abide_active_at(id, last_tick if _in_simulation else now()):
+	if GameData.island_abide(id).get("key", "") != key or not _abide_active_at(id, clock()):
 		return 0.0
 	return abide_value(id)
 
@@ -4300,7 +4367,7 @@ func tugra() -> int:
 	return int(profile.get("tugra", 0))
 
 func berat_active() -> bool:
-	return int(profile.get("berat_until", 0)) > now()
+	return int(profile.get("berat_until", 0)) > clock()
 
 ## Long spans read in days: "6 gün 23 sa"; shorter ones as format_duration.
 static func format_span(seconds: int) -> String:
@@ -4319,7 +4386,7 @@ func berat_left() -> int:
 	return maxi(0, int(profile.get("berat_until", 0)) - int(now()))
 
 func ferman_left(id: String) -> int:
-	return maxi(0, int(profile.get("boosts", {}).get(id, 0)) - int(now()))
+	return maxi(0, int(profile.get("boosts", {}).get(id, 0)) - int(clock()))
 
 func vip_points() -> int:
 	return int(profile.get("vip_points", 0))
@@ -4763,21 +4830,44 @@ func save_game() -> bool:
 		push_error("Kayıt dosyası değiştirilemedi")
 		return false
 	_dirty = false
+	_keep_spare()
 	return true
 
 func load_game() -> bool:
-	var spare := save_path + SPARE
 	if _read_save(save_path):
-		DirAccess.copy_absolute(save_path, spare)
+		_keep_spare(true)
 		return true
 	if FileAccess.file_exists(save_path):
 		push_warning("Kayıt okunamadı, yedeğine bakılıyor")
 		# Kept aside, never written over: it may hold weeks of play.
 		DirAccess.rename_absolute(save_path, save_path + ".bozuk")
-	return _read_save(spare)
+	for path in [save_path + SPARE, save_path + SPARE_OLD]:
+		if _read_save(path):
+			var old := Time.get_unix_time_from_system() - FileAccess.get_modified_time(path)
+			add_news("divan", "Kayıt dosyası bozulmuştu, yedeğinden açıldı (%s)." % format_ago(maxi(0, int(old))), now(), 0)
+			return true
+	return false
 
-## The save as it was when the game was last opened well.
+## Two spares of the save: the newest good one and one at least SPARE_EVERY older.
 const SPARE := ".yedek"
+const SPARE_OLD := ".yedek2"
+const SPARE_EVERY := 600.0
+
+## Copies the save aside when the last copy is old enough (or `fresh`: it was just
+## opened and is known to be good). A save that cannot be read back is never copied.
+func _keep_spare(fresh := false) -> void:
+	var spare := save_path + SPARE
+	var there := FileAccess.file_exists(spare)
+	var due := not there or absf(Time.get_unix_time_from_system() - FileAccess.get_modified_time(spare)) >= SPARE_EVERY
+	if not due and not fresh:
+		return
+	if not fresh:
+		var back: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+		if not back is Dictionary or not readable(back):
+			return
+	if due and there:
+		DirAccess.rename_absolute(spare, save_path + SPARE_OLD)
+	DirAccess.copy_absolute(save_path, spare)
 
 func _read_save(path: String) -> bool:
 	if not FileAccess.file_exists(path):
@@ -4788,8 +4878,23 @@ func _read_save(path: String) -> bool:
 	_dirty = false
 	return true
 
+## Keeps a save that is about to give way to another one, just in case.
+func keep_aside(data: Dictionary) -> void:
+	var file := FileAccess.open(save_path + ".eski", FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(data))
+
+## How far a save has come, to tell which of two is worth keeping: levels built, studies, quests.
+static func worth(data: Dictionary) -> int:
+	var sum: int = int(data.get("quest_step", 0)) + (data["researched"].size() * 2 if data.get("researched") is Array else 0)
+	for c in data.get("cities", []):
+		if c is Dictionary and c.get("plots") is Dictionary:
+			for p in c["plots"].values():
+				sum += int(p.get("level", 0)) if p is Dictionary else 0
+	return sum
+
 func delete_save() -> void:
-	for path in [save_path, save_path + SPARE, save_path + ".bozuk"]:
+	for path in [save_path, save_path + SPARE, save_path + SPARE_OLD, save_path + ".bozuk", save_path + ".eski"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 

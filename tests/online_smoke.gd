@@ -292,6 +292,33 @@ func _test() -> void:
 	check(gs.cities[0]["spot"] == home_a[1], "same home after restore")
 	check(server.cities.values().filter(func(c): return c["user_id"] == "user-1" and c["is_capital"]).size() == 1, "no second capital")
 
+	# The cloud save cannot be read: nothing is sent over it, whatever the reason.
+	for answer in [{"code": 503, "data": null}, {"code": 0, "data": null}, {"code": 200, "data": {}}, {"code": 200, "data": [{"data": {"version": 999}}]}]:
+		var kept: Dictionary = server.saves["user-1"].duplicate(true)
+		gs.new_game()
+		online.access_token = ""
+		online.transport = func(m, p, b, h): return answer if m == "GET" and p.begins_with("/rest/v1/saves") else server.handle(m, p, b, h)
+		check(not await online.connect_and_sync() and online.status == online.Status.ERROR, "no connection without the cloud save: %s" % [answer])
+		check(server.saves["user-1"] == kept, "and it is left alone")
+	online.transport = server.handle
+	online._process(online.RETRY_LONGEST + 1.0)   # it tries again by itself
+	await process_frame
+	check(online.is_online() and gs.quest_step == 3 and gs.amount("kereste") >= 777, "then it comes back whole")
+	# Another phone played on: its game wins although this one was opened later.
+	var other: Dictionary = server.saves["user-1"].duplicate(true)
+	other["mark"] = "other"
+	other["quest_step"] = 9
+	other["quest"] = gd.quests[9]["id"]
+	other["last_tick"] = float(other["last_tick"]) - 1000.0
+	server.saves["user-1"] = other
+	check(await online.connect_and_sync() and gs.quest_step == 9, "the game that has come further goes on")
+	gs.quest_step = 10
+	await online.push_state()
+	server.saves["user-1"]["quest_step"] = 99   # the same mark: nobody else has played
+	check(await online.connect_and_sync() and gs.quest_step == 10, "this phone's own upload does not come back over it")
+	gs.quest_step = 3
+	await online.push_state()
+
 	# Deleting the account: only when the server really did it.
 	online.transport = func(_m, _p, _b, _h): return {"code": 503, "data": null}
 	check(not await online.delete_account() and online.refresh_token != "", "no server: the account stays")

@@ -60,7 +60,7 @@ godot --headless --path . -s tests/social_smoke.gd   # kilitler, sahte sunucuyla
 ## Haftalık ittifak görevleri (açık)
 
 - Her Pazartesi 00:00'da (İstanbul) ittifaka 3 görev gelir: **İttifak hazinesi** her hafta vardır; diğer ikisi
-  ittifaka ve haftaya göre şu listeden seçilir: inşaat başlatmak, asker yetiştirmek, araştırma, ada ocaklarına bağış,
+  ittifaka ve haftaya göre şu listeden seçilir: inşaat bitirmek, asker yetiştirmek, araştırma, ada ocaklarına bağış,
   Bedesten alışverişi, seferde zafer.
 - Hedef = görevin üye başı payı × üye sayısı (en az 3). Üyelerin işleri toplanır.
 - Hedef dolunca, payının en az dörtte birini yapan her üye ödülünü ayrı ayrı alır. Üçünü de alan "haftanın sandığını" açar.
