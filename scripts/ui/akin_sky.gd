@@ -132,7 +132,7 @@ func _find_lights(part: float) -> void:
 	var town: bool = not sim.town.is_empty()
 	for m in sim.men:
 		if torch(m) and seen.has_point(m.pos):
-			var at: Vector2 = m.from.lerp(m.pos, part) - Vector2(0, sim.rise(m))
+			var at: Vector2 = m.seen_from.lerp(m.seen, part) - Vector2(0, sim.rise(m))
 			_lights.append([at, 74.0 if town else 89.0, 0.62 + 0.06 * sin(_t * 9.0 + m.n)])
 	for w in sim._waves:
 		if (int(w[3].x) + int(w[3].y)) % 4 == 0 and seen.has_point(w[3]):
@@ -154,7 +154,7 @@ func _find_lights(part: float) -> void:
 		_lights.append([f[0], float(f[1]) * 7.0, float(f[2]) * (0.85 + 0.15 * sin(_t * 13.0 + f[3] * 40.0))])
 	for s in sim.spells:
 		_lights.append([s["at"], float(s["r"]) * 1.3, 0.4])
-	if not sim.flag.is_empty() and sim.time < float(sim.flag["until"]):
+	if not sim.flag.is_empty() and sim.shown < float(sim.flag["until"]):
 		_lights.append([sim.flag["at"], 120.0, 0.6])
 	for f in _flashes:
 		_lights.append([f["at"], f["r"], 1.0 - float(f["t"]) / float(f["life"])])

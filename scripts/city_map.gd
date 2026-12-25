@@ -16,6 +16,8 @@ var life: Node2D
 var siege: Node2D
 var wall: Node2D
 var air: Node2D
+## The guard posts and batteries in the streets.
+var works: Node2D
 ## Lamps after sunset and the rain.
 var night: Node2D
 var fire: Node2D
@@ -35,6 +37,7 @@ func _ready() -> void:
 		add_child(growth)
 		wall = _layer("CityWall", preload("res://scripts/city_wall.gd"))
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
+		works = _layer("CityWorks", preload("res://scripts/city_works.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
 		fire = _layer("CityFire", preload("res://scripts/city_fire.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
@@ -143,7 +146,7 @@ func visit(town: Dictionary) -> void:
 		slot.visible = not Town.visiting() or slot.building_level > 0
 	_refresh_ground()
 	wall.show_now()
-	for layer in [life, siege, night, fire]:
+	for layer in [life, works, siege, night, fire]:
 		layer.refresh()
 	preload("res://scripts/sancak.gd").dye()
 	_refresh_progress()

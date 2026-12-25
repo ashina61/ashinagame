@@ -2,6 +2,7 @@ extends RefCounted
 ## What a building gives once it has its next level, in words a player understands:
 ## [{"text", "icon" or "unit", "fresh": something that was not there before}].
 
+const Akin := preload("res://scripts/core/akin.gd")
 const GOODS := {"kereste": "kereste", "mermer": "mermer", "cini": "çini", "guherchile": "güherçile"}
 
 static func lines(gs: Node, id: String, level: int) -> Array:
@@ -43,6 +44,12 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 			out.append({"icon": "harp", "text": "Dayanıklılık %s (şimdi %s)" % [gs.format_amount(up * hp), gs.format_amount(level * hp)]})
 			if minf(up * cover, most) > minf(level * cover, most):
 				out.append({"icon": "destek", "text": "Surdaki askerin %%%d daha az kayıp verir" % int(minf(up * cover, most))})
+			for w in Akin.works_of(up).slice(Akin.works_of(level).size()):
+				out.append({"icon": "destek" if w[0] == "karakol" else "topcu", "fresh": true, "text": Akin.WORK_WORDS[w[0]][1]})
+			for w in GameData.akin["town"]["works"]:
+				if int(w[3]) > up:
+					out.append({"icon": "destek" if w[0] == "karakol" else "topcu", "text": "%s %d. seviyede kurulur" % [Akin.WORK_WORDS[w[0]][0], int(w[3])]})
+					break
 		"ambar":
 			for other in GameData.buildings:
 				if int(GameData.building(other).get("needs", {}).get("ambar", 0)) == up:

@@ -44,6 +44,9 @@ var stage := 0
 ## The people standing before the Divan (0 = a quiet town) and why.
 var crowd: Array[Sprite2D] = []
 var cause := ""
+const Works := preload("res://scripts/city_works.gd")
+const Akin := preload("res://scripts/core/akin.gd")
+var _posts := PackedVector2Array()   # the guard posts in the streets: people walk round them
 var _streets: Array = []     # Array of PackedVector2Array
 var _lengths: Array = []     # total length per street
 var _piers: Array = []
@@ -104,6 +107,9 @@ func _ready() -> void:
 	refresh()
 
 func refresh() -> void:
+	_posts.clear()
+	for w in Akin.works_of(Town.building_level("surlar")):
+		_posts.append(Vector2(w[1], w[2]))
 	_sync_walkers()
 	_sync_guards()
 	_sync_crowd()
@@ -199,7 +205,7 @@ func _walker_pos(w: Dictionary) -> Vector2:
 	var p := _at(line, w["d"])
 	var ahead := _at(line, minf(w["d"] + 2.0, _lengths[w["street"]])) - _at(line, maxf(w["d"] - 2.0, 0.0))
 	var side: Vector2 = ahead.normalized().orthogonal() * float(w["side"]) if ahead.length() > 0.01 else Vector2.ZERO
-	return p + side * Vector2(1.0, 0.5)
+	return Works.round_works(p + side * Vector2(1.0, 0.5), _posts)
 
 # --- The watch on the wall ---------------------------------------------------------------
 

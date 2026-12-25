@@ -12,6 +12,7 @@ func _test() -> void:
 	Akin = load("res://scripts/core/akin.gd")
 	_town_battle()
 	_camp()
+	_shapes()
 	_on_the_wall()
 	await _town_mission()
 	print("AKIN_TOWN_SMOKE_OK" if errors == 0 else "AKIN_TOWN_SMOKE_FAILED: %d" % errors)
@@ -65,6 +66,10 @@ func _town_battle() -> void:
 		check(c.fence.filter(func(h): return h.kind == "surkapi").size() == (2 if look > 0 else 0), "with the two gates of the town")
 		check(c.fence.any(func(h): return h.rule.has("shot")) == (look >= 2), "towers shoot from the second wall on")
 		var stands: Array = c.houses.slice(c.fence.size())
+		var works: Array = stands.filter(func(h): return h.kind in ["karakol", "tabya"])
+		stands = stands.filter(func(h): return not h in works)
+		check(works.size() == Akin.works_of(int(town["wall"])).size(), "wall %d keeps its posts and batteries" % town["wall"])
+		check(works.all(func(h): return c.inside(h.pos) and not c.can_drop(h.pos)), "they stand in the streets")
 		check(stands.size() == town["plots"].values().filter(func(b): return b[0] != "" and b[0] != "surlar").size(), "every building of the town is there")
 		for h in stands:
 			var coast: bool = gd.plot(h.plot)["kind"] == "coast"
@@ -164,6 +169,60 @@ func _camp() -> void:
 	check(b.ticks == a.ticks and var_to_str(b.result()) == var_to_str(r), "camp, lines and all: the same battle again")
 	a.let_go()
 	b.let_go()
+
+## The four orders of battle; the army can be called back and fall in anew, and it all plays again the same.
+func _shapes() -> void:
+	var gs: Node = root.get_node("GameState")
+	var View: GDScript = load("res://scripts/town_view.gd")
+	var at := town_of(10)
+	var t: Dictionary = View.for_akin(at[0], at[1])
+	var guard: Dictionary = gs._ai_base(at[0], at[2])["units"]
+	var army := {"yeniceri": 160, "azap": 80, "kemankes": 80, "lagimci": 16, "topcu": 4, "sahi": 2}
+	var a: RefCounted = Akin.new()
+	a.setup(army, guard, at[2], {}, 5, t)
+	check(not a.take_back(), "nobody to call back yet")
+	a.pitch(a.best_pitch())
+	var had: Dictionary = a.hand.duplicate()
+	var way: Vector2 = a.camp["way"]
+	var wide := {}
+	for shape in Akin.SHAPES:
+		check(a.take_back() == (shape != Akin.SHAPES[0]) and a.hand == had, "all are back in the camp")
+		check(a.line_up(shape) > 24 and a.hand.values().all(func(n): return n == 0), "%s: everybody has his place" % shape)
+		var least := INF
+		var most := -INF
+		for m in a.men:
+			if m.side == 0:
+				check(a.can_land(m.pos), "%s: on open ground" % shape)
+				var off: float = (m.pos - a.camp["at"]).dot(way.orthogonal())
+				least = minf(least, off)
+				most = maxf(most, off)
+		wide[shape] = most - least
+	check(wide["kollar"] > wide["saf"] and wide["hilal"] > wide["saf"], "the wings reach farther than the plain line")
+	a.start()
+	# Bit by bit, as the screen does it, or in one go: the same battle.
+	while not a.over:
+		a.work(7)
+		if a._turn >= a.men.size():
+			a.settle()
+			a.show_now()
+	check(not a.take_back(), "nobody is called back out of a battle")
+	var b: RefCounted = Akin.new()
+	b.setup(army, guard, at[2], {}, 5, t)
+	b.replay(a.orders)
+	check(b.ticks == a.ticks and var_to_str(b.result()) == var_to_str(a.result()), "called back and set anew: the same battle again")
+	# What a post keeps takes half the harm, and nothing falls in a moment.
+	var c: RefCounted = Akin.new()
+	c.setup(army, guard, at[2], {}, 5, t)
+	var safe: Object = c.houses.filter(func(h): return not h.guards.is_empty() and not h.rule.has("chief"))[0]
+	check(c.kept(safe) and c._first(safe, safe.pos) in safe.guards, "whoever comes for it meets the post first")
+	c.time = 5.0
+	c._hurt(safe, 1.0e7, null)
+	check(safe.up() and safe.hp > safe.full * 0.8, "no building is swept away at one blow")
+	for g in safe.guards:
+		g.out = 1.0
+	check(not c.kept(safe), "without them it stands alone")
+	for x in [a, b, c]:
+		x.let_go()
 
 ## Up on the broad wall: over the ladders, along the walk, the towers, the gate.
 func _on_the_wall() -> void:

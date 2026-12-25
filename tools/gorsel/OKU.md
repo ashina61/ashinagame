@@ -42,14 +42,14 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
    abideler ve gemiler, `deniz_doku.py` deniz dokusu; `haritaya.py <oyun klasörü> ada|dunya|maket` oyuna yazar.
 9. `kapak_yap.py` şehir manzarası (`assets/ui/kapak/sehir.webp`), `kapak_boya.py` göğü ve pusu, `yazi.py` + `yazi_son.py` logo (Cinzel Black, SIL OFL 1.1).
 
-10. `savas.py <çıktı> <örnek> <sayfa adları>` savaş figürlerini (asker, top, gemi; kırmızı biz, mavi düşman), `alan.py` savaş yerlerini çizer;
+10. `savas.py <çıktı> <örnek> <sayfa adları>` savaş figürlerini (asker, top, gemi; kırmızı biz, mavi düşman; `agir_*_yon` topun öbür yönleri), `alan.py` savaş yerlerini çizer;
    `savas_oyuna.py <çıktı> assets/map/savas 325,320,235,262` oyuna yazar. Son dört sayı gediğin yeridir (`battle_film.gd` içindeki `GEDIK`).
 
 `sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
 `beden.py` bütün insanların ve atların bedenidir (yuvarlak hatlar, dökümlü kumaş, adım atan bacaklar); `insan.py` halkı, kaçanları, işçileri, eylemcileri
 ve sur devriyesini çizer, `savas.py` aynı bedenle askerleri. Hepsi birden: `insanlar.sh`, sonra `insan_oyuna.py <oyun klasörü>` ve `eskiya_renk.py`.
 `yikik.sh` şehrin bütün evlerini yıkık çizer ve hangi noktanın hangi ev olduğunu çıkarır; `yikik_oyuna.py <oyun klasörü>` akına koyar.
-`akin.py` obayı, yıkıkları ve ordugâhı (`ordu_*`) çizer, `akin_oyuna.py` oyuna yazar (yalnız klasördeki çizimleri değiştirir). `mehter.py <çıktı> <örnek> mehter_al mehter_mavi` mehter takımını çizer (9 sıra, 6 kare) → `assets/map/savas/mehter_*.webp`.
+`akin.py` obayı, yıkıkları ordugâhı (`ordu_*`) ve sokak savunmasını (`savun_*`) çizer, `akin_oyuna.py` oyuna yazar (yalnız klasördeki çizimleri değiştirir). `mehter.py <çıktı> <örnek> mehter_al mehter_mavi` mehter takımını çizer (9 sıra, 6 kare) → `assets/map/savas/mehter_*.webp`.
 `cevre.sh <oyun klasörü>` akın için şehrin çevresindeki kırı çizer (`assets/map/akin/cevre_*.webp`); `yollar.py <oyun klasörü>` askerin basamayacağı kareleri yazar (`data/akin_yollar.json`).
 `sancaklar.py <oyun klasörü>` her hâlin sancak bezlerini, bayrak direklerini ve bacalarını `data/banners.json` içine yazar.
 Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti; saz, pedavra ve çini dokusunu `doku_yeni.py` çizer.

@@ -6,9 +6,10 @@ from PIL import Image, ImageFilter
 src, out = sys.argv[1:3]
 for n in ("meydan", "kusatma", "deniz"):
     Image.open(f"{src}/{n}.png").convert("RGB").save(f"{out}/{n}.webp", quality=86, method=6)
-for n in ("er", "agir", "gemi"):
+for n in ("er_%s", "agir_%s", "agir_%s_yon", "gemi_%s"):
     for t in ("al", "mavi"):
-        Image.open(f"{src}/{n}_{t}.png").convert("RGBA").save(f"{out}/{n}_{t}.webp", quality=90, method=6)
+        n_ = n % t
+        Image.open(f"{src}/{n_}.png").convert("RGBA").save(f"{out}/{n_}.webp", quality=90, method=6)
 a, b = (Image.open(f"{src}/{n}.png").convert("RGB") for n in ("kusatma", "kusatma_yikik"))
 d = np.abs(np.asarray(a, int) - np.asarray(b, int)).max(-1) > 26
 d = np.asarray(Image.fromarray((d * 255).astype("uint8")).filter(ImageFilter.MedianFilter(5))) > 0

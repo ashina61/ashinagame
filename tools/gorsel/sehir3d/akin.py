@@ -1,5 +1,6 @@
 # The bandits' camp of the Akın, same sun and view as the town: b3/bin/python v40/akin.py <out dir> <spp> [names]
 # zemin: the field with the trodden ground of the camp; cit_<0-7>[_y]: a stretch of palisade at 22.5 degrees each, whole and broken;
+# savun_*: guard posts and the battery in a town's own streets, whole and in ruins (_y);
 # yikik_*: fallen buildings of a town, moloz_*: a breach in its wall;
 # kule, otag, cadir, ambar, topyeri, barut, ates and the first five in ruins (_y).
 # ordu_*: what an army sets up before the battle: ota/cad (al, mavi), revir, metris_<0-7> and tabya_<0-7> looking towards k * 45 degrees.
@@ -110,6 +111,54 @@ def moloz(K,seed):
 def moloz_0(K): moloz(K,1)
 def moloz_1(K): moloz(K,2)
 def moloz_2(K): moloz(K,7)
+# --- what a town keeps in its own streets: guard posts and a battery (savun_*), units of the town
+QUOIN=(1.0,.94,.84); RUBBLE=(.98,.91,.80); PLANK=(1.05,.72,.46)
+def slit(K,a,b,z0,z1): K.window(a,b,z0,z1,.3,'cam',(.42,.31,.22))
+def posts_(K,h,z0,z1,r=1.5,t=DARK,mid=0): [K.box('ahsap',x-r,y-r,x+r,y+r,z0,z1,t,20) for x in((-h,0,h) if mid else (-h,h)) for y in((-h,0,h) if mid else (-h,h)) if abs(x)+abs(y)>0]
+def savun_karakol_1(K):
+    """The first post: a boarded timber tower on a footing of rubble."""
+    K.box('moloz',-18,-18,18,18,0,11,RUBBLE,46); K.box('kayrak',-19,-19,19,19,11,12.6,(.95,.9,.82),40)
+    K.box('ahsap',-14,-14,14,14,12.6,50,PLANK,26); posts_(K,14,12.6,50,1.7,(.62,.42,.27))
+    for z in(24,37): K.box('ahsap',-15,-15,15,15,z,z+2.2,(.62,.42,.27),26)
+    K.f('ahsap',[(14.4,5,12.6),(14.4,-5,12.6),(14.4,-5,29),(14.4,5,29)],[(0,0),(.3,0),(.3,.5),(0,.5)],(.36,.25,.17)); slit(K,(-3,14.2),(3,14.2),40,47); slit(K,(14.2,3),(14.2,-3),40,47)
+    K.box('ahsap',-20,-20,20,20,50,53,(.8,.56,.36),26)
+    for a in(-13,0,13): pipe(K,'ahsap',(a,14,41),(a,19.4,50),1.1,DARK,None,6); pipe(K,'ahsap',(14,a,41),(19.4,a,50),1.1,DARK,None,6)
+    for a,b,c,d in((-20,-20,20,-18.4),(-20,18.4,20,20),(-20,-20,-18.4,20),(18.4,-20,20,20)): K.box('ahsap',a,b,c,d,53,62,PLANK,26)
+    posts_(K,18.4,53,74,1.3,DARK,1); K.box('ahsap',-14,-14,14,14,53,53.6,(.3,.2,.14),26); K.hip('kiremit',-19,-19,19,19,74,15,4,(1,1,1)); alem(K,0,0,88,.8)
+    pipe(K,'ahsap',(-9,25,0),(-9,15,50),.9,WOOD,None,5); pipe(K,'ahsap',(-15,25,0),(-15,15,50),.9,WOOD,None,5); [pipe(K,'ahsap',(-15,25-i*.9,4.5*i+3),(-9,25-i*.9,4.5*i+3),.6,WOOD,None,5) for i in range(10)]; barrel(K,24,10); sack(K,23,20)
+def savun_karakol_2(K):
+    """The later one: a stone tower, the guard room of timber and plaster juts out over it."""
+    K.box('tas',-21,-21,21,21,0,6,QUOIN,70); K.box('moloz',-19,-19,19,19,6,52,RUBBLE,46)
+    for x in(-19,19):
+        for y in(-19,19):
+            for i in range(6): q=5.4 if i%2 else 3.6; w=9-q; K.box('tas',x-(w if x>0 else .6),y-(q if y>0 else .6),x+(.6 if x>0 else w),y+(.6 if y>0 else q),6+i*7.7,6+i*7.7+7.2,QUOIN,60)
+    K.box('tas',-20.4,-20.4,20.4,20.4,31,33.4,QUOIN,70)
+    a=6; K.f('tas',[(19.4,a+2.4,6),(19.4,-a-2.4,6),(19.4,-a-2.4,24),(19.4,-a*.5,28.6),(19.4,a*.5,28.6),(19.4,a+2.4,24)],[(0,0),(.3,0),(.3,.4),(.2,.5),(.1,.5),(0,.4)],QUOIN); K.f('ahsap',[(19.9,a,6),(19.9,-a,6),(19.9,-a,22),(19.9,-a*.45,25.6),(19.9,a*.45,25.6),(19.9,a,22)],[(0,0),(.3,0),(.3,.4),(.2,.5),(.1,.5),(0,.4)],(.42,.27,.17))
+    for z0,z1 in((14,24),(39,48)):
+        for c in(-8,8) if z0>20 else (0,): slit(K,(c-1.5,19.2),(c+1.5,19.2),z0,z1)
+    for c in(-8,8): slit(K,(19.2,c+1.5),(19.2,c-1.5),39,48)
+    for c in(-18,-6,6,18): pipe(K,'ahsap',(c,18.6,46),(c,25,54.4),1.4,DARK,None,6); pipe(K,'ahsap',(18.6,c,46),(25,c,54.4),1.4,DARK,None,6)
+    K.box('ahsap',-26,-26,26,26,54,57,(.72,.5,.33),26); K.box('siva',-24.4,-24.4,24.4,24.4,57,79,(1.1,1.03,.9),60); posts_(K,24.2,57,79,1.5,(.6,.4,.26)); K.box('ahsap',-25,-25,25,25,65.6,67,(.6,.4,.26),26)
+    for c in(-14,0,14): K.window((c-3.6,24.5),(c+3.6,24.5),68.4,77,.4,'cam',(.5,.35,.23)); K.window((24.5,c+3.6),(24.5,c-3.6),68.4,77,.4,'cam',(.5,.35,.23))
+    K.hip('kiremit',-24,-24,24,24,79,17,6,(1,1,1)); alem(K,0,0,95,1.); K.box('tas',19,-13,31,13,0,2.6,QUOIN,60); barrel(K,30,20); barrel(K,24,26); K.lathe('demir',34,-9,[(1.6,0),(.8,2),(.7,20),(2.2,21),(2.6,26),(0,30)],8,(1.6,1.6,1.6))
+def tabya_ring(K,front):
+    n=22
+    for i in range(n):
+        m=2*math.pi*(i+.5)/n; near=math.cos(m-math.pi/4)>0
+        if near!=front: continue
+        a0,a1=[2*math.pi*(i+q)/n for q in(0,1)]; h=6.5 if i%4==1 else 12.5; ri,ro=37,44; P=[(r*math.cos(t),r*math.sin(t)) for r,t in((ro,a0),(ro,a1),(ri,a1),(ri,a0))]; q=.94+.1*((i*7)%5)/5; t=(RUBBLE[0]*q,RUBBLE[1]*q,RUBBLE[2]*q)
+        for j in range(4): A,B=P[j],P[(j+1)%4]; K.wall('moloz',B,A,0,h,t,46.)
+        ri-=.9; ro+=.9; P=[(r*math.cos(t_),r*math.sin(t_)) for r,t_ in((ro,a0),(ro,a1),(ri,a1),(ri,a0))]; K.f('tas',[(*p,h+1.8) for p in P][::-1],[(p[0]/60,p[1]/60) for p in P][::-1],QUOIN); [K.wall('tas',P[(j+1)%4],P[j],h,h+1.8,QUOIN,60.) for j in range(4)]
+def savun_tabya(K):
+    """A battery in the street: a paved stand within a breastwork of cut stone, its far half. The game puts the gun into it."""
+    K.lathe('tas',0,0,[(46,0),(46,1.2),(0,1.4)],36,(.80,.74,.64),4); K.lathe('toprak',0,0,[(30,1.4),(29,1.9),(0,2.0)],30,(.80,.70,.56)); tabya_ring(K,False)
+    barrel(K,-29,8,1.4,1.1,(1.2,.55,.34)); barrel(K,-30,-3,1.4,1.1,(1.2,.55,.34)); [K.lathe('demir',x,y,[(0,z-2.4),(2.4,z),(0,z+2.4)],9,(1.2,1.2,1.2)) for x,y,z in((8,-29,3.6),(13,-28,3.6),(3,-30,3.6),(10.5,-28.5,7.4),(5.5,-29.5,7.4))]
+def savun_tabya_on(K): tabya_ring(K,True)                                          # its near half, over the gun's crew
+def savun_karakol_y(K): R=random.Random(21); moloz_(K,R,30,60,.75); [pipe(K,'ahsap',(x,y,3),(x+R.uniform(-24,24),y+R.uniform(-24,24),R.uniform(4,24)),1.6,R.choice(((.18,.13,.10),(.34,.24,.17))),None,6) for x,y in [(R.uniform(-16,16),R.uniform(-16,16)) for _ in range(11)]]; [K.box('moloz',a,b,c,d,0,h,(RUBBLE[0]*.82,RUBBLE[1]*.8,RUBBLE[2]*.78),46.) for a,b,c,d,h in((-19,-19,-13,4,30),(-19,-19,3,-13,22),(-19,4,-13,17,13),(12,-19,19,-10,12))]; [K.lathe('kiremit',R.uniform(-18,18),R.uniform(-18,18),[(q,.5),(q*.6,q*.24),(0,q*.36)],7,tuple(c*R.uniform(.6,1) for c in R.choice(TILE)),sc=26) for q in(9,11,8,12,7)]
+def savun_tabya_y(K): R=random.Random(23); moloz_(K,R,36,70,.7); K.lathe('bez',0,0,[(26,.4),(12,3),(0,3.4)],18,SOOT); pipe(K,'bakir',(-16,6,5),(15,-3,8),3.8,(.5,.6,.55),3.,12); [pipe(K,'ahsap',(x,y,2),(x+R.uniform(-15,15),y+R.uniform(-15,15),R.uniform(2,10)),1.5,(.24,.17,.12),None,6) for x,y in((-10,-10),(8,12),(14,-8),(-18,14),(2,-18))]
+def moloz_(K,R,r,n,k):
+    K.lathe('toprak',0,0,[(r*1.05,.1),(r*.7,3),(r*.3,6),(0,6.6)],20,(.70,.63,.52))
+    for _ in range(n): a=R.uniform(0,6.28); d=r*1.1*math.sqrt(R.random()); s=R.uniform(3,8)*k*(1.1-d/r*.4); q=R.uniform(.6,.98); z=max(0,6-d*.2); x,y=d*math.cos(a),d*math.sin(a); K.lathe('moloz',x,y,[(s*1.15,z-1),(s,z+s*.6),(s*.3,z+s*1.05),(0,z+s*1.05)],R.randint(5,7),(STONE[0]*q,STONE[1]*q,STONE[2]*q),sc=30)
 # --- the camp of an army before the battle
 CREAM=(1.35,1.22,.98); AL=(.74,.085,.07); MAVI=(.10,.21,.48); ALTIN=(1.5,1.05,.35); YESIL=(.16,.42,.22)
 def drum(K,x,y,r,z0,z1,n,cols,k=4): cone(K,[(r,z0),(r*.985,z1)],n,cols,k,x,y)
@@ -166,13 +215,13 @@ def ordu_cad_al(K): ordu_cad(K,AL)
 def ordu_cad_mavi(K): ordu_cad(K,MAVI)
 def _faced(f,k): return lambda K:f(K,k)
 for k in range(8): globals()[f'ordu_metris_{k}']=_faced(ordu_metris,k); globals()[f'ordu_tabya_{k}']=_faced(ordu_tabya,k)
-SIZE=dict(yikik_0=330,yikik_1=330,yikik_divan=600,yikik_liman=300,moloz_0=190,moloz_1=190,moloz_2=190,kapi=110,kapi_y=110,otag=150,otag_y=110,cadir=74,cadir_y=60,ambar=96,ambar_y=80,kule=112,kule_y=76,topyeri=80,topyeri_y=72,barut=44,ates=62,ordu_ota_al=236,ordu_ota_mavi=236,ordu_cad_al=80,ordu_cad_mavi=80,ordu_revir=112,**{f'ordu_metris_{k}':104 for k in range(8)},**{f'ordu_tabya_{k}':120 for k in range(8)})   # the side of the square picture; its foot lies 30 hundredths above the lower edge
+SIZE=dict(savun_karakol_1=150,savun_karakol_2=170,savun_karakol_y=110,savun_tabya=150,savun_tabya_on=150,savun_tabya_y=120,yikik_0=330,yikik_1=330,yikik_divan=600,yikik_liman=300,moloz_0=190,moloz_1=190,moloz_2=190,kapi=110,kapi_y=110,otag=150,otag_y=110,cadir=74,cadir_y=60,ambar=96,ambar_y=80,kule=112,kule_y=76,topyeri=80,topyeri_y=72,barut=44,ates=62,ordu_ota_al=236,ordu_ota_mavi=236,ordu_cad_al=80,ordu_cad_mavi=80,ordu_revir=112,**{f'ordu_metris_{k}':104 for k in range(8)},**{f'ordu_tabya_{k}':120 for k in range(8)})   # the side of the square picture; its foot lies 30 hundredths above the lower edge
 def sprite(name):
     S,K=scene(); K.put(); w=64. if name[:3]=='cit' else float(SIZE[name])
     if name[:3]=='cit': cit(K,int(name[4]),name.endswith('_y'))
     else: globals()[name](K)
     K.build(); m=bpy.data.meshes.new('g'); q=w; m.from_pydata([(-q*SC,-q*SC,0),(q*SC,-q*SC,0),(q*SC,q*SC,0),(-q*SC,q*SC,0)],[],[(0,1,2,3)]); g=bpy.data.objects.new('g',m); g.is_shadow_catcher=True; S.collection.objects.link(g)
-    sahne(S,.35); camera(S,-w/2,-w*(.7 if name!='kule' else 1.0),w/2,w*(.3 if name!='kule' else .25),1.2 if name[:3] in('yik','mol') else PX,f'{out}/{name}.png',spp,int(os.environ.get('THR','4')),True); bpy.ops.render.render(write_still=True); print('oldu',name,flush=True)
+    sahne(S,.35); camera(S,-w/2,-w*(.7 if name!='kule' else 1.0),w/2,w*(.3 if name!='kule' else .25),1.2 if name[:3] in('yik','mol') else 2.4 if name[:3]=='sav' else PX,f'{out}/{name}.png',spp,int(os.environ.get('THR','4')),True); bpy.ops.render.render(write_still=True); print('oldu',name,flush=True)
 def zemin():
     import importlib.util as iu
     src=open('v40/alan.py').read().split("def ground")[0]; src='\n'.join(l for l in src.split('\n') if not l.startswith(('out,px','os.chdir'))); ns=dict(globals()); exec(src,ns); gf,picture,keep,noise=(ns[k] for k in('gf','picture','keep','noise'))

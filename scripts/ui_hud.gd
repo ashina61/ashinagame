@@ -1767,7 +1767,8 @@ func set_view(view: String) -> void:
 ## The phone's back button: closes what lies on top. False when only the map is left.
 func go_back() -> bool:
 	if is_instance_valid(raid_page):
-		raid_page.go_back()
+		if raid_page.is_inside_tree():
+			raid_page.go_back()
 	elif _moving != "":
 		_moving = ""
 		show_toast("Taşıma bırakıldı")
@@ -1797,13 +1798,54 @@ func open_akin(mission_id := "") -> void:
 func show_akin(battle: RefCounted, mission_id := "", orders := []) -> void:
 	if is_instance_valid(raid_page):
 		return
-	raid_page = preload("res://scripts/ui/akin_page.gd").new()
+	const Page := preload("res://scripts/ui/akin_page.gd")
+	raid_page = Page.new()
+	var hold := []   # what is loaded stays loaded until the page has taken it
+	if DisplayServer.get_name() != "headless":
+		hold = await _behind_curtain(Page.art(battle))
 	add_child(raid_page)
 	raid_page.setup(battle, mission_id, orders)
+	hold.clear()
 	raid_page.closed.connect(func(): raid_page = null)
 	raid_page.waited_out.connect(func(): show_toast("Bekleme süresi doldu: savaşı Serasker yönetti. Sonuç raporlarda.", true))
 	if mission_id != "":
 		close_panel()
+
+## Loads these pictures while a dark curtain with a filling bar is down; returns them.
+func _behind_curtain(paths: PackedStringArray) -> Array:
+	var curtain := Control.new()
+	curtain.name = "Curtain"
+	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(curtain)
+	var share := [0.0]
+	curtain.draw.connect(func():
+		var s := curtain.size
+		curtain.draw_rect(Rect2(Vector2.ZERO, s), Color("101c26"))
+		preload("res://scripts/ui/akin_page.gd").hilal(curtain, s * Vector2(0.5, 0.43), 46.0, Color("e0b04a"))
+		var font: Font = UiTheme.bold_font()
+		var word := "Ordu yola çıkıyor…"
+		var wide := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		curtain.draw_string(font, Vector2((s.x - wide) / 2.0, s.y * 0.43 + 112.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("f4e3bd"))
+		var bar := Rect2(s.x * 0.5 - 130.0, s.y * 0.43 + 136.0, 260.0, 8.0)
+		curtain.draw_rect(bar, Color(1, 1, 1, 0.14))
+		curtain.draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(share[0]), bar.size.y)), Color("e0b04a")))
+	await get_tree().process_frame
+	var asked := []
+	for p in paths:
+		if ResourceLoader.exists(p) and ResourceLoader.load_threaded_request(p) == OK:
+			asked.append(p)
+	var out := []
+	while out.size() < asked.size():
+		var p: String = asked[out.size()]
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			share[0] = float(out.size()) / asked.size()
+			curtain.queue_redraw()
+			await get_tree().process_frame
+		else:
+			out.append(ResourceLoader.load_threaded_get(p))
+	curtain.queue_free()
+	return out
 
 func close_panel() -> void:
 	_on_close_pressed()
