@@ -4,10 +4,14 @@ extends Node2D
 ## tools/gorsel/sehir3d/zincir.py).
 
 const LINK := preload("res://assets/map/zincir.webp")
-## The two towers where it is made fast, and how far it bellies out to sea between them.
-const FROM := Vector2(-1066, 1066)
-const TO := Vector2(1066, 1066)
-const BELLY := 96.0
+## Where the rafts begin off the two shores, how far they belly out to sea between them, and the
+## rings in the sea towers where the chain is made fast (the right side is the mirror of the left).
+const FROM := Vector2(-1028, 1050)
+const TO := Vector2(1028, 1050)
+const BELLY := 104.0
+const RING := Vector2(-1070, 1000)
+## So much of the picture's left end is bare chain.
+const BARE := 20.0
 const LONG := 72.0
 ## From this look of the wall on.
 const LOOK := 2
@@ -38,4 +42,15 @@ func _draw() -> void:
 		var wash := 0.5 + 0.5 * sin(_time * 1.6 + i * 1.7)
 		draw_line(Vector2(-13, 13), Vector2(13, 13), Color(0.92, 0.98, 0.98, 0.10 + 0.22 * wash), 1.6 + wash, true)
 		draw_texture_rect(LINK, Rect2(Vector2(-size.x / 2.0, -26.0), size), false)
+	# From the first and the last raft it rises over the beach to the towers.
+	var k := LINK.get_width() / size.x
+	for side in [1.0, -1.0]:
+		var ring := RING * Vector2(side, 1.0)
+		var sea := _at(0.0 if side > 0.0 else 1.0)
+		var n := ceili(ring.distance_to(sea) / BARE)
+		for i in n:
+			var a := ring.lerp(sea, float(i) / n) + Vector2(0, sin(PI * i / n) * 7.0)
+			var b := ring.lerp(sea, (i + 1.0) / n) + Vector2(0, sin(PI * (i + 1.0) / n) * 7.0)
+			draw_set_transform(a, (b - a).angle(), Vector2(a.distance_to(b) / BARE, 1.0))
+			draw_texture_rect_region(LINK, Rect2(0, -7.0, BARE, 14.0), Rect2(0, 19.0 * k, BARE * k, 14.0 * k))
 	draw_set_transform(Vector2.ZERO)

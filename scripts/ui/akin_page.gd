@@ -1414,10 +1414,10 @@ func _open_breaches() -> void:
 	if holes.size() == _fallen:
 		return
 	_fallen = holes.size()
-	holes.resize(48)
+	holes.resize(56)
 	for w in _walls:
 		w.set_shader_parameter("holes", holes)
-		w.set_shader_parameter("count", mini(_fallen, 48))
+		w.set_shader_parameter("count", mini(_fallen, 56))
 
 ## The whole width of the wall and the country before it fit the screen.
 func _least_zoom() -> float:

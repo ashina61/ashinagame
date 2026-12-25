@@ -46,7 +46,7 @@ vec3 watered(vec3 c, Water w, vec2 p, float t, float day) {
 	float foam = clamp(near * (0.35 + 0.65 * smoothstep(0.38, 0.62, lace.a)) + line * smoothstep(0.42, 0.66, lace.a) * 0.75, 0.0, 1.0);
 	c = mix(c, vec3(0.95, 0.98, 0.97) * day, foam * 0.62 * w.sea);
 	// The sun breaks on the small slopes that lean its way.
-	float lean = texture(ripples, p * vec2(0.017, 0.029) + t * vec2(-0.016, 0.020)).g * texture(ripples, p.yx * vec2(0.031, 0.019) + t * vec2(0.022, 0.011)).b;
-	c += vec3(1.0, 0.95, 0.80) * smoothstep(0.40, 0.56, lean) * (0.25 + 0.75 * smoothstep(-0.1, 0.4, w.crest)) * 0.55 * day * w.sea;
+	float lean = texture(ripples, p * vec2(0.041, 0.083) + t * vec2(-0.030, 0.041)).g * texture(ripples, p.yx * vec2(0.067, 0.045) + t * vec2(0.043, 0.024)).b;
+	c += vec3(1.0, 0.95, 0.80) * smoothstep(0.40, 0.62, lean) * smoothstep(0.0, 0.45, w.crest) * 0.55 * day * w.sea;
 	return c;
 }

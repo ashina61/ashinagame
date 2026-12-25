@@ -140,9 +140,27 @@ class Kit:
             if n in('kursun','altin','yaprak','servi','erguvan'):
                 me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
         return o
+def tufts(k,kind,R):
+    """A sheep in its fleece or a stack of hay: a body of locks and straws laid down its sides."""
+    if kind=='saman':
+        n=5200; t=R.random(n)**.85; pr=np.array([(0,7.6),(.22,9.2),(.5,8.0),(.75,4.9),(.92,2.0),(1,.3)]); r=np.interp(t,pr[:,0],pr[:,1])*R.uniform(.93,1.05,n); a=R.uniform(0,6.283,n); N_=np.c_[np.cos(a),np.sin(a),t*.9-.1]; P=np.c_[r*np.cos(a),r*np.sin(a),.4+t*19.5]; sz,wd=3.4,.42; col=(.98,.66,.29); k.lathe('bez',0,0,[(7.2,0),(8.6,4.4),(7.5,10),(4.4,15),(.2,19)],18,(.55,.36,.15)); k.lathe('ahsap',0,0,[(.45,18),(.4,23)],6)
+    else:
+        s=1.3; n=2600; d=R.normal(size=(n,3)); d/=np.linalg.norm(d,axis=1)[:,None]; lump=1+.10*np.sin(d[:,0]*7+seed_(R))*np.sin(d[:,1]*9)
+        P=np.array([0,0,5.2*s])+d*np.array([4.9,2.7,2.6])*s*lump[:,None]*R.uniform(.9,1.05,n)[:,None]; N_=d; sz,wd=1.15,.75; col=(1.16,1.04,.84)
+        skin=(.30,.25,.22) if R.random()<.7 else (1.2,1.1,.92); ell=lambda x,y,z,a_,b_,c_,t: [k.f('bez',[(x+a_*s*math.cos(p)*math.sin(q),y+b_*s*math.sin(p)*math.sin(q),z+c_*s*math.cos(q)) for p,q in((i*.524,j*.45),((i+1)*.524,j*.45),((i+1)*.524,(j+1)*.45),(i*.524,(j+1)*.45))][::-1],None,t) for i in range(12) for j in range(7)]
+        low=R.random()<.5; ell(5.9*s,0,(3.4 if low else 6.6)*s,1.9,1.0,1.15,skin); ell(4.6*s,0,(4.8 if low else 6.2)*s,1.8,1.3,1.5,tuple(.8*c for c in col)); ell(0,0,5.2*s,4.6,2.5,2.4,tuple(.6*c for c in col))
+        for x in(-2.8,2.8):
+            for y in(-1.3,1.3): k.lathe('bez',x*s,y*s,[(.42*s,0),(.38*s,1.6*s),(.62*s,3.6*s)],6,tuple(.8*c for c in skin))
+        for y in(-1.25,1.25): ell(5.2*s,y*s,(3.9 if low else 7.0)*s,.35,.75,.3,skin)
+    for p,q in zip(P,N_):                                        # each lock hangs down the side it grows on
+        q=q/np.linalg.norm(q); down=np.array([0,0,-1.])-q*-q[2]; down/=np.linalg.norm(down)+1e-6; down=down+R.normal(size=3)*(.28 if kind=='saman' else .75); down/=np.linalg.norm(down); b=np.cross(q,down); b/=np.linalg.norm(b)+1e-6; g=R.uniform(.72,1.16); u=q*R.uniform(.1,.5)*sz*.4
+        k.f('bez',[tuple(map(float,v)) for v in(p-b*sz*wd*.2,p+b*sz*wd*.2,p+down*sz+u+b*sz*wd*.12,p+down*sz+u-b*sz*wd*.12)],None,tuple(float(c*g) for c in col))
+    return k
+seed_=lambda R: float(R.uniform(0,6))
 def leaves(kind,seed):
     """A tree of real leaves: thousands of small turned cards."""
     R=np.random.default_rng(seed); k=Kit({}); 
+    if kind in('koyun','saman'): return tufts(k,kind,R)
     if kind=='servi':
         h=64; n=2600; t=R.random(n)**.8; r=8.6*np.sin(np.pi*np.clip(t*.93+.06,0,1))**.7*(1-t*.35)*np.sqrt(R.uniform(.55,1,n)); z=4+t*h; sz=2.5; mat='servi'
         a=R.uniform(0,6.283,n); P=np.c_[r*np.cos(a),r*np.sin(a),z]

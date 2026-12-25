@@ -68,10 +68,9 @@ for c in J['cells'] if SUR is None else []:
     if q==1 and R.random()<.6:                                   # sheep at pasture
         a,b=at(50)
         for _ in range(R.randint(6,11)):
-            u,v=a+R.uniform(-30,30),b+R.uniform(-30,30); s=1.25; w=(1.5,1.45,1.3)
-            if ok(u,v): B.pipe(K,'bez',(u-3*s,v,4.6*s),(u+3*s,v,4.6*s),2.5*s,w,2.4*s,9); B.pipe(K,'bez',(u+4.2*s,v,5.6*s),(u+6.4*s,v,4.4*s),1.2*s,(.35,.3,.27),.8*s,7); [B.pipe(K,'bez',(u+i*s,v+j*s,3*s),(u+i*s,v+j*s,0),.45*s,(.35,.3,.27),None,5) for i in(-2,2) for j in(-1.2,1.2)]
+            u,v=a+R.uniform(-30,30),b+R.uniform(-30,30); put('koyun',u,v,R.uniform(.8,1.1))
     if q==3 and c['id']%3!=0:
-        for i in range(3): u,v=u0+40+i*52,v1-26; ok(u,v) and K.lathe('siva',u,v,[(8,0),(9,6),(7,13),(2.4,19),(0,20)],14,(1.1,.88,.5),sc=20)
+        for i in range(3): u,v=u0+40+i*52,v1-26; put('saman',u,v,(1.,.86,1.08)[i])
 # parcels and the square: a low kerb, cypresses at the corners
 K.lvl=0; R=random.Random(2)
 for p in J['parcels'] if SUR is None else []:
@@ -173,7 +172,7 @@ if 'cevre' in sys.argv:                                           # farther out,
         if abs(x)>1400 and y>-1050 and R.random()<.55: continue   # room for tents
         if y>-1000 or min(abs(x-p[0])+abs(y-p[1])*.6 for p in C.E.MAIN[0])>70: tree(R.choice(['servi','cinar','cinar']),*C.unwarp(*C.gnd(x,y)),R.uniform(.6,1.35))
 proto={}
-for kd in('servi','cinar','meyve','kavak','erguvan'):
+for kd in sorted({t[0] for t in TREES}):
     for i in range(3):
         k=leaves(kd,i+5); k.mats=K.mats; k.tex=K.tex; c=bpy.data.collections.new(f'{kd}{i}'); k.build(f'{kd}{i}',c); proto[kd,i]=c
 for i,(kd,u,v,s,lv) in enumerate(TREES):

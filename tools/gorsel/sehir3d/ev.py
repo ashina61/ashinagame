@@ -24,7 +24,7 @@ def body(K,R,x0,y0,x1,y1,N,s,n):
     if N>1:
         K.box(up,X0,Y0,X1,Y1,base,top,ut,52,off=off)
         if bay:
-            a_,b_=.5-R.uniform(.17,.24),.5+R.uniform(.17,.24); q=dict(S=(x0+w*a_,y1-1,x0+w*b_,y1+j+1.5),N=(x0+w*a_,y0-j-1.5,x0+w*b_,y0+1),E=(x1-1,y0+d*a_,x1+j+1.5,y0+d*b_),W=(x0-j-1.5,y0+d*a_,x0+1,y0+d*b_))[s]; K.box(up,*q,base+.5,top,ut,52,off=off)
+            a_,b_=.5-R.uniform(.17,.24),.5+R.uniform(.17,.24); q=dict(S=(x0+w*a_,y1-1,x0+w*b_,y1+j+1.5),N=(x0+w*a_,y0-j-1.5,x0+w*b_,y0+1),E=(x1-1,y0+d*a_,x1+j+1.5,y0+d*b_),W=(x0-j-1.5,y0+d*a_,x0+1,y0+d*b_))[s]; bq=q; K.box(up,*q,base+.5,top,ut,52,off=off)
             if s=='S': [K.window((q[0]+(q[2]-q[0])*e-1.9,q[3]),(q[0]+(q[2]-q[0])*e+1.9,q[3]),base+4,base+13,.35) for e in(.27,.73)]; K.window((q[2],q[3]-1.6),(q[2],q[1]+2.6),base+4,base+13,.35)
             if s=='E': [K.window((q[2],q[1]+(q[3]-q[1])*e+1.9),(q[2],q[1]+(q[3]-q[1])*e-1.9),base+4,base+13,.35) for e in(.27,.73)]; K.window((q[0]+2.6,q[3]),(q[2]-1.6,q[3]),base+4,base+13,.35)
             K.box('ahsap',q[0]-.5,q[1]-.5,q[2]+.5,q[3]+.5,base-.6,base+.9,wood)
@@ -63,7 +63,7 @@ def body(K,R,x0,y0,x1,y1,N,s,n):
             t=L0*(i+.5)/max(1,int(L0/13))
             if R.random()<.5 and (door is None or abs(t-door)>6) and not(st and N>2): K.window(pl(t-1.3),pl(t+1.3),5.5,11,o,frame=(.5,.4,.3))
     rt=old_tiles(R); e=R.uniform(3.2,5.2); hh=min(X1-X0,Y1-Y0)*R.uniform(.25,.33); K.hip('kiremit',X0,Y0,X1,Y1,top,hh,e,rt,58,off,gable=1 if R.random()<.8 else .45)
-    if bay and N>1: K.hip('kiremit',q[0],q[1] if s!='S' else q[1]-6,q[2],q[3],top-1.4,3.4,2.4,rt,58,off) if s in'SN' else K.hip('kiremit',q[0]-6*(s=='E'),q[1],q[2],q[3],top-1.4,3.4,2.4,rt,58,off)
+    if bay and N>1: K.hip('kiremit',bq[0],bq[1] if s!='S' else bq[1]-6,bq[2],bq[3],top-1.4,3.4,2.4,rt,58,off) if s in'SN' else K.hip('kiremit',bq[0]-6*(s=='E'),bq[1],bq[2],bq[3],top-1.4,3.4,2.4,rt,58,off)
     if N>1 and min(w,d)>34 and R.random()<.10:                      # a little room above the roof to look at the sea from
         cx,cy=(X0+X1)/2,(Y0+Y1)/2; q=min(w,d)*.15; z=top+hh*.62; K.box(up,cx-q,cy-q,cx+q,cy+q,z,z+11,ut,52); K.window((cx-q*.7,cy+q),(cx+q*.7,cy+q),z+3.6,z+9,.35); K.window((cx+q,cy+q*.7),(cx+q,cy-q*.7),z+3.6,z+9,.35); K.hip('kiremit',cx-q,cy-q,cx+q,cy+q,z+11,q*.55,2.4,rt,58)
     for _ in range(1+(R.random()<.35)):

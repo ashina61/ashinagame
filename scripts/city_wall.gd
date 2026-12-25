@@ -58,7 +58,9 @@ static func moat_layer(plan: Dictionary) -> Node2D:
 	n.draw.connect(func():
 		var deep := int(n.get_meta("deep", 0))
 		if deep > 0:
-			tiles(n, plan, load("res://assets/map/sur/sur_%d.webp" % (3 + deep)), 3 + deep))
+			var tex: Texture2D = load("res://assets/map/sur/sur_%d.webp" % (3 + deep))
+			n.set_meta("tex", tex)   # held as long as it is drawn
+			tiles(n, plan, tex, 3 + deep))
 	return n
 
 func refresh() -> void:

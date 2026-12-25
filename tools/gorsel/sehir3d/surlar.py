@@ -7,7 +7,9 @@ G=sys.argv[1]; X0,Y0,PX=-1300,-1280,C.E.PX*1.34; CELL,RIM=240,8; F=CELL+2*RIM; o
 for s in map(int,sys.argv[2:] or range(6)):
     a=np.zeros((round(2420*PX),round(2600*PX),4),np.uint8)
     for k,(x0,y0) in enumerate(((-1290,-1270),(-1290,-800),(960,-800),(-1290,600),(960,600))):
-        b=np.asarray(Image.open(f'r/yer/sur{s}{k+1}.png').convert('RGBA')); x,y=round((x0-X0)*PX),round((y0-Y0)*PX); a[y:y+b.shape[0],x:x+b.shape[1]]=b
+        b=np.asarray(Image.open(f'r/yer/sur{s}{k+1}.png').convert('RGBA')).copy(); x,y=round((x0-X0)*PX),round((y0-Y0)*PX)
+        if k: f=np.clip((b.shape[1]-1-np.arange(b.shape[1]))/(46*PX),0,1); f=f*f*(3-2*f); q=b[...,3]; b[...,3]=np.where(q<235,q*f[None],q)      # the long shadow fades out where the strip ends
+        a[y:y+b.shape[0],x:x+b.shape[1]]=b
     a[a[...,3]<7]=0; h,w=a.shape[:2]; p=np.zeros((h+F,w+F,4),np.uint8); p[RIM:RIM+h,RIM:RIM+w]=a; L=[]
     for y in range(0,h,CELL):
         for x in range(0,w,CELL):
