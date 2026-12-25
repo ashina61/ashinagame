@@ -182,6 +182,23 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Geliştirici incelemesi (0.43): ilk saat akışı, birlik dengesi, büyük şehirler, Serasker tahmini, parmak boyu düğmeler (`docs/EKONOMI.md`)
 - [x] Hareketli savaşlar (0.44): meydan, kuşatma ve deniz savaşı raporla birebir oynar (`scripts/ui/battle_film.gd`); süren kuşatma Seferler sayfasından izlenir
 - [x] Sunuculu oyun gibi giriş (0.45): kahramanlı canlı kapak, gerçek yükleme çubuğu, sunucu seçimi, duyurular, hesap; yeni oyuncu kuşatma filmiyle karşılanır, adını ve sancağını seçer (`scripts/boot.gd`, `scripts/ui/opening.gd`, `scripts/ui/prologue.gd`, `data/servers.json`, `data/news.json`)
+- [x] Yönetici paneli (0.46): deneme sürümünde her şeyi hızlıca denemek için; mağaza paketinde yoktur (`scripts/admin/`)
+- [x] Uzun savaş filmleri (0.47): tüfek, ok ve top ateşi, geniş ve toplu surlar, borda ateşi, yangın ve batış; surda atlı yok (`scripts/ui/battle_film.gd`)
+- [x] Sefer hazırlığı (0.47): kara ve deniz bölümleri açılıp kapanır, asker sayısı kaydırarak ya da +10 / +100 / hepsi ile seçilir; Berat sahibinin Kışla ve Tersane sırası; raporları ve mektupları toplu silme; bina sayfasında sonraki seviyenin açtıkları
+- [x] Şehir (0.47): yangınlar, geniş surlar, karda belirgin binalar, araştırmayla açılan 25. arsa
+- [x] Valiler (0.47): işgal edilen şehre vali, vergi, yönetim biçimi, huzursuzluk ve isyan; şehri gezme; abluka gümrüğü; şehir ve liman birlikte tutulur (`scripts/core/vali.gd`, `data/vali.json`)
+- [x] İşgal ve abluka ada ve dünya haritasında görünür; üç ağır yağmadan sonra uzak adaya göç hakkı (0.47)
+- [x] İttifakta yardımlaşma (0.47): sancak seçme, vekil yetkileri, destek askeri, mal, takas, asker isteme, yardım çağrısı (`scripts/core/allies.gd`, `data/yardim.json`, sunucu `0013`)
+- [x] Ada meydanı (0.47): konular ve cevaplar; çevrimdışı valiler konuşur, oyuncularla olanı sunucuda kilitli (`scripts/core/meydan.gd`, `data/meydan.json`, sunucu `0014`)
+- [x] Akın, 1. adım (0.48): Eşkıya Yatağı baskınını oyuncu yönetir; asker bırakma, üç emir, hilaller, yıkılan kadar ganimet, raporda yeniden izleme (`scripts/core/akin.gd`, `scripts/ui/akin_page.gd`, `data/akin.json`)
+- [x] Akın, 2. adım (0.49): vali şehirlerine akın; şehrin kendi zemini, surları ve binaları savaş alanıdır, sur seviyesine göre hendek, duvar, ok atan ve top atan burçlar (`data/akin.json` `town`)
+- [x] Akın canlandırmaları (0.50): çöken binalar, alev, savrulan taş, kaçan halk, kayıklar, ağır çekim, açılış kamerası, zafer şenliği
+- [x] Mahalle evleri ve dükkânlar akında yanar, yıkılır; halk evlerden fırlayıp kaçar; bütün insan figürleri yeni bedenle, 6 adımlı yürüyüşle çizildi (0.51)
+- [x] Akında askerler binaların çevresinden, sokaklardan yürür; figürler şehrin ölçüsünde, kamera daha yakın, surların dışında asker koymak için geniş kır var (0.52)
+- [x] Şehir savunması (0.53): gelen düşman surların önünde 10 dakika bekler, oyuncu garnizonunu dizip savaşı kendi şehrinde yönetir; kayıpsız tatbikat; gece baskını, meşale, yağmur, şimşek, sis; merdivenle sur aşma, “Sancak dik” ve “Halkı çağır” emirleri, mehter (`scripts/core/akin.gd`, `scripts/ui/akin_sky.gd`)
+- [x] Ordugâh ve sur üstü vuruşma (0.54): akından önce otağ, çadırlar, metris, tabya, saf tutan ordu ve görünen mehter takımı; genişleyen surların üstünde çarpışma, burç alma, kapıyı içeriden açma; şehrin çevresindeki kır bir kat daha geniş (`scripts/core/akin.gd`, `scripts/ui/akin_camp.gd`)
+- [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
+- [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)
 - [ ] Play Console kaydı, imza anahtarı
 - [ ] Kapalı test → açık test → yayın; ardından iOS
 

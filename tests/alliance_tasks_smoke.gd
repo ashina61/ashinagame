@@ -117,7 +117,7 @@ func _test() -> void:
 	dialog.open_alliance()
 	await process_frame
 	var tabs: Node = dialog.body.find_child("AllianceTabs", true, false)
-	check(tabs != null and tabs.get_child_count() == 6, "six tabs for a member")
+	check(tabs != null and tabs.get_child_count() == 7, "seven tabs for a member")
 	check(dialog.body.find_child("GoTasks", true, false) != null, "overview points to the tasks")
 	dialog.body.find_child("GoTasks", true, false).pressed.emit()
 	await process_frame

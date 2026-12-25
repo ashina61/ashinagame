@@ -56,7 +56,7 @@ func _test() -> void:
 	await process_frame
 	var foreign: Control = hud.city_sheet
 	check(foreign.visible and foreign.title_label.text == "Çamlıca" and foreign.meta_label.text.contains("Mehmed Ağa"), "neighbour info")
-	check(foreign.tiles.keys() == ["raid", "occupy", "blockade", "spy", "gift", "letter"], "every order for a foreign city")
+	check(foreign.tiles.keys() == ["raid", "occupy", "blockade", "spy", "gift", "letter", "visit", "govern", "support", "ally"] and not foreign.tiles["visit"].visible, "every order for a foreign city")
 	check(foreign.guard_label.text.contains("bilinmiyor") and not foreign.guard_label.text.contains("Sur "), "garrison and wall stay hidden without a spy")
 	var isl: String = gs.city["island"]
 	gs._add_report(gs._new_report("spy", gs.now(), {"island": isl, "spot": "spot_03", "target": "Çamlıca", "won": true, "town": {"wall": 3}}))

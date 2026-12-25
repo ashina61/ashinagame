@@ -41,7 +41,7 @@ void fragment() {
 	vec2 moved = UV + (wave + wind) / extent;
 	COLOR = mix(texture(bare, moved), texture(TEXTURE, moved), there);
 	if (snow > 0.0) {
-		COLOR.rgb = snowed(COLOR.rgb, p, 0.62, sea);
+		COLOR.rgb = snowed(COLOR.rgb, p, 0.62, sea, 0.95);
 	}
 	// Sunlight glinting on the water.
 	COLOR.rgb += vec3(1.0, 0.95, 0.82) * (glitter(p, vec2(46.0, 22.0), TIME) + glitter(p + 17.0, vec2(71.0, 31.0), TIME * 0.8)) * 0.42 * sea;

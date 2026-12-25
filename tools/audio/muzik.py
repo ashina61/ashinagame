@@ -1,4 +1,4 @@
-"""Oyunun üç bestesi.  Çalıştırma: python3 tools/audio/muzik.py [saray carsi deniz]
+"""Oyunun üç bestesi ve savaşın mehteri.  Çalıştırma: python3 tools/audio/muzik.py [saray carsi deniz mehter]
 
 Ezgiler makam derecesi ve vuruş olarak yazılıdır: (derece, vuruş); None = es.
 """
@@ -167,8 +167,58 @@ def deniz():
     return k.mix({"ney": (0.78, 0.0), "tanbur": (0.80, 0.22), "bas": (0.52, -0.15), "su": (0.20, 0.0)}, 0.42, 3.2)
 
 
+def mehter():
+    """Cenk havası: davul, kös, nakkare ve zil ayrı; zurnalarla boru ayrı dosyada.
+
+    İkisi aynı boyda ve aynı vuruşta: oyun önce yalnız davulu çalar, savaş kızışınca
+    zurnaları üstüne açar.  Kuyruk başa eklenir, döngünün dikişi duyulmaz.
+    """
+    bars, k = 16, Track(16, 4, 108, 220.0, "hicaz")
+    long = n_of(bars * k.bar)
+    beats = [("D", 1), ("D", 0.5), ("T", 0.5), ("D", 0.5), ("T", 0.5), ("D", 1)]
+    turn = [("D", 0.5), ("D", 0.5), ("T", 0.5), ("T", 0.5), ("D", 0.5), ("D", 0.5), ("D", 0.5), ("T", 0.5)]
+    for bar in range(bars):
+        at = bar * k.bar
+        for kind, n in (turn if bar % 4 == 3 else beats):
+            put(k.bus("davul"), davul(1.0 if kind == "D" else 0.45), at)
+            if kind == "D" and n >= 1:
+                put(k.bus("kos"), drum(41, 1.5, 0.4, 0.5, 9), at)
+            at += n * k.beat
+        for i in range(16):
+            put(k.bus("nakkare"), tek((0.75, 0.3, 0.45, 0.3)[i % 4]), bar * k.bar + i * k.beat / 4 + 0.004 * np.sin(i * 2.1))
+        put(k.bus("zil"), zil(1.4, 1.0 if bar % 4 == 0 else 0.55), bar * k.bar)
+        if bar % 2:
+            put(k.bus("zil"), zil(0.7, 0.5), bar * k.bar + 2 * k.beat)
+    a = [(0, 1), (1, 0.5), (2, 0.5), (3, 1), (4, 1), (4, 0.5), (5, 0.5), (4, 0.5), (3, 0.5), (4, 2)]
+    a2 = [(4, 0.5), (3, 0.5), (2, 0.5), (3, 0.5), (2, 1), (1, 1), (2, 0.5), (1, 0.5), (0, 0.5), (1, 0.5), (0, 2)]
+    b = [(7, 1), (7, 0.5), (6, 0.5), (5, 0.5), (6, 0.5), (7, 1), (6, 0.5), (5, 0.5), (4, 0.5), (5, 0.5), (4, 2)]
+    b2 = [(5, 0.5), (4, 0.5), (3, 0.5), (4, 0.5), (3, 1), (2, 1), (3, 0.5), (2, 0.5), (1, 1), (0, 2)]
+    for bar, line in ((0, a), (2, a2), (4, a), (6, a2), (8, b), (10, b2), (12, b), (14, a2)):
+        at = bar * k.bar
+        for deg, n in line:
+            for late, cents, bus in ((0.0, 0, "zurna"), (0.013, 11, "zurna2")):
+                put(k.bus(bus), zurna([(k.hz(deg, 1) * 2 ** (cents / 1200), n * k.beat * 0.94, 0.9)]), at + late)
+            put(k.bus("boru"), zurna([(k.hz(deg, -1), n * k.beat * 0.94, 0.8)]), at)
+            at += n * k.beat
+    out = []
+    for gains in ({"davul": (0.95, -0.1), "kos": (0.8, 0.1), "nakkare": (0.34, 0.3), "zil": (0.26, -0.3)},
+                  {"zurna": (0.52, -0.25), "zurna2": (0.46, 0.3), "boru": (0.5, 0.0)}):
+        part = Track(16, 4, 108, 220.0, "hicaz")
+        part.parts = {n: k.parts[n] for n in gains}
+        x = part.mix(gains, 0.24, 1.6)
+        loop = x[:, :long].copy()
+        tail = x[:, long:]
+        loop[:, :tail.shape[1]] += tail
+        out.append(loop)
+    return out
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["saray", "carsi", "deniz"]:
+    if not sys.argv[1:] or "mehter" in sys.argv[1:]:
+        for name, x in zip(("davul", "mehter"), mehter()):
+            save_ogg("savas/%s.ogg" % name, level(x, 0.72, 0.12), 3)
+            print(name, round(x.shape[1] / SR, 2), "sn")
+    for name in [n for n in sys.argv[1:] if n != "mehter"] or ([] if sys.argv[1:] else ["saray", "carsi", "deniz"]):
         x = {"saray": saray, "carsi": carsi, "deniz": deniz}[name]()
         save_ogg("music/%s.ogg" % name, level(x, 0.72, 0.12), 3)
         print(name, round(x.shape[1] / SR, 1), "sn")

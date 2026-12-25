@@ -9,6 +9,7 @@ signal selection_closed
 signal view_requested(view: String)
 signal focus_plot_requested(plot_id: String)
 signal island_requested(island_id: String)
+signal visit_requested(island_id: String, spot: String)
 
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
 const BuildSheet := preload("res://scripts/ui/build_sheet.gd")
@@ -67,6 +68,9 @@ var nav: GridContainer
 var city_badge: Button
 var tugra_chip: Button
 var world_btn: IconButton
+var square_btn: IconButton
+## The island on the island map, set by main.gd.
+var shown_island := ""
 ## Coordinates, the way home and the chart of the whole sea (world view).
 var sea_chart: Control
 var missions_btn: IconButton
@@ -122,6 +126,9 @@ func _ready() -> void:
 	dialog = CityDialog.new()
 	dialog.name = "Dialog"
 	add_child(dialog)
+	dialog.akin_wanted.connect(open_akin)
+	dialog.drill_wanted.connect(func(times: float): show_akin(GameState.drill_defense(times)))
+	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))
 	dialog.notice.connect(show_toast)
 	dialog.map_target.connect(func(id: String): island_requested.emit(id))
 	dialog.plot_wanted.connect(func(id: String): focus_plot_requested.emit(id))
@@ -393,6 +400,9 @@ func _build_chrome() -> void:
 	world_btn = _nav_button("WorldButton", "Dünya", "bar:dunya")
 	world_btn.pressed.connect(func(): view_requested.emit("world"))
 	world_btn.hide()
+	square_btn = _nav_button("SquareButton", "Meydan", "bar:meydan")
+	square_btn.pressed.connect(func(): dialog.open_square(_shown_island()))
+	square_btn.hide()
 	sea_chart = SeaChart.new()
 	sea_chart.name = "SeaChart"
 	add_child(sea_chart)
@@ -934,6 +944,9 @@ func _lay_upright(view: Vector2) -> void:
 		world_btn.reparent(self)
 		move_child(world_btn, nav.get_index())
 		world_btn.tone = "dark"
+		square_btn.reparent(self)
+		move_child(square_btn, nav.get_index())
+		square_btn.tone = "dark"
 	if view_btn.get_index() != 2:
 		nav.move_child(view_btn, 2)
 	for b in nav.get_children():
@@ -951,6 +964,8 @@ func _lay_upright(view: Vector2) -> void:
 	nav_bar.queue_redraw()
 	world_btn.size = world_btn.custom_minimum_size
 	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 26.0)
+	square_btn.size = square_btn.custom_minimum_size
+	square_btn.position = Vector2(world_btn.position.x, world_btn.position.y - square_btn.size.y - 12.0)
 	sea_chart.place(header.size.y, nav_bar.position.y, _view == "world")
 	celebration_top = header.size.y + 8.0
 	quick_bar.position = Vector2(10, queue_chip.get_rect().end.y + 12.0)
@@ -1152,7 +1167,11 @@ func _build_siege_strip() -> void:
 	for state in ["normal", "hover", "pressed"]:
 		var look := UiTheme.box(Color("8f1d1a") if state != "pressed" else Color("6d1412"), Color("f0c060"), 2, 13)
 		siege_strip.add_theme_stylebox_override(state, look)
-	siege_strip.pressed.connect(func(): dialog.open_siege())
+	siege_strip.pressed.connect(func():
+		if GameState.akin_waiting().is_empty():
+			dialog.open_siege()
+		else:
+			open_akin())
 	add_child(siege_strip)
 	_siege_words = UiTheme.label("", 17, Color("fff1d0"), UiTheme.bold_font())
 	_siege_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1168,8 +1187,14 @@ func _refresh_siege() -> void:
 	var g := GameState.siege
 	var town: String = g.holder("held")
 	var port: String = g.holder("port")
-	siege_strip.visible = _upright and nav.visible and (town != "" or port != "")
+	# An army before a bandits' camp waits only a while for its captain: that comes first.
+	var waiting: Dictionary = GameState.akin_waiting()
+	siege_strip.visible = _upright and nav.visible and (town != "" or port != "" or not waiting.is_empty())
 	if not siege_strip.visible:
+		return
+	if not waiting.is_empty():
+		_siege_words.text = "%s!\n%s · %s" % [GameState.akin_word(waiting), "Savunmayı yönet" if waiting["phase"] == "gate" else "Akını yönet", GameState.format_duration(maxi(0, ceili(float(waiting["next_round"]) - GameState.now())))]
+		siege_strip.self_modulate = Color.WHITE.lerp(Color(1.45, 1.25, 1.1), 0.5 + 0.5 * sin(_time * 5.0))
 		return
 	_siege_words.text = "%s\n%s · %s" % ["Şehir işgalde, liman ablukada" if town != "" and port != "" else "Şehir işgal altında" if town != "" else "Liman ablukada",
 		town if town != "" else port, GameState.format_duration(g.seconds_left("held" if town != "" else "port"))]
@@ -1196,7 +1221,7 @@ func _tell_army() -> void:
 		if m["kind"] == "attack_in" or m["phase"] == "station":
 			continue
 		if m["phase"] == "siege":
-			word = "Savaşta"
+			word = "Savaşta" if not m.get("akin", false) else "Akın bekliyor"
 			next = 0.0
 			break
 		next = minf(next, float(m["arrive"] if m["phase"] == "out" else m["back"]) - GameState.now())
@@ -1205,7 +1230,17 @@ func _tell_army() -> void:
 	if missions_btn.caption != word:
 		missions_btn.caption = word
 
+func _shown_island() -> String:
+	return shown_island if shown_island != "" else str(GameState.city.get("island", ""))
+
+## New words in the square of the island on the map.
+func _refresh_square() -> void:
+	if square_btn.visible:
+		var fresh: int = GameState.meydan.unread(_shown_island())
+		square_btn.badge = str(fresh) if fresh > 0 else ""
+
 func _refresh_nav() -> void:
+	_refresh_square()
 	# Hamle: missions this city has under way / how many it may have.
 	missions_btn.badge = "%d/%d" % [GameState.actions_used(), GameState.action_points()]
 	missions_btn.badge_gold = true
@@ -1236,6 +1271,8 @@ func _refresh_profile() -> void:
 		tugra_chip.tooltip_text = "Hünkâr Beratı · %d Tuğra" % GameState.tugra()
 		if chip != tugra_chip.text:
 			tugra_chip.text = chip
+			if _upright:   # four figures must not run into the plus
+				tugra_chip.add_theme_font_size_override("font_size", 20 if chip.length() < 5 else 16)
 			_apply_safe_area.call_deferred()
 	avatar.emblem = GameState.my_banner()["emblem"]
 	avatar.color = GameState.flag_color()
@@ -1267,6 +1304,14 @@ func _on_city_changed() -> void:
 	show_toast("%s şehrindesin" % GameState.city.get("name", ""))
 
 func _on_mission_arrived(m: Dictionary) -> void:
+	if m.get("akin", false) and m["phase"] == "siege":
+		show_toast(GameState.akin_word(m) + ": akını yönet!")
+		return
+	if m["phase"] == "gate":
+		var home := GameState.city_index(m["to"])
+		show_toast("Düşman %s surlarının önünde! Savunmayı yönet!" % (GameState.cities[home]["name"] if home >= 0 else ""), true)
+		_refresh_nav()
+		return
 	if m["kind"] == "colonize":
 		var i := GameState.city_index(String(m.get("city_id", "")))
 		if m.get("turned", false):
@@ -1713,13 +1758,17 @@ func set_view(view: String) -> void:
 	view_btn.text = "Ada" if view == "city" else "Şehir"
 	view_btn.set_icon_name("bar:ada" if view == "city" else "bar:sehir")
 	world_btn.visible = view == "island"
-	nav.columns = 6 if world_btn.visible and not _upright else 5
+	square_btn.visible = view == "island"
+	_refresh_square()
+	nav.columns = 7 if world_btn.visible and not _upright else 5
 	view_btn.active = false
 	_apply_safe_area.call_deferred()
 
 ## The phone's back button: closes what lies on top. False when only the map is left.
 func go_back() -> bool:
-	if _moving != "":
+	if is_instance_valid(raid_page):
+		raid_page.go_back()
+	elif _moving != "":
 		_moving = ""
 		show_toast("Taşıma bırakıldı")
 	elif celebration.town_card.visible:
@@ -1733,6 +1782,27 @@ func go_back() -> bool:
 	else:
 		return false
 	return true
+
+## The raid the player leads: over everything until it is fought or he turns back.
+var raid_page: Control
+
+func open_akin(mission_id := "") -> void:
+	if mission_id == "":
+		mission_id = GameState.akin_waiting().get("id", "")
+	var battle: RefCounted = GameState.open_akin(mission_id)
+	if battle:
+		show_akin(battle, mission_id)
+
+## orders: an old raid of a report, only to be watched.
+func show_akin(battle: RefCounted, mission_id := "", orders := []) -> void:
+	if is_instance_valid(raid_page):
+		return
+	raid_page = preload("res://scripts/ui/akin_page.gd").new()
+	add_child(raid_page)
+	raid_page.setup(battle, mission_id, orders)
+	raid_page.closed.connect(func(): raid_page = null)
+	if mission_id != "":
+		close_panel()
 
 func close_panel() -> void:
 	_on_close_pressed()
@@ -1924,6 +1994,11 @@ func show_slot_info(slot: Node2D) -> void:
 	_island_info = {}
 	_active_slot = slot
 	_switching = true
+	if slot.building_id == "" and GameState.plot_lock(slot.slot_id) != "":
+		_close_context()
+		_switching = false
+		show_toast("Bu arsa %s ilmiyle açılır. Medrese'de öğrenebilirsin." % GameData.research_def(GameState.plot_lock(slot.slot_id)).get("name", ""))
+		return
 	# An empty plot goes straight to the picture cards of what can be built on it.
 	if slot.building_id == "" and GameState.job_for(slot.slot_id).is_empty() and not GameState.buildable_on(slot.slot_id).is_empty():
 		_close_context()
@@ -2206,6 +2281,14 @@ func _on_foreign_order(kind: String, info: Dictionary) -> void:
 			dialog.open_diplomacy(info["island"], info["id"])
 		"letter":
 			dialog.open_letter(info)
+		"visit":
+			visit_requested.emit(info["island"], info["id"])
+		"support":
+			dialog.open_raid(info["island"], info["id"], "support")
+		"ally":
+			dialog.open_ally(info["owner"])
+		"govern":
+			dialog.open_governor(GameState.stationed_at(info["island"], info["id"])["id"])
 
 func _on_manage_pressed() -> void:
 	if not _island_info.is_empty():

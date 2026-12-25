@@ -2,6 +2,9 @@ extends SceneTree
 ## A city occupied by a governor and a port under blockade: who comes, what stops,
 ## how the owner frees them. Run: godot --headless --path . --script res://tests/occupied_smoke.gd
 
+## So long after he arrives the storm is over: he waits before the walls for the player to lead.
+const GATE := 601.0
+
 var failed := false
 
 func check(ok: bool, what: String) -> void:
@@ -51,7 +54,7 @@ func _init() -> void:
 	check(gs._schedule_revenge(n, isl, n["spot"], town["id"], gs.now(), "occupy") > 0.0, "the army is gathered")
 	check(gs.incoming_attacks()[0]["goal"] == "occupy", "it comes to stay")
 	var goods: float = gs.resources["kereste"]
-	pass_to(gs, float(gs.incoming_attacks()[0]["arrive"]) + 1.0)
+	pass_to(gs, float(gs.incoming_attacks()[0]["arrive"]) + GATE)
 	check(s.occupied(), "the city falls")
 	check(gs.holder_of(0) == n["owner"], "the occupier's sancak flies")
 	check(gs.city_banner(0) == gs.banner_of(n["owner"]), "with his colours")
@@ -93,7 +96,7 @@ func _init() -> void:
 	gs.missions.clear()
 	n["level"] = 8
 	check(gs._schedule_revenge(n, isl, n["spot"], town["id"], gs.now(), "blockade") > 0.0, "the galleys gather")
-	pass_to(gs, float(gs.incoming_attacks()[0]["arrive"]) + 1.0)
+	pass_to(gs, float(gs.incoming_attacks()[0]["arrive"]) + GATE)
 	check(s.port_shut() and not s.occupied(), "the port is shut, the city free")
 	check(gs.holder_of(0) == "", "our sancak still flies over the city")
 	check(gs.check_transport(1, {"kereste": 100}) == gs.Mission.PORT_SHUT, "nothing sails out")
@@ -132,7 +135,7 @@ func _init() -> void:
 	gs.missions.clear()
 	town["units"] = {"kalyon": 40}
 	gs._schedule_revenge(n, isl, n["spot"], town["id"], gs.now(), "blockade")
-	pass_to(gs, float(gs.incoming_attacks()[0]["arrive"]) + 1.0)
+	pass_to(gs, float(gs.incoming_attacks()[0]["arrive"]) + GATE)
 	check(not s.port_shut() and gs.reports[0]["won"], "the fleet guards its port")
 
 	# From the server: another player's name, no garrison known.

@@ -1,0 +1,32 @@
+{
+ "version": 1,
+ "comment": "Governors of the towns the player occupies (scripts/core/vali.gd). Rates are per hour; unrest runs from 0 to 100.",
+ "post_akce_per_level": 150,
+ "change_akce_per_level": 60,
+ "change_unrest": 8,
+ "valis": [
+  {"id": "defterdar", "name": "Defterdar Vali", "text": "Hesabı kuvvetlidir: haraç %25 artar.", "icon": "akce", "tribute_pct": 25, "unrest": 0.0, "rising_pct": 0},
+  {"id": "muhafiz", "name": "Muhafız Vali", "text": "Askeri düzende tutar: isyan çıkarsa asiler %35 zayıf olur.", "icon": "kalkan", "tribute_pct": 0, "unrest": -0.5, "rising_pct": -35},
+  {"id": "kadi", "name": "Kadı Vali", "text": "Halk ona güvenir: huzursuzluk çok daha yavaş artar.", "icon": "ilim", "tribute_pct": -10, "unrest": -2.0, "rising_pct": 0}
+ ],
+ "taxes": [
+  {"id": "hafif", "name": "Hafif", "tribute_pct": -40, "unrest": -3.0},
+  {"id": "orta", "name": "Orta", "tribute_pct": 0, "unrest": 1.5},
+  {"id": "agir", "name": "Ağır", "tribute_pct": 60, "unrest": 5.0}
+ ],
+ "orders_of_state": [
+  {"id": "eski", "name": "Eski düzen", "text": "Şehrin kendi usulü sürer.", "tribute_pct": 0, "unrest": 0.0, "rising_pct": 0},
+  {"id": "timar", "name": "Tımar düzeni", "text": "Haraç %20 azalır, her saat kereste de gelir.", "tribute_pct": -20, "unrest": 0.5, "rising_pct": 0, "goods": {"kereste": 8}},
+  {"id": "iltizam", "name": "İltizam", "text": "Vergi mültezime satılır: haraç %35 artar, halk öfkelenir.", "tribute_pct": 35, "unrest": 2.0, "rising_pct": 0},
+  {"id": "vakif", "name": "Vakıf düzeni", "text": "Gelirin bir kısmı halka döner: haraç %35 azalır, huzur gelir.", "tribute_pct": -35, "unrest": -3.0, "rising_pct": 0},
+  {"id": "ordu", "name": "Ordu idaresi", "text": "Sokağa asker çıkar: haraç %15 azalır, asiler yarı yarıya zayıflar.", "tribute_pct": -15, "unrest": 1.0, "rising_pct": -50}
+ ],
+ "deeds": [
+  {"id": "ekmek", "name": "Ekmek dağıt", "text": "Huzursuzluk 30 azalır.", "icon": "huzur", "akce_per_level": 45, "unrest": -30, "wait_hours": 4},
+  {"id": "ambar", "name": "Ambarı boşalt", "text": "Ambarın açık malının yarısı gemilerine yüklenir.", "icon": "sandik", "akce_per_level": 0, "unrest": 30, "wait_hours": 8},
+  {"id": "asker", "name": "Asker topla", "text": "Şehrin gençleri garnizona azap olarak katılır.", "icon": "piyade", "akce_per_level": 20, "unrest": 20, "wait_hours": 12, "men_per_level": 1.5}
+ ],
+ "both_sides_pct": 25,
+ "rising": {"azap_per_level": 5, "from": 4, "share_after": 45},
+ "customs": {"akce_per_level_hour": 10, "goods_per_level_hour": 6, "special_per_level_hour": 3, "room_per_ship": 250, "seized_every_hours": 3}
+}

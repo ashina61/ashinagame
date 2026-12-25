@@ -3,6 +3,7 @@ extends Node2D
 ## its court, and his arma on the cloth that hangs from its walls. While another
 ## player holds the city these are the occupier's (GameState.city_banner). The static parts serve every other flag of the game.
 
+const Town := preload("res://scripts/town_view.gd")
 const SHADER := preload("res://scripts/sancak.gdshader")
 const POLE := Color("4a3a2a")
 const GILT := Color("f0c060")
@@ -23,7 +24,7 @@ static func dye() -> ShaderMaterial:
 	if _dye == null:
 		_dye = ShaderMaterial.new()
 		_dye.shader = SHADER
-	_dye.set_shader_parameter("cloth", GameState.city_banner()["color"])
+	_dye.set_shader_parameter("cloth", Town.banner()["color"])
 	return _dye
 
 ## The colours of an army: its tents, coats and sails.
@@ -117,7 +118,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	var banner: Dictionary = GameState.city_banner()
+	var banner: Dictionary = Town.banner()
 	var emblem := arma(banner["emblem"])
 	for c in _cloths:
 		# The arma follows the slant of the cloth.

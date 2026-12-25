@@ -197,9 +197,13 @@ func check_strike(side: String) -> String:
 		return "Şehir zaten senin elinde." if side == TOWN else "Liman zaten açık."
 	if from_server(side):
 		return "Bu düğüm oyuncular arası savaş açılınca çalışacak."
-	if not Battle.can_fight(_home(gs.current, "land" if side == TOWN else "sea")):
+	if not Battle.can_fight(_strikers(side)):
 		return "Şehirde savaşacak asker yok. Kışla'da asker yetiştir." if side == TOWN else "Limanda savaş gemisi yok. Tersane'de gemi yap."
 	return ""
+
+## The garrison with the allies in the town, or the warships.
+func _strikers(side: String) -> Dictionary:
+	return gs.allies.joined(gs.current, _home(gs.current, "land"), gs.now()) if side == TOWN else _home(gs.current, "sea")
 
 ## The garrison rises against the occupier, or the warships sail out against the
 ## blockade. Fought at once; what is left of the enemy stays. Returns the report or {}.
@@ -211,8 +215,8 @@ func strike(side: String) -> Dictionary:
 	var c := _city(i)
 	var ours := _home(i, "land" if side == TOWN else "sea")
 	var owner := holder(side)
-	var fight := Battle.fight(ours, force(side), 0, gs.battle_bonus())
-	_settle(i, ours, fight["attacker"]["end"])
+	var fight := Battle.fight(_strikers(side), force(side), 0, gs.battle_bonus())
+	_settle(i, ours, gs.allies.shared(i, ours, fight["attacker"]["end"], gs.now()) if side == TOWN else fight["attacker"]["end"])
 	var report: Dictionary = gs._new_report("raid", gs.now(), {
 		"island": c["island"], "spot": c["spot"], "target": c["name"], "owner": owner, "level": int(c[side + "_level"]), "from": c["name"],
 		"mode": "revolt" if side == TOWN else "harbour", "won": fight["won"], "landed": true,
@@ -242,3 +246,53 @@ func pay(side: String) -> bool:
 	gs.add_news("serasker", "%s fidyeyi aldı ve %s." % [holder(side), "askerlerini şehirden çekti" if side == TOWN else "limandan demir aldı"], gs.now(), gs.current)
 	release(gs.current, side)
 	return true
+
+# --- Flight ------------------------------------------------------------------------------
+
+## A town that is sacked again and again may leave: its people load everything on ships and
+## found it anew, buildings and all, on a far quiet island. Three sacks in two days open the way.
+func count_sack(index: int, t: float) -> void:
+	var c := _city(index)
+	c["sacks"] = c.get("sacks", []).filter(func(x): return t - float(x) < rule("flee_hours", 48) * 3600.0) + [t]
+	if sacks(index) >= int(rule("flee_after", 3)):
+		gs.add_news("divan", "%s durmadan yağmalanıyor. Halk uzak bir adaya göç etmeye hazır." % c["name"], t, index)
+
+func sacks(index := -1) -> int:
+	return _city(index).get("sacks", []).filter(func(x): return gs.now() - float(x) < rule("flee_hours", 48) * 3600.0).size()
+
+## "" when the city may leave, else why not.
+func check_flee(index := -1) -> String:
+	var c := _city(index)
+	var i: int = gs.current if index < 0 else index
+	if sacks(index) < int(rule("flee_after", 3)):
+		return "Göç için şehrin iki günde %d kez yağmalanmış olmalı." % int(rule("flee_after", 3))
+	if Online.is_online():
+		return "Göç, oyuncular arası savaş açılınca çalışacak."
+	if occupied(i) or port_shut(i):
+		return "Şehir düşman elindeyken göç edilemez."
+	if gs.missions.any(func(m): return m["kind"] != "attack_in" and (m.get("from", "") == c["id"] or m.get("to", "") == c["id"])):
+		return "Önce yoldaki gemilerin ve askerlerin dönsün."
+	return "" if not _refuges(i).is_empty() else "Boş ada kalmamış."
+
+## Free places on islands far away, the nearer half of the sea left out.
+func _refuges(index: int) -> Array:
+	var from: String = gs.cities[index]["island"]
+	var ids: Array = GameData.island_ids().duplicate()
+	ids.sort_custom(func(a, b): return GameData.island_distance(from, a) > GameData.island_distance(from, b))
+	return ids.slice(0, maxi(1, ids.size() / 2)).filter(func(id): return id != from and not gs.settle.free_spots(id).is_empty())
+
+## Sails away for good; returns "" or why not.
+func flee(index := -1) -> String:
+	var why := check_flee(index)
+	if why != "":
+		return why
+	var i: int = gs.current if index < 0 else index
+	var far := _refuges(i)
+	var island: String = far[randi() % far.size()]
+	gs.missions = gs.missions.filter(func(m): return not (m["kind"] == "attack_in" and m.get("to", "") == gs.cities[i]["id"]))
+	gs.cities[i]["sacks"] = []
+	gs.cities[i].erase("burnt_at")
+	gs.move_city(i, island, gs.settle.free_spots(island)[0])
+	gs.add_news("divan", "%s halkı %s üzerinde yeni yurdunu kurdu." % [gs.cities[i]["name"], GameData.island_data(island).get("name", "")], gs.now(), i)
+	gs.missions_changed.emit()
+	return ""

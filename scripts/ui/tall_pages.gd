@@ -5,6 +5,7 @@ extends RefCounted
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
+const NextLevel := preload("res://scripts/ui/next_level.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
 const HOME := {"divan": "divan", "medrese": "medrese", "market": "bedesten", "iskele": "iskele", "kahvehane": "kahvehane",
 	"tophane": "tophane", "pirate": "korsan_kalesi", "abide": "cami", "blackmarket": "karaborsa", "charity": "vakif_dairesi",
@@ -16,7 +17,10 @@ var gs: Node
 var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
 var siege: RefCounted = preload("res://scripts/ui/siege_page.gd").new(self)
 var orderly: RefCounted = preload("res://scripts/ui/orderly_pages.gd").new(self)
+var vali: RefCounted = preload("res://scripts/ui/vali_page.gd").new(self)
 var settle: RefCounted = preload("res://scripts/ui/settle_page.gd").new(self)
+var meydan: RefCounted = preload("res://scripts/ui/meydan_page.gd").new(self)
+var ally: RefCounted = preload("res://scripts/ui/ally_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var _amount := 0          # which step of the market amounts
 var _cost_shown := {}
@@ -68,6 +72,9 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"deploy": orderly.march(body)
 		"colony": settle.colony(body)
 		"places": settle.places(body)
+		"governor": vali.fill(body)
+		"ally": ally.fill(body)
+		"square": meydan.fill(body)
 		"report": return orderly.report(body)
 		"shield": siege.shield(body)
 		_: return false
@@ -277,7 +284,28 @@ func _level_card(body: Control, id: String, plot: String) -> void:
 	_gains(_flow(c, 6), id, level, 2)
 	if c.get_child(1).get_child_count() == 0:
 		c.add_child(_text(str(GameData.building(id).get("summary", "")).get_slice(". ", 0).trim_suffix(".") + ".", 20, Paper.MUTED))
+	_next(v, id, level)
 	_work(v, id, plot, level)
+
+## What the coming level brings, line by line; new things stand out.
+func _next(v: VBoxContainer, id: String, level: int) -> void:
+	var lines: Array = NextLevel.lines(gs, id, level)
+	if lines.is_empty():
+		return
+	var box := PanelContainer.new()
+	box.name = "Next"
+	var look := UiTheme.box(Color("eef3e0"), Color("8fae6b"), 1, 12)
+	look.set_content_margin_all(10)
+	box.add_theme_stylebox_override("panel", look)
+	v.add_child(box)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 3)
+	box.add_child(list)
+	list.add_child(_text("Seviye %d olunca" % (level + 1), 21, Paper.GREEN, true))
+	for l in lines:
+		var h := _line(list, 8)
+		h.add_child(_pic(d.unit_picture(l["unit"]) if l.has("unit") else UiTheme.icon(l.get("icon", "yukselt")), 40 if l.has("unit") else 28))
+		h.add_child(_text(l["text"], 20, Paper.GREEN if l.get("fresh", false) else Paper.INK, l.get("fresh", false)))
 
 func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 	var job: Dictionary = gs.job_for(plot)
@@ -344,6 +372,7 @@ func _building(body: Control) -> void:
 	var gains := _flow(v, 8)
 	gains.alignment = FlowContainer.ALIGNMENT_CENTER
 	_gains(gains, id, level)
+	_next(v, id, level)
 	_work(v, id, plot, level)
 	_looks(body, id, level)
 	d._fill_works(id)
@@ -446,6 +475,7 @@ func _army(body: Control) -> void:
 		_live(func():
 			l.text = "%d %s talimde · %s" % [batch["count"], GameData.unit_name(batch["unit"]), gs.format_duration(gs.seconds_left(batch))]
 			bar.value = gs.job_progress(batch))
+		_line_up(body, b)
 	var ids := GameData.units_of(b)
 	if ids.is_empty():
 		return
@@ -474,6 +504,26 @@ func _army(body: Control) -> void:
 	if gs.unit_count(d._recruit) > 0:
 		body.add_child(UiTheme.label("Terhis", 27, Paper.HEAD, UiTheme.title_font()))
 		d.state.discharge(body, false, d._recruit)
+
+## Who drills next: the batches that wait, each with its own way out.
+func _line_up(body: Control, b: String) -> void:
+	var line: Array = gs.training_line(b)
+	if line.size() < 2:
+		return
+	var v := _card(body, "Line", false, 6)
+	v.add_child(_text("Sırada %d / %d" % [line.size() - 1, maxi(gs.training_slots(), line.size()) - 1], 21, Paper.HEAD, true))
+	for i in range(1, line.size()):
+		var batch: Dictionary = line[i]
+		var h := _line(v, 10)
+		h.add_child(_pic(d.unit_picture(batch["unit"]), 52))
+		h.add_child(_text("%d %s · %s" % [batch["count"], GameData.unit_name(batch["unit"]), gs.format_duration(int(float(batch["finish"]) - float(batch["start"])))], 20))
+		var at := i
+		var out := _btn("Drop_%d" % i, "Çıkar", false, func():
+			if gs.cancel_training(b, at):
+				d.notice.emit("Sıradan çıkarıldı, bedel geri verildi", false), 52)
+		out.custom_minimum_size.x = 100
+		out.size_flags_horizontal = Control.SIZE_SHRINK_END
+		h.add_child(out)
 
 func _tile(node_name: String, tex: Texture2D, caption: String, lit := false, high := 148) -> Button:
 	var b := Button.new()
@@ -594,7 +644,7 @@ func _unit(body: Control, id: String) -> void:
 	var train := _btn("Train", "Yetiştir", true, func():
 		var n := int(d._train_counts.get(id, 0))
 		var r: int = gs.train(id, n)
-		d.notice.emit("%d %s talime başladı" % [n, u["name"]] if r == gs.Army.OK else d.army_text(r, id), r != gs.Army.OK), 68)
+		d.notice.emit(("%d %s sıraya girdi" if gs.training_line(u["building"]).size() > 1 else "%d %s talime başladı") % [n, u["name"]] if r == gs.Army.OK else d.army_text(r, id), r != gs.Army.OK), 68)
 	v.add_child(train)
 	slider.max_value = maxi(1, gs.max_trainable(id))
 	slider.value = clampi(int(d._train_counts.get(id, 10)), 0, gs.max_trainable(id))
@@ -612,7 +662,8 @@ func _unit(body: Control, id: String) -> void:
 		_price(price, "unit", cost, gs.train_seconds(id, maxi(n, 1)))
 		var r: int = gs.check_train(id, n)
 		train.disabled = r != gs.Army.OK
-		train.text = "%d %s yetiştir" % [n, u["name"]] if r == gs.Army.OK else ("Talim sürüyor" if r == gs.Army.BUSY else ("Kaynak ya da halk yetmiyor" if most == 0 else "Adet seç")))
+		var behind: bool = not gs.training_in(u["building"]).is_empty()
+		train.text = ("%d %s sıraya ekle" if behind else "%d %s yetiştir") % [n, u["name"]] if r == gs.Army.OK else (("Sıra dolu" if gs.berat_active() else "Talim sürüyor · Beratla sıraya eklenir") if r == gs.Army.BUSY else ("Kaynak ya da halk yetmiyor" if most == 0 else "Adet seç")))
 
 # --- Bedesten ----------------------------------------------------------------------------
 

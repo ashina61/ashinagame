@@ -7,6 +7,7 @@ extends Node2D
 ## finished stretches of the town wall. While the city is occupied most people
 ## stay at home and the enemy's men keep the wall (scripts/city_siege.gd).
 
+const Town := preload("res://scripts/town_view.gd")
 ## A quiet town has just risen; `why` is "yolsuzluk" or "huzur".
 signal gathered(why: String)
 
@@ -20,6 +21,8 @@ const Sancak := preload("res://scripts/sancak.gd")
 const GUARD_CELL := Vector2(112, 144)
 const FOLK_CELL := Vector2(112, 128)
 const FOLK_COUNT := 15
+## Every row of the sheet is one of them, six moments of a walk.
+const STEPS := 6
 const CROWD_CELL := Vector2(128, 150)
 const CROWD_COUNT := 8
 const DONKEY := 11
@@ -27,13 +30,14 @@ const CHILDREN := [6, 10]
 const MIN_WALKERS := 12
 const MAX_WALKERS := 60
 const PEOPLE_PER_WALKER := 8.0
-const WALKER_SCALE := 0.18   # an adult is some 20 units tall: as high as a door
+const WALKER_SCALE := 0.21   # an adult is some 21 units tall: as high as a door
 const GUARD_SCALE := 0.19
 const CityWall := preload("res://scripts/city_wall.gd")
 const MAX_CROWD := 30
 const SHOUTS := {
 	"yolsuzluk": ["Adalet isteriz!", "Rüşvete hayır!", "Kadı nerede?", "Hakkımızı yediler!"],
 	"huzur": ["Bu vergi çok!", "Ekmek isteriz!", "Kahve bile yok!", "Sesimizi duyun!"],
+	"isyan": ["Askerini çek!", "Bu haraç yeter!", "Şehrimiz bizim!", "Valiyi istemeyiz!"],
 }
 
 var stage := 0
@@ -52,6 +56,7 @@ var _time := 0.0
 var _gate := false
 var _guards: Array = []
 var _enemy := false
+var _watch := ""
 var _next_shout := 2.0
 var _shout: Label
 var _rng := RandomNumberGenerator.new()
@@ -109,8 +114,8 @@ func refresh() -> void:
 func _sync_walkers() -> void:
 	if _streets.is_empty():
 		return
-	var want := clampi(int(GameState.population / PEOPLE_PER_WALKER), MIN_WALKERS, MAX_WALKERS)
-	if GameState.siege.occupied():
+	var want := clampi(int(Town.population() / PEOPLE_PER_WALKER), MIN_WALKERS, MAX_WALKERS)
+	if Town.occupied():
 		want = maxi(4, want / 3)
 	while _walkers.size() < want:
 		_walkers.append(_new_walker())
@@ -134,9 +139,9 @@ func _new_walker() -> Dictionary:
 	var who := _rng.randi_range(0, FOLK_COUNT - 1)
 	var pace := _rng.randf_range(10.0, 17.0) * (1.6 if who in CHILDREN else 1.0)
 	return {
-		"node": _person(FOLK, FOLK_CELL, who, 8, WALKER_SCALE), "donkey": who == DONKEY,
+		"node": _person(FOLK, FOLK_CELL, who * STEPS, STEPS, WALKER_SCALE), "donkey": who == DONKEY,
 		"street": s, "d": _rng.randf() * float(_lengths[s]), "dir": 1.0 if _rng.randf() < 0.5 else -1.0,
-		"speed": pace, "side": _rng.randf_range(-5.0, 5.0), "phase": _rng.randf() * TAU, "pause": 0.0,
+		"speed": pace, "side": _rng.randf_range(-5.0, 5.0), "phase": _rng.randf(), "pause": 0.0, "child": who in CHILDREN,
 	}
 
 func _process(delta: float) -> void:
@@ -166,7 +171,7 @@ func _walk(w: Dictionary, delta: float) -> void:
 	w["owed"] = 0.0
 	if w["pause"] > 0.0:
 		w["pause"] -= delta
-		node.rotation = 0.0
+		stride(node, 0.0)   # both feet on the ground
 		node.position = _walker_pos(w)
 		return
 	var length: float = _lengths[w["street"]]
@@ -181,12 +186,13 @@ func _walk(w: Dictionary, delta: float) -> void:
 	var at := _walker_pos(w)
 	if absf(at.x - before.x) > 0.02 and before != Vector2.ZERO:
 		node.flip_h = at.x < before.x
-	# Two steps a second: the body rocks and lifts a little with each.
-	var step: float = _time * w["speed"] * 0.62 + w["phase"]
-	node.rotation = sin(step) * (0.03 if w["donkey"] else 0.075)
+	stride(node, _time * w["speed"] / (20.0 if w["donkey"] else (9.0 if w["child"] else 13.0)) + w["phase"])
 	node.position = at
 	node.visible = not (_gate and CityWall.HARBOUR_GATE.has_point(at))   # under the arch
-	node.offset.y = -node.region_rect.size.y + 4.0 - absf(sin(step)) * (3.0 if w["donkey"] else 7.0)
+
+## The picture for this moment of the walk; at: strides taken.
+static func stride(node: Sprite2D, at: float) -> void:
+	node.region_rect.position.x = int(fposmod(at, 1.0) * STEPS) * node.region_rect.size.x
 
 func _walker_pos(w: Dictionary) -> Vector2:
 	var line: PackedVector2Array = _streets[w["street"]]
@@ -200,15 +206,17 @@ func _walker_pos(w: Dictionary) -> Vector2:
 ## One janissary for every stretch of a wall high enough to have a walk; the
 ## full height has them all, the battlements before it every second one.
 func _sync_guards() -> void:
-	var look: int = CityWall.look_of(GameState.building_level("surlar"))
+	var look: int = CityWall.look_of(Town.building_level("surlar"))
 	_gate = look > 0
 	var beats: Array = GameData.city_life.get("patrols", []) if look >= 2 else []
 	if look == 2:
 		beats = range(0, beats.size(), 2).map(func(i: int): return beats[i])
 	var lower := Vector2(0, 0.0 if look == 3 else CityWall.LOWER_WALK)
-	var enemy: bool = GameState.siege.occupied()
-	if _guards.size() == beats.size() and enemy == _enemy:
+	var enemy: bool = Town.occupied()
+	var sign_of := "%d %s %s" % [look, Town.holder("held"), Town.key()]
+	if sign_of == _watch:
 		return
+	_watch = sign_of
 	_enemy = enemy
 	for g in _guards:
 		g["node"].queue_free()
@@ -225,7 +233,7 @@ func _keeper() -> Sprite2D:
 	if not _enemy:
 		return _person(GUARDS, GUARD_CELL, 0, 4, GUARD_SCALE)
 	var s := _person(ENEMIES, ENEMY_CELL, 0, 8, GUARD_SCALE * 1.07)
-	s.material = Sancak.army(GameState.siege.holder("held"))
+	s.material = Sancak.army(Town.holder("held"))
 	return s
 
 ## Up and down the walk; at each end he grounds his musket and looks out.
@@ -251,20 +259,19 @@ func _patrol(g: Dictionary, delta: float) -> void:
 
 ## 0..1: how badly the city is ruled. Bribery counts first, then an unhappy people.
 static func unrest() -> float:
-	return maxf(GameState.corruption(), clampf(-GameState.happiness() / 200.0, 0.0, 1.0))
+	return Town.anger()
 
 func _sync_crowd() -> void:
 	var bad := unrest()
-	cause = "yolsuzluk" if GameState.corruption() > 0.0 else "huzur"
-	# Under foreign spears nobody gathers.
-	var want := 0 if bad < 0.04 or GameState.siege.occupied() else clampi(6 + int(bad * 32.0), 8, MAX_CROWD)
+	cause = "isyan" if Town.visiting() else "yolsuzluk" if GameState.corruption() > 0.0 else "huzur"
+	var want := 0 if bad < 0.04 else clampi(6 + int(bad * 32.0), 8, MAX_CROWD)
 	if crowd.size() == want:
 		return
 	var before := crowd.size()
 	for s in crowd:
 		s.queue_free()
 	crowd.clear()
-	var plot := GameData.plot(GameState.plot_with("divan"))
+	var plot := GameData.plot(Town.plot_with("divan"))
 	if want == 0 or plot.is_empty():
 		_shout.hide()
 		return
@@ -286,7 +293,7 @@ func _sync_crowd() -> void:
 		s.modulate.a = 0.0
 		create_tween().tween_property(s, "modulate:a", 1.0, 0.8)
 		crowd.append(s)
-	if before == 0:
+	if before == 0 and not Town.visiting():
 		gathered.emit(cause)
 
 func _stir_crowd(delta: float) -> void:
@@ -316,10 +323,10 @@ func _stir_crowd(delta: float) -> void:
 
 func _draw() -> void:
 	for p in _piers.size():
-		if p < mini(GameState.ships_free(), _piers.size()):
+		if p < mini(Town.ships(), _piers.size()):
 			_draw_boat(_piers[p] + Vector2(16, 10), sin(_time * 1.6 + p) * 2.0, 1.0, Color("e2d6bb"), false)
 	for s in _sailers:
-		if GameState.siege.port_shut():
+		if Town.port_shut():
 			break   # no merchant comes near
 		var pos: Vector2 = _at(_lane, s["t"] * _length(_lane)) + s["offset"]
 		_draw_boat(pos, sin(_time * 1.2 + s["t"] * 20.0) * 2.5, s["dir"], s["sail"], true)

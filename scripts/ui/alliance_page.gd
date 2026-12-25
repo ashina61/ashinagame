@@ -5,6 +5,7 @@ extends RefCounted
 ## All rules live in scripts/net/alliance.gd; this only draws and calls it.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Sancak := preload("res://scripts/sancak.gd")
 const C_TEXT := Color("f7e6c9")
 const C_MUTED := Color("cfb995")
 const C_GOLD := Color("f0c060")
@@ -48,7 +49,7 @@ func fill(body: VBoxContainer) -> void:
 		for t in al().tasks().get("list", []):
 			if t["state"] == "ready":
 				ready += 1
-		tabs = [["genel", "Genel"], ["gorev", "Görevler" + (" (%d)" % ready if ready > 0 else "")], ["uyeler", "Üyeler (%d)" % m["members"].size()], ["sohbet", "Sohbet"],
+		tabs = [["genel", "Genel"], ["gorev", "Görevler" + (" (%d)" % ready if ready > 0 else "")], ["uyeler", "Üyeler (%d)" % m["members"].size()], ["yardim", "Yardımlaşma" + (" (!)" if not GameState.allies.call_().is_empty() else "")], ["sohbet", "Sohbet"],
 			["liste", "İttifaklar"], ["yonet", "Yönet" + (" (%d)" % waiting if waiting > 0 else "")]]
 	var ids := tabs.map(func(p): return p[0])
 	if not tab in ids:
@@ -67,6 +68,7 @@ func fill(body: VBoxContainer) -> void:
 		"genel": _overview(body, m)
 		"gorev": _tasks(body, m)
 		"uyeler": _members(body, m)
+		"yardim": _aid(body)
 		"sohbet": _chat(body, m)
 		"liste": _list(body, m)
 		"kur": _found(body)
@@ -191,7 +193,7 @@ func _crest_card(body: VBoxContainer, m: Dictionary) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
 	card.add_child(h)
-	h.add_child(_shield(String(m["tag"]), 92))
+	h.add_child(_shield(m, 92))
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 0)
@@ -207,23 +209,26 @@ func _crest_card(body: VBoxContainer, m: Dictionary) -> void:
 	var line := "Senin rütben: %s" % al().RANK_NAMES[m["rank"]] if m["rank"] != "" else ("Kapı açık, hemen katılabilirsin" if m["open"] else "Başvuruyla üye alıyor")
 	v.add_child(UiTheme.label(line, 19, C_MUTED))
 
-## The banner of an alliance: a pennon in its own colour with its letters.
-func _shield(tag: String, size: int) -> Control:
+## The sancak of an alliance: a pennon in its colour with its arma and its letters.
+func _shield(a: Dictionary, size: int) -> Control:
 	var c := ReferenceRect.new()   # a bare Control would be dropped as a spacer on narrow pages
-	c.custom_minimum_size = Vector2(size, size)
+	c.custom_minimum_size = Vector2(size, size * 1.12)
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cloth := Color.from_hsv(float(posmod(hash(tag), 12)) / 12.0, 0.62, 0.52)
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var look: Dictionary = al().banner_of(a)
+	var cloth: Color = look["color"]
+	var tag := String(a["tag"])
 	c.draw.connect(func():
 		var s := c.size
-		var pts := PackedVector2Array([Vector2(0.08, 0.04) * s, Vector2(0.92, 0.04) * s, Vector2(0.92, 0.72) * s, Vector2(0.5, 0.98) * s, Vector2(0.08, 0.72) * s])
-		c.draw_colored_polygon(pts, cloth)
+		var pts := PackedVector2Array([Vector2(0.06, 0.03) * s, Vector2(0.94, 0.03) * s, Vector2(0.94, 0.78) * s, Vector2(0.5, 0.99) * s, Vector2(0.06, 0.78) * s])
+		c.draw_polygon(pts, [cloth.lightened(0.12), cloth, cloth.darkened(0.12), cloth.darkened(0.25), cloth])
 		pts.append(pts[0])
 		c.draw_polyline(pts, Color("d9a441"), 3.0, true)
-		c.draw_circle(Vector2(0.5, 0.3) * s, s.x * 0.17, Color("f6ecd6"), true, -1.0, true)
-		c.draw_circle(Vector2(0.56, 0.29) * s, s.x * 0.135, cloth, true, -1.0, true)
-		var fs := int(s.x * 0.23)
-		c.draw_string(UiTheme.bold_font(), Vector2(0, s.y * 0.7), tag, HORIZONTAL_ALIGNMENT_CENTER, s.x, fs, Color("fff3df")))
+		var side := s.x * 0.52
+		c.draw_texture_rect(Sancak.arma(look["emblem"]), Rect2(Vector2((s.x - side) * 0.5, s.y * 0.08), Vector2(side, side)), false, Color(1.15, 1.15, 1.15))
+		c.draw_string_outline(UiTheme.bold_font(), Vector2(0, s.y * 0.75), tag, HORIZONTAL_ALIGNMENT_CENTER, s.x, int(s.x * 0.22), 4, cloth.darkened(0.5))
+		c.draw_string(UiTheme.bold_font(), Vector2(0, s.y * 0.75), tag, HORIZONTAL_ALIGNMENT_CENTER, s.x, int(s.x * 0.22), Color("fff3df")))
 	return c
 
 func _numbers(body: VBoxContainer, m: Dictionary) -> void:
@@ -453,6 +458,14 @@ func _members(body: VBoxContainer, m: Dictionary) -> void:
 		if (my_rank == "lider" and p["rank"] != "lider") or (my_rank == "vekil" and p["rank"] == "uye"):
 			h.add_child(_action("Kick", "Çıkar", func(): return await al().kick(uid), "%s ittifaktan çıkarıldı." % p["name"], true))
 
+# --- Yardımlaşma -----------------------------------------------------------------
+
+func _aid(body: VBoxContainer) -> void:
+	if al().remote():
+		body.add_child(_note("Gerçek oyuncularla asker ve mal yardımlaşması, oyuncular arası savaş açılınca başlayacak."))
+	else:
+		d._upright.ally.board(body)
+
 # --- Sohbet ----------------------------------------------------------------------
 
 func _chat(body: VBoxContainer, m: Dictionary) -> void:
@@ -577,7 +590,7 @@ func _list(body: VBoxContainer, m: Dictionary) -> void:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 12)
 		row.add_child(r)
-		r.add_child(_shield(String(a["tag"]), 72))
+		r.add_child(_shield(a, 72))
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 0)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -643,7 +656,7 @@ func _found(body: VBoxContainer) -> void:
 
 func _manage(body: VBoxContainer, m: Dictionary) -> void:
 	var boss: bool = m["rank"] in ["lider", "vekil"]
-	if boss:
+	if boss and al().can("decide"):
 		body.add_child(UiTheme.label("Başvurular", 22, C_GOLD, UiTheme.bold_font()))
 		if m["applications"].is_empty():
 			body.add_child(_note("Bekleyen başvuru yok."))
@@ -667,6 +680,9 @@ func _manage(body: VBoxContainer, m: Dictionary) -> void:
 			var uid: String = a["id"]
 			h.add_child(_action("Accept", "Kabul", func(): return await al().decide(uid, true), "%s aramıza katıldı." % a["name"], false, true))
 			h.add_child(_action("Reject", "Ret", func(): return await al().decide(uid, false), "Başvuru geri çevrildi."))
+	if boss and al().can("banner"):
+		_banner(body, m)
+	if boss and al().can("announce"):
 		body.add_child(UiTheme.label("İttifak bilgileri", 22, C_GOLD, UiTheme.bold_font()))
 		var ann := _area(body, "AnnouncementEdit", "Duyuru", m["announcement"], "Bütün üyelerin göreceği haber")
 		var about := _area(body, "AboutEdit", "Tanıtım", m["about"], "Listede görünen tanıtım")
@@ -692,8 +708,7 @@ func _manage(body: VBoxContainer, m: Dictionary) -> void:
 			d.notice.emit(err if err != "" else "Kaydedildi", err != "")
 			d._rebuild())
 		body.add_child(save)
-	else:
-		body.add_child(_note("Duyuruyu, tanıtımı ve başvuruları lider ile vekiller yönetir."))
+	_rights(body, m)
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_theme_constant_override("separation", 16)
@@ -705,6 +720,85 @@ func _manage(body: VBoxContainer, m: Dictionary) -> void:
 		bottom.add_child(_action("Disband", "İttifakı dağıt", func(): return await al().disband(), "İttifak dağıtıldı.", true))
 		if not alone:
 			body.add_child(_note("Ayrılmak için önce Üyeler sekmesinden liderliği birine ver."))
+
+## Colour and arma of the alliance; a tap changes them for everybody.
+func _banner(body: VBoxContainer, m: Dictionary) -> void:
+	body.add_child(UiTheme.label("İttifak sancağı", 22, C_GOLD, UiTheme.bold_font()))
+	var look: Dictionary = al().banner_of(m)
+	var flag := 0
+	for i in GameState.FLAG_COLORS.size():
+		if Color(GameState.FLAG_COLORS[i]) == look["color"]:
+			flag = i
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	body.add_child(h)
+	h.add_child(_shield(m, 120))
+	var colors := HFlowContainer.new()
+	colors.name = "BannerColors"
+	colors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	colors.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	colors.add_theme_constant_override("h_separation", 8)
+	colors.add_theme_constant_override("v_separation", 8)
+	h.add_child(colors)
+	var paint := func(f: int, e: String):
+		var err: String = await al().set_banner(f, e)
+		if err != "":
+			d.notice.emit(err, true)
+		d._rebuild()
+	for i in GameState.FLAG_COLORS.size():
+		colors.add_child(_swatch("Color_%d" % i, Color(GameState.FLAG_COLORS[i]), i == flag, null, func(): paint.call(i, look["emblem"])))
+	var armas := HFlowContainer.new()
+	armas.name = "BannerArmas"
+	armas.add_theme_constant_override("h_separation", 8)
+	armas.add_theme_constant_override("v_separation", 8)
+	body.add_child(armas)
+	for e in GameState.EMBLEMS:
+		armas.add_child(_swatch("Arma_" + e, look["color"], e == look["emblem"], Sancak.arma(e), func(): paint.call(flag, e)))
+
+func _swatch(node_name: String, face: Color, on: bool, tex: Texture2D, does: Callable) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("skinned", true)
+	b.custom_minimum_size = Vector2(62, 62) if tex else Vector2(54, 54)
+	for state in ["normal", "hover", "pressed"]:
+		var look: StyleBox = UiTheme.box(face, Color("ffc53d") if on else Color("7a5b30"), 5 if on else 1, 14)
+		look.set_content_margin_all(7)
+		b.add_theme_stylebox_override(state, look)
+	if tex:
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(pic)
+		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	b.pressed.connect(does)
+	return b
+
+## What each rank may do. The leader taps to give his officers a right or take it back.
+func _rights(body: VBoxContainer, m: Dictionary) -> void:
+	body.add_child(UiTheme.label("Rütbeler ve yetkiler", 22, C_GOLD, UiTheme.bold_font()))
+	body.add_child(_note("Lider her şeyi yapar: rütbe verir, liderliği devreder, ittifakı dağıtır."))
+	for key in al().RIGHTS:
+		var on: bool = key in m["rights"]
+		var text := "Vekil · %s" % al().RIGHTS[key]
+		if m["rank"] == "lider":
+			var b: Button = d._button(text, on)
+			b.name = "Right_" + key
+			b.icon = UiTheme.icon("onay" if on else "kilit")
+			b.expand_icon = true
+			b.add_theme_constant_override("icon_max_width", 26)
+			b.custom_minimum_size = Vector2(0, 54)
+			b.pressed.connect(func():
+				var err: String = await al().set_right(key, not on)
+				if err != "":
+					d.notice.emit(err, true)
+				d._rebuild())
+			body.add_child(b)
+		else:
+			body.add_child(_note("%s: %s" % [text, "evet" if on else "hayır"]))
+	body.add_child(_note("Her üye: sohbet, hazineye bağış, diplomasi puanı, takas, müttefike asker ve mal gönderme, müttefikten asker isteme."))
 
 # --- Pieces ---------------------------------------------------------------------
 

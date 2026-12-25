@@ -205,7 +205,7 @@ func _draw() -> void:
 			draw_colored_polygon(rim, Color("#f3d28a30"))
 			rim.append(rim[0])
 			draw_polyline(rim, Color("#f3d28a"), 3.0, true)
-		Sign.stake(self, Vector2.ZERO, mark_scale)
+		Sign.stake(self, Vector2.ZERO, mark_scale, GameState.plot_lock(slot_id) != "")
 	elif is_selected and art_texture != null:
 		# A golden halo on the ground around the chosen building.
 		var t := Time.get_ticks_msec() * 0.004

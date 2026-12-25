@@ -274,4 +274,41 @@ do $$ begin
 end $$;
 select public.set_banner(11, 'kurt');
 
+
+-- The island's square: only islanders read and write; blocked lines hidden; own topics only.
+select pg_temp.as_user('a2');
+create temp table sq as select (select island_id from public.cities where user_id = auth.uid() limit 1) as isl, 0::bigint as id;
+grant all on sq to public;
+update sq set id = public.square_open(isl, 'ticaret', 'Kereste lazım', 'Fazlası olan var mı?');
+select pg_temp.fails($$select public.square_say((select id from sq), 'Acele')$$, 'too fast');
+select pg_temp.fails($$select public.square_open('yok_ada', 'genel', 'Selam', 'Merhaba')$$, 'not on this island');
+do $$ begin
+	if (select count(*) from public.square_posts) <> 1 then raise exception 'own topic not read'; end if;
+end $$;
+reset role;
+delete from public.cities where user_id = '00000000-0000-0000-0000-0000000000c2' and island_id = (select isl from sq);
+delete from public.blocks;
+set role authenticated;
+select pg_temp.as_user('c2');
+do $$ begin
+	if exists (select 1 from public.square_topics) or exists (select 1 from public.square_posts) then raise exception 'a stranger reads the square'; end if;
+end $$;
+select pg_temp.fails($$select public.square_say((select id from sq), 'Ben de geldim')$$, 'no such topic');
+select pg_temp.as_user('b2');
+select pg_temp.fails($$select public.square_drop((select id from sq))$$, 'not allowed');
+do $$ begin
+	if exists (select 1 from public.cities where user_id = auth.uid() and island_id = (select isl from sq)) then
+		perform public.square_say((select id from sq), 'Bende var');
+		if not exists (select 1 from public.square_topics where answers = 1 and last_by = 'Bora') then raise exception 'answer not counted'; end if;
+		perform public.block_player('Arslan', true);
+		if exists (select 1 from public.square_topics) then raise exception 'blocked topic shown'; end if;
+		raise notice 'square: neighbours checked';
+	end if;
+end $$;
+select pg_temp.as_user('a2');
+select public.square_drop((select id from sq));
+do $$ begin
+	if exists (select 1 from public.square_topics) then raise exception 'topic not taken down'; end if;
+end $$;
+
 select 'social ok';

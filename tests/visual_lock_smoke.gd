@@ -24,7 +24,7 @@ func _test() -> void:
 	var panel: Control = hud.get_node("BottomPanel")
 	var camera: Camera2D = game.get_node("Camera2D")
 	var art: Sprite2D = slots[0].get_node("Art")
-	check(slots.size() == 24, "24 plots unchanged")
+	check(slots.size() == 25, "25 plots unchanged")
 	check(art.texture != null and art.texture.get_size() == Vector2(512,512), "512x512 palace")
 	var sprite_image := art.texture.get_image()
 	check(sprite_image.get_pixel(0, 0).a == 0.0, "transparent sprite corner")

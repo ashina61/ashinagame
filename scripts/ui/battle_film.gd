@@ -1,6 +1,7 @@
 extends Control
-## The film of a battle: the armies march in, shoot, clash and fall, a wall comes
-## down, ships burn and sink. It only shows what the report says: the men of a side
+## The film of a battle: the armies march in, fire by volleys, load, clash and fall,
+## guns answer each other, a wall comes down; at sea two lines exchange broadsides
+## before the harbour, masts go overboard, ships burn and sink. It only shows what the report says: the men of a side
 ## stand for its units, and as many of them fall in a round as the report counts.
 ## Pictures: tools/gorsel/sehir3d/savas.py (men, guns, ships) and alan.py (fields).
 
@@ -14,30 +15,56 @@ const DIR := "res://assets/map/savas/"
 const FIELD := Vector2(600, 1002)
 const ALONG := Vector2(0.865, 0.502)
 const AHEAD := Vector2(0.865, -0.502)
-const INTRO := 2.4
-const ROUND := 3.0
-const OUTRO := 3.4
+const INTRO := 3.4
+const ROUND := 5.0
+const OUTRO := 4.2
 const MEN := 26
 const SHIPS := 8
+## The pictures of a man, in a row: six moments of his walk, standing, three of a stroke, struck, down, cheering.
 const WALK := 0
-const STRIKE := 4
-const STRUCK := 7
-const DOWN := 8
-const CHEER := 9
+const STEPS := 6
+const STAND := 6
+const STRIKE := 7
+const STRUCK := 10
+const DOWN := 11
+const CHEER := 12
+## Two more pictures: a shooter loads (arrow from the quiver, on the string; rod up, rod down), the others parry and strike back.
+const LOAD := 13
+const LOAD_2 := 14
+## The same men from behind (er_al_arka.webp) have no fallen and no cheering pictures: {column: column there}.
+const BACK := {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 13: 10, 14: 11}
+## The strokes of a man in the front line, one after the other.
+const FENCE := [7, 8, 9, 13, 7, 8, 14, 13]
 const ROWS := ["azap", "yeniceri", "kemankes", "tufekci", "humbaraci", "lagimci", "asci", "cerrah", "sipahi", "deli"]
 const GUNS := ["topcu", "sahi", "mancinik"]
 const FLEET := ["cektiri", "kadirga", "bastarda", "kalyon", "mavna", "ates_kayigi", "levazim"]
 ## [cell, foot above the cell's lower edge, scale]
 const CUT := {"er": [Vector2(176, 168), 20.0, 0.66], "agir": [Vector2(288, 176), 20.0, 0.69], "gemi": [Vector2(448, 352), 56.0, 0.41]}
-## The wall: where its foot crosses the middle of the field, one step along it, its height.
-const WALL_FOOT := Vector2(300, 432)
+## The wall: where its foot crosses the middle of the field, one step along it, one step inwards, one step up.
+const WALL_FOOT := Vector2(300, 450)
 const WALL_STEP := Vector2(1.0607, 0.6152)
-const WALK_UP := Vector2(9, -108)
-const TOWER_UP := Vector2(0, -152)
-const TOWERS := [-150.0, 46.0, 166.0]
-const WALL_SLOTS := [92.0, -72.0, 118.0, -98.0, 220.0, -124.0, 78.0, -200.0, 134.0, -50.0, 196.0, -224.0, 236.0, -178.0]
-const LADDERS := [-96.0, -196.0, 226.0]
-const BREACH := 108.0
+const WALL_IN := Vector2(1.0607, -0.6152)
+const WALL_UP := Vector2(0, -1.2219)
+const WALL_HIGH := 112.0
+const TOWER_HIGH := 142.0
+const GATE_HIGH := 139.0
+const TOWERS := [-290.0, -150.0, 40.0, 182.0, 322.0]
+## Where men stand on it: along, inwards, height. Shooters take the first places.
+const WALL_SLOTS := [
+	Vector3(96, 17, 112), Vector3(-17, 17, 112), Vector3(-60, 7, 139), Vector3(118, 17, 112), Vector3(240, 17, 112), Vector3(-80, 7, 139), Vector3(-40, 7, 139),
+	Vector3(-224, 17, 112), Vector3(-150, -8, 142), Vector3(-168, -4, 142), Vector3(-132, -4, 142), Vector3(262, 17, 112), Vector3(-200, 17, 112),
+	Vector3(102, 38, 112), Vector3(-14, 40, 112), Vector3(-70, 28, 139), Vector3(-50, 28, 139), Vector3(246, 40, 112), Vector3(-216, 40, 112), Vector3(-150, 16, 142),
+	Vector3(122, 40, 112), Vector3(-80, 48, 139), Vector3(-60, 48, 139), Vector3(-40, 48, 139), Vector3(-240, 40, 112), Vector3(-22, 54, 112),
+]
+## The guns of the defenders stand on towers.
+const GUN_TOWERS := [40.0, 182.0, -150.0]
+const LADDERS := [-222.0, -18.0, 246.0]
+const BREACH := 111.0
+## The harbour behind the sea battle: the edge of its quay, and the towers of the sea wall.
+const QUAY := Vector2(300, 207)
+const SEA_TOWERS := [-210.0, -70.0, 70.0, 196.0]
+## Guns on each side of a ship, and half its length.
+const BROADSIDE := {"cektiri": [1, 40.0], "kadirga": [3, 56.0], "bastarda": [4, 64.0], "mavna": [5, 54.0], "kalyon": [7, 64.0]}
 
 class Actor:
 	var id := ""
@@ -62,6 +89,10 @@ class Actor:
 	var shots: Array = []
 	var shot := -9.0
 	var struck := false
+	var spot := Vector3.ZERO   # its place on the wall
+	var turned := false        # riding back for the next charge
+	var stroke := 0            # the stroke it is at
+	var hurt := false          # a ship that has had enough
 
 var sea := false
 var siege := false
@@ -75,7 +106,8 @@ var clock := 0.0
 var _report: Dictionary
 var _men: Array = []
 var _shots: Array = []
-var _puffs: Array = []
+var _air := preload("res://scripts/ui/war_air.gd").new()
+var _marks: Array = []      # what stays on the ground: arrows, holes, planks on the water
 var _words: Array = []
 var _sheets: Dictionary = {}
 var _flags: Array = [{}, {}]
@@ -137,7 +169,7 @@ func setup(fight: Dictionary, at_sea: bool, defense: bool, foe: Dictionary, runn
 	_fit()
 
 ## The part of the siege picture that changes when the wall comes down.
-const GEDIK := Rect2(325, 320, 235, 262)
+const GEDIK := Rect2(270, 277, 337, 360)
 
 func scene() -> Texture2D:
 	return load(DIR + ("deniz.webp" if sea else ("kusatma.webp" if siege else "meydan.webp")))
@@ -159,7 +191,7 @@ func _fit() -> void:
 	var k := size.x / FIELD.x
 	var h := size.y / k
 	# The fight stays in the middle of what the bars above leave free.
-	var mid := 470.0 if not sea else 500.0
+	var mid := 470.0 if not sea else 520.0
 	var y := clampf((h + 90.0) / 2.0 - mid, minf(0.0, h - FIELD.y), 0.0)
 	if h > FIELD.y:
 		k = size.y / FIELD.y
@@ -280,10 +312,10 @@ func _form_army(side: int, ranks: Dictionary) -> void:
 	var gap := 25.0
 	var width := 430.0
 	if siege:
-		centre = WALL_FOOT + Vector2(-10, 62)
+		centre = WALL_FOOT + Vector2(-14, 86)
 		gap = 0.0
 		if _down:
-			centre = WALL_FOOT + WALL_STEP * BREACH + Vector2(-34, 70)
+			centre = WALL_FOOT + WALL_STEP * BREACH + Vector2(-40, 74)
 			width = 300.0
 	var depth := 0.0
 	var first := true
@@ -293,7 +325,8 @@ func _form_army(side: int, ranks: Dictionary) -> void:
 		lines.append(front.slice(0, 9))
 		front = front.slice(9)
 	lines.append(front)
-	lines.append(ranks["ranged"])
+	for kind in ["tufekci", "kemankes", "humbaraci"]:
+		lines.append(ranks["ranged"].filter(func(a): return a.id == kind))
 	lines.append(ranks["artillery"])
 	lines.append(ranks["support"])
 	var reach := 60.0
@@ -303,26 +336,30 @@ func _form_army(side: int, ranks: Dictionary) -> void:
 			continue
 		var guns: bool = line[0].role == "artillery"
 		if not first:
-			depth += 74.0 if guns else 50.0
+			depth += 72.0 if guns else 44.0
 		var step := minf(108.0 if guns else 54.0, width / maxf(line.size(), 1.0))
 		for j in line.size():
 			var a: Actor = line[j]
 			var f := (j - (line.size() - 1) / 2.0) * step
 			if first:
 				reach = maxf(reach, absf(f))
-			a.fight = first and not guns
+			a.fight = first and not guns and (not siege or _down)
 			a.home = centre - AHEAD * gap * way + ALONG * f + back * depth + Vector2(a.beat * 10.0 - 5.0, fmod(a.beat * 7.0, 1.0) * 10.0 - 5.0)
-			if siege and side == 0 and not _down and first and a.role == "front" and j < LADDERS.size():
-				a.ladder = j
-				a.home = _foot(LADDERS[j]) + Vector2(-16, 26)
+			if siege and side == 0 and not _down and first and a.role == "front" and j < LADDERS.size() * 2:
+				a.ladder = j % LADDERS.size()
+				a.fight = true
+				a.home = _foot(LADDERS[a.ladder]) + Vector2(-20 - 14 * (j / LADDERS.size()), 30 + 12 * (j / LADDERS.size()))
 		first = false
 	var wing: Array = ranks["flank"]
 	for j in wing.size():
 		var a: Actor = wing[j]
 		var out := 1.0 if j % 2 == 0 else -1.0
 		var f := clampf(out * (reach + 66.0 + (j / 2) * 62.0), -262.0, 262.0)
-		a.fight = true
+		a.fight = not siege or _down
+		# Before a wall that stands the horsemen wait behind the guns.
 		a.home = centre - AHEAD * (gap + 14.0) * way + ALONG * f + back * (14.0 + 34.0 * int((j / 2) * 62.0 > 200.0 - reach))
+		if not a.fight:
+			a.home = centre + ALONG * f + back * (depth + 74.0 + 30.0 * (j / 6))
 	for line in lines + [wing]:
 		for a in line:
 			var edge := 58.0 if a.role == "flank" else 34.0
@@ -331,56 +368,92 @@ func _form_army(side: int, ranks: Dictionary) -> void:
 func _foot(u: float) -> Vector2:
 	return WALL_FOOT + WALL_STEP * u
 
-## The defenders: shooters and guns on the towers and the walk, the rest where there is
-## room; behind the breach they come down and close it with their bodies.
+## A place on the wall: along it, inwards from its face, and up.
+func _on_wall(spot: Vector3) -> Vector2:
+	return _foot(spot.x) + WALL_IN * spot.y + WALL_UP * spot.z
+
+## The defenders: guns on the towers, shooters and footmen on the walk and the gate. No
+## horse climbs a wall: riders wait inside and sally out when it is breached, while the
+## footmen close the gap with their bodies.
 func _man_the_wall(ranks: Dictionary) -> void:
-	var towers := TOWERS.duplicate()
+	var towers := GUN_TOWERS.duplicate()
+	var inside := _foot(BREACH) + Vector2(40, -50)
 	for a in ranks["artillery"]:
 		if towers.is_empty():
 			a.hidden = true
-			a.home = _foot(BREACH) + Vector2(10, -60)
+			a.home = inside
 		else:
-			a.up = true
-			a.home = _foot(towers.pop_front()) + TOWER_UP
-	var slots := WALL_SLOTS.filter(func(u): return not _down or u < 60.0 or u > 156.0)
+			_put_up(a, Vector3(towers.pop_front(), 14, TOWER_HIGH))
+	var free := func(u): return absf(u + 150.0) > 30.0 or not ranks["artillery"].any(func(a): return a.spot.x == -150.0 and a.up)
+	var slots := WALL_SLOTS.filter(func(v): return free.call(v.x) and not (_down and v.x > 60.0 and v.x < 160.0))
 	var guard: Array = ranks["ranged"].duplicate()
-	var foot: Array = ranks["front"] + ranks["flank"]
+	var foot: Array = ranks["front"].duplicate()
 	if not _down:
 		guard += foot + ranks["support"]
+	# Who has a place already keeps it.
+	var settled := guard.filter(func(a): return a.spot in slots)
+	for a in settled:
+		slots.erase(a.spot)
+		_put_up(a, a.spot)
 	for a in guard:
+		if a in settled:
+			continue
 		if slots.is_empty():
 			a.hidden = true
-			a.home = _foot(BREACH) + Vector2(10, -40)
+			a.home = inside
 		else:
-			a.up = true
-			a.home = _foot(slots.pop_front()) + WALK_UP
-	if _down:
-		if foot.is_empty():
-			foot = guard.slice(0, 5)
-			for a in foot:
-				a.up = false
-				a.hidden = false
-		for j in foot.size():
-			var a: Actor = foot[j]
-			var row := j / 5
-			a.fight = row == 0
-			a.home = _foot(BREACH) + Vector2(8, 16) + ALONG * ((j % 5 - (mini(foot.size(), 5) - 1) / 2.0) * 38.0) + Vector2(8, -26) * row
-			a.hidden = row > 2
-		for a in ranks["support"]:
+			var moves: bool = a.spot != Vector3.ZERO
+			_put_up(a, slots.pop_front())
+			if moves:
+				a.pos = a.home
+	if not _down:
+		for a in ranks["flank"]:
 			a.hidden = true
-			a.home = _foot(BREACH) + Vector2(10, -40)
+			a.home = inside
+		return
+	if foot.is_empty():
+		foot = guard.slice(0, 5)
+		for a in foot:
+			a.up = false
+			a.hidden = false
+	for j in foot.size():
+		var a: Actor = foot[j]
+		var row := j / 5
+		a.fight = row == 0
+		a.home = _foot(BREACH) + Vector2(-6, 20) + ALONG * ((j % 5 - (mini(foot.size(), 5) - 1) / 2.0) * 36.0) + Vector2(16, -26) * row
+		a.hidden = row > 2
+	for j in ranks["flank"].size():
+		var a: Actor = ranks["flank"][j]
+		var out := 1.0 if j % 2 == 0 else -1.0
+		a.fight = true
+		a.home = _foot(BREACH) + Vector2(-14, 38) + ALONG * out * (118.0 + (j / 2) * 54.0)
+		a.home.x = clampf(a.home.x, 62.0, 546.0)
+		if a.home.x >= 546.0:
+			a.home.y += 40.0
+	for a in ranks["support"]:
+		a.hidden = true
+		a.home = inside
 
+func _put_up(a: Actor, spot: Vector3) -> void:
+	a.up = true
+	a.spot = spot
+	a.home = _on_wall(spot)
+
+## Two lines of battle before the harbour, broadside to broadside.
 func _form_fleet(side: int, ships: Array) -> void:
 	var way := 1.0 if side == 0 else -1.0
-	var centre := Vector2(296, 520) + AHEAD * _push() * 0.6
+	var line := Vector2(0.97, 0.243)
+	var centre := Vector2(300, 548 + 106.0 * way - _push() * 0.7)
 	for j in ships.size():
 		var a: Actor = ships[j]
 		var row := j / 4
 		var in_row := mini(4, ships.size() - row * 4)
-		var f := (j % 4 - (in_row - 1) / 2.0) * 104.0 + row * 40.0 * way
+		var f := (j % 4 - (in_row - 1) / 2.0) * 126.0 + (row * 44.0 * way if in_row < 4 or row > 0 else 0.0)
 		a.fight = row == 0
-		a.home = centre - AHEAD * 74.0 * way + ALONG * f + Vector2(-0.34, 1.0) * way * (row * 118.0 + 12.0)
-		a.home.x = clampf(a.home.x, 76.0, 524.0)
+		a.home = centre + line * f + Vector2(0, way * (row * 108.0 + (12.0 if j % 2 else 0.0)))
+		a.home.x = clampf(a.home.x, 84.0, 516.0)
+		# Clear of the quay and the mole.
+		a.home.y = maxf(a.home.y, 318.0 + maxf(0.0, (a.home.x - 300.0) * 0.58) + maxf(0.0, (210.0 - a.home.x) * 0.5))
 
 # --- The course of the film -------------------------------------------------------------------
 
@@ -392,7 +465,7 @@ func start() -> void:
 		var way := -1.0 if a.side == 0 else 1.0
 		if a.up:
 			continue
-		a.pos = a.home + AHEAD * way * (250.0 if not sea else 300.0) + Vector2(0, 60) * -way * 0.0
+		a.pos = a.home + (AHEAD * way * 250.0 if not sea else Vector2(way * 330.0, 0))
 	Audio.play("muster" if not sea else "ship", -4.0)
 
 ## The beginning of a round, everybody in his place.
@@ -402,7 +475,8 @@ func seek(index: int) -> void:
 
 func _reset(index: int) -> void:
 	_shots.clear()
-	_puffs.clear()
+	_air.clear()
+	_marks.clear()
 	_words.clear()
 	_poles = [Vector2.INF, Vector2.INF]
 	turn = index
@@ -411,7 +485,11 @@ func _reset(index: int) -> void:
 		a.gone = a.dies < index
 		a.falling = -1.0
 		a.struck = false
+		a.spot = Vector3.ZERO
 		a.flee = false
+		a.turned = false
+		a.hurt = sea and not a.gone and a.dies <= index
+		a.shot = -9.0
 	_form(true)
 	if _breach:
 		_breach.modulate.a = 1.0 if _down else 0.0
@@ -422,17 +500,31 @@ func _begin(index: int) -> void:
 	turn = index
 	clock = 0.0
 	_form(false)
+	# Every kind fires together, a ripple running down the line; one side after the other.
+	var in_line := {}
 	for a in _men:
 		a.shots = []
 		if a.gone or a.hidden or a.falling >= 0.0:
 			continue
 		var ammo := int(GameData.unit(a.id).get("ammo", 0))
-		if sea and a.role == "fleet" and a.id != "ates_kayigi":
-			a.shots = [0.15 + a.beat * 0.9, 1.45 + fmod(a.beat * 3.7, 1.0) * 1.0]
-		elif a.role == "ranged" and index < ammo:
-			a.shots = [0.45 + a.beat * 0.4, 1.75 + a.beat * 0.4]
-		elif a.role == "artillery" and index < ammo:
-			a.shots = [0.35 + a.beat * 1.2]
+		var key := [a.side, a.id]
+		var j: int = in_line.get(key, 0)
+		in_line[key] = j + 1
+		var late: float = a.side * 0.75
+		if sea:
+			if BROADSIDE.has(a.id):
+				a.shots = [0.6 + late + a.beat * 0.7, 2.9 + late + a.beat * 0.7]
+		elif index < ammo:
+			match a.id:
+				"tufekci":
+					a.shots = [1.0 + late + j * 0.05 + a.beat * 0.05, 3.55 + late * 0.8 + j * 0.05 + a.beat * 0.05]
+				"kemankes":
+					a.shots = [0.75 + late * 0.6 + a.beat * 0.14, 2.3 + late * 0.6 + a.beat * 0.14, 3.85 + late * 0.6 + a.beat * 0.14]
+				"humbaraci":
+					a.shots = [1.3 + a.beat * 0.5, 3.4 + a.beat * 0.5]
+				_:
+					if a.role == "artillery":
+						a.shots = [0.55 + late * 0.7 + j * 0.42, 3.15 + late * 0.7 + j * 0.42]
 		if a.dies == index:
 			a.shots = a.shots.filter(func(t): return t < a.dies_at * ROUND)
 	if not sea and index % 3 == 0:
@@ -480,6 +572,7 @@ func _play_round(delta: float) -> void:
 			a.shots.pop_front()
 			a.shot = _time
 			_shoot(a)
+		_little_things(a, delta)
 	if siege and _wall_falls == turn and not _down and u > 0.6:
 		_topple()
 	if not sea and int(_time * 5.0) != int((_time - delta) * 5.0) and _men.any(func(a): return a.fight and not a.moving and a.side == 0) and randf() < 0.55:
@@ -524,10 +617,10 @@ func _close() -> void:
 func _fell(a: Actor) -> void:
 	a.falling = 0.0
 	if a.up:
-		a.goal = _foot((a.pos.x - WALL_FOOT.x) / WALL_STEP.x) + Vector2(-8, 26)
+		a.goal = _foot(a.spot.x) + Vector2(-14, 26) if a.sheet == "er" else a.pos
 	elif a.ladder >= 0:
 		a.up = true
-		a.goal = _foot(LADDERS[a.ladder]) + Vector2(-20, 26)
+		a.goal = _foot(LADDERS[a.ladder]) + Vector2(-26, 32)
 	if a.sheet == "agir":
 		_burst(a.pos + Vector2(0, -14), 0.9)
 	elif a.sheet == "gemi":
@@ -535,21 +628,28 @@ func _fell(a: Actor) -> void:
 			a.goal = _crowd(1 - a.side)
 		else:
 			_burst(a.pos + Vector2(0, -26), 1.3)
-			_puff(a.pos + Vector2(0, -40), Vector2(0, -26), 20, 80, Color(0.15, 0.13, 0.12, 0.8), 2.2)
+			_puff(a.pos + Vector2(0, -40), Vector2(0, -26), 20, 80, Color(0.15, 0.13, 0.12, 0.8), 2.6)
+			_shake = maxf(_shake, 0.5)
+			for i in 6:
+				_marks.append({"kind": "plank", "at": a.pos + Vector2(randf_range(-56, 56), randf_range(-4, 16)), "way": randf() * PI, "t": 0.0})
 
 func _topple() -> void:
 	_down = true
 	_shake = 1.0
 	Audio.play("yikim")
-	for i in 26:
-		var at := _foot(BREACH + randf_range(-46, 46)) + Vector2(0, randf_range(-100, 14))
-		_puff(at, Vector2(randf_range(-26, 14), randf_range(-26, 6)), 26, randf_range(80, 130), Color(0.80, 0.72, 0.60, 0.85), randf_range(1.1, 2.1), randf() * 0.25)
-	for i in 14:
-		_shots.append({"kind": "rubble", "from": _foot(BREACH + randf_range(-40, 40)) + Vector2(0, randf_range(-100, -40)), "to": _foot(BREACH + randf_range(-60, 60)) + Vector2(randf_range(-70, -10), randf_range(20, 70)), "t": 0.0, "life": randf_range(0.45, 0.8), "arc": 34.0, "size": randf_range(2.5, 6.0)})
+	for i in 34:
+		var at := _foot(BREACH + randf_range(-46, 46)) + Vector2(0, randf_range(-130, 14))
+		_puff(at, Vector2(randf_range(-26, 14), randf_range(-26, 6)), 26, randf_range(80, 130), Color(0.80, 0.72, 0.60, 0.6).darkened(randf() * 0.32), randf_range(1.1, 2.6), randf() * 0.45)
+	for i in 24:
+		_shots.append({"kind": "rubble", "from": _foot(BREACH + randf_range(-40, 40)) + Vector2(0, randf_range(-130, -40)), "to": _foot(BREACH + randf_range(-60, 60)) + Vector2(randf_range(-70, -10), randf_range(20, 70)), "t": 0.0, "life": randf_range(0.45, 0.8), "arc": 34.0, "size": randf_range(2.5, 6.0)})
 	for a in _men:
 		if a.ladder >= 0:
 			a.ladder = -1
+	var inside := _men.filter(func(a): return a.hidden)
 	_form(false)
+	for a in inside:
+		if not a.hidden:
+			a.pos = _foot(BREACH) + Vector2(30, -34)
 
 # --- Shot and smoke --------------------------------------------------------------------------
 
@@ -565,33 +665,44 @@ func _shoot(a: Actor) -> void:
 	var to := _target(a.side)
 	match a.id:
 		"kemankes":
-			_shots.append({"kind": "arrow", "from": a.pos + Vector2(14 * way, -38), "to": to + Vector2(0, -22), "t": 0.0, "life": 0.62, "arc": 90.0, "size": 1.0})
-			Audio.play("oklar", -11.0)
+			_shots.append({"kind": "arrow", "from": a.pos + Vector2(14 * way, -38), "to": to + Vector2(randf_range(-14, 14), 0), "t": 0.0, "life": randf_range(0.7, 0.85), "arc": randf_range(80, 120), "size": 1.0})
+			Audio.play("oklar", -13.0)
 		"tufekci":
-			_flash(a.pos + Vector2(26 * way, -40), 0.45, way)
-			_shots.append({"kind": "bullet", "from": a.pos + Vector2(28 * way, -40), "to": to + Vector2(0, -24), "t": 0.0, "life": 0.16, "arc": 0.0, "size": 1.0})
-			Audio.play("tufek", -10.0)
+			_flash(a.pos + Vector2(26 * way, -40), 0.55, way)
+			# The pan flashes at the lock as well.
+			_puff(a.pos + Vector2(6 * way, -44), Vector2(-6 * way, -26), 7, 16, Color(0.95, 0.93, 0.9, 0.8), 0.7)
+			_shots.append({"kind": "bullet", "from": a.pos + Vector2(28 * way, -40), "to": to + Vector2(randf_range(-20, 20), -20), "t": 0.0, "life": 0.14, "arc": 0.0, "size": 1.0})
+			Audio.play("tufek", -12.0)
 		"humbaraci":
-			_shots.append({"kind": "bomb", "from": a.pos + Vector2(12 * way, -50), "to": to, "t": 0.0, "life": 0.8, "arc": 110.0, "size": 4.0})
+			_shots.append({"kind": "bomb", "from": a.pos + Vector2(12 * way, -50), "to": to, "t": 0.0, "life": 0.9, "arc": 110.0, "size": 4.0})
 		"mancinik":
-			_shots.append({"kind": "stone", "from": a.pos + Vector2(10 * way, -56), "to": _aim_wall(a, to), "t": 0.0, "life": 1.0, "arc": 170.0, "size": 6.0})
+			_shots.append({"kind": "stone", "from": a.pos + Vector2(10 * way, -56), "to": _aim_wall(a, to), "t": 0.0, "life": 1.15, "arc": 170.0, "size": 6.5})
+			_shake = maxf(_shake, 0.12)
 		"topcu", "sahi":
-			_flash(a.pos + Vector2(44 * way, -30), 1.0 if a.id == "topcu" else 1.4, way)
-			_shots.append({"kind": "ball", "from": a.pos + Vector2(44 * way, -30), "to": _aim_wall(a, to), "t": 0.0, "life": 0.34, "arc": 14.0, "size": 4.0 if a.id == "topcu" else 5.5})
-			_shake = maxf(_shake, 0.45)
+			var big := 1.15 if a.id == "topcu" else 1.6
+			_flash(a.pos + Vector2(46 * way, -32), big, way)
+			_shots.append({"kind": "ball", "from": a.pos + Vector2(46 * way, -32), "to": _aim_wall(a, to), "t": 0.0, "life": 0.42, "arc": 16.0, "size": 4.2 if a.id == "topcu" else 5.8})
+			for i in 5:
+				_puff(a.pos + Vector2(randf_range(-30, 40), 2), Vector2(randf_range(-22, 22), -8), 6, 26, Color(0.72, 0.62, 0.48, 0.5), 0.9)
+			_shake = maxf(_shake, 0.5)
 			Audio.play("top", -6.0)
 		_:
-			var small: bool = a.id == "cektiri"
-			for i in (1 if small else 3):
-				var muzzle: Vector2 = a.pos + Vector2((16.0 - 22.0 * i) * way, -14.0 + 4.0 * i)
-				_flash(muzzle, 0.5 if small else 0.75, way, i * 0.09)
-				_shots.append({"kind": "ball", "from": muzzle, "to": to + Vector2(randf_range(-34, 34), randf_range(-16, 22)), "t": -i * 0.09, "life": 0.5, "arc": 34.0, "size": 3.4})
-			Audio.play("top", -9.0 if not small else -14.0)
+			# Gun after gun along the hull. The line above shows us its guns, the line below fires away from us.
+			var guns: int = BROADSIDE[a.id][0]
+			var half: float = BROADSIDE[a.id][1]
+			for i in guns:
+				var share := (i + 0.5) / guns * 2.0 - 1.0
+				var muzzle: Vector2 = a.pos + Vector2(share * half * way, -8.0 + share * 5.0 if a.side == 1 else -30.0 + share * 5.0)
+				var out := Vector2(0.12 * way, 1.0 if a.side == 1 else -1.0)
+				_flash_to(muzzle, 0.62, out, i * 0.10)
+				_shots.append({"kind": "ball", "from": muzzle, "to": to + Vector2(randf_range(-62, 62), randf_range(-24, 26)), "t": -i * 0.10, "life": 0.55, "arc": 16.0, "size": 3.2})
+			_shake = maxf(_shake, 0.10 + 0.05 * guns)
+			Audio.play("top", -14.0 + guns)
 
 ## Guns batter the wall while it stands.
 func _aim_wall(a: Actor, to: Vector2) -> Vector2:
 	if siege and a.side == 0 and not _down:
-		return _foot(BREACH + randf_range(-38, 38)) + Vector2(0, randf_range(-84, -18))
+		return _foot(BREACH + randf_range(-38, 38)) + Vector2(0, randf_range(-122, -22))
 	return to
 
 func _fly(delta: float) -> void:
@@ -600,9 +711,10 @@ func _fly(delta: float) -> void:
 		if s["t"] >= s["life"]:
 			_land(s)
 	_shots = _shots.filter(func(s): return s["t"] < s["life"])
-	for p in _puffs:
-		p["t"] += delta
-	_puffs = _puffs.filter(func(p): return p["t"] < p["life"])
+	_air.step(delta)
+	for m in _marks:
+		m["t"] += delta
+	_marks = _marks.filter(func(m): return m["t"] < 11.0).slice(-90)
 	for w in _words:
 		w["t"] += delta
 	_words = _words.filter(func(w): return w["t"] < 1.5)
@@ -615,40 +727,54 @@ func _fly(delta: float) -> void:
 func _land(s: Dictionary) -> void:
 	var at: Vector2 = s["to"]
 	match s["kind"]:
-		"arrow", "bullet", "rubble":
+		"arrow":
+			_marks.append({"kind": "arrow", "at": at + Vector2(0, 12), "way": -0.9 if at.x > (s["from"] as Vector2).x else 0.9, "t": 0.0, "lean": randf_range(-0.25, 0.25)})
+		"bullet", "rubble":
 			_puff(at + Vector2(0, 14), Vector2(0, -8), 5, 16, Color(0.72, 0.62, 0.48, 0.5), 0.5)
+		"splinter":
+			pass
 		"bomb":
-			_burst(at, 0.8)
+			_burst(at, 0.9)
+			_marks.append({"kind": "hole", "at": at, "size": 15.0, "t": 0.0})
 			_shake = maxf(_shake, 0.25)
 			Audio.play("top", -13.0)
 		_:
 			if sea:
-				if randf() < 0.55:
-					_burst(at + Vector2(0, -20), 0.6)
-				else:
+				if randf() < 0.42:
+					_burst(at + Vector2(0, -20), 0.55)
 					for i in 5:
-						_puff(at + Vector2(randf_range(-6, 6), 0), Vector2(randf_range(-16, 16), randf_range(-86, -40)), 9, 16, Color(0.92, 0.97, 1.0, 0.85), 0.55)
-					Audio.play("suya", -13.0)
-			else:
-				_burst(at, 0.75, siege and not _down)
-				_shake = maxf(_shake, 0.35)
+						_shots.append({"kind": "splinter", "from": at + Vector2(0, -22), "to": at + Vector2(randf_range(-46, 46), randf_range(2, 26)), "t": 0.0, "life": randf_range(0.4, 0.8), "arc": randf_range(24, 60), "size": 1.0})
+				else:
+					# A column of water, and the ring it leaves.
+					for i in 8:
+						_puff(at + Vector2(randf_range(-6, 6), 0), Vector2(randf_range(-12, 12), randf_range(-120, -40)), 8, 15, Color(0.92, 0.97, 1.0, 0.85), randf_range(0.5, 0.8))
+					_puff(at, Vector2.ZERO, 8, 30, Color(0.92, 0.97, 1.0, 0.5), 1.2)
+					Audio.play("suya", -14.0)
+				return
+			var wall: bool = siege and not _down and at.y < _foot((at.x - WALL_FOOT.x) / WALL_STEP.x).y - 14.0
+			_burst(at, 0.75, wall)
+			_shake = maxf(_shake, 0.35)
+			if wall:
+				for i in 4:
+					_shots.append({"kind": "rubble", "from": at, "to": Vector2(at.x + randf_range(-34, 10), _foot((at.x - WALL_FOOT.x) / WALL_STEP.x).y + randf_range(6, 34)), "t": 0.0, "life": randf_range(0.5, 0.8), "arc": 12.0, "size": randf_range(1.6, 3.6)})
+			elif not s.has("skips"):
+				# The ball tears the ground open and bounds on.
+				_marks.append({"kind": "hole", "at": at + Vector2(0, 4), "size": 11.0, "t": 0.0})
+				if s["kind"] == "ball":
+					var on := ((s["to"] as Vector2) - (s["from"] as Vector2)).normalized() * randf_range(46, 80)
+					_shots.append({"kind": "ball", "from": at, "to": at + on, "t": 0.0, "life": 0.3, "arc": 13.0, "size": s["size"], "skips": true})
 
 func _burst(at: Vector2, power: float, stone := false) -> void:
-	_puff(at, Vector2.ZERO, 46 * power, 20, Color(1.0, 0.86, 0.45, 0.95), 0.18)
-	for i in 6:
-		var way := Vector2.from_angle(randf() * TAU)
-		if not stone:
-			_puff(at + way * 6.0, way * 30.0 * power + Vector2(0, -20), 20 * power, 8, Color(1.0, 0.55, 0.16, 0.9), 0.32)
-		_puff(at + way * 8.0, way * 24.0 * power + Vector2(0, -22), 18 * power, 56 * power, Color(0.76, 0.68, 0.56, 0.75) if stone else Color(0.34, 0.31, 0.29, 0.6), randf_range(0.7, 1.3))
+	_air.burst(at, power, stone)
 
 func _flash(at: Vector2, power: float, way: float, late := 0.0) -> void:
-	_puff(at, Vector2(40 * way, 0), 30 * power, 12, Color(1.0, 0.88, 0.5, 1.0), 0.13, late)
-	for i in 4:
-		_puff(at + Vector2(i * 7.0 * way * power, 0), Vector2((44 - i * 9) * way, -12 - 6 * i) * power, 12 * power, 50 * power, Color(0.93, 0.92, 0.90, 0.75), 0.9 + 0.25 * i, late)
+	_flash_to(at, power, Vector2(way, -0.12), late)
+
+func _flash_to(at: Vector2, power: float, out: Vector2, late := 0.0) -> void:
+	_air.flash(at, power, out, late)
 
 func _puff(at: Vector2, speed: Vector2, from: float, to: float, color: Color, life: float, late := 0.0) -> void:
-	if _puffs.size() < 220:
-		_puffs.append({"at": at, "speed": speed, "from": from, "to": to, "color": color, "life": life, "t": -late})
+	_air.puff(at, speed, from, to, color, life, late)
 
 # --- Steps and blows -------------------------------------------------------------------------
 
@@ -668,46 +794,108 @@ func _move(a: Actor, delta: float) -> void:
 				_shake = 0.8
 				Audio.play("top", -3.0)
 		return
-	var pace := (150.0 if a.role == "flank" else 96.0) if not sea else 110.0
+	a.turned = false
+	var pace := (150.0 if a.role == "flank" else 96.0) if not sea else 60.0
 	if phase == "intro":
-		pace = maxf(pace, (270.0 if not sea else 320.0) / (INTRO - 0.35))
+		pace = maxf(pace, (270.0 if not sea else 335.0) / (INTRO - 0.35))
 	if a.flee:
 		pace *= 1.25
 	var to := a.goal
 	if a.ladder >= 0 and phase == "round":
 		# Up the ladder, thrown back, and up again.
-		var climb := minf(1.0, fmod(_time * 0.34 + a.beat, 1.0) * 1.35)
-		to = a.home.lerp(_foot(LADDERS[a.ladder]) + Vector2(-2, -66), clampf(climb, 0.0, 1.0))
+		var climb := minf(1.0, fmod(_time * 0.26 + a.beat, 1.0) * 1.35)
+		to = a.home.lerp(_foot(LADDERS[a.ladder]) + Vector2(2, -112), clampf(climb, 0.0, 1.0))
 		a.pos = a.pos.move_toward(to, delta * (90.0 if climb < 0.98 else 240.0))
 		a.moving = true
 		return
-	if a.role == "flank" and phase == "round" and a.fight:
+	if a.role == "flank" and phase == "round":
 		var way := 1.0 if a.side == 0 else -1.0
-		to += AHEAD * way * (sin(_time * 2.3 + a.beat * TAU) * 24.0 - 4.0)
+		var lap := fmod(_time / 3.1 + a.beat, 1.0)
+		if a.fight:
+			# In at the gallop, a few blows, back again for the next charge.
+			var off := 0.0 if lap < 0.5 else (sin((lap - 0.5) * TAU / 2.0 * 2.0) * 84.0 if lap < 1.0 else 0.0)
+			to -= AHEAD * way * maxf(0.0, off)
+			a.turned = lap > 0.5 and lap < 0.75
+			pace = 190.0
+		else:
+			to += ALONG * sin(_time * 0.55 + a.beat * TAU) * 30.0
+			a.turned = cos(_time * 0.55 + a.beat * TAU) * way < 0.0
+	if sea and phase == "round":
+		var way := 1.0 if a.side == 0 else -1.0
+		# The line keeps under way; galleys pull in to grapple and back out again.
+		to += Vector2(sin(_time * 0.5 + a.beat * 1.4) * 22.0, 0)
+		if a.id in ["cektiri", "kadirga"]:
+			to += Vector2(0, -way * 40.0 * maxf(0.0, sin(_time * 0.8 + a.beat * 4.0)))
 	var before := a.pos
 	a.pos = a.pos.move_toward(to, pace * delta)
-	a.moving = before.distance_to(a.pos) > pace * delta * 0.35
+	a.moving = before.distance_to(a.pos) > pace * delta * 0.2
 
 func _frame(a: Actor) -> int:
 	var tick := _time + a.beat * 3.0
 	if a.falling >= 0.0:
 		return STRUCK if a.falling < 0.22 or a.up and a.pos.distance_to(a.goal) > 3.0 else DOWN
 	if phase in ["end", "over"] and not a.flee and not live:
-		return CHEER if fmod(tick * 1.4, 1.0) < 0.62 else WALK + 1
-	if a.moving and not (a.role == "flank" and a.fight and phase == "round" and sin(_time * 2.3 + a.beat * TAU) > 0.45):
-		return WALK + int(tick * 9.0) % 4
+		return CHEER if fmod(tick * 1.4, 1.0) < 0.62 else STAND
+	if a.moving:
+		return WALK + int(tick * 10.0) % STEPS
 	if phase != "round":
-		return WALK + 1
-	if a.role == "ranged" and not a.fight or a.up and a.role == "ranged":
-		if _time - a.shot < 0.28:
-			return STRIKE + 1
-		if not a.shots.is_empty() and a.shots[0] - clock < 0.55:
-			return STRIKE
-		return STRIKE + 2
-	if a.fight or a.up:
-		var beat := fmod(tick * 1.5, 1.0)
-		return STRIKE if beat < 0.38 else (STRIKE + 1 if beat < 0.62 else STRIKE + 2)
-	return CHEER if fmod(tick * 0.5, 1.0) < 0.16 else WALK + 1
+		return STAND
+	if a.role == "ranged" and (not a.shots.is_empty() or _time - a.shot < 2.0 or not a.fight or a.up):
+		return _shooting(a, _time - a.shot, a.shots[0] - clock if not a.shots.is_empty() else 9.0)
+	if a.fight or a.up and a.ladder >= 0:
+		return FENCE[int(tick * 3.6) % FENCE.size()]
+	return CHEER if fmod(tick * 0.35, 1.0) < 0.12 else STAND
+
+## Aim, fire, load again. since: seconds from the last shot, left: seconds to the next one.
+func _shooting(a: Actor, since: float, left: float) -> int:
+	match a.id:
+		"kemankes":
+			if since < 0.24:
+				return STRIKE + 1
+			if left < 0.62:
+				return STRIKE
+			if left < 1.0:
+				return LOAD_2
+			return LOAD if since < 1.0 else STRIKE + 2
+		"tufekci":
+			if since < 0.55:
+				return STRIKE + 1
+			if left < 0.85:
+				return STRIKE
+			if since < 0.85 or since > 5.0:
+				return STRIKE + 2
+			return LOAD if fmod(_time * 1.7 + a.beat, 1.0) < 0.5 else LOAD_2
+	if since < 0.3:
+		return STRIKE + 1
+	return STRIKE if left < 0.6 else STRIKE + 2
+
+## Sparks of the blades, dust of the hooves, the match on a gun, fire on a beaten ship.
+func _little_things(a: Actor, delta: float) -> void:
+	if sea:
+		if a.dies == turn and clock > a.dies_at * ROUND - 2.2 or a.dies == turn + 1 and clock > ROUND * 0.55:
+			if not a.hurt and a.id != "ates_kayigi":
+				a.hurt = true
+				_burst(a.pos + Vector2(0, -40), 0.8)
+				for i in 6:
+					_shots.append({"kind": "splinter", "from": a.pos + Vector2(20, -60), "to": a.pos + Vector2(randf_range(-50, 60), randf_range(0, 26)), "t": 0.0, "life": randf_range(0.5, 0.9), "arc": 40.0, "size": 1.0})
+		if a.hurt:
+			_burn(a.pos + Vector2(randf_range(-34, 30), randf_range(-26, -12)), delta, 9.0)
+		return
+	if a.role == "flank" and a.moving and randf() < delta * 9.0:
+		_puff(a.pos + Vector2(randf_range(-22, 22), 0), Vector2(randf_range(-10, 10), -8), 5, 22, Color(0.74, 0.64, 0.50, 0.45), 0.9)
+	if a.role == "artillery" and a.id != "mancinik" and not a.shots.is_empty() and a.shots[0] - clock < 0.5 and randf() < delta * 40.0:
+		_puff(a.pos + Vector2(-14 if a.side == 0 else 14, -34), Vector2(randf_range(-10, 10), -34), 4, 2, Color(1.0, 0.85, 0.4, 0.95), 0.2)
+	if a.fight and not a.moving and a.role != "ranged":
+		var stroke := int((_time + a.beat * 3.0) * 3.6)
+		if stroke != a.stroke and FENCE[stroke % FENCE.size()] == STRIKE + 1 and randf() < 0.5:
+			var at := a.pos + Vector2(26 if a.side == 0 else -26, -28)
+			_puff(at, Vector2.ZERO, 9, 3, Color(1.0, 0.95, 0.75, 0.95), 0.12)
+			for i in 3:
+				_puff(at, Vector2.from_angle(randf() * TAU) * 60.0, 2.6, 1, Color(1.0, 0.88, 0.5, 0.95), 0.22)
+		a.stroke = stroke
+
+func _burn(at: Vector2, delta: float, much: float) -> void:
+	_air.burn(at, delta, much)
 
 # --- The picture -----------------------------------------------------------------------------
 
@@ -720,7 +908,10 @@ func _draw_stage() -> void:
 			_draw_scars()
 		if not _down and _men.any(func(a): return a.ladder >= 0 and not a.gone):
 			for u in LADDERS:
-				_draw_ladder(_foot(u) + Vector2(-16, 24), _foot(u) + Vector2(4, -100))
+				_draw_ladder(_foot(u) + Vector2(-22, 28), _foot(u) + Vector2(5, -146))
+	elif sea:
+		_draw_towers()
+	_draw_marks()
 	for a in seen:
 		if a.falling >= 0.22 and a.sheet == "er":
 			_draw_man(a)
@@ -741,14 +932,7 @@ func _draw_stage() -> void:
 	for s in _shots:
 		if s["t"] >= 0.0:
 			_draw_shot(s)
-	for p in _puffs:
-		if p["t"] < 0.0:
-			continue
-		var t: float = p["t"] / p["life"]
-		var r := lerpf(p["from"], p["to"], 1.0 - (1.0 - t) * (1.0 - t))
-		var c: Color = p["color"]
-		c.a *= (1.0 - t) * minf(1.0, 0.4 + t * 8.0)
-		_stage.draw_texture_rect(_blot, Rect2(p["at"] + p["speed"] * p["t"] - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
+	_air.draw(_stage)
 	for w in _words:
 		var font := preload("res://scripts/ui/ui_theme.gd").bold_font()
 		var t: float = w["t"]
@@ -786,21 +970,33 @@ func _draw_man(a: Actor) -> void:
 		"er":
 			column = _frame(a)
 			if a.falling >= 0.0:
-				fade = clampf(4.6 - a.falling, 0.0, 1.0)
+				fade = clampf(8.0 - a.falling, 0.0, 1.0)
 			elif column == STRIKE + 1 and a.fight:
-				at += AHEAD * (5.0 if a.side == 0 else -5.0)
+				at += AHEAD * (7.0 if a.side == 0 else -7.0)
 			elif column == CHEER:
 				at.y -= absf(sin(_time * 7.0 + a.beat * 6.0)) * 5.0
 		"agir":
-			column = 2 if a.falling >= 0.0 else (1 if _time - a.shot < 0.35 else 0)
-			fade = clampf(5.0 - a.falling, 0.0, 1.0)
+			var since := _time - a.shot
+			var left: float = a.shots[0] - clock if not a.shots.is_empty() else 9.0
+			column = 2 if a.falling >= 0.0 else (1 if since < 0.3 else (3 if since > 0.95 and since < 2.6 and left > 0.55 else 0))
+			fade = clampf(9.0 - a.falling, 0.0, 1.0)
+			# The shot throws the gun back; the men roll it up again.
+			if a.falling < 0.0 and a.id != "mancinik" and since < 1.0:
+				at -= Vector2(0.96, 0.10) * (1.0 if a.side == 0 else -1.0) * 13.0 * (1.0 - since) * minf(1.0, since * 14.0)
 		"gemi":
 			column = int(_time * 1.8 + a.beat * 2.0) % 2 if a.moving or phase == "intro" else 0
 			at.y += sin(_time * 1.7 + a.beat * TAU) * 1.6
 			turn_ = sin(_time * 1.2 + a.beat * 5.0) * 0.022
+			if a.hurt:
+				column = 2
+				turn_ += 0.03
+			# She heels when her guns go off.
+			var since := _time - a.shot
+			if since < 1.4:
+				turn_ += sin(since * 9.0) * 0.035 * (1.0 - since / 1.4)
 			if a.falling > 0.0 and (a.id != "ates_kayigi" or a.struck):
 				# Down by the stern: the sea takes the hull from below.
-				var s := clampf((a.falling - 0.3) / 2.6, 0.0, 1.0)
+				var s := clampf((a.falling - 0.6) / 4.2, 0.0, 1.0)
 				turn_ -= s * 0.5
 				from = s * 0.62
 				fade = clampf((1.0 - s) * 3.0, 0.0, 1.0)
@@ -811,10 +1007,9 @@ func _draw_man(a: Actor) -> void:
 		fade = clampf(1.0 - (clock - 1.2) / 1.6, 0.0, 1.0)
 	var foot: float = cut[1]
 	var region := Rect2(Vector2(column, a.row) * cell, cell)
-	# Men on the walk stand behind the battlements, so their legs are hidden.
-	var hide_ := 34.0 if a.up and a.sheet == "er" and a.falling < 0.0 else (48.0 if a.up and a.sheet == "agir" else from * (cell.y - foot))
+	var hide_ := from * (cell.y - foot)
 	region.size.y -= hide_ + (foot if hide_ > 0.0 else 0.0)
-	var mirror := (a.side == 1) != a.flee
+	var mirror := (a.side == 1) != (a.flee or a.turned)
 	_stage.draw_set_transform(at, turn_ * (-1.0 if a.side == 1 else 1.0), Vector2(-k if mirror else k, k))
 	var top := -(cell.y - foot) + (hide_ if a.sheet == "gemi" else 0.0)
 	_stage.draw_texture_rect_region(_sheets[[a.sheet, a.side]], Rect2(Vector2(-cell.x / 2, top), region.size), region, Color(1, 1, 1, fade))
@@ -832,6 +1027,9 @@ func _draw_shot(s: Dictionary) -> void:
 			_stage.draw_line(at - way, at - way * 0.72, Color("efe6d2"), 3.0, true)
 		"bullet":
 			_stage.draw_line(past.lerp(at, -1.0), at, Color(1.0, 0.95, 0.75, 0.6), 1.5, true)
+		"splinter":
+			var spin := Vector2.from_angle(s["t"] * 19.0 + at.x) * 5.0
+			_stage.draw_line(at - spin, at + spin, Color("6d4726"), 2.4, true)
 		"stone", "rubble":
 			_stage.draw_circle(at, s["size"], Color("b3a48c"), true, -1.0, true)
 			_stage.draw_circle(at + Vector2(-0.3, -0.3) * s["size"], s["size"] * 0.55, Color("d3c6ae"), true, -1.0, true)
@@ -844,13 +1042,30 @@ func _draw_shot(s: Dictionary) -> void:
 func _on_arc(s: Dictionary, t: float) -> Vector2:
 	return (s["from"] as Vector2).lerp(s["to"], t) - Vector2(0, 4.0 * t * (1.0 - t) * s["arc"])
 
+func _draw_marks() -> void:
+	for m in _marks:
+		var fade := clampf(11.0 - m["t"], 0.0, 1.0)
+		var at: Vector2 = m["at"]
+		match m["kind"]:
+			"arrow":
+				var up := Vector2(m["way"] * 0.6 + m["lean"], -1.0) * 14.0
+				_stage.draw_line(at, at + up, Color(0.29, 0.20, 0.13, fade), 1.6, true)
+				_stage.draw_line(at + up * 0.72, at + up, Color(0.94, 0.90, 0.82, fade), 2.8, true)
+			"hole":
+				var r := Vector2(m["size"], m["size"] * 0.55)
+				_stage.draw_texture_rect(_blot, Rect2(at - r * 1.5, r * 3.0), false, Color(0.13, 0.09, 0.06, 0.75 * fade))
+			"plank":
+				var way := Vector2.from_angle(m["way"] + sin(_time + at.x) * 0.1) * Vector2(8, 4)
+				var on := at + Vector2(0, sin(_time * 1.6 + at.x) * 1.5)
+				_stage.draw_line(on - way, on + way, Color(0.36, 0.24, 0.14, fade), 3.2, true)
+
 func _draw_ladder(foot: Vector2, top: Vector2) -> void:
 	var wide := ALONG * 7.0
 	for s in [-1.0, 1.0]:
 		_stage.draw_line(foot + wide * s, top + wide * s, Color("5b3d22"), 3.4, true)
 		_stage.draw_line(foot + wide * s + Vector2(-0.8, 0), top + wide * s + Vector2(-0.8, 0), Color("96693c"), 1.4, true)
-	for i in 10:
-		var at := foot.lerp(top, (i + 0.6) / 10.5)
+	for i in 13:
+		var at := foot.lerp(top, (i + 0.6) / 13.5)
 		_stage.draw_line(at - wide, at + wide, Color("7d5530"), 2.2, true)
 
 ## Where the colours of a side are planted: beside the man nearest to its middle.
@@ -864,7 +1079,7 @@ func _bearer(side: int) -> Vector2:
 	for a in alive:
 		middle += a.pos / alive.size()
 	_poles[side] = middle if _poles[side] == Vector2.INF else _poles[side].lerp(middle, 0.06)
-	return _poles[side] + Vector2(0, 16.0 if side == 0 else -16.0)
+	return Vector2(clampf(_poles[side].x, 30.0, 520.0), _poles[side].y + (16.0 if side == 0 else -16.0))
 
 func _draw_colours(side: int, foot: Vector2) -> void:
 	var top: Vector2 = Sancak.pole(_stage, foot, 122.0, 3.0)
@@ -881,7 +1096,7 @@ func _draw_scars() -> void:
 		var show_ := clampf(hurt * 10.0 - i, 0.0, 1.0)
 		if show_ <= 0.0:
 			break
-		var at := _foot(BREACH + fmod(i * 37.0, 84.0) - 42.0) + Vector2(0, -24.0 - fmod(i * 53.0, 66.0))
+		var at := _foot(BREACH + fmod(i * 37.0, 84.0) - 42.0) + Vector2(0, -26.0 - fmod(i * 53.0, 92.0))
 		_stage.draw_texture_rect(_blot, Rect2(at - Vector2(13, 11), Vector2(26, 22)), false, Color(0.08, 0.06, 0.05, 0.75 * show_))
 		for j in 4:
 			var way := Vector2.from_angle(i * 1.7 + j * 1.6) * (12.0 + fmod(i * 5.0 + j * 7.0, 9.0))
@@ -892,6 +1107,6 @@ func _draw_towers() -> void:
 		return
 	var lost: bool = phase in ["end", "over"] and _report["won"] and not live
 	var flag: Dictionary = _flags[0] if lost else _flags[1]
-	for u in [-268.0, -150.0, 46.0, 166.0, 270.0]:
-		var top := _foot(u) + Vector2(0, -176.0 * 0.8146 * 1.5)
+	for u: float in (SEA_TOWERS if sea else TOWERS):
+		var top: Vector2 = QUAY + WALL_STEP * u + WALL_IN * 44.0 + WALL_UP * 120.0 if sea else _on_wall(Vector3(u, 10, 196))
 		Sancak.fly(_stage, top + Vector2(0, 3), 40.0, 24.0, _time * 5.0 + u, flag["color"], Sancak.arma(flag.get("emblem", "hilal")))

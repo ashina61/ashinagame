@@ -44,6 +44,9 @@ const REPLIES := [
 	"Korsanlar yine kıyıda dolaşıyor, dikkat.", "Abideye bu hafta bir el atalım.", "Kahve bizden!",
 	"Ben de aynı fikirdeyim.", "Akşama gemiler yola çıkıyor.", "Vekilim, emrine amadeyim.",
 ]
+## What the leader may leave to his officers, with the words of the page.
+const RIGHTS := {"decide": "Başvuruları kabul eder", "kick": "Üye çıkarır", "announce": "Duyuru ve tanıtımı yazar", "banner": "Sancağı değiştirir"}
+const RIGHTS_FIRST := ["decide", "kick", "announce"]
 const ERRORS := {
 	"already in an alliance": "Zaten bir ittifaktasın.",
 	"alliance closed": "Bu ittifak yalnız başvuruyla üye alıyor.",
@@ -163,6 +166,52 @@ func rank() -> String:
 
 func can_manage() -> bool:
 	return rank() in ["lider", "vekil"]
+
+## Whether the player may do this in his alliance: the leader everything, an officer what he was given.
+func can(right: String) -> bool:
+	var m := mine()
+	return m.get("rank", "") == "lider" or m.get("rank", "") == "vekil" and right in m["rights"]
+
+## The sancak of an alliance: chosen by its people, or one of its own from its letters.
+static func banner_of(a: Dictionary) -> Dictionary:
+	var h := absi(hash(String(a["tag"])))
+	var flag := int(a.get("flag", -1))
+	var emblem := String(a.get("emblem", ""))
+	return {"color": Color(GameState.FLAG_COLORS[flag if flag >= 0 and flag < GameState.FLAG_COLORS.size() else h % GameState.FLAG_COLORS.size()]),
+		"emblem": emblem if emblem in GameState.EMBLEMS else GameState.EMBLEMS[(h / 13) % GameState.EMBLEMS.size()]}
+
+func set_banner(flag: int, emblem: String) -> String:
+	if not can("banner"):
+		return ERRORS["not allowed"]
+	if flag < 0 or flag >= GameState.FLAG_COLORS.size() or not emblem in GameState.EMBLEMS:
+		return ERRORS["not allowed"]
+	if remote():
+		return await _rpc("alliance_set_banner", {"p_flag": flag, "p_emblem": emblem})
+	var a := _find(String(_local()["mine"]))
+	a["flag"] = flag
+	a["emblem"] = emblem
+	_notice(a["id"], "%s ittifakın sancağını değiştirdi." % _me_name())
+	return _done()
+
+## Leader: gives his officers a right or takes it back.
+func set_right(right: String, on: bool) -> String:
+	if rank() != "lider" or not RIGHTS.has(right):
+		return ERRORS["not allowed"]
+	var now_: Array = mine()["rights"].filter(func(r): return r != right)
+	if on:
+		now_.append(right)
+	if remote():
+		return await _rpc("alliance_set_rights", {"p_rights": now_})
+	_find(String(_local()["mine"]))["rights"] = now_
+	return _done()
+
+## A line in the alliance's chat by one of its governors (scripts/core/allies.gd).
+func say_as(who: String, text: String, at: float) -> void:
+	var id := String(_local().get("mine", ""))
+	if id != "":
+		_chat(id).append({"name": who, "text": text, "at": at, "kind": "chat", "me": false})
+		_trim(id)
+		changed.emit()
 
 ## Why the player cannot found or join yet, or "".
 ## Like an embassy: alliances are run from the Kervansaray.
@@ -301,7 +350,7 @@ func withdraw(id: String) -> String:
 func decide(user: String, accept: bool) -> String:
 	if remote():
 		return await _rpc("alliance_decide", {"p_user": user, "p_accept": accept})
-	if not can_manage():
+	if not can("decide"):
 		return ERRORS["not allowed"]
 	var s := _local()
 	var found := {}
@@ -317,6 +366,7 @@ func decide(user: String, accept: bool) -> String:
 		a["members"].append({"id": found["id"], "name": found["name"], "rank": "uye", "score": found.get("score", 20)})
 		_notice(a["id"], "%s ittifaka katıldı." % found["name"])
 		_say_later(a["id"], 3.0, "Sağ olun, ittifaka hizmet etmeye hazırım.", found["name"])
+		_gs().allies.settle_up()
 	s["applicants"].erase(found)
 	return _done()
 
@@ -339,10 +389,11 @@ func kick(user: String) -> String:
 	if m.is_empty():
 		return ERRORS["not a member"]
 	var mine_rank := my_rank_in(a)
-	if user == "me" or m["rank"] == "lider" or not mine_rank in ["lider", "vekil"] or (m["rank"] == "vekil" and mine_rank != "lider"):
+	if user == "me" or m["rank"] == "lider" or not can("kick") or (m["rank"] == "vekil" and mine_rank != "lider"):
 		return ERRORS["not allowed"]
 	a["members"].erase(m)
 	_notice(a["id"], "%s ittifaktan çıkarıldı." % _member_name(m))
+	_gs().allies.settle_up()
 	return _done()
 
 ## Leader: makes a member an officer ("vekil") or a plain member ("uye").
@@ -385,7 +436,7 @@ func update(fields: Dictionary) -> String:
 	var a := _find(String(_local().get("mine", "")))
 	if a.is_empty():
 		return ERRORS["not in an alliance"]
-	if not my_rank_in(a) in ["lider", "vekil"]:
+	if not can("announce"):
 		return ERRORS["not allowed"]
 	for key in ["about", "announcement", "open"]:
 		if fields.has(key):
@@ -403,6 +454,7 @@ func disband() -> String:
 	_local()["alliances"].erase(a)
 	_local()["mine"] = ""
 	_local()["applicants"] = []
+	_gs().allies.settle_up()
 	return _done()
 
 func post(text: String) -> String:
@@ -444,6 +496,15 @@ func refresh(search := "") -> String:
 	if limits.code < 300 and limits.data is Dictionary:
 		for group in rows:
 			group["capacity"] = int(limits.data.get(group.id, CAP))
+	# The sancaks are read beside the list, so that an older server still answers.
+	if not rows.is_empty():
+		var looks: Dictionary = await online._request("GET", "/rest/v1/alliances?select=id,flag,emblem&id=in.(%s)" % ",".join(rows.map(func(x): return x["id"])), null)
+		if looks["code"] < 300 and typeof(looks["data"]) == TYPE_ARRAY:
+			for x in looks["data"]:
+				for row in rows:
+					if row["id"] == str(x["id"]):
+						row["flag"] = int(x["flag"])
+						row["emblem"] = str(x["emblem"])
 	_remote["list"] = rows
 	r = await online._request("GET", "/rest/v1/alliance_applications?select=alliance_id&user_id=eq.%s" % uid, null)
 	_remote["applied"] = r["data"].map(func(x): return str(x["alliance_id"])) if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY else []
@@ -459,7 +520,7 @@ func refresh(search := "") -> String:
 		return _error_text(r)
 	var a: Dictionary = r["data"][0]
 	var out := {"id": aid, "tag": a["tag"], "name": a["name"], "about": a.get("about", ""), "announcement": a.get("announcement", ""),
-		"open": bool(a["open"]), "rank": my_rank, "sample": false, "members": [], "applications": [], "chat": []}
+		"open": bool(a["open"]), "rank": my_rank, "sample": false, "flag": int(a.get("flag", -1)), "emblem": str(a.get("emblem", "")), "rights": a.get("rights", RIGHTS_FIRST), "members": [], "applications": [], "chat": []}
 	r = await online.call_rpc("alliance_members_of", {"p_alliance": int(aid)})
 	if r["code"] < 300:
 		for m in r["data"]:
@@ -584,6 +645,7 @@ func _enter(id: String) -> void:
 	var s := _local()
 	s["mine"] = id
 	s["pending"] = []
+	_gs().allies.settle_up()
 
 func _drop_me(a: Dictionary) -> void:
 	var s := _local()
@@ -594,6 +656,7 @@ func _drop_me(a: Dictionary) -> void:
 		_notice(a["id"], "%s ittifaktan ayrıldı." % _me_name())
 	s["mine"] = ""
 	s["applicants"] = []
+	_gs().allies.settle_up()
 
 func _find(id: String) -> Dictionary:
 	for a in _local()["alliances"]:
@@ -615,7 +678,8 @@ func _public(a: Dictionary) -> Dictionary:
 	for m in a["members"]:
 		score += _member_score(m)
 	return {"capacity":_capacity(a), "pledged":int(_member(a, "me").get("pledge", 0)), "id": a["id"], "tag": a["tag"], "name": a["name"], "about": a.get("about", ""), "open": bool(a["open"]),
-		"members": a["members"].size(), "count": a["members"].size(), "score": score, "sample": a.get("sample", false)}
+		"members": a["members"].size(), "count": a["members"].size(), "score": score, "sample": a.get("sample", false),
+		"flag": int(a.get("flag", -1)), "emblem": a.get("emblem", ""), "rights": a.get("rights", RIGHTS_FIRST)}
 
 func _member_name(m: Dictionary) -> String:
 	return _me_name() if m["id"] == "me" else String(m.get("name", "?"))

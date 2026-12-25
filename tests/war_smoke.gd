@@ -1,6 +1,9 @@
 extends SceneTree
 ## Kışla dialog, raid from the island view and the battle report, through the screens.
 
+## So long after he arrives the storm is over: he waits before the walls for the player to lead.
+const GATE := 601.0
+
 var errors := 0
 
 func _initialize() -> void:
@@ -135,7 +138,7 @@ func _test() -> void:
 			found_attack = true
 	check(found_attack, "incoming attack listed")
 	hud.dialog.close()
-	gs.clock_offset += float(gs.incoming_attacks()[0]["arrive"]) - gs.now() + 1.0
+	gs.clock_offset += float(gs.incoming_attacks()[0]["arrive"]) - gs.now() + GATE
 	await frames()
 	check(gs.reports[0]["kind"] == "defense", "defense report")
 	hud.dialog.open_report(gs.reports[0]["id"])

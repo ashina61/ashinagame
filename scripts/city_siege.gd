@@ -5,6 +5,7 @@ extends Node2D
 ## boom of barrels and send the merchants away. Purely visual; the state comes
 ## from GameState.siege. Painted red cloth takes his colour (sancak.gd).
 
+const Town := preload("res://scripts/town_view.gd")
 const Siege := preload("res://scripts/core/siege.gd")
 const Sancak := preload("res://scripts/sancak.gd")
 const CityAir := preload("res://scripts/city_air.gd")
@@ -68,12 +69,12 @@ func _ready() -> void:
 
 ## Builds the scene anew when the holder or his strength has changed.
 func refresh() -> void:
-	var town: String = GameState.siege.holder(Siege.TOWN)
-	var port: String = GameState.siege.holder(Siege.PORT)
-	var size: int = GameState.Battle.count(GameState.siege.force(Siege.TOWN)) + 1000 * GameState.Battle.count(GameState.siege.force(Siege.PORT))
+	var town: String = Town.holder(Siege.TOWN)
+	var port: String = Town.holder(Siege.PORT)
+	var size: int = GameState.Battle.count(Town.force(Siege.TOWN)) + 1000 * GameState.Battle.count(Town.force(Siege.PORT))
 	if town == _town and port == _port and size == _size:
 		return
-	var fresh: bool = (town != "" and _town == "") or (port != "" and _port == "")
+	var fresh: bool = not Town.visiting() and (town != "" and _town == "") or (port != "" and _port == "")
 	_town = town
 	_port = port
 	_size = size
@@ -82,9 +83,9 @@ func refresh() -> void:
 	for list in [_parts, _squads, _rows, _drummers, _bearers, _ships, _fires, _tents]:
 		list.clear()
 	if town != "":
-		_camp(GameState.Battle.count(GameState.siege.force(Siege.TOWN)))
+		_camp(GameState.Battle.count(Town.force(Siege.TOWN)))
 	if port != "":
-		_blockade(GameState.Battle.count(GameState.siege.force(Siege.PORT)))
+		_blockade(GameState.Battle.count(Town.force(Siege.PORT)))
 	set_process(town != "" or port != "")
 	if fresh:
 		modulate.a = 0.0

@@ -75,10 +75,15 @@ static func _serasker(gs: Node) -> Array:
 			out.append(_w("%s limanı ablukada: %s." % [gs.cities[i]["name"], gs.siege.holder("port", i)], true, i, "siege"))
 	for m in gs.incoming_attacks():
 		var i: int = gs.city_index(m["to"])
+		if m["phase"] == "gate":
+			out.append(_w("%s askeri %s surlarının önünde: savunmayı sen yönet!" % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else ""], true, i, "missions"))
+			continue
 		out.append(_w("%s, %s şehrine saldırıyor: %s sonra varacak." % [m.get("owner", ""), gs.cities[i]["name"] if i >= 0 else "",
 			gs.format_duration(maxi(0, int(float(m["arrive"]) - gs.now())))], true, i, "missions"))
 	for m in gs.missions:
-		if m["phase"] == "siege":
+		if m["phase"] == "siege" and m.get("akin", false):
+			out.append(_w("%s, %s: akını sen yönet." % [gs.akin_word(m), gs.neighbor_at(m["island"], m["spot"]).get("city", "")], true, -1, "missions"))
+		elif m["phase"] == "siege":
 			var morale: Array = m["battle"]["morale"]
 			out.append(_w("Kuşatma sürüyor: %s, moral %d–%d." % [gs.neighbor_at(m["island"], m["spot"]).get("city", ""), roundi(morale[0]), roundi(morale[1])], false, -1, "missions"))
 	if gs.rate_per_hour("akce") < 0.0:

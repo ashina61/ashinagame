@@ -240,7 +240,8 @@ func _draw() -> void:
 		var size := Vector2(ISLAND_WIDTH, ISLAND_WIDTH * tex.get_height() / tex.get_width())
 		draw_texture_rect(tex, Rect2(island_pos(id) - size * 0.5, size), false)
 	for m in GameState.missions:
-		_route(m)
+		if m["phase"] != "station":
+			_route(m)
 	for id in _shown:
 		_island(id)
 
@@ -292,7 +293,31 @@ func _island(id: String) -> void:
 	var line := ""
 	if _zoom >= CLOSE:
 		line = "%d:%d · %s" % [cell.x, cell.y, "Buradasın" if here else GameState.format_span(GameState.travel_seconds(GameState.city.get("island", ""), id))]
+	_held(id)
 	Sign.plate(self, p + Vector2(0, 50), isl.get("name", ""), line, UiTheme.resource_icon(isl.get("resource", "")), not own.is_empty(), _grow())
+
+## Swords and anchors over the islands where a town or a port is held, by us or against us.
+func _held(id: String) -> void:
+	var marks := []
+	for m in GameState.missions:
+		if m["phase"] == "station" and m["island"] == id:
+			marks.append([SWORDS if m["kind"] == "occupy" else ANCHOR if m["kind"] == "blockade" else SHIELD, Color("2f8f57")])
+	for i in GameState.cities.size():
+		if GameState.cities[i]["island"] == id:
+			for side in ["held", "port"]:
+				if GameState.siege.holder(side, i) != "":
+					marks.append([SWORDS if side == "held" else ANCHOR, Color("c22f20")])
+	var g := _grow()
+	for k in marks.size():
+		var at := island_pos(id) + Vector2((k - (marks.size() - 1) * 0.5) * 46.0 * g, -4)
+		draw_circle(at + Vector2(0, 2) * g, 21.0 * g, Color(0, 0, 0, 0.35), true, -1.0, true)
+		draw_circle(at, 20.0 * g, marks[k][1], true, -1.0, true)
+		draw_circle(at, 16.5 * g, Color("fbeecb"), true, -1.0, true)
+		draw_texture_rect(marks[k][0], Rect2(at - Vector2.ONE * 13.0 * g, Vector2.ONE * 26.0 * g), false)
+
+const SWORDS := preload("res://assets/ui/icons/saldir.webp")
+const SHIELD := preload("res://assets/ui/icons/destek.webp")
+const ANCHOR := preload("res://assets/ui/emblems/capa.webp")
 
 func _route(m: Dictionary) -> void:
 	var hostile: bool = m["kind"] == "attack_in"
@@ -308,7 +333,9 @@ func _route(m: Dictionary) -> void:
 	draw_dashed_line(a, b, Color("d0563ccc") if hostile else Color("e5b76d99"), 3.0, 14.0)
 	var t: float
 	var now := GameState.now()
-	if m["phase"] == "out":
+	if m["phase"] in ["siege", "gate"]:
+		t = 1.0
+	elif m["phase"] == "out":
 		t = clampf(inverse_lerp(float(m["depart"]) + float(m.get("load", 0)), float(m["arrive"]), now), 0.0, 1.0)
 	else:
 		t = 1.0 - inverse_lerp(float(m["arrive"]), float(m["back"]), now)

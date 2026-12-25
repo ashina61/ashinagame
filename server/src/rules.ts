@@ -286,7 +286,7 @@ namespace Rules {
 
   // --- İnşaat ---------------------------------------------------------------
 
-  export var R = { OK: "ok", BUSY: "busy", MAX_LEVEL: "max_level", UNKNOWN_PLOT: "unknown_plot", NO_BUILDING: "no_building", WRONG_PLOT: "wrong_plot", ALREADY_BUILT: "already_built", NOT_ENOUGH: "not_enough", UNKNOWN_CITY: "unknown_city", BAD_COUNT: "bad_count" };
+  export var R = { OK: "ok", BUSY: "busy", MAX_LEVEL: "max_level", UNKNOWN_PLOT: "unknown_plot", LOCKED: "locked", NO_BUILDING: "no_building", WRONG_PLOT: "wrong_plot", ALREADY_BUILT: "already_built", NOT_ENOUGH: "not_enough", UNKNOWN_CITY: "unknown_city", BAD_COUNT: "bad_count" };
 
   function builtOrQueued(c: City, buildingId: string): boolean {
     for (var id in c.plots) if (c.plots[id].building === buildingId) return true;
@@ -305,6 +305,8 @@ namespace Rules {
     var def = building(target);
     if (!def) return R.NO_BUILDING;
     if (!cur) {
+      var study = plotDef(plotId).research;   // a plot that a study opens
+      if (study && e.researched.indexOf(study) < 0) return R.LOCKED;
       if ((def.plot || "land") !== (plotDef(plotId).kind || "land")) return R.WRONG_PLOT;
       if (econ("one_per_city", true) && builtOrQueued(c, target)) return R.ALREADY_BUILT;
       if (def.requires && e.researched.indexOf(def.requires) < 0) return R.NO_BUILDING;

@@ -23,7 +23,12 @@ const ORDERS := [
 	["spy", "Hafiye gönder", "hafiye", SEA],
 	["gift", "Hediye gönder", "odul", PEACE],
 	["letter", "Mektup yaz", "mektup", PEACE],
+	["visit", "Şehri gör", "sehir", SEA],
+	["govern", "Vali ve haraç", "divan", PEACE],
+	["support", "Destek gönder", "destek", PEACE],
+	["ally", "Yardımlaşma", "anlasma", SEA],
 ]
+const FRIENDLY := ["support", "gift", "ally", "visit", "letter"]
 
 var info := {}
 var sheet: PanelContainer
@@ -194,7 +199,7 @@ func _refresh() -> void:
 	var cell := GameData.island_grid(isl)
 	title_label.text = info["name"]
 	# Whoever holds the town flies his sancak over it.
-	var banner: Dictionary = GameState.my_banner() if _held().get("kind", "") == "occupy" else GameState.banner_of(info.get("holder", info["owner"]))
+	var banner: Dictionary = GameState.my_banner() if not _held("occupy").is_empty() else GameState.banner_of(info.get("holder", info["owner"]))
 	_cloth.color = banner["color"]
 	_cloth.emblem = banner["emblem"]
 	meta_label.text = "%s  ·  Seviye %d" % [info["owner"], info["level"]]
@@ -210,9 +215,12 @@ func _refresh() -> void:
 		guard_label.text = "Başka bir oyuncunun şehri. Emirler, oyuncular arası savaş ve ticaret açılınca verilebilecek."
 	else:
 		var seen := GameState.intel(isl, spot)
-		# Nobody sees behind the walls from outside; that is a spy's work.
-		guard_label.text = "Asker, sur ve donanma bilinmiyor.\nÖğrenmek için hafiye gönder." if seen.is_empty() else "Asker: %s  ·  Sur: %s\nDonanma: %s" % [
+		# Nobody sees behind the walls from outside; that is a spy's work. Allies hide nothing.
+		var open: Dictionary = GameState.ai_city(isl, spot) if _ally() else {}
+		guard_label.text = "Müttefikin. Garnizonunda %d asker, limanında %d savaş gemisi var." % [GameState.Battle.count(open["units"]), GameState.Battle.count(open["fleet"])] if _ally() else "Asker, sur ve donanma bilinmiyor.\nÖğrenmek için hafiye gönder." if seen.is_empty() else "Asker: %s  ·  Sur: %s\nDonanma: %s" % [
 			Envoy.count_of(seen, "units"), str(int(seen["wall"])) if seen.has("wall") else Envoy.UNKNOWN, Envoy.count_of(seen, "fleet")]
+		if _ally():
+			_chip("Müttefik", PEACE)
 		if GameState.has_treaty(info["owner"]):
 			_chip("Anlaşmalı", PEACE)
 		if GameState.grudge_left(info["owner"]) > 0:
@@ -221,11 +229,13 @@ func _refresh() -> void:
 			_chip("Hafiyen içeride", SEA)
 		elif not seen.is_empty():
 			_chip("Hafiye raporu var", SEA)
-	var held := _held()
-	if not held.is_empty():
-		_chip("Senin işgalinde" if held["kind"] == "occupy" else "Senin ablukanda", WAR)
+	if not _held("occupy").is_empty():
+		_chip("Senin işgalinde", WAR)
+	if not _held("blockade").is_empty():
+		_chip("Senin ablukanda", WAR)
 	_more.visible = not _is_player()
 	for o in ORDERS:
+		tiles[o[0]].visible = _shown(o[0])
 		var why := _why_not(o[0])
 		var inside: Control = tiles[o[0]].get_node("Inside")
 		inside.get_node("Name").text = _name_of(o)
@@ -245,11 +255,31 @@ func _chip(text: String, face: Color) -> void:
 	p.add_child(UiTheme.label(text, 17, Color("fffaf0"), UiTheme.bold_font()))
 	_chips.add_child(p)
 
-func _held() -> Dictionary:
-	return GameState.stationed_at(info["island"], info["id"])
+func _held(kind := "") -> Dictionary:
+	return GameState.stationed_at(info["island"], info["id"], kind)
+
+## Once the town is ours its plunder gives way to the ways of ruling it.
+func _shown(kind: String) -> bool:
+	if _ally():
+		return kind in FRIENDLY
+	if kind in ["support", "ally"]:
+		return false
+	var ours := not _held("occupy").is_empty()
+	match kind:
+		"visit": return ours
+		"govern": return not _held().is_empty()
+		"raid", "spy": return not ours
+	return true
+
+func _ally() -> bool:
+	return not _is_player() and GameState.allies.is_ally(info["owner"])
 
 func _name_of(o: Array) -> String:
-	if o[0] == _held().get("kind", ""):
+	if o[0] == "gift" and _ally():
+		return "Mal gönder"
+	if o[0] == "govern" and _held("occupy").is_empty():
+		return "Abluka geliri"
+	if o[0] in ["occupy", "blockade"] and not _held(o[0]).is_empty():
 		return "Orduyu geri çağır" if o[0] == "occupy" else "Ablukayı kaldır"
 	return o[1]
 
@@ -259,14 +289,21 @@ func _state_of(kind: String) -> String:
 		"raid":
 			return "Malını al, geri dön"
 		"occupy":
-			var held := _held()
-			return "Haraç %s" % GameState.format_amount(GameState.tribute_of(held)) if held.get("kind", "") == "occupy" else "Şehirde kal, haraç topla"
+			return "Askerlerin dönsün" if not _held("occupy").is_empty() else "Şehirde kal, haraç topla"
 		"blockade":
-			return "Gemilerin dönsün" if _held().get("kind", "") == "blockade" else "Limanı kapat"
+			return "Gemilerin dönsün" if not _held("blockade").is_empty() else "Gümrüğünü topla"
+		"visit":
+			return "Sokaklarında gez"
+		"govern":
+			return "Toplanan %s" % GameState.format_amount(GameState.tribute_of(_held()))
 		"spy":
 			return "Başarı %%%d" % roundi(GameState.spy_chance(info["island"], info["id"]) * 100.0)
 		"gift":
-			return "Kini yatıştır"
+			return "Bağı güçlendir" if _ally() else "Kini yatıştır"
+		"support":
+			return "Surunda dur"
+		"ally":
+			return "Bağ %d" % GameState.allies.bond(info["owner"])
 		"letter":
 			return "Selam, barış, tehdit"
 	return ""
@@ -277,22 +314,17 @@ func _why_not(kind: String) -> String:
 		return ""
 	if _is_player():
 		return "Yakında"
-	var held := _held()
-	if held.get("kind", "") == kind:
+	if not _held(kind).is_empty():
 		return ""
 	match kind:
-		"raid", "occupy":
-			if kind == "occupy" and not held.is_empty():
-				return "Ablukan sürüyor"
+		"raid", "occupy", "support":
 			return "Asker yok" if _units("land") == 0 else ""
 		"blockade":
-			if not held.is_empty():
-				return "Şehir zaten elinde"
 			return "Savaş gemisi yok" if _units("sea") == 0 else ""
 		"spy":
 			return "Hafiye yok" if GameState.unit_count("hafiye") < 1 else ""
 		"gift":
-			return "Kini yok" if GameState.grudge_left(info["owner"]) <= 0 else ""
+			return "" if _ally() else "Kini yok" if GameState.grudge_left(info["owner"]) <= 0 else ""
 	return ""
 
 func _units(kind: String) -> int:
@@ -313,8 +345,8 @@ func _press(kind: String) -> void:
 			"Kini yok": "Bu valiyle aranız iyi; hediyeye gerek yok",
 		}.get(why, why), true)
 		return
-	var held := _held()
-	if held.get("kind", "") == kind:
+	var held := _held(kind)
+	if not held.is_empty():
 		if GameState.recall_station(held["id"]):
 			notice.emit("Birlikler eve dönüyor", false)
 		return

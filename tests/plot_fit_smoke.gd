@@ -64,4 +64,4 @@ func _test() -> void:
 						print("FAIL: obscured ", id, p.id, other.slot_id)
 						failures += 1
 	print("placements ",count," textures ",checked.size()," failures ",failures)
-	quit(1 if failures or checked.size()!=3*(2*gd.buildings.size()-5) or count!=555 else 0)
+	quit(1 if failures or checked.size()!=3*(2*gd.buildings.size()-5) or count!=581 else 0)

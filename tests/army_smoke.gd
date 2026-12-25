@@ -1,6 +1,9 @@
 extends SceneTree
 ## Kışla and Tersane training, upkeep, the battle engine, raids, reports and save v6.
 
+## So long after he arrives the storm is over: he waits before the walls for the player to lead.
+const GATE := 601.0
+
 var errors := 0
 
 func _initialize() -> void:
@@ -131,7 +134,7 @@ func _test() -> void:
 	gs.resources["mermer"] = 50.0
 	var n_info: Dictionary = gs.neighbor_at(weak["island"], weak["spot"])
 	gs._schedule_revenge(n_info, weak["island"], weak["spot"], gs.city["id"], gs.now())
-	gs.clock_offset += float(gs.incoming_attacks()[0]["arrive"]) - gs.now() + 1.0
+	gs.clock_offset += float(gs.incoming_attacks()[0]["arrive"]) - gs.now() + GATE
 	gs.advance()
 	check(not gs.reports[0]["won"] and gs.reports[0]["loot"].has("kereste"), "undefended city loses goods")
 	check(not gs.reports[0]["loot"].has("mermer"), "goods under the safe amount stay")

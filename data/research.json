@@ -326,6 +326,16 @@
 			"text": "Bütün ocakların üretimi %5 artar."
 		},
 		{
+			"id": "divan_kalemi",
+			"branch": "iktisat",
+			"name": "Divan Kalemi",
+			"cost": 1000,
+			"requires": [
+				"timar_defteri"
+			],
+			"text": "Kâtipler yeni arsa defterini açar: her şehirde bir bina yeri daha kazanırsın."
+		},
+		{
 			"id": "kantar_usulu",
 			"branch": "iktisat",
 			"name": "Kantar Usulü",

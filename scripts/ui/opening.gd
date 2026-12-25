@@ -631,6 +631,9 @@ func _key(text: String, color: Color) -> Button:
 	b.custom_minimum_size = Vector2(0, 66)
 	b.add_theme_font_size_override("font_size", 25)
 	b.add_theme_font_override("font", UiTheme.title_font())
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, Color("fffaf0"))
+	UiTheme.outline(b, 5, Color(0, 0, 0, 0.35))
 	return b
 
 ## A page over the cover; returns the box its lines go into.

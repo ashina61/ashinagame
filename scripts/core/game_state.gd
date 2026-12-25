@@ -51,13 +51,20 @@ const Realm := preload("res://scripts/core/realm.gd")
 const OwnArma := preload("res://scripts/own_arma.gd")
 const Season := preload("res://scripts/core/season.gd")
 const Siege := preload("res://scripts/core/siege.gd")
+const Vali := preload("res://scripts/core/vali.gd")
+const Meydan := preload("res://scripts/core/meydan.gd")
+const DayLight := preload("res://scripts/day_light.gd")
+const Akin := preload("res://scripts/core/akin.gd")
+const Allies := preload("res://scripts/core/allies.gd")
 const Settle := preload("res://scripts/core/settle.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
 ## The four advisors, as in the top right corner of the screen.
 const ADVISORS := ["kethuda", "serasker", "muderris", "reisulkuttap"]
 const DEFAULT_SAVE_PATH := "user://payitaht_save.json"
+const TRAIN_LINE := 4   # batches that may wait behind the one at drill, with the Berat
 const QUEUE_SLOTS := 1
+const BURN_SECONDS := 3600.0   # a town that was sacked burns this long
 ## Longest step used when integrating offline time; population growth and
 ## storage caps stay accurate without simulating every second.
 const MAX_STEP := 300.0
@@ -79,7 +86,7 @@ var clock_offset := 0.0
 ## Each city: {"id", "name", "island", "spot", "plots", "queue", "resources", "population", "workers"}.
 ## plots: plot_id -> {"building", "level"}; queue: [{"plot", "building", "target_level", "start", "finish", "cost"}];
 ## workers: site resource or "ilim" -> count; units: unit_id -> count at home;
-## training: [{"building", "unit", "count", "start", "finish", "cost", "people"}], one batch per building.
+## training: [{"building", "unit", "count", "start", "finish", "cost", "people"}], in each building one after another.
 var cities: Array[Dictionary] = []
 ## Index of the city the screens show; the city API below works on it.
 var current := 0
@@ -132,10 +139,16 @@ var news: Array = []
 var profile: Dictionary = {}
 ## Offline alliance world (scripts/net/alliance.gd keeps it; saved with the game).
 var alliance: Dictionary = {}
+## The boards of the islands' squares, kept by meydan.
+var square: Dictionary = {}
 ## Orders, charity, standing routes, build plans, black market, rest (scripts/core/realm.gd).
 var realm: Realm = Realm.new(self)
 ## Cities and ports in enemy hands: scripts/core/siege.gd.
 var siege: Siege = Siege.new(self)
+## Governors of the towns we occupy, customs of the ports we shut.
+var vali: Vali = Vali.new(self)
+var meydan: Meydan = Meydan.new(self)
+var allies: Allies = Allies.new(self)
 ## Founding sancaks and choosing the capital.
 var settle: Settle = Settle.new(self)
 const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c"]
@@ -221,6 +234,7 @@ func new_game() -> void:
 	news.clear()
 	profile = _default_profile()
 	alliance = {}
+	square = {}
 	realm.reset()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
 	abides.clear()
@@ -316,9 +330,12 @@ func city_at(island_id: String, spot: String) -> Dictionary:
 ## Moves the capital to the spot the online world gave this player. Buildings and
 ## goods stay; workers of the old island's special site go home.
 func relocate_capital(island_id: String, spot: String) -> void:
-	if cities.is_empty() or GameData.island_data(island_id).is_empty():
+	move_city(0, island_id, spot)
+
+func move_city(index: int, island_id: String, spot: String) -> void:
+	if index < 0 or index >= cities.size() or GameData.island_data(island_id).is_empty():
 		return
-	var capital: Dictionary = cities[0]
+	var capital: Dictionary = cities[index]
 	if capital["island"] == island_id and capital["spot"] == spot:
 		return
 	capital["island"] = island_id
@@ -811,7 +828,7 @@ func _next_event_after(t: float) -> float:
 				next = minf(next, maxf(float(m["arrive"]), t))
 			"back":
 				next = minf(next, maxf(float(m["back"]), t))
-			"siege":
+			"siege", "gate":
 				next = minf(next, maxf(float(m["next_round"]), t))
 	if not forge_job.is_empty():
 		next = minf(next, maxf(float(forge_job["finish"]), t))
@@ -822,7 +839,7 @@ func _next_event_after(t: float) -> float:
 		var until := float(abides[island_id].get("active_until", 0.0))
 		if until > t:
 			next = minf(next, until)
-	return minf(minf(next, siege.next_event(t)), minf(_pirate_next_event(t), realm.next_event(t)))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(_pirate_next_event(t), realm.next_event(t)))
 
 func _handle_events(t: float) -> void:
 	var keep := current
@@ -853,6 +870,8 @@ func _handle_events(t: float) -> void:
 		army_changed.emit()
 	siege.tick(t)
 	_process_missions(t)
+	vali.tick(t)
+	allies.tick(t)
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
@@ -941,6 +960,8 @@ func buildable_on(plot_id: String) -> Array[String]:
 	var result: Array[String] = []
 	if building_of(plot_id) != "" or not job_for(plot_id).is_empty():
 		return result
+	if plot_lock(plot_id) != "":
+		return result
 	for building_id in GameData.buildings:
 		var def := GameData.building(building_id)
 		if def.has("requires") and not has_research(def["requires"]):
@@ -980,6 +1001,11 @@ func discounted(cost: Dictionary) -> Dictionary:
 
 ## Why a building cannot go up in this city, or "" when it can: capital-only,
 ## colony-only, a site the island lacks, or another building's level.
+## The study that opens this plot and is still missing, or "".
+func plot_lock(plot_id: String) -> String:
+	var needs := String(GameData.plot(plot_id).get("research", ""))
+	return needs if needs != "" and not has_research(needs) else ""
+
 func lock_reason(building_id: String) -> String:
 	var def := GameData.building(building_id)
 	match def.get("city", ""):
@@ -1004,6 +1030,8 @@ func check_upgrade(plot_id: String, building_id := "") -> Result:
 	if not GameData.has_building(target):
 		return Result.NO_BUILDING
 	if current == "":
+		if plot_lock(plot_id) != "":
+			return Result.LOCKED
 		if not GameData.fits_plot(target, plot_id):
 			return Result.WRONG_PLOT
 		if GameData.econ("one_per_city", true) and _built_or_queued(target):
@@ -1079,7 +1107,7 @@ func to_dict() -> Dictionary:
 		"game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "realm": realm.to_dict(),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(),
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
@@ -1158,6 +1186,8 @@ func _load_empire(data: Dictionary) -> void:
 	for m in data.get("missions", []):
 		if typeof(m) == TYPE_DICTIONARY and m.has("arrive") and m.has("back"):
 			missions.append(m.duplicate(true))
+			if m.has("vali"):
+				missions[-1]["vali"] = vali.read(m["vali"])
 	if typeof(data.get("ai_cities")) == TYPE_DICTIONARY:
 		ai_cities = data["ai_cities"].duplicate(true)
 	for r in data.get("reports", []):
@@ -1175,6 +1205,7 @@ func _load_empire(data: Dictionary) -> void:
 		grudges = data["grudges"].duplicate()
 	if typeof(data.get("alliance")) == TYPE_DICTIONARY:
 		alliance = data["alliance"].duplicate(true)
+	square = meydan.read(data.get("square"))
 	realm.from_dict(data.get("realm"))
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:
@@ -1277,6 +1308,10 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	c["graft"] = clampf(float(raw.get("graft", 0.0)), 0.0, float(_graft_rule("cap")))
 	c["audit_at"] = float(raw.get("audit_at", 0.0))
 	c["gift_at"] = float(raw.get("gift_at", 0.0))
+	if raw.has("burnt_at"):
+		c["burnt_at"] = float(raw["burnt_at"])
+	if typeof(raw.get("sacks")) == TYPE_ARRAY:
+		c["sacks"] = raw["sacks"].filter(func(x): return typeof(x) in [TYPE_FLOAT, TYPE_INT]).slice(-9)
 	Siege.read(c, raw)
 	for g in raw.get("gifts", []):
 		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL + [CHEST]:
@@ -1401,7 +1436,7 @@ func _hurry_skirmishes() -> void:
 		var way := _home_trip(m)
 		if m["phase"] == "out":
 			m["arrive"] = minf(float(m["arrive"]), last_tick + way)
-		elif m["phase"] == "siege":
+		elif m["phase"] == "siege" and not m.get("akin", false):
 			m["next_round"] = minf(float(m["next_round"]), last_tick + round_seconds(m["spot"]))
 		else:
 			m["back"] = minf(float(m["back"]), last_tick + way)
@@ -1418,8 +1453,16 @@ func army_under_way(island_id := "", spot := "") -> Dictionary:
 			return m
 	return {}
 
+## Where the army waits for its captain.
+func akin_word(m: Dictionary) -> String:
+	if m["kind"] == "attack_in":
+		return "Düşman kapıda"
+	return "Ordun %s önünde" % ("obanın" if is_camp(m["spot"]) else "surların")
+
 ## "Ordu yolda 0:45", "Savaşta · tur 3" or "Ordu dönüyor 1:10".
 func army_word(m: Dictionary) -> String:
+	if m["phase"] == "siege" and m.get("akin", false):
+		return "%s %s" % [akin_word(m), format_duration(maxi(0, ceili(float(m["next_round"]) - now())))]
 	if m["phase"] == "siege":
 		return "Savaşta · tur %d" % m["battle"]["rounds"].size()
 	var out: bool = m["phase"] == "out"
@@ -1469,7 +1512,7 @@ func send_transport(to_index: int, cargo: Dictionary) -> Mission:
 ## A gift for a governor who holds a grudge: his ships come home empty, his anger shorter.
 func check_gift(island_id: String, spot: String, cargo: Dictionary) -> Mission:
 	var n := neighbor_at(island_id, spot)
-	if n.is_empty() or is_camp(spot) or grudge_left(n.get("owner", "")) <= 0:
+	if n.is_empty() or is_camp(spot) or (grudge_left(n.get("owner", "")) <= 0 and not allies.is_ally(n["owner"])):
 		return Mission.BAD_TARGET
 	if siege.gate("gift") != Mission.OK:
 		return siege.gate("gift") as Mission
@@ -1505,6 +1548,9 @@ func gift_worth(island_id: String, spot: String, cargo: Dictionary) -> int:
 func _hand_over_gift(m: Dictionary) -> void:
 	var n := neighbor_at(m["island"], m["spot"])
 	var owner: String = n.get("owner", "")
+	if allies.is_ally(owner):
+		allies.thank(m, owner)
+		return
 	if grudges.has(owner):
 		grudges[owner] = float(grudges[owner]) - gift_worth(m["island"], m["spot"], m["cargo"])
 	m["cargo"] = {}
@@ -1560,6 +1606,11 @@ func _process_missions(t: float) -> void:
 				# The spy stays in the town (or was caught); nobody sails home.
 				missions.erase(m)
 				continue
+		if m["phase"] == "gate" and float(m["next_round"]) <= t:
+			_resolve_defense(m, float(m["next_round"]))
+			m["phase"] = "back"
+			m["back"] = m["next_round"]
+			changed = true
 		while m["phase"] == "siege" and float(m["next_round"]) <= t:
 			_siege_round(m, float(m["next_round"]))
 			changed = true
@@ -1583,6 +1634,13 @@ func _arrive(m: Dictionary) -> void:
 				cities[i]["resources"][res] = float(cities[i]["resources"].get(res, 0.0)) + float(m["cargo"][res])
 	elif m["kind"] == "colonize":
 		settle.land(m)
+	elif m["kind"] in ["raid", "occupy", "blockade"] and allies.is_ally(neighbor_at(m["island"], m["spot"]).get("owner", "")):
+		add_news("serasker", "%s artık müttefikin: ordu savaşmadan geri dönüyor." % neighbor_at(m["island"], m["spot"])["owner"], float(m["arrive"]))
+	elif m["kind"] == "support":
+		allies.arrive(m)
+	elif m["kind"] == "swap":
+		for res in m["cargo"].duplicate():
+			m["cargo"] = {m["want"]: int(m["cargo"][res])}
 	elif m["kind"] in ["raid", "occupy"]:
 		_resolve_raid(m)
 	elif m["kind"] == "blockade":
@@ -1592,7 +1650,8 @@ func _arrive(m: Dictionary) -> void:
 	elif m["kind"] == "spy":
 		_resolve_spy(m)
 	elif m["kind"] == "attack_in":
-		_resolve_defense(m)
+		if not _wait_at_gate(m):
+			_resolve_defense(m, float(m["arrive"]))
 	elif m["kind"] == "deploy":
 		var i := city_index(m["to"])
 		if i < 0:
@@ -1627,10 +1686,16 @@ func training(index := -1) -> Array:
 	return c.get("training", [])
 
 func training_in(building_id: String) -> Dictionary:
-	for batch in training():
-		if batch["building"] == building_id:
-			return batch
-	return {}
+	var line := training_line(building_id)
+	return line[0] if not line.is_empty() else {}
+
+## The batch at drill and those that wait behind it, in their order.
+func training_line(building_id: String) -> Array:
+	return training().filter(func(b): return b["building"] == building_id)
+
+## Batches a building takes at once: one, and with the Berat more that wait in line.
+func training_slots() -> int:
+	return 1 + (TRAIN_LINE if berat_active() else 0)
 
 ## Akçe per hour the current city pays for its soldiers and ships, wherever they are.
 func upkeep() -> float:
@@ -1707,7 +1772,7 @@ func check_train(unit_id: String, n: int) -> Army:
 		return available
 	if n < 1:
 		return Army.BAD_COUNT
-	if not training_in(GameData.unit(unit_id)["building"]).is_empty():
+	if training_line(GameData.unit(unit_id)["building"]).size() >= training_slots():
 		return Army.BUSY
 	if GameData.unit(unit_id).get("kind", "") == "spy" and spies_total() + n > spy_cap():
 		return Army.FULL
@@ -1730,6 +1795,8 @@ func train(unit_id: String, n: int) -> Army:
 	_add_graft(graft_of_draft(people))
 	population -= float(people)
 	var t := now()
+	for waiting in training_line(GameData.unit(unit_id)["building"]):
+		t = maxf(t, float(waiting["finish"]))
 	training().append({
 		"building": GameData.unit(unit_id)["building"], "unit": unit_id, "count": n,
 		"start": t, "finish": t + train_seconds(unit_id, n), "cost": cost, "people": people,
@@ -1741,12 +1808,18 @@ func train(unit_id: String, n: int) -> Army:
 	training_started.emit(unit_id)
 	return Army.OK
 
-## Stops a batch and gives back its goods and people.
-func cancel_training(building_id: String) -> bool:
+## Stops a batch (the one at drill, or one that waits) and gives back its goods and
+## people; those behind it move up.
+func cancel_training(building_id: String, index := 0) -> bool:
 	advance()
-	var batch := training_in(building_id)
-	if batch.is_empty():
+	var line := training_line(building_id)
+	if index < 0 or index >= line.size():
 		return false
+	var batch: Dictionary = line[index]
+	var spared := float(batch["finish"]) - maxf(now(), float(batch["start"]))
+	for later in line.slice(index + 1):
+		later["start"] = float(later["start"]) - spared
+		later["finish"] = float(later["finish"]) - spared
 	training().erase(batch)
 	for res in batch.get("cost", {}):
 		resources[res] = float(resources.get(res, 0.0)) + float(batch["cost"][res])
@@ -1848,12 +1921,13 @@ func ai_city(island_id: String, spot: String, at := -1.0) -> Dictionary:
 	var hours := float(rule.get("recover_hours", 8))
 	var frac := clampf((t - float(saved.get("at", t))) / (hours * 3600.0), 0.0, 1.0)
 	# An occupied town cannot rebuild at all; a blockaded port rebuilds slowly and has no fleet.
-	var held := stationed_at(island_id, spot)
+	var taken := not stationed_at(island_id, spot, "occupy").is_empty()
+	var shut := not stationed_at(island_id, spot, "blockade").is_empty()
 	for key in ["units", "fleet", "stock"]:
 		var f := frac
-		if held.get("kind", "") == "occupy":
+		if taken:
 			f = 0.0
-		elif held.get("kind", "") == "blockade":
+		elif shut:
 			f = 0.0 if key == "fleet" else frac * float(GameData.army.get("ai", {}).get("station", {}).get("blockade_recover_factor", 0.5))
 		for id in base[key]:
 			var full := int(base[key][id])
@@ -1882,12 +1956,12 @@ func ships_for_troops(army: Dictionary) -> int:
 
 ## kind: "raid" (plunder and sail home) or "occupy" (plunder, then hold the town).
 func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid") -> Mission:
-	if neighbor_at(island_id, spot).is_empty() or not kind in ["raid", "occupy"]:
+	if neighbor_at(island_id, spot).is_empty() or not kind in ["raid", "occupy"] or allies.is_ally(neighbor_at(island_id, spot)["owner"]):
 		return Mission.BAD_TARGET
-	if kind == "occupy" and (is_camp(spot) or not stationed_at(island_id, spot).is_empty()):
+	if kind == "occupy" and is_camp(spot):
 		return Mission.BAD_TARGET
 	# Nobody plunders a town that already pays him haraç.
-	if stationed_at(island_id, spot).get("kind", "") == "occupy":
+	if not stationed_at(island_id, spot, "occupy").is_empty():
 		return Mission.BAD_TARGET
 	if siege.gate(kind) != Mission.OK:
 		return siege.gate(kind) as Mission
@@ -1911,7 +1985,7 @@ func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, 
 
 ## A port blockade: warships only. They beat the town's galleys and stay at anchor.
 func check_blockade(island_id: String, spot: String, fleet: Dictionary) -> Mission:
-	if neighbor_at(island_id, spot).is_empty() or is_camp(spot) or not stationed_at(island_id, spot).is_empty():
+	if neighbor_at(island_id, spot).is_empty() or is_camp(spot) or not stationed_at(island_id, spot, "blockade").is_empty() or allies.is_ally(neighbor_at(island_id, spot)["owner"]):
 		return Mission.BAD_TARGET
 	if siege.gate("blockade") != Mission.OK:
 		return siege.gate("blockade") as Mission
@@ -1938,47 +2012,48 @@ func send_blockade(island_id: String, spot: String, fleet: Dictionary) -> Missio
 	army_changed.emit()
 	return Mission.OK
 
-## Our fleet or garrison holding this town, or {}.
-func stationed_at(island_id: String, spot: String) -> Dictionary:
+## Our garrison ("occupy") or fleet ("blockade") holding this town, or {}. The army on land is
+## named first when both are there and no kind is asked for.
+func stationed_at(island_id: String, spot: String, kind := "") -> Dictionary:
+	var found := {}
 	for m in missions:
-		if m["phase"] == "station" and m["island"] == island_id and m["spot"] == spot:
-			return m
-	return {}
+		if m["phase"] == "station" and m["island"] == island_id and m["spot"] == spot and (m["kind"] == kind or kind == "" and m["kind"] != "support"):
+			if m["kind"] == "occupy" or kind != "":
+				return m
+			found = m
+	return found
 
-## Haraç the occupiers have gathered so far: akçe by the hour, as much as the şaykas carry.
+## Akçe the occupiers or the blockading ships have gathered so far (all goods: vali.gathered).
 func tribute_of(m: Dictionary, t := -1.0) -> int:
-	if m.get("kind", "") != "occupy" or m["phase"] != "station":
-		return 0
-	var at := now() if t < 0.0 else t
-	var hours := maxf(0.0, at - float(m.get("station_at", at))) / 3600.0
-	var level := int(neighbor_at(m["island"], m["spot"]).get("level", 1))
-	var room := int(m["ships"]) * ship_capacity()
-	for res in m.get("cargo", {}):
-		room -= int(m["cargo"][res])
-	var rate := float(GameData.army.get("ai", {}).get("station", {}).get("tribute_per_level_hour", 25)) * (1.0 + bonus("tribute_pct") / 100.0)
-	return clampi(floori(hours * level * rate), 0, maxi(room, 0))
+	return int(vali.gathered(m, now() if t < 0.0 else t).get("akce", 0))
 
 ## Brings a blockading fleet or an occupying army home. The haraç sails with it.
 func recall_station(mission_id: String) -> bool:
 	advance()
 	for m in missions:
 		if m["id"] == mission_id and m["phase"] == "station":
-			var t := now()
-			var tribute := tribute_of(m, t)
-			if tribute > 0:
-				m["cargo"]["akce"] = int(m["cargo"].get("akce", 0)) + tribute
-			# The town starts to rebuild from what was left.
-			var key := "%s:%s" % [m["island"], m["spot"]]
-			var town := ai_city(m["island"], m["spot"], t)
-			m["phase"] = "back"
-			ai_cities[key] = {"units": town["units"], "fleet": town["fleet"], "stock": town["stock"], "at": t}
-			m["back"] = t + _home_trip(m)
-			# The governor answers in kind once his gates are open again.
-			_schedule_revenge(neighbor_at(m["island"], m["spot"]), m["island"], m["spot"], m["from"], t, m["kind"])
+			_leave_station(m, now())
 			_dirty = true
 			missions_changed.emit()
 			return true
 	return false
+
+func _leave_station(m: Dictionary, t: float) -> void:
+	if m["kind"] == "support":
+		allies.go_home(m, t)
+		return
+	var gathered: Dictionary = vali.gathered(m, t)
+	for res in gathered:
+		m["cargo"][res] = int(m["cargo"].get(res, 0)) + int(gathered[res])
+	for key in ["paid", "paid_at", "vali"]:
+		m.erase(key)
+	# The town starts to rebuild from what was left.
+	var town := ai_city(m["island"], m["spot"], t)
+	m["phase"] = "back"
+	ai_cities["%s:%s" % [m["island"], m["spot"]]] = {"units": town["units"], "fleet": town["fleet"], "stock": town["stock"], "at": t}
+	m["back"] = t + _home_trip(m)
+	# The governor answers in kind once his gates are open again.
+	_schedule_revenge(neighbor_at(m["island"], m["spot"]), m["island"], m["spot"], m["from"], t, m["kind"])
 
 ## Pulls the army back from a siege. The battle ends as a loss; nobody else dies.
 func retreat_battle(mission_id: String) -> bool:
@@ -2059,7 +2134,8 @@ func send_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
 	return Mission.OK
 
 ## Sends soldiers on şaykas, with warships as escort, to plunder (or occupy) a neighbour town.
-func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid") -> Mission:
+## lead: the player means to lead the fight himself (an akın); an occupation stays the Serasker's.
+func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid", lead := false) -> Mission:
 	advance()
 	var result := check_raid(island_id, spot, army, fleet, kind)
 	if result != Mission.OK:
@@ -2069,6 +2145,8 @@ func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, k
 	_launch(kind, island_id, spot, {}, ships_for_troops(sent), "")
 	missions[-1]["units"] = sent
 	missions[-1]["fleet"] = escort
+	if lead and kind == "raid":
+		missions[-1]["akin"] = true
 	if not neighbor_at(island_id, spot).get("camp", false):
 		_drop_shield()   # bandits have no friends at court
 	army_changed.emit()
@@ -2080,6 +2158,9 @@ func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, k
 func _resolve_raid(m: Dictionary) -> void:
 	var t := float(m["arrive"])
 	var target := ai_city(m["island"], m["spot"], t)
+	if not stationed_at(m["island"], m["spot"], "occupy").is_empty():
+		_reinforce(m, t)   # two armies were sent: the second strengthens the first
+		return
 	m["sea"] = {}
 	m["landed"] = true
 	# An attack ends any treaty with the governor at once.
@@ -2094,15 +2175,175 @@ func _resolve_raid(m: Dictionary) -> void:
 		m["landed"] = sea["won"]
 		ai_cities["%s:%s" % [m["island"], m["spot"]]] = {"units": target["units"], "fleet": target["fleet"], "stock": target["stock"], "at": t}
 	if not m["landed"]:
+		m.erase("akin")
 		_finish_raid(m, t)
 		return
 	m["battle"] = Battle.start(m["units"], target["units"], int(target["wall"]), int(target["level"]), battle_bonus())
 	m["phase"] = "siege"
 	m["next_round"] = t
+	if m.get("akin", false):
+		# The army waits outside for its captain; if he does not come the Serasker leads it.
+		m["next_round"] = t + Akin.rule("wait_seconds")
+		add_news("serasker", "Ordun %s önünde. Akını sen yönet: %s bekler, sonra Serasker savaşı başlatır." % ["Eşkıya Yatağı'nın" if is_camp(m["spot"]) else neighbor_at(m["island"], m["spot"]).get("city", "") + " surlarının", format_duration(int(Akin.rule("wait_seconds")))], t, city_index(m["from"]))
+		return
 	_siege_round(m, t)
+
+# --- Akın: the raid the player leads (core/akin.gd, ui/akin_page.gd) ----------------------------
+
+## The army that stands before a camp or a town and waits for the player, or {}.
+## An enemy before the player's own walls comes first.
+func akin_waiting() -> Dictionary:
+	for m in missions:
+		if m["phase"] == "gate" and not m.get("akin_begun", false):
+			return m
+	for m in missions:
+		if m["phase"] == "siege" and m.get("akin", false) and not m.get("akin_begun", false):
+			return m
+	return {}
+
+func akin_waits(mission_id: String) -> bool:
+	return not _akin_mission(mission_id).is_empty()
+
+func _akin_mission(mission_id: String) -> Dictionary:
+	for m in missions:
+		if m["id"] == mission_id and (m["phase"] == "gate" or m["phase"] == "siege" and m.get("akin", false)):
+			return m
+	return {}
+
+## The sky a battle is fought under: the hour of the phone's clock and the rain over the town.
+static func battle_sky(key: String) -> Dictionary:
+	var hour := DayLight.hour()
+	var out := {"night": DayLight.dusk(hour) > 0.5, "air": ""}
+	if DayLight.wet():
+		out["air"] = "yagmur"
+	elif hour >= 4.5 and hour < 9.0 and absi(hash(key)) % 3 == 0:
+		out["air"] = "sis"
+	return out
+
+## The battle ready to be played, nobody set down yet; null when it is too late.
+func open_akin(mission_id: String) -> Akin:
+	advance()
+	var m := _akin_mission(mission_id)
+	if m.is_empty() or m.get("akin_begun", false):
+		return null
+	if m["phase"] == "gate":
+		return _open_defense(m)
+	var a := Akin.new()
+	a.setup(m["units"], m["battle"]["def"], int(neighbor_at(m["island"], m["spot"]).get("level", 1)), battle_bonus(), hash(m["id"]) % 100000,
+		{} if is_camp(m["spot"]) else load("res://scripts/town_view.gd").for_akin(m["island"], m["spot"]), battle_sky(m["id"]))
+	return a
+
+# --- The player's own town under attack ---------------------------------------------------------
+
+## The enemy camps before the walls for a while, so that the player can lead the defence.
+func _wait_at_gate(m: Dictionary) -> bool:
+	var i := city_index(m["to"])
+	if i < 0 or m.get("goal", "loot") == "blockade" or siege.occupied(i) or allies.is_ally(m.get("owner", "")):
+		return false
+	m["phase"] = "gate"
+	m["next_round"] = float(m["arrive"]) + Akin.rule("gate_seconds")
+	add_news("serasker", "%s askerleri %s surlarının önünde! Savunmayı sen yönet; %s sonra hücum başlar, gelmezsen garnizona ben komuta ederim." % [
+		m.get("owner", ""), cities[i]["name"], format_duration(int(Akin.rule("gate_seconds")))], float(m["arrive"]), i)
+	return true
+
+func _garrison_of(i: int) -> Dictionary:
+	var out := {}
+	for unit_id in cities[i]["units"]:
+		if GameData.unit(unit_id).get("kind", "") == "land" and int(cities[i]["units"][unit_id]) > 0:
+			out[unit_id] = int(cities[i]["units"][unit_id])
+	return out
+
+func _open_defense(m: Dictionary) -> Akin:
+	var i := city_index(m["to"])
+	if i < 0:
+		return null
+	m["stood"] = _garrison_of(i)
+	return _defense(m["units"], allies.joined(i, m["stood"], now()), i, m.get("owner", ""), hash(m["id"]) % 100000)
+
+func _defense(foe: Dictionary, garrison: Dictionary, i: int, owner: String, seed_: int) -> Akin:
+	var a := Akin.new()
+	a.setup(foe, garrison, maxi(1, building_level("divan", i)), battle_bonus(), seed_,
+		load("res://scripts/town_view.gd").for_home(i, owner), battle_sky(str(seed_)).merged({"defend": true}))
+	return a
+
+## Only an exercise: the garrison against an enemy so many times as strong; nobody is lost.
+## A town without soldiers borrows some for it.
+func drill_defense(times: float, index := -1) -> Akin:
+	var i := current if index < 0 else index
+	var level := maxi(2, building_level("divan", i))
+	var foe: Dictionary = _ai_base(cities[i]["island"], level)["units"]
+	var garrison := _garrison_of(i)
+	if Battle.count(garrison) < 6:
+		garrison = foe.duplicate()
+	var ratio := times * _force(garrison) / maxf(1.0, _force(foe))
+	for unit_id in foe:
+		foe[unit_id] = maxi(1, roundi(int(foe[unit_id]) * ratio))
+	return _defense(foe, garrison, i, "", randi() % 100000)
+
+static func _force(army: Dictionary) -> float:
+	var hit := 0.0
+	var stand := 0.0
+	for id in army:
+		hit += int(army[id]) * Battle.attack_of(id, {})
+		stand += int(army[id]) * float(Battle._gd().unit(id)["hp"])
+	return sqrt(hit * stand)
+
+## The first man is down: from here there is no second try. If the player walks away in the
+## middle of it, the Serasker fights the battle when the time is up.
+func begin_akin(mission_id: String) -> void:
+	var m := _akin_mission(mission_id)
+	if m.is_empty():
+		return
+	m["akin_begun"] = true
+	m["next_round"] = now() + Akin.rule("started_seconds")
+	_dirty = true
+	missions_changed.emit()
+
+## The akın is over: losses, plunder by how much of the camp fell, the report and the way home.
+func finish_akin(mission_id: String, a: Akin) -> Dictionary:
+	var m := _akin_mission(mission_id)
+	if m.is_empty():
+		return {}
+	m["led"] = a.result()
+	m["led"]["akin"]["orders"] = a.orders.duplicate(true)
+	m["led"]["akin"]["seed"] = hash(m["id"]) % 100000
+	m["led"]["akin"]["up"] = battle_bonus()
+	if m["phase"] == "gate":
+		_resolve_defense(m, now())
+		missions.erase(m)
+		missions_changed.emit()
+	else:
+		_finish_raid(m, now())
+	_dirty = true
+	army_changed.emit()
+	for r in reports:
+		if r["id"] == m["report"]:
+			return r
+	return {}
+
+## An akın of a report, to be watched again.
+static func akin_again(fight: Dictionary) -> Akin:
+	var a := Akin.new()
+	a.setup(fight["attacker"]["start"], fight["defender"]["start"], int(fight["akin"]["level"]), fight["akin"].get("up", {}), int(fight["akin"]["seed"]), fight["akin"].get("town", {}), fight["akin"])
+	return a
+
+func _reinforce(m: Dictionary, t: float) -> void:
+	var held := stationed_at(m["island"], m["spot"], "occupy")
+	vali.settle(held, t)
+	for unit_id in m["units"]:
+		held["units"][unit_id] = int(held["units"].get(unit_id, 0)) + int(m["units"][unit_id])
+	m["units"] = {}
+	m["phase"] = "back"
+	m["back"] = t + _home_trip(m)
+	add_news("serasker", "%s garnizonuna yeni askerler katıldı." % neighbor_at(m["island"], m["spot"]).get("city", ""), t, city_index(m["from"]))
+	missions_changed.emit()
 
 ## One round of a siege. When the battle is over the army plunders and sails home.
 func _siege_round(m: Dictionary, t: float) -> void:
+	if m.get("akin", false):
+		m.erase("akin")
+		m.erase("akin_begun")
+		add_news("serasker", "Akın için seni bekledik; vakit dolunca savaşı ben başlattım.", t, city_index(m["from"]))
 	Battle.step(m["battle"], battle_bonus(), {})
 	if m["battle"]["over"]:
 		_finish_raid(m, t)
@@ -2121,13 +2362,20 @@ func _finish_raid(m: Dictionary, t: float) -> void:
 		"won": false, "landed": m.get("landed", true), "sea": m.get("sea", {}), "land": {}, "loot": {},
 	})
 	if m.has("battle"):
-		var land := Battle.result(m["battle"])
+		var land: Dictionary = m.get("led", {})
+		var share := 1.0
+		if land.is_empty():
+			land = Battle.result(m["battle"])
+		else:
+			share = int(land["akin"]["pct"]) / 100.0
+		for key in ["led", "akin", "akin_begun"]:
+			m.erase(key)
 		report["land"] = land
 		m["units"] = land["attacker"]["end"]
 		target["units"] = land["defender"]["end"]
 		report["won"] = land["won"]
 		if land["won"]:
-			var loot := _plunder(target, roundi(int(m["ships"]) * ship_capacity() * (1.0 + bonus("loot_pct") / 100.0)))
+			var loot := _plunder(target, roundi(int(m["ships"]) * ship_capacity() * (1.0 + bonus("loot_pct") / 100.0)), share)
 			report["loot"] = loot
 			m["cargo"] = loot
 		m.erase("battle")
@@ -2184,11 +2432,12 @@ func _resolve_blockade(m: Dictionary) -> void:
 	_add_report(report)
 
 ## Takes goods above the protected amount, as much as the ships hold, evenly by stock.
-func _plunder(target: Dictionary, capacity: int) -> Dictionary:
+## share: only this much of it could be reached (an akın that left part of the camp standing).
+func _plunder(target: Dictionary, capacity: int, share := 1.0) -> Dictionary:
 	var open := {}
 	var total := 0
 	for res in target["stock"]:
-		var free := maxi(0, int(target["stock"][res]) - int(target["protected"]))
+		var free := maxi(0, floori((int(target["stock"][res]) - int(target["protected"])) * share))
 		if free > 0:
 			open[res] = free
 			total += free
@@ -2205,7 +2454,7 @@ func _plunder(target: Dictionary, capacity: int) -> Dictionary:
 
 ## Ships home: survivors rejoin the garrison and plunder goes into the stores.
 func _return_home(m: Dictionary) -> void:
-	if not m["kind"] in ["raid", "occupy", "blockade", "spy", "recall"] and not m.get("turned", false):
+	if not m["kind"] in ["raid", "occupy", "blockade", "spy", "recall", "support", "swap"] and not m.get("turned", false):
 		return
 	var i := city_index(m["from"])
 	if i < 0:
@@ -2230,6 +2479,29 @@ func mark_report_read(report_id: String) -> void:
 			r["read"] = true
 			_dirty = true
 			reports_changed.emit()
+
+## Throws reports away: all, or one kind ("letter", "spy", "battle"). Returns how many.
+func clear_reports(filter := "all") -> int:
+	var keep := reports.filter(func(r): return filter != "all" and report_group(r) != filter)
+	var gone := reports.size() - keep.size()
+	if gone > 0:
+		reports.assign(keep)
+		_dirty = true
+		reports_changed.emit()
+	return gone
+
+func delete_report(report_id: String) -> bool:
+	for r in reports:
+		if r["id"] == report_id:
+			reports.erase(r)
+			_dirty = true
+			reports_changed.emit()
+			return true
+	return false
+
+static func report_group(r: Dictionary) -> String:
+	var kind := String(r.get("kind", ""))
+	return kind if kind in ["letter", "spy"] else "battle"
 
 # --- Vezir advice (quest chain) ----------------------------------------------
 
@@ -2901,8 +3173,7 @@ func spies_total() -> int:
 	for s in spies:
 		if s["from"] == city.get("id", ""):
 			total += 1
-	var batch := training_in("hafiyehane")
-	if not batch.is_empty():
+	for batch in training_line("hafiyehane"):
 		total += int(batch["count"])
 	return total
 
@@ -2915,7 +3186,7 @@ func spy_chance(island_id: String, spot: String) -> float:
 	return clampf(p, float(rule.get("min_success", 0.25)), float(rule.get("max_success", 0.95)))
 
 func check_spy(island_id: String, spot: String) -> Mission:
-	if neighbor_at(island_id, spot).is_empty():
+	if neighbor_at(island_id, spot).is_empty() or allies.is_ally(neighbor_at(island_id, spot)["owner"]):
 		return Mission.BAD_TARGET
 	if unit_count("hafiye") < 1:
 		return Mission.NO_TROOPS
@@ -3774,6 +4045,8 @@ func _report_news(r: Dictionary) -> String:
 		"spy":
 			return ("Hafiye haberi: %s" if r["won"] else "Hafiyemiz yakalandı: %s") % r.get("target", "")
 		"defense":
+			if r.get("mode", "") == "rising":
+				return ("%s: garnizon isyanı bastırdı." if r["won"] else "%s isyanla elinden çıktı!") % r.get("target", "")
 			if r.get("mode", "") == "blockade":
 				return ("%s limanı ablukayı kırdı." if r["won"] else "%s limanı abluka altında!") % r.get("target", "")
 			return ("%s saldırıyı püskürttü." if r["won"] else "%s işgal edildi!" if r.get("mode", "") == "occupy" else "%s yağmalandı!") % r.get("target", "")
@@ -4205,6 +4478,8 @@ func flag_color() -> Color:
 ## Someone else's sancak: {"color", "emblem"}. Players pick theirs; every governor
 ## has a fixed one of his own, never the colour of this player.
 func banner_of(owner: String) -> Dictionary:
+	if owner == ME:
+		return my_banner()
 	var online := get_node_or_null("/root/Online")
 	var set_by_player: Array = online.banner_of(owner) if online else []
 	if not set_by_player.is_empty():
@@ -4319,7 +4594,7 @@ func incoming_attacks() -> Array:
 func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: String, t: float, answer_to := "raid") -> float:
 	var owner: String = n.get("owner", "")
 	var i := city_index(city_id)
-	if owner == "" or i < 0 or incoming_attacks().any(func(m): return m["owner"] == owner):
+	if owner == "" or i < 0 or allies.is_ally(owner) or incoming_attacks().any(func(m): return m["owner"] == owner):
 		return 0.0
 	if shielded():
 		return 0.0
@@ -4360,8 +4635,12 @@ func _schedule_revenge(n: Dictionary, island_id: String, spot: String, city_id: 
 	attack_incoming.emit(missions[-1])
 	return arrive
 
-## The governor's men meet the garrison and walls of the city they came for.
-func _resolve_defense(m: Dictionary) -> void:
+## The governor's men meet the garrison and walls of the city they came for, or the player has
+## led the defence himself ("led").
+func _resolve_defense(m: Dictionary, t: float) -> void:
+	if allies.is_ally(m.get("owner", "")):
+		add_news("serasker", "%s artık müttefikin; askerlerini geri çevirdi." % m["owner"], t, city_index(m["to"]))
+		return
 	if m.get("goal", "loot") == "blockade":
 		siege.resolve_blockade(m)
 		return
@@ -4370,27 +4649,40 @@ func _resolve_defense(m: Dictionary) -> void:
 		return
 	var c: Dictionary = cities[i]
 	var home: Dictionary = c["units"]
-	var defenders := {}
-	for unit_id in home:
-		if GameData.unit(unit_id).get("kind", "") == "land":
-			defenders[unit_id] = int(home[unit_id])
-	var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
-	var fight := Battle.fight(m["units"], defenders, wall, {}, battle_bonus())
+	var fight: Dictionary = m.get("led", {})
+	var defenders: Dictionary = m["stood"] if not fight.is_empty() else _garrison_of(i)
+	if fight.is_empty():
+		var wall := int(GameData.effect("surlar", "wall", building_level("surlar", i)))
+		fight = Battle.fight(m["units"], allies.joined(i, defenders, t), wall, {}, battle_bonus())
+	var rest := allies.shared(i, defenders, fight["defender"]["end"], t)
 	for unit_id in defenders:
-		var left := int(fight["defender"]["end"].get(unit_id, 0))
+		# Who left the drill ground while the battle went on is not among the fallen.
+		var left := int(home.get(unit_id, 0)) - (int(defenders[unit_id]) - int(rest.get(unit_id, 0)))
 		if left > 0:
 			home[unit_id] = left
 		else:
 			home.erase(unit_id)
-	var report := _new_report("defense", float(m["arrive"]), {
+	var report := _new_report("defense", t, {
 		"island": m["island"], "spot": m["spot"], "target": c["name"], "owner": m.get("owner", ""),
 		"from": m.get("town", ""), "won": not fight["won"], "land": fight, "loot": {},
 	})
-	if fight["won"] and m.get("goal", "loot") == "occupy" and not siege.occupied(i):
-		siege.seize(i, Siege.TOWN, m.get("owner", ""), fight["attacker"]["end"], int(m.get("level", 1)), float(m["arrive"]))
+	if m.has("led") and not fight["won"]:
+		# The field before the walls is gleaned: mail, blades, powder.
+		var gleaned := roundi(Battle.count(fight["attacker"]["lost"]) * Akin.rule("spoils") * int(fight["akin"]["hilal"]) / 3.0)
+		if gleaned > 0:
+			report["spoils"] = gleaned
+			c["resources"]["akce"] = float(c["resources"].get("akce", 0.0)) + gleaned
+	if fight["won"]:
+		c["burnt_at"] = t
+		siege.count_sack(i, t)
+	if fight["won"] and m.get("goal", "loot") == "occupy" and not siege.occupied(i) and Battle.count(fight["attacker"]["end"]) > 0:
+		siege.seize(i, Siege.TOWN, m.get("owner", ""), fight["attacker"]["end"], int(m.get("level", 1)), t)
 		report["mode"] = "occupy"
 	elif fight["won"]:
 		var capacity := Battle.count(fight["attacker"]["end"]) * int(GameData.army.get("ai", {}).get("revenge", {}).get("loot_per_soldier", 15))
+		if m.has("led"):
+			# They carry off what lay in the part of the town they took.
+			capacity = roundi(capacity * int(fight["akin"]["pct"]) / 100.0)
 		var safe := safe_amount(i)
 		var open := {}
 		var total := 0
@@ -4406,9 +4698,15 @@ func _resolve_defense(m: Dictionary) -> void:
 				if take > 0:
 					report["loot"][res] = take
 					c["resources"][res] -= float(take)
+	m["report"] = report["id"]
 	_add_report(report)
 	army_changed.emit()
 	resources_changed.emit()
+
+## How much of the town still burns after the enemy came in: 1 at once, 0 an hour later.
+func burning(index := -1) -> float:
+	var c: Dictionary = cities[index if index >= 0 else current]
+	return clampf(1.0 - (now() - float(c.get("burnt_at", 0.0))) / BURN_SECONDS, 0.0, 1.0) if c.has("burnt_at") else 0.0
 
 # --- Bedesten (merchant) ----------------------------------------------------
 

@@ -102,7 +102,7 @@ class Kit:
         o=[]
         for n,q in s.m.items():
             me=bpy.data.meshes.new(name+'_'+n); me.from_pydata(q.v,[],q.f); me.uv_layers.new(name='uv').data.foreach_set('uv',[c for p in q.uv for c in p])
-            c=me.color_attributes.new('tint','FLOAT_COLOR','CORNER'); c.data.foreach_set('color',[x for p in q.t for x in (*p,1)]); c=me.color_attributes.new('lvl','FLOAT_COLOR','CORNER'); c.data.foreach_set('color',[x for p in q.l for x in (p/255.,p/255.,p/255.,1)]); me.materials.append(s.material(n))
+            c=me.color_attributes.new('tint','FLOAT_COLOR','CORNER'); c.data.foreach_set('color',[x for p in q.t for x in (*p,1)]); c=me.color_attributes.new('lvl','FLOAT_COLOR','CORNER'); c.data.foreach_set('color',[x for p in q.l for x in ((*(e/255. for e in p),1) if isinstance(p,tuple) else (p/255.,p/255.,p/255.,1))]); me.materials.append(s.material(n))
             ob=bpy.data.objects.new(me.name,me); (col or bpy.context.scene.collection).objects.link(ob); o.append(ob)
             if n in('kursun','altin','yaprak','servi'):
                 me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))

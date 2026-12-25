@@ -635,7 +635,7 @@
 			"drill_cost": 2,
 			"upkeep": 2,
 			"ransom_per_level": 150,
-			"bridgehead_pct": 40
+			"bridgehead_pct": 40, "flee_after": 3, "flee_hours": 48
 		}
 	},
 	"spy": {

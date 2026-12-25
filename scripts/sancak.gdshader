@@ -24,7 +24,7 @@ void fragment() {
 		c = mix(c, vec3(r) * vec3(0.98, 0.96, 0.92), min(dyed * 5.0, 1.0));
 	}
 	if (snow > 0.0) {
-		c = snowed(c, UV / TEXTURE_PIXEL_SIZE, 0.10, dyed);
+		c = snowed(c, UV / TEXTURE_PIXEL_SIZE, 0.04, dyed, 0.5);
 	}
 	COLOR.rgb = mix(c, cloth.rgb * min(r * 1.2, 1.3), dyed);
 }

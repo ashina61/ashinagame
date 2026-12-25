@@ -1,5 +1,6 @@
 extends Node2D
 
+const Town := preload("res://scripts/town_view.gd")
 signal active_slot_changed(slot: Node2D)
 
 const BUILDING_SLOT_SCENE: PackedScene = preload("res://scenes/building_slot.tscn")
@@ -17,6 +18,7 @@ var wall: Node2D
 var air: Node2D
 ## Lamps after sunset and the rain.
 var night: Node2D
+var fire: Node2D
 
 func _ready() -> void:
 	if "--greybox" in OS.get_cmdline_user_args():
@@ -34,6 +36,7 @@ func _ready() -> void:
 		wall = _layer("CityWall", preload("res://scripts/city_wall.gd"))
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
+		fire = _layer("CityFire", preload("res://scripts/city_fire.gd"))
 		air = _layer("CityAir", preload("res://scripts/city_air.gd"))
 		night = _layer("CityNight", preload("res://scripts/city_night.gd"))
 	_spawn_slots()
@@ -45,6 +48,10 @@ func _ready() -> void:
 	GameState.gifts_changed.connect(_refresh_gifts)
 	GameState.city_changed.connect(_refresh_gifts)
 	GameState.plot_changed.connect(func(_p): _refresh_gifts())
+	# A study may open a plot.
+	GameState.research_changed.connect(func():
+		for id in _slots:
+			_slots[id].queue_redraw())
 	_refresh_gifts()
 
 func _layer(id: String, script: Script) -> Node2D:
@@ -72,7 +79,7 @@ func _process(_delta: float) -> void:
 ## Green levels: these can go up right now.
 func _refresh_ready() -> void:
 	for plot_id in _slots:
-		_slots[plot_id].set_ready_up(GameState.check_upgrade(plot_id) == GameState.Result.OK)
+		_slots[plot_id].set_ready_up(not Town.visiting() and GameState.check_upgrade(plot_id) == GameState.Result.OK)
 
 ## Plot positions come from data/city_layout.json; contents from GameState.
 func _spawn_slots() -> void:
@@ -92,7 +99,7 @@ func _spawn_slots() -> void:
 
 ## The town grows with its Divan: some houses, lanes and wall at every level.
 func _refresh_ground() -> void:
-	var level := GameState.building_level("divan")
+	var level := Town.building_level("divan")
 	if life:
 		life.stage = GameData.ground_stage(level)
 		air.stage = life.stage
@@ -110,20 +117,46 @@ func _refresh_plot(plot_id: String) -> void:
 	var slot: Node2D = _slots.get(plot_id)
 	if slot == null:
 		return
-	var building := GameState.building_of(plot_id)
-	var level := GameState.level_of(plot_id)
+	var building := Town.building_of(plot_id)
+	var level := Town.level_of(plot_id)
 	var category: String = GameData.building(building).get("category", GameData.plot_kind_name(GameData.plot(plot_id).get("kind", "")))
 	var texture: Texture2D = GameData.building_texture(building, level, slot.straight) if island_art.visible and level > 0 else null
 	slot.apply_state(building, level, GameData.building_name(building), category, texture)
 
 func _refresh_progress() -> void:
 	for plot_id in _slots:
-		var job := GameState.job_for(plot_id)
+		var job := GameState.job_for(plot_id) if not Town.visiting() else {}
 		_slots[plot_id].set_build_progress(GameState.job_progress(job) if not job.is_empty() else -1.0)
 
 func _refresh_gifts() -> void:
 	for plot_id in _slots:
-		_slots[plot_id].set_gift(String(GameState.gift_on(plot_id).get("res", "")))
+		_slots[plot_id].set_gift(String(GameState.gift_on(plot_id).get("res", "")) if not Town.visiting() else "")
+
+## Shows the town of another that our army holds ({} = home again). Call it while the city
+## is out of sight: everything changes at once, nothing is seen to grow.
+func visit(town: Dictionary) -> void:
+	Town.guest = town
+	clear_selection()
+	for plot_id in _slots:
+		var slot: Node2D = _slots[plot_id]
+		_refresh_plot(plot_id)
+		slot.visible = not Town.visiting() or slot.building_level > 0
+	_refresh_ground()
+	wall.show_now()
+	for layer in [life, siege, night, fire]:
+		layer.refresh()
+	preload("res://scripts/sancak.gd").dye()
+	_refresh_progress()
+	_refresh_ready()
+	_refresh_gifts()
+
+## The building under a tap: its plot, or "".
+func plot_at(viewport_point: Vector2) -> String:
+	for test in ["hit_base", "hit_art"]:
+		for slot in slots_container.get_children():
+			if slot.building_level > 0 and slot.call(test, viewport_point):
+				return slot.slot_id
+	return ""
 
 ## The plot whose gift bubble is under a tap, or "".
 func gift_at(viewport_point: Vector2) -> String:

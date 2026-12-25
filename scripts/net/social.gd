@@ -30,6 +30,7 @@ const ERRORS := {
 	"no such offer": "Bu teklif artık yok.",
 	"score jump": "Puanın sunucuya göre çok hızlı arttı; bir süre sonra yine gönderilecek.",
 	"not allowed": "Buna yetkin yok.",
+	"no such topic": "Bu konu artık yok.",
 	"not in an alliance": "Bir ittifakta değilsin.",
 	"no such pact": "Böyle bir anlaşma yok.",
 	"no such alliance": "Böyle bir ittifak yok.",
@@ -127,8 +128,8 @@ func mail_delete(id: int) -> String:
 func block(player: String, on := true) -> String:
 	return await _call("mail", "block_player", {"p_name": player, "p_on": on})
 
-func report(player: String, reason: String, context := "") -> String:
-	return await _call("mail", "report_player", {"p_name": player, "p_reason": reason.left(300), "p_context": context.left(1000)})
+func report(player: String, reason: String, context := "", feature := "mail") -> String:
+	return await _call(feature, "report_player", {"p_name": player, "p_reason": reason.left(300), "p_context": context.left(1000)})
 
 # --- Chat ------------------------------------------------------------------
 
@@ -152,6 +153,38 @@ func chat_lines(channel: String, after_id := 0) -> Array:
 	var rows: Array = r["data"]
 	rows.reverse()
 	return rows
+
+# --- The island's square ----------------------------------------------------
+
+## Topics of an island in the shape scripts/core/meydan.gd gives them, newest word first.
+func square_topics(island: String) -> Array:
+	if why_closed("square") != "":
+		return []
+	var r: Dictionary = await _fetch("/rest/v1/square_topics?select=*&island_id=eq.%s&order=last_at.desc&limit=60" % island.uri_encode())
+	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
+		return []
+	var me: String = _online_node().user_id
+	return r["data"].map(func(x): return {"id": int(x["id"]), "kind": str(x["kind"]), "title": str(x["title"]), "by": str(x["name"]), "me": x["user_id"] == me,
+		"at": _when(x["at"]), "last": _when(x["last_at"]), "last_by": str(x["last_by"]), "answers": int(x["answers"]), "fresh": false})
+
+func square_posts(topic: int) -> Array:
+	var r: Dictionary = await _fetch("/rest/v1/square_posts?select=user_id,name,body,at&topic_id=eq.%d&order=id.asc&limit=200" % topic)
+	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
+		return []
+	var me: String = _online_node().user_id
+	return r["data"].map(func(x): return {"name": str(x["name"]), "text": str(x["body"]), "at": _when(x["at"]), "me": x["user_id"] == me})
+
+func _when(iso: String) -> float:
+	return Time.get_unix_time_from_datetime_string(iso.left(19))
+
+func square_open(island: String, kind: String, title: String, body: String) -> String:
+	return await _call("square", "square_open", {"p_island": island, "p_kind": kind, "p_title": title, "p_body": body})
+
+func square_say(topic: int, body: String) -> String:
+	return await _call("square", "square_say", {"p_topic": topic, "p_body": body})
+
+func square_drop(topic: int) -> String:
+	return await _call("square", "square_drop", {"p_topic": topic})
 
 # --- Rankings --------------------------------------------------------------
 
