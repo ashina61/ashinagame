@@ -46,7 +46,9 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
    `savas_oyuna.py <çıktı> assets/map/savas 325,320,235,262` oyuna yazar. Son dört sayı gediğin yeridir (`battle_film.gd` içindeki `GEDIK`).
 
 `sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
-`insan.py` halkı, eylemcileri ve sur devriyesindeki yeniçerileri çizer (`assets/map/halk/`).
+`beden.py` bütün insanların ve atların bedenidir (yuvarlak hatlar, dökümlü kumaş, adım atan bacaklar); `insan.py` halkı, kaçanları, işçileri, eylemcileri
+ve sur devriyesini çizer, `savas.py` aynı bedenle askerleri. Hepsi birden: `insanlar.sh`, sonra `insan_oyuna.py <oyun klasörü>` ve `eskiya_renk.py`.
+`yikik.sh` şehrin bütün evlerini yıkık çizer ve hangi noktanın hangi ev olduğunu çıkarır; `yikik_oyuna.py <oyun klasörü>` akına koyar.
 `sancaklar.py <oyun klasörü>` her hâlin sancak bezlerini, bayrak direklerini ve bacalarını `data/banners.json` içine yazar.
 Dokuları FLUX boyadı, `doku.py` tek renk ailesine çekti; saz, pedavra ve çini dokusunu `doku_yeni.py` çizer.
 

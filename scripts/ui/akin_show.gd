@@ -8,13 +8,20 @@ const Akin := preload("res://scripts/core/akin.gd")
 const Life := preload("res://scripts/city_life.gd")
 const Film := preload("res://scripts/ui/battle_film.gd")
 const FOLK := preload("res://assets/map/halk/halk.webp")
-const FOLK_CELL := Vector2(112, 128)
-const FOLK_MAN := 0.16
-const CHILDREN := [6, 10]
-const DONKEY := 11
+## Ten people running for their lives, six moments each from the front and six from behind.
+const FLIGHT := preload("res://assets/map/halk/halk_kac.webp")
+const RUNNERS := 10
+const YOUNG := [5, 7]
+const FOLK_CELL := Life.FOLK_CELL
+const FOLK_MAN := 0.30
+const MOST_FOLK := 70
+## As near as this and they run; as far as that and they slip into a house.
+const NEAR := 230.0
+const FAR := 430.0
+const DONKEY := Life.DONKEY
 const GRAVITY := 430.0
 const MOST_BITS := 170
-const MOST_FLAMES := 16
+const MOST_FLAMES := 24
 ## How long the fires of a ruin last.
 const BURNS := 26.0
 const BITS := {
@@ -36,10 +43,17 @@ class Soul:
 	var fade := 1.0
 	var home := 0.0     # seconds until the door closes behind him
 	var flip := false
+	var back := false   # seen from behind
+	var flees := false
+	var step := 0.0     # how far the legs have carried him
+	var from := Vector2.INF   # still on the way from his door to the street
+	var look := 0.0
+	var spot := Vector2.INF   # what he runs away from
 
 var sim: Akin
 var air: Object
 var folk: Array[Soul] = []
+var quarter: Object            # akin_town.gd: the houses round the named buildings
 var bits: Array = []
 var fireworks: Array = []
 var coins: Array = []         # over the field, in the page's units: {"from", "t"}
@@ -71,17 +85,18 @@ func setup(battle: Akin, air_: Object) -> void:
 		if line.size() >= 2:
 			_streets.append(line)
 			_lengths.append(Life._length(line))
-	for i in mini(36, 12 + sim.level) if not _streets.is_empty() else 0:
+	for i in mini(52, 22 + sim.level * 2) if not _streets.is_empty() else 0:
 		var s := Soul.new()
-		s.who = randi() % 15
+		s.who = randi() % Life.FOLK_COUNT
 		s.street = randi() % _streets.size()
 		s.d = randf() * _lengths[s.street]
 		s.way = 1.0 if randf() < 0.5 else -1.0
-		s.speed = randf_range(5.0, 8.5) * (1.5 if s.who in CHILDREN else 1.0)
-		s.phase = randf() * TAU
+		s.speed = randf_range(6.0, 10.0) * (1.4 if s.who in Life.CHILDREN else 1.0)
+		s.phase = randf()
 		s.side = randf_range(-3.0, 3.0)
 		folk.append(s)
 		_place(s)
+		s.back = false
 	for i in 34:
 		var x := randf_range(20, sim.field.x - 20)
 		_glints.append(Vector2(x, randf_range(Akin.coast(x) + 20.0, sim.field.y - 20.0)))
@@ -98,10 +113,13 @@ func alarm(at: Vector2) -> void:
 		return
 	_panic = 0.0
 	for s in folk:
-		var line := _streets[s.street]
-		s.way = 1.0 if line[-1].distance_to(at) > line[0].distance_to(at) else -1.0
-		s.speed = randf_range(34.0, 48.0) * (0.75 if s.who == DONKEY else 1.0)
-		s.home = randf_range(3.0, 8.0)
+		s.home = randf_range(3.0, 14.0)
+		if s.who != DONKEY:
+			s.who = randi() % RUNNERS
+		s.spot = at
+		s.flees = true
+		s.speed = _haste(s)
+		_turn_from(s)
 	if sim.town.is_empty():
 		return
 	var ships: Array = GameData.akin["town"]["ships"]
@@ -127,6 +145,61 @@ func ruin(h: Object) -> void:
 			air.puff(h.pos + way * wide * 0.5, way * wide * randf_range(0.9, 1.5), wide * 0.3, wide * randf_range(0.7, 1.0), Color(0.72, 0.65, 0.54, 0.5), randf_range(1.3, 2.2), randf_range(0.0, 0.3))
 	if h.rule.has("chief") or h.kind == "baruthane" or h.kind == "barut":
 		ring(h.pos, wide * 0.6, wide * 3.4, Color(1.0, 0.88, 0.62, 0.75), 0.55)
+
+## A house of the neighbourhood sinks into its dust.
+func hut_down(h: Object) -> void:
+	scatter(h.pos + Vector2(0, -h.high * 0.3), 7, 0.8, ["tile", "tile", "stone", "wood"], h.wide * 0.4)
+	for i in 6 if not lean() else 3:
+		var way := Vector2.from_angle(TAU * i / 6.0 + randf()) * Vector2(1.0, 0.55)
+		air.puff(h.pos + way * h.wide * 0.3 + Vector2(0, -h.high * 0.2), way * h.wide * randf_range(0.7, 1.3) + Vector2(0, -8), h.wide * 0.35, h.wide * randf_range(0.7, 1.0), Color(0.72, 0.65, 0.54, 0.55), randf_range(1.1, 1.9), randf_range(0.0, 0.2))
+	pour_out(h.pos, 2)
+
+## People burst out of a house and make for the nearest street.
+func pour_out(at: Vector2, many: int) -> void:
+	if _streets.is_empty() or sim.over:
+		return
+	var best := 0
+	var near := INF
+	var d := 0.0
+	for i in _streets.size():
+		var line := _streets[i]
+		var run := 0.0
+		for k in line.size():
+			if k > 0:
+				run += line[k].distance_to(line[k - 1])
+			var far := line[k].distance_squared_to(at)
+			if far < near:
+				near = far
+				best = i
+				d = run
+	for i in many:
+		if folk.size() >= (MOST_FOLK if not lean() else 36):
+			return
+		var s := Soul.new()
+		s.who = randi() % RUNNERS
+		s.street = best
+		s.d = clampf(d + randf_range(-14.0, 14.0), 0.0, _lengths[best])
+		s.side = randf_range(-5.0, 5.0)
+		s.phase = randf()
+		s.home = randf_range(7.0, 16.0)
+		s.flees = true
+		s.spot = at
+		s.from = at + Vector2(randf_range(-8, 8), randf_range(2, 8))
+		s.pos = s.from
+		s.speed = _haste(s)
+		_turn_from(s)
+		folk.append(s)
+
+func _haste(s: Soul) -> float:
+	return randf_range(36.0, 52.0) * (0.7 if s.who == DONKEY else 1.0) * (0.86 if s.who in YOUNG else 1.0)
+
+## Along his street, away from the danger.
+func _turn_from(s: Soul) -> void:
+	var line := _streets[s.street]
+	var on := Life._at(line, minf(s.d + 16.0, _lengths[s.street])).distance_to(s.spot)
+	var off := Life._at(line, maxf(s.d - 16.0, 0.0)).distance_to(s.spot)
+	if absf(on - off) > 3.0:
+		s.way = 1.0 if on > off else -1.0
 
 func scatter(at: Vector2, many: int, power: float, kinds: Array, wide := 6.0, push := Vector2.ZERO) -> void:
 	if lean():
@@ -219,37 +292,88 @@ func _alive(list: Array, delta: float, older := true) -> Array:
 func _place(s: Soul) -> void:
 	var line := _streets[s.street]
 	var at := Life._at(line, s.d) + Vector2(s.side, s.side * 0.5)
-	if absf(at.x - s.pos.x) > 0.02:
-		s.flip = at.x < s.pos.x
+	_move(s, at)
+
+func _move(s: Soul, at: Vector2) -> void:
+	var way := at - s.pos
+	if way.length_squared() > 0.0004:
+		if absf(way.x) > 0.02:
+			s.flip = way.x < 0.0
+		s.back = way.y < -0.3 * absf(way.x)
 	s.pos = at
 
 func _run(delta: float) -> void:
 	if _panic >= 0.0:
 		_panic += delta
 	for s in folk:
+		s.step += s.speed * delta
+		if _panic >= 0.0:
+			s.look -= delta
+			if s.look <= 0.0:
+				s.look = randf_range(0.35, 0.6)
+				_look_back(s)
+			if sim.over or s.home < 0.0:
+				s.fade -= delta * (2.0 if s.home < 0.0 else 0.7)
+		if s.from != Vector2.INF:
+			# Out of the door, straight to the street.
+			var to := Life._at(_streets[s.street], s.d) + Vector2(s.side, s.side * 0.5)
+			_move(s, s.pos.move_toward(to, s.speed * delta))
+			if s.pos.distance_to(to) < 1.0:
+				s.from = Vector2.INF
+			continue
 		s.d += s.speed * s.way * delta
 		if s.d <= 0.0 or s.d >= _lengths[s.street]:
 			s.d = clampf(s.d, 0.0, _lengths[s.street])
 			if _panic < 0.0 or not _turn_corner(s):
 				s.way = -s.way
+				if _panic >= 0.0 and randf() < 0.5:
+					s.home = -1.0   # a door at the end of the lane
 		_place(s)
-		if _panic > s.home and _panic >= 0.0:
-			s.fade -= delta * 2.0
 	if _panic >= 0.0:
 		folk = folk.filter(func(s): return s.fade > 0.0)
 
-## On into the next street that begins here.
+## Who is behind him? Close: run on. Nobody near for a while: catch your breath, find a door.
+func _look_back(s: Soul) -> void:
+	var near := FAR
+	for m in sim.men:
+		if m.side == 0 and m.out < 0.0:
+			var d := absf(m.pos.x - s.pos.x) + absf(m.pos.y - s.pos.y)
+			if d < near:
+				near = d
+				s.spot = m.pos
+	if near < NEAR:
+		if not s.flees:
+			s.flees = true
+			s.speed = _haste(s)
+		if s.from == Vector2.INF and near < NEAR * 0.6:
+			_turn_from(s)
+	elif near >= FAR:
+		s.home -= 0.5
+		if s.flees and _panic > 6.0 and randf() < 0.15:
+			s.speed *= 0.8
+
+## On into the next street that begins here, away from the danger if there is a choice.
 func _turn_corner(s: Soul) -> bool:
+	var best := -1
+	var way := 1.0
+	var far := -INF
 	for i in _streets.size():
 		if i == s.street:
 			continue
 		for end in 2:
-			if _streets[i][0 if end == 0 else -1].distance_to(s.pos) < 14.0:
-				s.street = i
-				s.d = 0.0 if end == 0 else _lengths[i]
-				s.way = 1.0 if end == 0 else -1.0
-				return true
-	return false
+			var line := _streets[i]
+			if line[0 if end == 0 else -1].distance_to(s.pos) < 14.0:
+				var d := line[-1 if end == 0 else 0].distance_to(s.spot) if s.spot != Vector2.INF else randf()
+				if d > far:
+					far = d
+					best = i
+					way = 1.0 if end == 0 else -1.0
+	if best < 0:
+		return false
+	s.street = best
+	s.d = 0.0 if way > 0.0 else _lengths[best]
+	s.way = way
+	return true
 
 # --- Drawing ----------------------------------------------------------------------------------
 
@@ -272,6 +396,11 @@ func draw_sinking(on: CanvasItem, tex: Texture2D, r: Rect2, h: Object) -> void:
 	var top := -r.size.y * keep
 	var side := maxf(top, -w * 0.56)
 	var soft := minf(16.0, r.size.x * 0.08) * minf(1.0, u * 8.0)
+	# Nothing is left to draw once the soft edge reaches the top.
+	soft = minf(soft, side - top - 0.5)
+	if -soft <= top + 1.0:
+		on.draw_set_transform(Vector2.ZERO)
+		return
 	var tone := Color(0.66, 0.62, 0.58, clampf((1.0 - u) * 3.0, 0.0, 1.0))
 	var none := Color(tone, 0.0)
 	var uv := func(p: Vector2) -> Vector2: return Vector2(p.x / r.size.x + 0.5, clampf((p.y - top) / r.size.y, 0.0, 1.0))
@@ -296,11 +425,13 @@ func thrown(m: Object) -> Array:
 	return [(a[1] as Vector2) * u - Vector2(0, 4.0 * u * (1.0 - u) * float(a[2])), sin(u * PI) * 1.1 * signf(a[1].x)]
 
 func draw_soul(on: CanvasItem, s: Soul) -> void:
-	var fast := _panic >= 0.0
-	var beat := _t * (15.0 if fast else 5.0) + s.phase
-	on.draw_texture_rect(_blot, Rect2(s.pos + Vector2(-6, -3), Vector2(14, 6)), false, Color(0.05, 0.04, 0.02, 0.5 * s.fade))
-	on.draw_set_transform(s.pos - Vector2(0, absf(sin(beat)) * (2.6 if fast else 1.0)), sin(beat) * 0.07 + (0.14 * (-1.0 if s.flip else 1.0) if fast else 0.0), Vector2(-FOLK_MAN if s.flip else FOLK_MAN, FOLK_MAN))
-	on.draw_texture_rect_region(FOLK, Rect2(Vector2(-FOLK_CELL.x * 0.5, 4.0 - FOLK_CELL.y), FOLK_CELL), Rect2(Vector2(s.who % 8, s.who / 8) * FOLK_CELL, FOLK_CELL), Color(1, 1, 1, s.fade))
+	on.draw_texture_rect(_blot, Rect2(s.pos + Vector2(-8, -4), Vector2(18, 8)), false, Color(0.05, 0.04, 0.02, 0.5 * s.fade))
+	on.draw_set_transform(s.pos, 0.0, Vector2(-FOLK_MAN if s.flip else FOLK_MAN, FOLK_MAN))
+	var runs := s.flees and s.who != DONKEY
+	var tall := FOLK_CELL.y * FOLK_MAN * 0.8
+	var col := int((s.step / (tall * (1.15 if runs else 0.62)) + s.phase) * Life.STEPS) % Life.STEPS
+	var cell := Vector2(col + (Life.STEPS if runs and s.back else 0), s.who)
+	on.draw_texture_rect_region(FLIGHT if runs else FOLK, Rect2(Vector2(-FOLK_CELL.x * 0.5, 4.0 - FOLK_CELL.y), FOLK_CELL), Rect2(cell * FOLK_CELL, FOLK_CELL), Color(1, 1, 1, s.fade))
 	on.draw_set_transform(Vector2.ZERO)
 
 ## On the ground, under everybody's feet.
@@ -339,9 +470,18 @@ func draw_sea(on: CanvasItem, fleet: Texture2D) -> void:
 		var col := int(_t * 3.2 + b["life"]) % 2 if u < 1.0 else 0
 		on.draw_texture_rect_region(fleet, Rect2(at - Vector2(cell.x * 0.5, cell.y - float(Film.CUT["gemi"][1])) * 0.14, cell * 0.14), Rect2(Vector2(col, 0) * cell, cell))
 
-## Everything that burns: [at, width, strength, seed], the fiercest first.
+## Everything that burns: [at, width, strength, seed, and true for a house of the ground], the fiercest first.
 func _find_blazes() -> Array:
 	var out := []
+	if quarter:
+		for h in quarter.huts:
+			var much := 0.0
+			if h.burns():
+				much = clampf(h.fire / 2.0, 0.15, 1.0)
+			elif h.fell >= 0.0 and h.fire != -1.0:
+				much = clampf((14.0 - h.fell) / 6.0, 0.0, 0.8)
+			if much > 0.0:
+				out.append([h.pos + Vector2(h.wide * (0.16 if h.n % 2 else -0.16), -h.high * (0.42 if h.up() else 0.08)), h.wide * 0.42, much, fposmod(h.n * 0.137, 1.0), true])
 	for h in sim.houses:
 		if h.rule.has("fence") or h.kind in ["ates", "barut"]:
 			continue
@@ -362,9 +502,11 @@ func _find_blazes() -> Array:
 	out.sort_custom(func(a, b): return a[2] * a[1] > b[2] * b[1])
 	return out.slice(0, MOST_FLAMES if not lean() else 7)
 
-## Drawn on a canvas with fire.gdshader.
-func draw_flames(on: CanvasItem) -> void:
+## Drawn on a canvas with fire.gdshader; low: the houses of the ground, under everybody's feet.
+func draw_flames(on: CanvasItem, low := false) -> void:
 	for f in _blazes:
+		if (f.size() > 4) != low:
+			continue
 		for k in 3:
 			# A tall tongue between two low ones, wide enough to lick along the beams.
 			var size: Vector2 = Vector2([1.15, 0.9, 0.85][k], [1.5, 1.0, 0.85][k]) * float(f[1]) * (0.45 + 0.55 * float(f[2]))

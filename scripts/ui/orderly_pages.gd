@@ -630,7 +630,7 @@ func _ticket(fight: Dictionary, sea: bool, on_tap: Callable) -> Control:
 				var at := Rect2(Vector2(x - wide / 2.0, pic.size.y - tall - 6.0), Vector2(wide, tall))
 				if side == 1:
 					at = Rect2(at.position, Vector2(-wide, tall))
-				pic.draw_texture_rect_region(sheets[side], at, Rect2(Vector2(0 if sea else 4, row) * cell, cell))
+				pic.draw_texture_rect_region(sheets[side], at, Rect2(Vector2(0 if sea else 7, row) * cell, cell))
 		var c := pic.size / 2.0
 		pic.draw_circle(c, 38, Color(0.05, 0.08, 0.12, 0.82), true, -1.0, true)
 		pic.draw_arc(c, 38, 0, TAU, 48, Color("ffda8a"), 3.0, true)

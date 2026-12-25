@@ -90,6 +90,9 @@ var _colour := {}
 var _fleet: Texture2D
 var _show := preload("res://scripts/ui/akin_show.gd").new()
 var _flames := Control.new()
+var _embers := Control.new()
+var _quarter: Object          # the houses round the named buildings of a town
+var _backs := {}              # {Man: true}: he turns his back to us
 var _coin: Texture2D = UI.resource_icon("akce")
 ## The world holds its breath for so long (seconds of the player's own time).
 var _slow := 0.0
@@ -120,6 +123,7 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	for tone in ["al", foe]:
 		for kind in ["er", "agir"]:
 			_sheets[[kind, 0 if tone == "al" else 1]] = load(Film.DIR + "%s_%s.webp" % [kind, tone])
+	_sheets["back"] = load(Film.DIR + "er_al_arka.webp")
 	var back := ColorRect.new()
 	back.color = Color("1c2414") if not _town else SEA
 	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -139,9 +143,11 @@ func setup(battle: Akin, mission_id := "", replay_orders: Array = []) -> void:
 	_stage.mouse_filter = MOUSE_FILTER_IGNORE
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.draw.connect(_draw_stage)
-	_world.add_child(_stage)
 	var fire := ShaderMaterial.new()
 	fire.shader = preload("res://scripts/fire.gdshader")
+	_embers.material = fire
+	_layer(_embers, func(): _show.draw_flames(_embers, true))
+	_world.add_child(_stage)
 	_flames.material = fire
 	_layer(_flames, func(): _show.draw_flames(_flames))
 	if _town:
@@ -412,6 +418,8 @@ func _process(delta: float) -> void:
 			sim.step()
 	_shown = lerpf(_shown, sim.broken, minf(1.0, delta * 5.0))
 	_live_fires(delta)
+	if _quarter:
+		_quarter.step(delta)
 	_air.step(delta)
 	if _show.step(delta, _rockets()):
 		_sound("top", -17.0, 0.2)
@@ -422,6 +430,7 @@ func _process(delta: float) -> void:
 	_stage.queue_redraw()
 	_near.queue_redraw()
 	_flames.queue_redraw()
+	_embers.queue_redraw()
 	if _town:
 		_far.queue_redraw()
 		_open_breaches()
@@ -487,6 +496,8 @@ func _hear() -> void:
 				_air.burst(at, big)
 				_marks.append({"at": at, "size": 13.0 * big, "t": 0.0})
 				_show.blast(at, big)
+				if _quarter:
+					_quarter.blast(at, 26.0 * big)
 				if big >= 1.8:
 					_flash = maxf(_flash, 0.5)
 				_shake = maxf(_shake, 0.35 * big)
@@ -533,6 +544,8 @@ func _ruined(h: Object) -> void:
 	var size_: float = h.rule["radius"]
 	for i in int(size_ / (9.0 if size_ < 60.0 else 15.0)):
 		_air.burst(h.pos + Vector2(randf_range(-0.7, 0.7) * size_, randf_range(-1.2, 0.2) * size_), 0.9, h.kind != "baruthane")
+	if _quarter and not h.rule.has("fence"):
+		_quarter.quake(h.pos, size_ * (2.0 if h.kind == "baruthane" else 1.1), 0.7)
 	_shake = maxf(_shake, size_ / 60.0)
 	_sound("yikim", -8.0, 0.2)
 	if h.rule.has("fence"):
@@ -799,6 +812,15 @@ func _build_town() -> void:
 		_draw_fleet()
 		_draw_layer(_far, 0))
 	_world.add_child(_wall(false))
+	_quarter = preload("res://scripts/ui/akin_town.gd").new()
+	_quarter.setup(sim, GameData.ground_stage(mini(MOST_HOUSES, _divan())) + 1)
+	_ground.material = _quarter.paint
+	_show.quarter = _quarter
+	_quarter.lit.connect(func(h): _show.pour_out(h.pos, 2 + randi() % 3))
+	_quarter.down.connect(func(h):
+		_show.hut_down(h)
+		_shake = maxf(_shake, 0.25)
+		_sound("yikim", -15.0, 0.35))
 
 ## One half of the wall: the far one lies under the town's men, the near one over them.
 func _wall(near: bool) -> Node2D:
@@ -1221,14 +1243,15 @@ func _draw_man(m: Object) -> void:
 		if since < 1.0 and m.unit != "mancinik":
 			at.x -= m.face * 11.0 * (1.0 - since) * minf(1.0, since * 14.0)
 	elif sim.over and (sim.hilals() > 0) == (m.side == 0):
-		column = Film.CHEER if fmod(_time * 1.4 + beat, 1.0) < 0.62 else Film.WALK + 1
+		column = Film.CHEER if fmod(_time * 1.4 + beat, 1.0) < 0.62 else Film.STAND
 		at.y -= absf(sin(_time * 7.0 + beat * 6.0)) * 4.0
 	elif m.moving:
-		column = Film.WALK + int(_time * 9.0 * m.speed / 60.0 + beat * 4.0) % 4
+		# As fast as the ground goes by under him: a horse takes longer strides.
+		column = Film.WALK + int(_time * m.speed / (76.0 if m.unit in ["sipahi", "deli"] else 50.0) * Film.STEPS + beat * 9.0) % Film.STEPS
 	elif since < float(m.rule["tempo"]) + 0.4:
 		column = _striking(m, since)
 	else:
-		column = Film.WALK + 1
+		column = Film.STAND
 	var row: int = Film.GUNS.find(m.unit) if heavy else Film.ROWS.find(m.unit if m.side == 0 or _town else BANDS.get(m.unit, m.unit))
 	if row < 0:
 		return
@@ -1239,9 +1262,30 @@ func _draw_man(m: Object) -> void:
 		tone = Color(1.4, 1.0, 0.9)
 	tone.a = fade
 	var k := _man * float(cut[2]) / 0.66
+	var sheet: Texture2D = _sheets[[kind, m.side]]
+	if m.side == 0 and not heavy and _turns_back(m) and Film.BACK.has(column):
+		sheet = _sheets["back"]
+		column = Film.BACK[column]
 	_stage.draw_set_transform(at, turn, Vector2(k * m.face, k))
-	_stage.draw_texture_rect_region(_sheets[[kind, m.side]], Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), cell), Rect2(Vector2(column, row) * cell, cell), tone)
+	_stage.draw_texture_rect_region(sheet, Rect2(Vector2(-cell.x / 2, float(cut[1]) - cell.y), cell), Rect2(Vector2(column, row) * cell, cell), tone)
 	_stage.draw_set_transform(Vector2.ZERO)
+
+## Who climbs the picture, or strikes at something above him, is seen from behind.
+func _turns_back(m: Object) -> bool:
+	if m.out >= 0.0:
+		return false
+	var way := Vector2.ZERO
+	if m.moving:
+		way = m.pos - m.from
+	elif m.target != null:
+		way = m.target.pos - m.pos
+	if way.length_squared() > 0.01:
+		var up := way.y / way.length()
+		if up < -0.42:
+			_backs[m] = true
+		elif up > -0.18:
+			_backs.erase(m)
+	return _backs.has(m)
 
 ## Aim, loose, load again; or cut and parry.
 func _striking(m: Object, since: float) -> int:

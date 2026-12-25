@@ -20,16 +20,21 @@ const ROUND := 5.0
 const OUTRO := 4.2
 const MEN := 26
 const SHIPS := 8
+## The pictures of a man, in a row: six moments of his walk, standing, three of a stroke, struck, down, cheering.
 const WALK := 0
-const STRIKE := 4
-const STRUCK := 7
-const DOWN := 8
-const CHEER := 9
+const STEPS := 6
+const STAND := 6
+const STRIKE := 7
+const STRUCK := 10
+const DOWN := 11
+const CHEER := 12
 ## Two more pictures: a shooter loads (arrow from the quiver, on the string; rod up, rod down), the others parry and strike back.
-const LOAD := 10
-const LOAD_2 := 11
+const LOAD := 13
+const LOAD_2 := 14
+## The same men from behind (er_al_arka.webp) have no fallen and no cheering pictures: {column: column there}.
+const BACK := {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 13: 10, 14: 11}
 ## The strokes of a man in the front line, one after the other.
-const FENCE := [4, 5, 6, 10, 4, 5, 11, 10]
+const FENCE := [7, 8, 9, 13, 7, 8, 14, 13]
 const ROWS := ["azap", "yeniceri", "kemankes", "tufekci", "humbaraci", "lagimci", "asci", "cerrah", "sipahi", "deli"]
 const GUNS := ["topcu", "sahi", "mancinik"]
 const FLEET := ["cektiri", "kadirga", "bastarda", "kalyon", "mavna", "ates_kayigi", "levazim"]
@@ -830,16 +835,16 @@ func _frame(a: Actor) -> int:
 	if a.falling >= 0.0:
 		return STRUCK if a.falling < 0.22 or a.up and a.pos.distance_to(a.goal) > 3.0 else DOWN
 	if phase in ["end", "over"] and not a.flee and not live:
-		return CHEER if fmod(tick * 1.4, 1.0) < 0.62 else WALK + 1
+		return CHEER if fmod(tick * 1.4, 1.0) < 0.62 else STAND
 	if a.moving:
-		return WALK + int(tick * 9.0) % 4
+		return WALK + int(tick * 10.0) % STEPS
 	if phase != "round":
-		return WALK + 1
+		return STAND
 	if a.role == "ranged" and (not a.shots.is_empty() or _time - a.shot < 2.0 or not a.fight or a.up):
 		return _shooting(a, _time - a.shot, a.shots[0] - clock if not a.shots.is_empty() else 9.0)
 	if a.fight or a.up and a.ladder >= 0:
 		return FENCE[int(tick * 3.6) % FENCE.size()]
-	return CHEER if fmod(tick * 0.35, 1.0) < 0.12 else WALK + 1
+	return CHEER if fmod(tick * 0.35, 1.0) < 0.12 else STAND
 
 ## Aim, fire, load again. since: seconds from the last shot, left: seconds to the next one.
 func _shooting(a: Actor, since: float, left: float) -> int:

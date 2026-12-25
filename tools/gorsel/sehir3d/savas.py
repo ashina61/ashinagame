@@ -1,21 +1,27 @@
 # The fighters of the battle film in 3D, under the same sun: b3/bin/python v40/savas.py <out dir> [spp] [names]
-# er_al / er_mavi: one row per soldier, twelve pictures each: 0-3 walk, 4-6 strike, 7 struck, 8 down, 9 victory,
-#   10-11: bow taking an arrow and nocking it, musket rammed (rod up, rod down), the rest guard and backhand
+# er_al / er_mavi: one row per soldier, fifteen pictures each: 0-5 walk, 6 stands, 7-9 strike, 10 struck, 11 down, 12 victory,
+#   13-14: bow taking an arrow and nocking it, musket rammed (rod up, rod down), the rest guard and backhand
+# er_al_arka: the same men going away from us: 0-5 walk, 6 stands, 7-9 strike, 10-11 load. Inside this file a pose is a number
+#   as of old (0-3 walk, 4-11 the rest); the six steps are pose 0 with beden.POSE['gait'].
 # agir_*: guns (0 ready, 1 firing, 2 wrecked, 3 loading); gemi_*: ships (two strokes of the oars, 2 shot to pieces)
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from insan import *
 from mathutils import Matrix
 import maket as MK, sur
 from arac import Kit2
-RED=((1.15,.14,.11),(.55,.09,.08),(1.35,.95,.3)); BLUE=((.10,.26,.62),(.06,.13,.32),(1.05,1.05,1.05))      # coat, dark, trim
+RED=((.86,.10,.075),(.42,.07,.06),(1.2,.84,.3)); BLUE=((.085,.20,.46),(.05,.10,.24),(.95,.93,.88))      # coat, dark, trim
 STEEL=(8,8,8)
 CW,CH,TALL=176,168,70
 WALK=(1.25,.35,-1.25,-.35)
 def saber(K,h,a,y=0.,L=19):                                                     # from the hand h, a = the angle above the horizon
-    h=Vector(h); p=lambda r,q:tuple(h+Vector((r*math.cos(a+q),y*r/L,r*math.sin(a+q)))); pipe(K,'demir',p(1,0),p(L*.55,.0),.95,STEEL,.95,6); pipe(K,'demir',p(L*.55,.0),p(L,.16),.95,STEEL,.15,6); pipe(K,'altin',tuple(h+Vector((-1.5*math.sin(a),0,1.5*math.cos(a)))),tuple(h-Vector((-1.5*math.sin(a),0,1.5*math.cos(a)))),.6,(1,1,1),None,6)
-def shield(K,x,y,z,t,r=6.4):
-    for q in(1,-1): K.f('bez',[(x+.4*q,y+r*math.cos(a),z+r*math.sin(a)) for a in [i*math.pi/9*q for i in range(18)]],None,t)
-    K.f('bez',[(x+.7,y+r*.62*math.cos(a),z+r*.62*math.sin(a)) for a in [i*math.pi/9 for i in range(18)]],None,(1.5,1.35,1.05)); pipe(K,'altin',(x,y,z),(x+2,y,z),1.8,(1,1,1),.6,9)
+    h=Vector(h); p=lambda r,q:tuple(h+Vector((r*math.cos(a+q),y*r/L,r*math.sin(a+q)))); tube(K,'demir',[p(1.2,0),p(L*.35,-.05),p(L*.65,.0),p(L*.88,.12),p(L*1.02,.24)],[.8,.85,.95,.8,.12],STEEL,8,.3,(0,0,1) if abs(math.cos(a))>.7 else (1,0,0)); n=Vector((-math.sin(a),0,math.cos(a))); tube(K,'altin',[tuple(h+n*2.1+Vector((.6,0,0))),tuple(h),tuple(h-n*2.1+Vector((.6,0,0)))],[.45,.6,.45],(1,1,1),7); tube(K,'deri',[p(0,0),p(-2.4,.0)],[.6,.75],(.15,.09,.06),7)
+def shield(K,x,y,z,t,r=6.6):
+    """A round wicker shield bound with silk, a gilt boss in its middle."""
+    R=[(r,0,mul(t,.5)),(r*.96,.7,(1.25,1.0,.5)),(r*.86,1.15,t),(r*.62,1.7,(1.3,1.12,.8)),(r*.52,1.9,t),(r*.30,2.2,None),(r*.2,3.3,None),(0,3.7,None)]; n=26
+    for (a,b,c),(d,e,_) in zip(R,R[1:]):
+        for i in range(n):
+            u,v=2*math.pi*i/n,2*math.pi*(i+1)/n; P=[(x+b,y+a*math.cos(u),z+a*math.sin(u)),(x+b,y+a*math.cos(v),z+a*math.sin(v)),(x+e,y+d*math.cos(v),z+d*math.sin(v)),(x+e,y+d*math.cos(u),z+d*math.sin(u))]; K.f('bez' if c else 'altin',P if d else P[:3],None,c or (1,1,1))
+    K.f('bez',[(x,y+r*math.cos(-a),z+r*math.sin(-a)) for a in [i*math.pi/13 for i in range(26)]],None,mul(t,.3))
 # the near arm (elbow, hand) in the ten pictures: carry x4, back, forward, half, struck, down, up
 A_SW=[((1,7,24),(5,7,20))]*4+[((-1,8.5,34),(-1,8,41)),((6,7,29),(12,6,27)),((4,8,30),(9,7,32)),((-3,8,33),(-5,9,38)),((-2,8,32),(-3,9,39)),((1.5,8,35),(2.4,7,43)),((4,8,29),(10,3,31)),((3,5,31),(9,-1,34))]
 G_SW=[1.15,1.05,1.15,1.05,2.2,-.25,.7,2.5,2.,1.5,1.9,1.1]
@@ -25,7 +31,7 @@ def front(K,T,i,hat,beard,sash,vest=None,trous=None,sh=True,mail=False,spear=Fal
         H=[(5,6.6,24)]*4+[(-4,8,27),(11,6.6,28),(3,7.6,28),(-3,9,30),(-3,9,33),(2.4,7,43),(5,6.6,30),(7,6.6,26)]; H=H[i]; E=((H[0]*.35-1),8,(H[2]+27)*.5-2 if H[2]<35 else 35); near=(E,H)
     else: near=A_SW[i]
     far=((3,-6.5,24),(7.6,-4,24.5)) if i not in(7,8,9) else ((1.5,-7.4,34),(1.4,-8,41)) if i==9 else ((-3,-8,27),(-4,-10,31))
-    man(K,T[0],trous or T[1],hat,beard,sash,vest=vest,arms=(far,near),step=st)
+    man(K,T[0],trous or T[1],hat,beard,sash,vest=vest,arms=(far,near),step=st,boot=(.62,.17,.10) if hat[0]=='bork' else LEA,trim=GOLDEN if hat[0]=='bork' else None)
     if mail: K.lathe('bez',0,0,[(5.2,20.5),(5.5,25),(5.5,28.3),(4.1,31.4)],16,(.34,.36,.4)); [pipe(K,'demir',(0,s*4.9,29.6),(.3,s*6.6,28.),2.5,(3.4,3.5,3.8),1.8,9) for s in(-1,1)]
     h=near[1]
     if spear:
@@ -71,19 +77,18 @@ def support(K,T,i,cook):
     st=WALK[i] if i<4 else .5; near=A_SW[i] if 7<=i<10 else ((2,7,24),(7,5.5,25)); far=((2.4,-6.4,24.6),(6,-4.6,24)) if i!=9 else ((1.5,-7.4,34),(1.4,-8,41))
     if cook: man(K,WHITE,T[1],('bork',WHITE),BLK,T[0],arms=(far,near),step=st); h=near[1]; pipe(K,'bez',(h[0]-3,h[1],h[2]-8),(h[0]+2,h[1],h[2]+16),.7,LEA,None,6); ball(K,h[0]+2.6,h[1],h[2]+17,2.6,(.95,.6,.3),.7)
     else: man(K,T[0],T[1],('sarik',WHITE),GREY,WHITE,long=True,arms=(far,near),step=st); K.box('bez',5,-8,11,-3,16,21,(.6,.36,.2)); K.box('bez',4.8,-8.2,11.2,-2.8,21,21.8,WHITE)
-def horse(K,i,t,T,mane):
-    """Gallop in four, then rearing, plunging; the rider sits at z 28."""
-    g=[(9,5,-9,-5),(3,-3,3,-2),(-7,-3,7,3),(1,6,-3,-8),(7,10,-3,-5),(9,5,-9,-5),(3,-3,3,-2),(3,6,-4,-6),(6,2,-6,-2),(8,11,-3,-5),(3,-3,3,-2),(9,5,-9,-5)][i]; up=(0,1.5,.5,2,0,0,0,0,0,0,0,0)[i]; K.zo=up; rear=9 if i in(4,9) else 0; F=lambda x:rear*(x+13)/26 if x>-13 else 0
-    for x,y,q,fr in((13,-3.6,g[0],1),(13,3.6,g[1],1),(-12,-3.6,g[2],0),(-12,3.6,g[3],0)):
-        z=22+F(x); lift=rear and fr; k=(x+q*.6+(4 if lift else 0),y,z-9+(3 if lift else 0)); e=(x+q+(1 if lift else 0),y,1.4-up if not lift else z-15); pipe(K,'bez',(x,y,z),k,3.2 if not fr else 2.8,t,1.9,9); pipe(K,'bez',k,e,1.7,t,1.2,8); ball(K,*e,1.7,(.14,.12,.1),.9)
-    pipe(K,'bez',(-12,0,24+F(-12)),(0,0,23.4+F(0)),6.8,t,6.4,14); pipe(K,'bez',(0,0,23.4+F(0)),(13,0,24.4+F(13)),6.4,t,6.3,14); ball(K,-12.6,0,24.2+F(-12),6.9,t); ball(K,13.4,0,24.6+F(13),6.4,t)
-    n=(15,0,28+F(15)); h=(24,0,42+F(22)); m=(31.5,0,36.6+F(24)); pipe(K,'bez',n,h,5.2,t,3.2,12); pipe(K,'bez',h,m,3.5,t,2.1,11); ball(K,*h,3.6,t); ball(K,*m,2.1,tuple(c*.7 for c in t)); [pipe(K,'bez',(h[0]-1,s*1.6,h[2]+2),(h[0]-1.6,s*2.4,h[2]+7),1.1,t,.2,6) for s in(-1,1)]
-    for j in range(7): q=j/6; ball(K,14+q*8-2.6,0,31.5+F(15)+q*13,2.5,mane)
-    P=[(-18.5,0,27+F(-18)),(-23,0,24+F(-18)),(-25.5,1,15)]; pipe(K,'bez',P[0],P[1],1.6,mane,2.2,8); pipe(K,'bez',P[1],P[2],2.2,mane,.5,8)
-    K.lathe('bez',-1,0,[(0,0)]*1+[(0,.1)],3,t); K.box('bez',-9,-7.2,7,7.2,24+F(0),30.4+F(0),T[0]); K.box('altin',-9.4,-7.5,7.4,7.5,23.4+F(0),24.4+F(0),(1,1,1)); [pipe(K,'bez',(30,s*2.2,38+F(24)),(8,s*4,36+F(4)),.4,LEA,None,5) for s in(-1,1)]; pipe(K,'altin',(15,-6.4,24+F(15)),(15,6.4,24+F(15)),.5,(1,1,1),None,5)
-    return F(0)+up
+RUN=[((11,2),(7,7),(-9,3),(-5,0)),((4,0),(12,3),(-11,6),(-10,2)),((-5,0),(3,0),(-1,8),(-8,7)),((-9,3),(-6,1),(8,5),(3,7)),((-2,9),(-8,5),(9,0),(9,2)),((6,9),(0,9),(1,0),(6,0))]      # six moments of a gallop: x and lift of the hooves
+def steed(K,i,t,T,mane):
+    """The horse in this pose with its cloth and saddle; returns how much higher the rider sits."""
+    g=beden.POSE['gait']; rear=0.
+    if g: n=int(round(g[0]*6))%6; legs=RUN[n]; up=(0,.6,1.6,2.6,1.6,.4)[n]
+    else: legs={4:((9,13),(5,15),(3,0),(1,0)),9:((9,14),(5,16),(3,0),(1,0)),5:((7,3),(4,0),(-3,0),(-6,0))}.get(i,((1,0),(4,5),(-1,0),(-3,0)) if i<4 else ((3,0),(-2,0),(1,0),(-3,0))); up=0; rear=6 if i in(4,9) else 0
+    beden.horse(K,legs,t,mane,rear,up); q=(rear*.5+up)
+    loft(K,'bez',[(-1,0,15.5+q,8.6,7.2,.02,9,0),(-1,0,20+q,8.4,7.5,.02,9,1),(-1,0,27+q,7.6,6.6),(-1,0,30.6+q,6.6,4.2),(-1,0,31.2+q,0,0)],T[0],30,lambda a,j:(1.2,.84,.3) if j<.12 else None); tube(K,'deri',[(-7,0,32.4+q),(-4,0,30.9+q),(2,0,30.9+q),(5.4,0,33.6+q)],[1.6,3.,2.8,1.1],(.32,.12,.07),12,.55)
+    tube(K,'altin',[(12.6,-5.2,25+q*1.6),(16.6,0,23.4+q*1.7),(12.6,5.2,25+q*1.6)],[.35,.5,.35],(1,1,1),6)
+    return q
 def rider(K,T,i,heavy):
-    zo=horse(K,i,((.62,.3,.14) if heavy else (.95,.88,.78)),T,((.08,.06,.05) if heavy else (.32,.28,.25))); K.zo=zo+12.5
+    zo=steed(K,i,((.50,.25,.13) if heavy else (.92,.87,.80)),T,((.07,.055,.05) if heavy else (.42,.38,.35))); K.zo=zo+12.5
     near=[((1,8,27),(5,8,24))]*4+[((-1,8.5,34),(-1,8,41)),((6,8,28),(12,8,24)),((4,8,30),(10,8,30)),((-3,8,33),(-5,9,38)),((-3,8,33),(-5,9,38)),((1.5,8,35),(2.4,7,43)),((4,8,29),(10,4,31)),((3,5,31),(9,0,34))]; far=((4,-6,24),(9,-3,24))
     if heavy: man(K,T[0],T[1],('migfer',0),BLK,(1.45,1.0,.35),vest=None,arms=(far,near[i]),ride=True); K.lathe('bez',0,0,[(5.2,18.5),(5.6,25),(5.6,28.3),(4.1,31.4)],16,(.5,.53,.58)); [pipe(K,'demir',(0,s*4.9,29.6),(.3,s*6.8,27.6),2.7,(3.6,3.7,4.),1.8,9) for s in(-1,1)]
     else:
@@ -92,10 +97,16 @@ def rider(K,T,i,heavy):
     i==8 or saber(K,near[i][1],[.9,.8,.9,.8,2.2,-.35,.6,2.4,2.4,1.4,1.9,1.1][i],0,21); K.zo=0
 import random
 ROWS=['azap','yeniceri','kemankes','tufekci','humbaraci','lagimci','asci','cerrah','sipahi','deli']
+POSES=[('g',k/6) for k in range(6)]+[1,4,5,6,7,8,9,10,11]
 def soldier(id_,T,i):
-    d=dict(azap=lambda K:front(K,T,i,('takke',T[0]),BLK,T[2],vest=(.42,.25,.14),sh=True,spear=True),
-     yeniceri=lambda K:front(K,T,i,('bork',WHITE),(.16,.11,.08),T[2],trous=(1.2,1.1,.95),sh=False),
-     kemankes=lambda K:shooter(K,(GR,T[1],T[2]),i,('yasmak',(.16,.36,.17)),None,'yay',sash=T[0],trous=(.42,.34,.25)),
+    """i: a pose of old, or ('g', moment of the step)."""
+    if isinstance(i,tuple):
+        f,_=soldier(id_,T,0); ph=i[1]
+        def step_(K): beden.POSE['gait']=(ph,'yuru'); f(K); beden.POSE['gait']=None
+        return step_,None
+    d=dict(azap=lambda K:front(K,((.95,.86,.68),T[1],T[2]),i,('dolama',(1.25,1.2,1.08)),BLK,T[0],vest=T[0],sh=True,spear=True),
+     yeniceri=lambda K:front(K,T,i,('bork',WHITE),None,T[2],trous=(.20,.27,.46) if T is RED else (.95,.86,.70),sh=False),
+     kemankes=lambda K:shooter(K,((.20,.34,.17),T[1],T[2]),i,('dolama',(1.2,1.15,1.02)),BLK,'yay',sash=T[0],trous=(.62,.52,.38)),
      tufekci=lambda K:shooter(K,T,i,('sarik',T[0]),BLK,'tufek',sash=T[2],vest=(.12,.15,.3) if T is RED else (.4,.12,.1)),
      humbaraci=lambda K:grenadier(K,T,i), lagimci=lambda K:front(K,((1.05,.82,.55),(.4,.3,.22),T[2]),i,('takke',T[0]),BLK,T[0],vest=(.5,.34,.2),sh=False,arm=pick),
      asci=lambda K:support(K,T,i,1), cerrah=lambda K:support(K,T,i,0), sipahi=lambda K:rider(K,T,i,1), deli=lambda K:rider(K,T,i,0))
@@ -181,15 +192,16 @@ def sheet2(name,who,cw,ch,cols,tall,foot=12,turn=17.,px=1.):
         if pose=='fall': M=Matrix.Translation(head*.6)@Matrix.Rotation(math.radians(34),4,Z.cross(-head))
         if pose=='down': M=Matrix.Translation(head*2.2+Z*.5)@Matrix.Rotation(math.radians(86),4,Z.cross(-head))
         if pose=='kneel': M=Matrix.Translation(Z*-.2)@Matrix.Rotation(math.radians(20),4,Z.cross(head))
-        if pose=='roll': M=Matrix.Translation(Vector((1,-1,0)).normalized()*-2.0+Z*.8)@Matrix.Rotation(math.radians(80),4,Z.cross(Vector((1,-1,0)).normalized()))
+        if pose=='roll': M=Matrix.Translation(Vector((1,-1,0)).normalized()*-3.6+Z*.8)@Matrix.Rotation(math.radians(80),4,Z.cross(Vector((1,-1,0)).normalized()))
         for q in o:
             q.matrix_world=Matrix.Translation(at)@M
-            for p in q.data.polygons: p.use_smooth=True
+        beden.cloth(base); beden.finish(o)
     sahne(S,.45); S.render.film_transparent=True; cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera=cam; cam.data.type='ORTHO'; W,H=cols*cw,rows*ch; cam.data.sensor_fit='HORIZONTAL'; cam.data.ortho_scale=W*u; cam.location=d*400; cam.rotation_euler=d.to_track_quat('Z','Y').to_euler(); cam.data.clip_end=2000
     S.render.resolution_x,S.render.resolution_y=int(W*px),int(H*px); S.render.engine='CYCLES'; S.cycles.samples=spp; S.cycles.use_denoising=False; S.cycles.max_bounces=4; S.render.threads_mode='FIXED'; S.render.threads=int(os.environ.get('THR','4')); S.render.image_settings.file_format='PNG'; S.render.image_settings.color_mode='RGBA'; S.render.filepath=os.path.abspath(f'{out}/{name}.png'); bpy.ops.render.render(write_still=True); print('oldu',name,flush=True)
-SETS={}
+SETS={}; WHO=os.environ.get('WHO','').split() or ROWS
 for tn,T in(('al',RED),('mavi',BLUE)):
-    SETS['er_'+tn]=lambda n,T=T:sheet2(n,[soldier(r,T,i) for r in ROWS for i in range(12)],CW,CH,12,TALL,20,px=PX)
+    SETS['er_'+tn]=lambda n,T=T:sheet2(n,[soldier(r,T,i) for r in WHO for i in POSES],CW,CH,15,TALL,20,26.,px=PX)
+    SETS['er_'+tn+'_arka']=lambda n,T=T:sheet2(n,[soldier(r,T,i) for r in WHO for i in POSES[:10]+POSES[13:]],CW,CH,12,TALL,20,-52.,px=PX)
     SETS['agir_'+tn]=lambda n,T=T:sheet2(n,[heavy(r,T,i) for r in HEAVY for i in range(4)],288,176,4,77,20,px=PX)
     SETS['gemi_'+tn]=lambda n,T=T:sheet2(n,[ship(r,T,i) for r in FLEET for i in range(3)],448,352,3,180,56,14.,px=PX)
 PX=float(os.environ.get('PX','1'))

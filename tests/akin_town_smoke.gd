@@ -183,14 +183,28 @@ func _town_mission() -> void:
 		while page.sim.hand[kind] > 0:
 			n += 1
 			page.touch_field(ground + Vector2(-6, n * 37 % 160 - 80))
-	page._process(0.05)
+	for i in 4:
+		page._process(0.05)
+	check(page._show.folk.all(func(s): return s.flees), "everybody runs")
+	var ran := 0
+	var burnt := 0
+	check(page._quarter.huts.size() > 20 and page._quarter.huts.all(func(h): return page._quarter._bytes[h.n * 3 + 2] > 0), "the houses round the great ones are known")
 	for i in 1900:
 		if page.sim.over:
 			break
 		page._process(0.1)
+		ran = maxi(ran, page._show.folk.size())
+		burnt = maxi(burnt, page._quarter.huts.filter(func(h): return h.burns()).size())
 	await frames(2)
 	check(page.sim.over and page._fallen > 0, "the wall opened")
-	check(page._show.folk.is_empty(), "the streets are empty")
+	check(ran > 20 and ran <= page._show.MOST_FOLK, "people pour out of the burning houses (%d)" % ran)
+	check(burnt > 0 and burnt <= page._quarter.MOST_FIRES, "houses burn (%d at once)" % burnt)
+	var down: Array = page._quarter.huts.filter(func(h): return not h.up())
+	check(down.size() == page._quarter.fallen and down.size() > 3 and down.size() < page._quarter.huts.size() * 0.7, "a part of them comes down (%d of %d)" % [down.size(), page._quarter.huts.size()])
+	for i in 30:
+		page._process(0.1)
+	check(down.all(func(h): return page._quarter._bytes[h.n * 3] == 255), "and lies in ruins on the picture")
+	check(page._show.folk.is_empty(), "the streets are empty when it is over")
 	check(page.sim.houses.all(func(h): return h.up() or page._show._falls.has(h)), "whatever fell was seen to fall")
 	check(page._show._show > 0.0 or page._show.fireworks.size() > 0, "rockets over the bay")
 	page._show_end()

@@ -2,7 +2,7 @@
 import bpy,sys,os,json,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from kit import *; import kent as C; import binalar as B
-n=int(sys.argv[1]); out=sys.argv[2]; A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); scale=float(A.get('scale',.5)); spp=int(A.get('spp',24)); PASS='pass' in sys.argv
+n=int(sys.argv[1]); out=sys.argv[2]; A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); scale=float(A.get('scale',.5)); spp=int(A.get('spp',24)); PASS='pass' in sys.argv; ID='kimlik' in sys.argv; WRECK='yikik' in sys.argv; PASS=PASS or ID      # kimlik: which house drew this point (r + 200 g, from 1); yikik: every house in ruins
 SUR=int(A['sur']) if 'sur' in A else None      # the wall alone, on a clear ground: 0 the ditch, 1 the first low wall, 2 battlements, 3 full height
 KAP='kapak' in sys.argv                                           # the cover: the whole town seen from the sea
 win=[float(v) for v in A['win'].split(',')] if 'win' in A else [-C.E.ART[0]/2,-C.E.ART[1]/2,C.E.ART[0]/2,C.E.ART[1]/2]
@@ -10,7 +10,9 @@ t0=time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.
 D=os.getcwd()+'/'+os.environ.get('DOKU','s/doku')+'/'; K=Kit({k:D+k+'.png' for k in('kiremit','tas','moloz','siva','ahsap','arnavut','kayrak','toprak','kursun','bahce')}|{'cim':D+'cimen.png'})
 K.warp=C.warp; J=json.load(open('r/kent.json')); LV={int(k):{int(i):l for i,l in v.items()} for k,v in J['lv'].items()}.get(n,{}); new=lambda i,*ks:LV.get(i,0) if n in ks else 0; inside=lambda u,v,m=60:win[0]-m*2<C.scr(u,v)[0]<win[2]+m*2 and win[1]-m<C.scr(u,v)[1]<win[3]+m*4
 from ev import ROOF,PLASTER; import ev
-house=lambda h:ev.house(K,h,n)
+house=lambda h:ev.wreck(K,h) if WRECK else ev.house(K,h,n)
+if ID: new=lambda *a:0
+tag=lambda i:(i%200+1,i//200,0) if ID else None
 def gwall(x0,y0,x1,y1,h=9):
     if x1-x0<1 or y1-y0<1: return
     K.box('moloz',x0,y0,x1,y1,0,h,(1,.98,.93),40,'tas',(1.02,1,.94))
@@ -34,8 +36,8 @@ def mosque(y):
     K.lathe('kursun',u1-24,v1-28,[(11,16.5),(7,20),(0,24)],8)
     tree('servi',u0+14,v1-16,1.1); tree('servi',u0+14,v0+20,1.25); tree('servi',u1-16,v0+16,1.1); tree('cinar',u0+18,(v0+v1)/2+20,.9)
 if SUR is None:
-    for h in J['houses']:
-        K.lvl=new(h['b'],h['ks'],h['ku'])
+    for i,h in enumerate(J['houses']):
+        K.lvl=tag(i) or new(h['b'],h['ks'],h['ku'])
         if h['ks']<=n and inside(h['u'],h['v']) and not C.under_wall(h['u'],h['v']): house(h)
     for y in J['yards']:
         K.lvl=new(y['b'],y['ks'])
@@ -99,10 +101,12 @@ K.lvl=0
 # ---- the stores of the harbour, straight along the quay
 def straight(x,y):
     w=C.warp(*C.unwarp(*C.gnd(x,y))); f=lambda p,q:(p*.70710678+q*.70710678,-p*.70710678+q*.70710678); K.warp=lambda p,q:(lambda a:(a[0]+w[0],a[1]+w[1]))(f(p,q))
-for s in J['harbour'] if SUR is None else []:
+for i,s in enumerate(J['harbour']) if SUR is None else []:
     if n<s['ks']: continue
-    K.lvl=new(s['id'],s['ks'],s['ku']); w0=K.warp; straight(s['x'],s['y']); R=random.Random(s['k']); N=2 if n>=s['ku'] else 1; x=-84 if abs(s['x'])<500 else -62
+    K.lvl=tag(len(J['houses'])+i) or new(s['id'],s['ks'],s['ku']); w0=K.warp; straight(s['x'],s['y']); R=random.Random(s['k']); N=2 if n>=s['ku'] else 1; x=-84 if abs(s['x'])<500 else -62
     while x<(84 if abs(s['x'])<500 else 62)-10:
+        if WRECK:
+            w=min(44,(84 if abs(s['x'])<500 else 62)-x); ev.wreck(K,dict(u=x+w/2,v=-26,w=w,d=52,k=s['k']+int(x)+99)); x+=w; continue
         w=R.uniform(36,52); w=min(w,(84 if abs(s['x'])<500 else 62)-x); w=w+0 if (84 if abs(s['x'])<500 else 62)-x-w>26 else (84 if abs(s['x'])<500 else 62)-x; d=R.uniform(50,58); h=18+(N-1)*15+R.uniform(-1,3); t=R.uniform(.82,.95); K.box('tas' if R.random()<.5 else 'moloz',x,-d,x+w-1,0,0,17,(t,t*.98,t*.93),70)
         if N>1: K.box('siva',x-.5,-d,x+w-.5,3,17,h,tuple(c*t for c in R.choice(PLASTER)),52); B.windows(K,(x,3),(x+w-1,3),21,30,max(2,int(w/13)),4.5)
         K.hip('kiremit',x,-d,x+w-1,3 if N>1 else 0,h,R.uniform(13,16),4,tuple(c*R.uniform(.95,1.1) for c in ROOF),58,R.random(),gable=.6); q=x+w/2; K.window((q-w*.3,0),(q+w*.3,0),0,12.5,.4,'cam',(.62,.46,.32)); c=R.choice([(.95,.9,.8),(1.0,.45,.35),(.55,.75,.6),(.6,.6,.8)]); K.f('siva',[(q-w*.38,11,11),(q+w*.38,11,11),(q+w*.38,.6,16),(q-w*.38,.6,16)],[(0,0),(.6,0),(.6,.2),(0,.2)],c); x+=w
@@ -195,7 +199,7 @@ if PASS:                                                          # not a pictur
     m=bpy.data.materials.new('sev'); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; N.clear(); o=N.new('ShaderNodeOutputMaterial'); e=N.new('ShaderNodeEmission'); at=N.new('ShaderNodeAttribute'); at.attribute_name='lvl'; ob=N.new('ShaderNodeObjectInfo'); ad=N.new('ShaderNodeVectorMath'); L.new(at.outputs['Color'],ad.inputs[0]); L.new(ob.outputs['Color'],ad.inputs[1]); L.new(ad.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])
     zm=bpy.data.materials.new('zsev'); zm.use_nodes=True; N=zm.node_tree.nodes; L=zm.node_tree.links; N.clear(); o=N.new('ShaderNodeOutputMaterial'); e=N.new('ShaderNodeEmission'); im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.getcwd()+f'/r/zsev{n}.png'); im.image.colorspace_settings.name='Non-Color'; im.interpolation='Closest'; L.new(im.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])
     for me in bpy.data.meshes:
-        if me.materials: me.materials[0]=zm if me.name.startswith('zemin') else m
+        if me.materials: me.materials[0]=zm if me.name.startswith('zemin') and not ID else m
     for ob in S.collection.objects:
         if ob.name!='t' and not ob.name.startswith('t.'): ob.color=(0,0,0,1)
     S.view_settings.view_transform='Raw'; S.view_settings.look='None'; S.view_settings.exposure=0; S.cycles.samples=1; S.cycles.use_denoising=False; S.render.dither_intensity=0; S.cycles.pixel_filter_type='BOX'; S.cycles.filter_width=.01

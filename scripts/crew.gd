@@ -9,11 +9,11 @@ enum Job { HAMMER, PLANK, STONE, SHOVEL, GUEST }
 const SHEET := preload("res://assets/map/halk/isci.webp")
 const CELL := Vector2(128, 144)
 const SCALE := 0.27
-const FOLK := preload("res://assets/map/halk/halk.webp")
-const FOLK_CELL := Vector2(112, 128)
-const FOLK_COLUMNS := 8
-const FOLK_SCALE := 0.18
-## Who comes, in turn (cells of the folk sheet), and where along the front.
+const Life := preload("res://scripts/city_life.gd")
+const FOLK := Life.FOLK
+const FOLK_CELL := Life.FOLK_CELL
+const FOLK_SCALE := 0.21
+## Who comes, in turn (rows of the folk sheet), and where along the front.
 const GUESTS := [0, 5, 8, 2, 12, 1, 9, 14, 3, 13]
 const GUEST_PLACES := [0.30, 0.70, 0.12, 0.88, 0.42, 0.58, 0.22, 0.79, 0.36, 0.64]
 
@@ -69,7 +69,7 @@ func _guest(i: int, footprint: Vector2, straight: bool) -> void:
 	var s: Sprite2D = _men.back()["node"]
 	var who: int = GUESTS[i]
 	s.texture = FOLK
-	s.region_rect = Rect2(Vector2(who % FOLK_COLUMNS, who / FOLK_COLUMNS) * FOLK_CELL, FOLK_CELL)
+	s.region_rect = Rect2(Vector2(0, who) * FOLK_CELL, FOLK_CELL)
 	s.offset = Vector2(-FOLK_CELL.x * 0.5, -FOLK_CELL.y + 4.0)
 	s.scale = Vector2.ONE * FOLK_SCALE
 
@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 			var moving := done > 0.0 and done < 1.0
 			node.position = (man["from"] as Vector2) + way * done
 			node.flip_h = (way.x < 0.0) != (at >= turn * 0.5)
-			node.offset.y = -FOLK_CELL.y + 4.0 - (absf(sin(_time * 5.0 + phase * 6.0)) * 7.0 if moving else 0.0)
+			Life.stride(node, _time * 0.75 + phase if moving else 0.0)
 			continue
 		if job == Job.PLANK or job == Job.STONE:
 			# There with a load, a short rest, and back.

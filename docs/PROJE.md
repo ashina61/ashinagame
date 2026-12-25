@@ -193,6 +193,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Akın, 1. adım (0.48): Eşkıya Yatağı baskınını oyuncu yönetir; asker bırakma, üç emir, hilaller, yıkılan kadar ganimet, raporda yeniden izleme (`scripts/core/akin.gd`, `scripts/ui/akin_page.gd`, `data/akin.json`)
 - [x] Akın, 2. adım (0.49): vali şehirlerine akın; şehrin kendi zemini, surları ve binaları savaş alanıdır, sur seviyesine göre hendek, duvar, ok atan ve top atan burçlar (`data/akin.json` `town`)
 - [x] Akın canlandırmaları (0.50): çöken binalar, alev, savrulan taş, kaçan halk, kayıklar, ağır çekim, açılış kamerası, zafer şenliği
+- [x] Mahalle evleri ve dükkânlar akında yanar, yıkılır; halk evlerden fırlayıp kaçar; bütün insan figürleri yeni bedenle, 6 adımlı yürüyüşle çizildi (0.51)
 - [ ] Akın, 2. adımın kalanı: oyuncunun kendi savunma düzenini kurması
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)

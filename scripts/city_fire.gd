@@ -6,7 +6,8 @@ extends Node2D
 
 const Town := preload("res://scripts/town_view.gd")
 const CityAir := preload("res://scripts/city_air.gd")
-const FOLK := preload("res://assets/map/halk/halk.webp")
+const Life := preload("res://scripts/city_life.gd")
+const FOLK := Life.FOLK
 const CELL := Vector2(112, 128)
 const MAN := 0.18
 ## Seconds of play between two small fires, and how long one burns when nobody taps it.
@@ -92,7 +93,7 @@ func _light(at: Vector2, size: float, seed_: float, small: bool) -> Dictionary:
 		var who := (int(seed_ * 97.0) + i * 4) % 10
 		if who == 6:
 			who = 7
-		s.region_rect = Rect2(Vector2(who % 8, who / 8) * CELL, CELL)
+		s.region_rect = Rect2(Vector2(0, who) * CELL, CELL)
 		s.centered = false
 		s.offset = Vector2(-CELL.x * 0.5, -CELL.y + 4.0)
 		s.scale = Vector2.ONE * MAN
@@ -164,8 +165,7 @@ func _run(f: Dictionary) -> void:
 		var going := lap < 0.40 or lap > 0.62
 		s.flip_h = (way > 0.0) == (lap < 0.55)
 		var step := _time * 11.0 + i * 2.0
-		s.rotation = sin(step) * 0.09 if going else 0.0
-		s.offset.y = -CELL.y + 4.0 - (absf(sin(step)) * 8.0 if going else 0.0)
+		Life.stride(s, step * 0.18 if going else 0.0)
 		s.modulate.a = clampf(f["t"], 0.0, 1.0) * clampf(f["ends"] - f["t"], 0.0, 1.0)
 		s.set_meta("throws", clampf((lap - 0.42) / 0.12, 0.0, 1.0) if lap > 0.42 and lap < 0.54 else -1.0)
 

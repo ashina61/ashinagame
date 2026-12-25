@@ -21,6 +21,8 @@ const Sancak := preload("res://scripts/sancak.gd")
 const GUARD_CELL := Vector2(112, 144)
 const FOLK_CELL := Vector2(112, 128)
 const FOLK_COUNT := 15
+## Every row of the sheet is one of them, six moments of a walk.
+const STEPS := 6
 const CROWD_CELL := Vector2(128, 150)
 const CROWD_COUNT := 8
 const DONKEY := 11
@@ -28,7 +30,7 @@ const CHILDREN := [6, 10]
 const MIN_WALKERS := 12
 const MAX_WALKERS := 60
 const PEOPLE_PER_WALKER := 8.0
-const WALKER_SCALE := 0.18   # an adult is some 20 units tall: as high as a door
+const WALKER_SCALE := 0.21   # an adult is some 21 units tall: as high as a door
 const GUARD_SCALE := 0.19
 const CityWall := preload("res://scripts/city_wall.gd")
 const MAX_CROWD := 30
@@ -137,9 +139,9 @@ func _new_walker() -> Dictionary:
 	var who := _rng.randi_range(0, FOLK_COUNT - 1)
 	var pace := _rng.randf_range(10.0, 17.0) * (1.6 if who in CHILDREN else 1.0)
 	return {
-		"node": _person(FOLK, FOLK_CELL, who, 8, WALKER_SCALE), "donkey": who == DONKEY,
+		"node": _person(FOLK, FOLK_CELL, who * STEPS, STEPS, WALKER_SCALE), "donkey": who == DONKEY,
 		"street": s, "d": _rng.randf() * float(_lengths[s]), "dir": 1.0 if _rng.randf() < 0.5 else -1.0,
-		"speed": pace, "side": _rng.randf_range(-5.0, 5.0), "phase": _rng.randf() * TAU, "pause": 0.0,
+		"speed": pace, "side": _rng.randf_range(-5.0, 5.0), "phase": _rng.randf(), "pause": 0.0, "child": who in CHILDREN,
 	}
 
 func _process(delta: float) -> void:
@@ -169,7 +171,7 @@ func _walk(w: Dictionary, delta: float) -> void:
 	w["owed"] = 0.0
 	if w["pause"] > 0.0:
 		w["pause"] -= delta
-		node.rotation = 0.0
+		stride(node, 0.0)   # both feet on the ground
 		node.position = _walker_pos(w)
 		return
 	var length: float = _lengths[w["street"]]
@@ -184,12 +186,13 @@ func _walk(w: Dictionary, delta: float) -> void:
 	var at := _walker_pos(w)
 	if absf(at.x - before.x) > 0.02 and before != Vector2.ZERO:
 		node.flip_h = at.x < before.x
-	# Two steps a second: the body rocks and lifts a little with each.
-	var step: float = _time * w["speed"] * 0.62 + w["phase"]
-	node.rotation = sin(step) * (0.03 if w["donkey"] else 0.075)
+	stride(node, _time * w["speed"] / (20.0 if w["donkey"] else (9.0 if w["child"] else 13.0)) + w["phase"])
 	node.position = at
 	node.visible = not (_gate and CityWall.HARBOUR_GATE.has_point(at))   # under the arch
-	node.offset.y = -node.region_rect.size.y + 4.0 - absf(sin(step)) * (3.0 if w["donkey"] else 7.0)
+
+## The picture for this moment of the walk; at: strides taken.
+static func stride(node: Sprite2D, at: float) -> void:
+	node.region_rect.position.x = int(fposmod(at, 1.0) * STEPS) * node.region_rect.size.x
 
 func _walker_pos(w: Dictionary) -> Vector2:
 	var line: PackedVector2Array = _streets[w["street"]]
