@@ -109,9 +109,11 @@ func refresh_features() -> void:
 # --- Mail ------------------------------------------------------------------
 
 func mail_send(to: String, subject: String, body: String) -> String:
-	if to.strip_edges() == "" or subject.strip_edges() == "" or body.strip_edges() == "":
+	subject = Sohbet.clean(subject.strip_edges().left(80))
+	body = Sohbet.clean(body.strip_edges().left(2000))
+	if to.strip_edges() == "" or subject == "" or body == "":
 		return "Alıcı, konu ve mektup boş olmasın."
-	return await _call("mail", "mail_send", {"p_to": to.strip_edges(), "p_subject": Sohbet.clean(subject.left(80)), "p_body": Sohbet.clean(body.left(2000))})
+	return await _call("mail", "mail_send", {"p_to": to.strip_edges(), "p_subject": subject, "p_body": body})
 
 ## Newest first: [{"id", "from", "to", "subject", "body", "sent_at", "read"}].
 func mail_box() -> Array:

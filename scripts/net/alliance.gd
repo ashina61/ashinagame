@@ -15,6 +15,7 @@ signal changed
 
 enum Rank { UYE, VEKIL, LIDER }
 const Sohbet := preload("res://scripts/core/sohbet.gd")
+const Isim := preload("res://scripts/core/isim.gd")
 const RANK_NAMES := {"lider": "Lider", "vekil": "Vekil", "uye": "Üye"}
 const CAP := 50
 const TAG_MIN := 2
@@ -351,6 +352,8 @@ static func check_name(name: String) -> String:
 	var n := name.strip_edges()
 	if n.length() < NAME_MIN or n.length() > NAME_MAX:
 		return "Ad %d–%d harf olmalı." % [NAME_MIN, NAME_MAX]
+	if Isim.clean(n, NAME_MIN, NAME_MAX) == "":
+		return "Adda harf, rakam, boşluk, - ' ve . olur; en az bir harf ister."
 	return ""
 
 # --- Actions ---------------------------------------------------------------------
@@ -364,7 +367,7 @@ func create(tag: String, name: String, about := "", open := true) -> String:
 	if err != "":
 		return err
 	tag = tag.strip_edges().to_upper()
-	name = name.strip_edges()
+	name = Isim.clean(name, NAME_MIN, NAME_MAX)
 	about = about.strip_edges().left(TEXT_MAX)
 	if remote():
 		return await _rpc("alliance_create", {"p_tag": tag, "p_name": name, "p_about": about, "p_open": open})
@@ -373,7 +376,7 @@ func create(tag: String, name: String, about := "", open := true) -> String:
 	for a in _local()["alliances"]:
 		if String(a["tag"]) == tag:
 			return ERRORS["alliances_tag_key"]
-		if String(a["name"]).to_lower() == name.to_lower():
+		if Isim.key(a["name"]) == Isim.key(name):
 			return ERRORS["alliances_name_key"]
 	var s := _local()
 	var id := "p%d" % (int(s.get("next", 1)))

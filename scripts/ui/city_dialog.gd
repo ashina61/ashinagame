@@ -1303,7 +1303,7 @@ func _fill_cities() -> void:
 			notice.emit("Şehrin yeni adı: %s" % GameState.city["name"], false)
 			_rebuild()
 		else:
-			notice.emit("Ad %d ile %d harf arasında olmalı ve başka şehrinle aynı olmamalı" % [GameState.NAME_MIN, GameState.NAME_MAX], true))
+			notice.emit("Bu ad başka bir şehrinde var" if GameState.name_taken(field.text, GameState.current) else GameState.NAME_RULE, true))
 	rename_row.add_child(save)
 	if not GameState.is_capital():
 		_upright.settle.seat_button(body)

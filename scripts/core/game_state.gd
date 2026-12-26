@@ -62,6 +62,7 @@ const Siege := preload("res://scripts/core/siege.gd")
 const Vali := preload("res://scripts/core/vali.gd")
 const Meydan := preload("res://scripts/core/meydan.gd")
 const Sohbet := preload("res://scripts/core/sohbet.gd")
+const Isim := preload("res://scripts/core/isim.gd")
 const DayLight := preload("res://scripts/day_light.gd")
 const Akin := preload("res://scripts/core/akin.gd")
 const Allies := preload("res://scripts/core/allies.gd")
@@ -1395,6 +1396,7 @@ func _load_empire(data: Dictionary) -> void:
 	if cities.is_empty():
 		new_game()
 		return
+	_mend_names()
 	for island_id in data.get("island_sites", {}):
 		_ensure_sites(island_id)
 		for res in island_sites.get(island_id, {}):
@@ -1440,7 +1442,7 @@ func _load_empire(data: Dictionary) -> void:
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:
 		var p: Dictionary = data["profile"]
-		profile["name"] = _clean_name(String(p.get("name", ""))) if _clean_name(String(p.get("name", ""))) != "" else profile["name"]
+		profile["name"] = Isim.mend(String(p.get("name", "")), NAME_MIN, NAME_MAX, profile["name"])
 		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
 		profile["emblem"] = String(p.get("emblem", "hilal")) if String(p.get("emblem", "")) in EMBLEMS else "hilal"
 		profile["own_arma"] = bool(p.get("own_arma", false))
@@ -4500,15 +4502,26 @@ func _default_profile() -> Dictionary:
 	return {"tugra": 20, "reward_level": 1, "ledger_until": 0, "berat_until": 0, "boosts": {}, "vip_points": 0, "tugra_log": [], "ornaments": [], "ornament": "",
 		"name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
 
-## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
+## The name as it is kept (core/isim.gd), "" when not allowed.
 func _clean_name(text: String) -> String:
-	var t := " ".join(text.strip_edges().split(" ", false))
-	if t.length() < NAME_MIN or t.length() > NAME_MAX:
-		return ""
-	for ch in t:
-		if not (ch.is_valid_identifier() or ch in " -'.0123456789" or ch.unicode_at(0) > 127):
-			return ""
-	return t
+	return Isim.clean(text, NAME_MIN, NAME_MAX)
+
+const NAME_RULE := "Ad %d–%d işaret olsun: harf, rakam, boşluk, - ' ve . olur; en az bir harf ister." % [NAME_MIN, NAME_MAX]
+
+## Does another town of the player carry this name, or one that looks the same?
+func name_taken(text: String, but := -1) -> bool:
+	return range(cities.size()).any(func(i): return i != but and Isim.key(cities[i]["name"]) == Isim.key(text))
+
+## Towns of old saves whose name cannot be read, or looks like another's, get one that can.
+func _mend_names() -> void:
+	for i in cities.size():
+		var good := Isim.mend(cities[i]["name"], NAME_MIN, NAME_MAX, GameData.world.get("home_city", "Payitaht") if i == 0 else "Sancak")
+		var name_ := good
+		var n := 2
+		while range(i).any(func(j): return Isim.key(cities[j]["name"]) == Isim.key(name_)):
+			name_ = "%s %d" % [good.left(NAME_MAX - 3), n]
+			n += 1
+		cities[i]["name"] = name_
 
 func set_player_name(text: String) -> bool:
 	var t := _clean_name(text)
@@ -4523,7 +4536,7 @@ func rename_city(index: int, text: String) -> bool:
 	var t := _clean_name(text)
 	if t == "" or index < 0 or index >= cities.size():
 		return false
-	if cities.any(func(c): return c["name"] == t and c != cities[index]):
+	if name_taken(t, index):
 		return false
 	cities[index]["name"] = t
 	_dirty = true
@@ -5052,7 +5065,7 @@ const TRADE := ["mal", "ticaret", "kereste", "mermer", "kahve", "çini", "güher
 ## stand in the private talks (core/sohbet.gd).
 ## Returns "" or why it could not be sent. Players get theirs through Social.mail_send.
 func write_letter(owner: String, town: String, text: String, to := {}) -> String:
-	text = text.strip_edges().left(LETTER_MAX)
+	text = Sohbet.clean(text.strip_edges().left(LETTER_MAX))
 	if text == "":
 		return "Mektup boş; önce iki satır yaz."
 	for l in talk.data["letters"].get(owner, {}).get("lines", []):

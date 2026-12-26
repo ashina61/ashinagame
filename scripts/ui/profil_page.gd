@@ -178,7 +178,7 @@ func _name(to: Control, node_name: String, what: String, value: String, size: in
 			d.notice.emit("Kaydedildi", false)
 			d._rebuild()
 		else:
-			d.notice.emit("%d–%d harf olmalı ve başka bir şehrin adı olmamalı" % [GameState.NAME_MIN, GameState.NAME_MAX], true)
+			d.notice.emit("Bu ad başka bir şehrinde var" if what == "city" and GameState.name_taken(edit.text, GameState.current) else GameState.NAME_RULE, true)
 	edit.text_submitted.connect(func(_t): keep.call())
 	var save: Button = art.press("Save", "Tamam", true, keep, 52)
 	row.add_child(save)

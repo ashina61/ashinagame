@@ -130,7 +130,7 @@ func default_name(island_id: String) -> String:
 	var base := "%s Sancağı" % isle.left(gs.NAME_MAX - 11)
 	var name := base
 	var n := 2
-	while gs.cities.any(func(c): return c["name"] == name):
+	while gs.name_taken(name):
 		name = "%s %d" % [base, n]
 		n += 1
 	return name
@@ -167,8 +167,8 @@ func land(m: Dictionary) -> void:
 			m["cargo"][res] = int(m["cargo"].get(res, 0)) + int(paid[res])
 		gs.add_news("kethuda", "Yerleşim yeri doluydu, yerleşimciler dönüyor.", float(m["arrive"]))
 		return
-	var name := String(m.get("name", ""))
-	if name == "" or gs.cities.any(func(c): return c["name"] == name):
+	var name: String = gs._clean_name(String(m.get("name", "")))
+	if name == "" or gs.name_taken(name):
 		name = default_name(m["island"])
 	var c: Dictionary = gs._make_city(name, m["island"], m["spot"])
 	if String(m.get("city_id", "")) != "":
