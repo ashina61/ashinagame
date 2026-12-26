@@ -372,6 +372,7 @@ func _trouble() -> void:
 		["Karakol", "Karakol ver", func(): return Cheats.fort("karakol"), PLUM],
 		["Hisar", "Büyük Hisar ver", func(): return Cheats.fort("hisar"), PLUM],
 		["Taht", "Taht'ı ver", func(): return Cheats.fort("taht"), PLUM],
+		["RivalLord", "Taht rakipte", func(): return Cheats.rival_lord(), PLUM],
 		["SeasonOver", "Sezonu bitir", func(): return Cheats.season_over()]], Paper.RED)
 	_card("Şehrin hâli", "Savaşsız, hemen olur.", [
 		["Held", "Şehir işgal altında", func(): Cheats.seize("held"), PLUM],

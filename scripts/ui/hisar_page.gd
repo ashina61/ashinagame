@@ -16,6 +16,7 @@ const ABOUT := {
 	"taht": "Denizlerin tahtı. Alan ittifakın lideri Cihan Serdarı olur."}
 
 var p: RefCounted   # tall_pages.gd
+var orders: RefCounted   # ferman_page.gd
 var _tab := "hisar"
 var _one := ""
 var _job := ""        # "", "raid" or "guard": the army is being chosen
@@ -23,6 +24,7 @@ var _toll := -1       # what the slider of the strait says
 
 func _init(pages: RefCounted) -> void:
 	p = pages
+	orders = preload("res://scripts/ui/ferman_page.gd").new(pages, self)
 
 func fresh(id := "", job := "") -> void:
 	_one = id
@@ -47,6 +49,8 @@ func _done(why: String, good: String) -> void:
 func fill(body: Control) -> void:
 	if _one == "sezon":
 		_season(body)
+	elif _one.begins_with("ferman"):
+		orders.fill(body, _one.trim_prefix("ferman").trim_prefix(":"))
 	elif _one == "":
 		_all(body)
 	else:
@@ -80,6 +84,7 @@ func _all(body: Control) -> void:
 	p._live(func(): left.text = "Bitmesine %s" % p.gs.format_span(int(f().season_end(p.gs.now()) - p.gs.now())))
 	top.add_child(p._btn("Season", "Sezon", true, func(): _go("sezon"), 58))
 	_strip(s)
+	orders.card(body)
 	var v: VBoxContainer = p._card(body, "Calendar", false, 8)
 	p._head(v, "Savaş akşamları", 24)
 	for of in f().KINDS:
@@ -198,6 +203,7 @@ func _season(body: Control) -> void:
 	p._live(func(): left.text = "Bitmesine %s" % gs.format_span(int(f().season_end(gs.now()) - gs.now())))
 	_strip(v)
 	v.add_child(p._text("Sezonu Taht'ı tutan ittifak kazanır. Taht boş kalırsa en çok şanı olan kazanır.", 20, Paper.INK))
+	orders.card(body)
 	_table(body)
 	_prizes(body)
 	_book(body)
@@ -367,7 +373,10 @@ func _throne(body: Control) -> void:
 	var v: VBoxContainer = p._card(body, "Throne", false, 8)
 	p._head(v, "Taht'ı alan ne kazanır?", 24)
 	v.add_child(p._text("Lideri %s olur. Sezon sonunda Taht kimdeyse sezonu o kazanır." % f().rules["season"]["title"], 20, Paper.INK))
-	v.add_child(p._btn("Season", "Sezon ve ödüller", false, func(): _go("sezon"), 56))
+	v.add_child(p._text("Altı kişiye rütbe, üç rakibe ceza fermanı verir.", 20, Paper.INK, true))
+	var two: HBoxContainer = p._line(v, 8)
+	two.add_child(p._btn("Orders", "Fermanlar", false, func(): _go("ferman"), 56))
+	two.add_child(p._btn("Season", "Sezon ve ödüller", false, func(): _go("sezon"), 56))
 	var may: Array = GameData.strongholds("hisar").filter(func(id): return f().by(id) != "")
 	v.add_child(p._text("Taht'a saldırabilenler (Büyük Hisar tutanlar)" if not may.is_empty() else "Şu an kimse saldıramaz: önce bir Büyük Hisar gerekir.", 19, Paper.MUTED, true))
 	var flow: HFlowContainer = p._flow(v, 8)

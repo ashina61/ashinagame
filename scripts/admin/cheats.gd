@@ -154,6 +154,21 @@ static func fort(of: String) -> String:
 	tell()
 	return "%s artık sizin." % GameData.island_brief(ids[0])["name"]
 
+## Another alliance takes the Taht, and its Serdar has an honour and a blow for us.
+static func rival_lord() -> String:
+	var f: RefCounted = GameState.forts
+	var others: Array = GameState.alliance.get("alliances", []).filter(func(a): return a["id"] != f.mine())
+	if others.is_empty() or Alliance.remote():
+		return "Başka ittifak yok."
+	var now := GameState.now()
+	f._take("taht", others[0]["id"], now)
+	GameState.advance()
+	var me := {"id": "me", "name": GameState.profile["name"], "tag": f.alliance(f.mine()).get("tag", ""), "of": f.mine()}
+	GameState.fermans._write("harac", me, now)
+	GameState.fermans._write("mimar", me, now)
+	tell()
+	return "Taht %s ittifakında. Serdar sana bir rütbe, bir ceza verdi: İttifak › Hisarlar." % others[0]["name"]
+
 ## The season ends now, whoever is ahead.
 static func season_over() -> String:
 	var f: RefCounted = GameState.forts

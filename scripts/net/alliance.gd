@@ -617,6 +617,10 @@ func refresh(search := "") -> String:
 			_remote["season_no"] = int(run["data"].get("no", 1))
 			_remote["fame"] = run["data"].get("fame", {})
 			_remote["seasons"] = run["data"].get("past", [])
+		run = await online.call_rpc("ferman_state", {})
+		if run["code"] < 300 and run["data"] is Dictionary:
+			_remote["serdar"] = run["data"].get("serdar", "")
+			_remote["fermans"] = run["data"].get("given", {})
 	var calls: Dictionary = await online.call_rpc("alliance_invites_state", {})
 	for side in ["sent", "got"]:
 		_remote[side] = []

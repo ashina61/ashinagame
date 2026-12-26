@@ -69,6 +69,7 @@ const Eser := preload("res://scripts/core/eser.gd")
 const Goc := preload("res://scripts/core/goc.gd")
 const Yurt := preload("res://scripts/core/yurt.gd")
 const Hisar := preload("res://scripts/core/hisar.gd")
+const Ferman := preload("res://scripts/core/ferman.gd")
 const Olay := preload("res://scripts/core/olay.gd")
 const Fetih := preload("res://scripts/core/fetih.gd")
 const Naval := preload("res://scripts/core/naval.gd")
@@ -176,6 +177,8 @@ var goc: Goc = Goc.new(self)
 var yurt: Yurt = Yurt.new(self)
 ## Karakols, Büyük Hisars, the Taht and the toll of the straits (core/hisar.gd).
 var forts: Hisar = Hisar.new(self)
+## The orders of Cihan Serdarı: who is honoured and who is struck.
+var fermans: Ferman = Ferman.new(self)
 var naval: Naval = Naval.new(self)
 ## Our offers on the rulers' market; scripts/core/pazar.gd.
 var pazar: Dictionary = bazaar.fresh()
@@ -276,6 +279,7 @@ func new_game() -> void:
 	tales.read({})
 	campaign.read({})
 	forts.begin(now())
+	fermans.read({})
 	goc.read({})
 	square = {}
 	realm.reset()
@@ -696,7 +700,7 @@ func bonus(key: String) -> float:
 	return _memo[memo]
 
 func _bonus_now(key: String) -> float:
-	return _research_bonus(key) + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key) + pashas.bonus(key) + works.bonus(key) + tales.bonus(key) + campaign.bonus(key) + yurt.bonus(key) + forts.bonus(key) + float(season().get("effects", {}).get(key, 0.0))
+	return _research_bonus(key) + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key) + pashas.bonus(key) + works.bonus(key) + tales.bonus(key) + campaign.bonus(key) + yurt.bonus(key) + forts.bonus(key) + fermans.bonus(key) + float(season().get("effects", {}).get(key, 0.0))
 
 func _research_bonus(key: String) -> float:
 	var known := researched.hash()
@@ -903,7 +907,7 @@ func _next_event_after(t: float) -> float:
 		if float(until) > t:
 			next = minf(next, float(until))
 	next = minf(next, Season.edge(t))
-	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(works.next_event(t), minf(tales.next_event(t), minf(campaign.next_event(t), minf(goc.next_event(t), minf(yurt.next_event(t), forts.next_event(t)))))))))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(works.next_event(t), minf(tales.next_event(t), minf(campaign.next_event(t), minf(goc.next_event(t), minf(yurt.next_event(t), minf(forts.next_event(t), fermans.next_event(t))))))))))
 
 func _handle_events(t: float) -> void:
 	var before := _catching
@@ -954,6 +958,7 @@ func _events(t: float) -> void:
 	goc.tick(t)
 	yurt.tick(t)
 	forts.tick(t)
+	fermans.tick(t)
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
@@ -1194,7 +1199,7 @@ func to_dict() -> Dictionary:
 		"time_debt": time_debt.duplicate(), "game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "forts": forts.to_dict(), "campaign": campaign.to_dict(), "goc": goc.data.duplicate(true), "sea": SEA_VERSION,
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "forts": forts.to_dict(), "fermans": fermans.to_dict(), "campaign": campaign.to_dict(), "goc": goc.data.duplicate(true), "sea": SEA_VERSION,
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
@@ -1348,6 +1353,7 @@ func _load_empire(data: Dictionary) -> void:
 	campaign.read(data.get("campaign"))
 	goc.read(data.get("goc"))
 	forts.read(data.get("forts"), last_tick)
+	fermans.read(data.get("fermans"))
 	realm.from_dict(data.get("realm"))
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:

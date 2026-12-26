@@ -512,10 +512,12 @@ func _aim(who: String, of: String, t: float) -> String:
 	var home: String = alliance(who).get("hearth", {}).get("island", "")
 	var best := ""
 	var least := INF
+	var mood: int = gs.fermans.mood(who)
+	var serdar := crowned_at(t)
 	for id in GameData.strongholds(of):
 		if by(id) == who or float(hold(id)["safe"]) > t:
 			continue
-		var d := (GameData.island_distance(home, id) if home != "" else 20.0) + absi(hash("%s:%s:%d" % [who, id, week(t)])) % 9 + (6.0 if by(id) != "" else 0.0)
+		var d := (GameData.island_distance(home, id) if home != "" else 20.0) + absi(hash("%s:%s:%d" % [who, id, week(t)])) % 9 + (6.0 if by(id) != "" else 0.0) + (float(gs.fermans.rules["grudge_tiles"]) * mood if by(id) != "" and by(id) == serdar else 0.0)
 		if d < least:
 			least = d
 			best = id
@@ -528,7 +530,7 @@ func _assault(of: String, t: float) -> void:
 		var at := _aim(a["id"], of, t)
 		if men_ == 0 or at == "":
 			continue
-		var points := men_ * float(rules["ai"]["points"]) * randf_range(0.6, 1.3) * (1.0 + float(rules["ai"]["per_week"]) * week(t)) * (float(rules["ai"]["taht"]) if of == "taht" else 1.0)
+		var points: float = men_ * float(rules["ai"]["points"]) * randf_range(0.6, 1.3) * (1.0 + float(rules["ai"]["per_week"]) * week(t)) * (float(rules["ai"]["taht"]) if of == "taht" else 1.0) * gs.fermans.weight(a["id"])
 		var h := hold(at)
 		if h["by"] != "":
 			# Who stands inside makes it dearer.
@@ -816,6 +818,8 @@ func _watch(t: float) -> void:
 			end_season(t)
 		else:
 			_pay_keep(t)
+	if midnight:
+		gs.fermans.night(t)
 
 func _empty_chest(id: String, h: Dictionary, t: float) -> void:
 	var a := alliance(h["by"])
@@ -878,8 +882,11 @@ func past() -> Array:
 
 ## The alliance whose leader is Cihan Serdarı: it holds the Taht, or won the last season and nobody has the Taht yet.
 func crowned() -> String:
+	return crowned_at(gs.clock())
+
+func crowned_at(t: float) -> String:
 	var lord := by("taht")
-	if lord != "" or past().is_empty() or week(gs.now()) >= int(rules["kinds"]["taht"]["week"]):
+	if lord != "" or past().is_empty() or week(t) >= int(rules["kinds"]["taht"]["week"]):
 		return lord
 	return String(past()[0]["top"][0]["id"])
 
