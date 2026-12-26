@@ -180,7 +180,7 @@ func _stands() -> void:
 		var deed: Dictionary = deeds(seeking)[i]
 		var have := -1
 		match deed["do"]:
-			"akce": have = int(gs.amount("akce"))
+			"akce": have = int(gs.cities.map(func(c): return c["resources"]["akce"]).max())
 			"people": have = int(gs.cities[0].get("population", 0.0))
 			"treaties": have = gs.treaties.size()
 			"medrese", "kisla", "tophane": have = gs.building_level(deed["do"], 0)
@@ -326,6 +326,7 @@ func kaftan(id: String) -> String:
 	_changed()
 	return ""
 
+## His pay comes out of the capital's treasury, whichever town the player looks at.
 ## Hour by hour: a seat warms, idleness and unpaid wages cool; neither drives him out while the
 ## player is away. Only lost battles make him sulk, and only a man who sulks for days leaves.
 func _moods(p: Dictionary, t: float) -> void:
@@ -337,7 +338,7 @@ func _moods(p: Dictionary, t: float) -> void:
 		var v := float(p["loyal"])
 		if not p["held"].is_empty():
 			pass
-		elif gs.amount("akce") <= 0.0 and v > word("unpaid_low"):
+		elif gs.cities[0]["resources"]["akce"] <= 0.0 and v > word("unpaid_low"):
 			p["loyal"] = maxf(word("unpaid_low"), v + word("unpaid_day") * days)
 		elif p["post"] != "" and v < word("seat_top") and not sulking(p):
 			p["loyal"] = minf(word("seat_top"), v + word("seat_day") * days)

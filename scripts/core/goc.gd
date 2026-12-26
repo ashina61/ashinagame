@@ -222,10 +222,7 @@ static func mend(raw: Dictionary, t: float) -> int:
 	for c in raw.get("cities", []):
 		if not c is Dictionary or _livable(String(c.get("island", "")), String(c.get("spot", ""))):
 			continue
-		var good := ""
-		for res in c.get("workers", {}) if c.get("workers") is Dictionary else {}:
-			if not res in ["kereste", "ilim"]:
-				good = res
+		var good := _good_of(raw, c)
 		var to := _room(good, used)
 		used["%s:%s" % to] = true
 		c["island"] = to[0]
@@ -258,6 +255,15 @@ static func mend(raw: Dictionary, t: float) -> int:
 	if raw.get("spies") is Array:
 		raw["spies"] = raw["spies"].filter(func(s): return s is Dictionary and (String(s.get("island", "")) == "" or not GameData.island_data(String(s["island"])).is_empty()))
 	return moved
+
+## The special good of a town's old island: its men worked there, or the island's site is in the save.
+static func _good_of(raw: Dictionary, c: Dictionary) -> String:
+	var sites: Variant = raw["island_sites"].get(c.get("island", "")) if raw.get("island_sites") is Dictionary else null
+	for from in [c.get("workers"), sites]:
+		for res in GameData.world["site_names"]:
+			if res != "kereste" and from is Dictionary and from.has(res):
+				return res
+	return ""
 
 static func _livable(island: String, spot: String) -> bool:
 	return _is_place(island, spot) and not GameData.island_data(island)["neighbors"].any(func(n): return n["spot"] == spot)

@@ -245,6 +245,8 @@ var workers: Dictionary:
 var sites: Dictionary:
 	get: return island_sites.get(city.get("island", ""), {})
 var created_at := 0.0
+## A new game nobody has entered yet: its first hours wait for the player (begin_reign).
+var unseen := false
 var last_tick := 0.0
 ## How far this game was moved back because the phone's clock was ("skew"), and how much
 ## of that the town has lived ahead of its time and still has to stand still for ("owed").
@@ -256,9 +258,17 @@ var _save_timer := 0.0
 const PULSE := 0.2
 
 func _ready() -> void:
-	if not load_game():
-		new_game()
-		save_game()
+	open_or_begin()
+
+## Opens the save, or begins anew when there is none or nothing of it can be read.
+func open_or_begin() -> void:
+	var there := FileAccess.file_exists(save_path)
+	if load_game():
+		return
+	new_game()
+	if there:
+		add_news("divan", "Kayıt dosyası okunamadı, yedeği de yoktu; yeni bir devlet kuruldu. Eski dosya silinmedi, kenarda duruyor.", now(), 0)
+	save_game()
 
 var _tell := false
 
@@ -328,6 +338,7 @@ func new_game() -> void:
 	ships = 0
 	_next_id = 1
 	created_at = now()
+	unseen = true
 	last_tick = created_at
 	time_debt = {"skew": 0.0, "owed": 0.0}
 	ilim = 0.0
@@ -346,6 +357,20 @@ func new_game() -> void:
 	cities.append(capital)
 	_dirty = true
 	_emit_all()
+
+## The player enters the town for the first time: what is counted from the beginning (the early
+## bags, the first chests) begins now, however long the cover stood open. Only once.
+func begin_reign() -> void:
+	if not unseen:
+		return
+	unseen = false
+	advance()
+	created_at = now()
+	cities[0]["gifts"] = []
+	cities[0]["gift_at"] = created_at + GIFT_FIRST
+	stats.erase("chests")
+	_dirty = true
+	gifts_changed.emit()
 
 ## A city with empty plots except the starting Divan, no goods and no people.
 func _make_city(city_name: String, island_id: String, spot: String) -> Dictionary:
@@ -951,6 +976,7 @@ func _next_event_after(t: float) -> float:
 	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(minf(works.next_event(t), towers.next_event(t)), minf(tales.next_event(t), minf(minf(campaign.next_event(t), patrol.next_event(t)), minf(goc.next_event(t), minf(yurt.next_event(t), minf(forts.next_event(t), fermans.next_event(t))))))))))
 
 func _handle_events(t: float) -> void:
+	_ensure_tasks(t)   # what ends after midnight belongs to the new day, seen or not
 	var before := _catching
 	_catching = t < now() - 1.0
 	_events(t)
@@ -1234,7 +1260,7 @@ func cancel_job(plot_id: String) -> bool:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": SAVE_VERSION, "saved_at": now(), "created_at": created_at, "last_tick": last_tick,
+		"version": SAVE_VERSION, "saved_at": now(), "created_at": created_at, "unseen": unseen, "last_tick": last_tick,
 		"cities": cities.duplicate(true), "current": current, "island_sites": island_sites.duplicate(true),
 		"ilim": ilim, "researched": researched.duplicate(), "ships": ships,
 		"missions": missions.duplicate(true), "next_id": _next_id,
@@ -1304,8 +1330,19 @@ func readable(data: Dictionary) -> bool:
 		return false
 	if version < 5:
 		return data.get("plots") is Dictionary
-	return data.get("cities") is Array and data["cities"].any(func(c):
-		return c is Dictionary and not GameData.island_data(String(c.get("island", ""))).is_empty())
+	if not data.get("cities") is Array or not data["cities"].all(_whole_city):
+		return false
+	# Islands of the old sea are gone; Goc.mend finds their towns a new one.
+	return int(data.get("sea", 1)) < SEA_VERSION and not data["cities"].is_empty() \
+		or data["cities"].any(func(c): return not GameData.island_data(String(c.get("island", ""))).is_empty())
+
+## A town in a save has its buildings and its stores; without them the file is torn, not old.
+func _whole_city(c: Variant) -> bool:
+	if not c is Dictionary or not c.get("plots") is Dictionary or not c.get("resources") is Dictionary:
+		return false
+	if c["plots"].is_empty() or not c["plots"].values().all(func(p): return p is Dictionary):
+		return false
+	return ["akce", "kereste"].all(func(res): return c["resources"].get(res) is float or c["resources"].get(res) is int)
 
 func from_dict(data: Dictionary) -> bool:
 	if not readable(data):
@@ -1330,11 +1367,13 @@ func from_dict(data: Dictionary) -> bool:
 		stats["shield_off"] = 1
 	_emit_all()
 	advance()
+	forts.bring_back()
 	return true
 
 func _load_empire(data: Dictionary) -> void:
 	new_game()
 	created_at = float(data.get("created_at", now()))
+	unseen = data.get("unseen") == true
 	last_tick = float(data.get("last_tick", data.get("saved_at", now())))
 	time_debt = data["time_debt"]
 	_next_id = int(data.get("next_id", 1))
@@ -1380,8 +1419,6 @@ func _load_empire(data: Dictionary) -> void:
 	game_id = String(data.get("game_id", game_id))
 	if typeof(data.get("stats")) == TYPE_DICTIONARY:
 		stats = data["stats"].duplicate()
-		if int(stats.get("raids_won", 0)) > 0:
-			stats["shield_off"] = 1
 	for owner in data.get("treaties", []):
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
@@ -1530,6 +1567,7 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 ## Saves before version 5 held one city at the top level.
 func _load_single_city(data: Dictionary, version: int) -> void:
 	new_game()
+	unseen = false
 	created_at = float(data.get("created_at", now()))
 	last_tick = float(data.get("last_tick", data.get("saved_at", now())))
 	var raw := data.duplicate(true)
@@ -2905,6 +2943,36 @@ func quest_progress(q: Dictionary) -> Array[int]:
 					have = maxi(have, coffee_step(i))
 	return [mini(have, need), need]
 
+## What the goal waits for when the player can only wait or has to make room first, or "".
+## `brief` is for the chip on the screen.
+func quest_hint(q: Dictionary, brief := false) -> String:
+	var goal: Dictionary = q.get("goal", {})
+	var p := quest_progress(q)
+	if p[0] >= p[1]:
+		return ""
+	match goal.get("type", ""):
+		"building":
+			for c in cities:
+				for job in c["queue"]:
+					if job["building"] == goal["building"] and int(job["target_level"]) >= p[1]:
+						var left := format_duration(ceili(float(job["finish"]) - now()))
+						return "inşaat · %s" % left if brief else "Ustalar işin başında: %s sonra hazır." % left
+		"units":
+			var coming := p[0]
+			var last := 0.0
+			for c in cities:
+				for batch in c["training"]:
+					if coming < p[1] and GameData.unit(batch["unit"]).get("kind", "") == goal.get("kind", "land"):
+						coming += int(batch["count"])
+						last = maxf(last, float(batch["finish"]))
+			if coming >= p[1]:
+				var left := format_duration(ceili(last - now()))
+				return "talimde · %s" % left if brief else "Askerin talimde: %s sonra hazır. O sırada başka işe bakabilirsin." % left
+			if citizens() < p[1] - coming:
+				return "boş halk %d / %d" % [citizens(), p[1] - coming] if brief else \
+					"%d kişi daha asker olacak, şehirde boş halk %d. Divanhane'de işçiyi ya da Medrese'de âlimi azalt; Divanhane büyüdükçe nüfus da artar." % [p[1] - coming, citizens()]
+	return ""
+
 func quest_done() -> bool:
 	var q := current_quest()
 	if q.is_empty():
@@ -3298,8 +3366,8 @@ func _achievement_def(id: String) -> Dictionary:
 	return {}
 
 ## Draws today's tasks once a day.
-func _ensure_tasks() -> void:
-	var key := day_key(now())
+func _ensure_tasks(at := -1.0) -> void:
+	var key := day_key(now() if at < 0.0 else at)
 	if String(tasks.get("day", "")) >= key:
 		return
 	var pool: Array = []

@@ -369,6 +369,7 @@ func settle_up() -> void:
 		for side in ["held", "port"]:
 			if is_ally(gs.siege.holder(side, i)):
 				gs.siege.release(i, side)
+	gs.forts.bring_back()
 	state()["guests"] = state()["guests"].filter(func(g): return is_ally(g["owner"]))
 	var c := call_()
 	if not c.is_empty() and not is_ally(c["owner"]):

@@ -100,6 +100,7 @@ var _advisor_pulse := 0.0
 var online_btn: Button
 var queue_chip: PanelContainer
 var quest_chip: PanelContainer
+var _sure := preload("res://scripts/ui/sure.gd").new()   # Tuğra is asked twice
 var _quest_title: Label
 var _quest_state: Label
 ## The Vezir's pointing hand: shows where the current advice is done.
@@ -1531,6 +1532,9 @@ func _refresh_quest() -> void:
 	var ready := p[0] >= p[1]
 	_quest_title.text = q["title"]
 	_quest_state.text = "Vezir · Ödül hazır! Dokun" if ready else "Vezir · %d / %d" % [p[0], p[1]]
+	var hint := GameState.quest_hint(q, true)
+	if hint != "":
+		_quest_state.text = "Vezir · " + hint
 	if not ready and q["goal"].get("type", "") == "raids_won":
 		var army: Dictionary = GameState.army_under_way()
 		if not army.is_empty():
@@ -2589,11 +2593,12 @@ func _refresh_actions() -> void:
 	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	berat_btn.visible = false
-	cost_label.add_theme_color_override("font_color", C_COST)
+	cost_label.add_theme_color_override("font_color", PaperSkin.INK if _upright else C_COST)
+	UiTheme.outline(cost_label, 0 if _upright else 4)
 	if not job.is_empty():
 		# A running job: the big button finishes it now, for Tuğra or free.
 		var price := GameState.speedup_cost(job)
-		upgrade_btn.text = "%s · Bitir: %s" % [GameState.format_duration(GameState.seconds_left(job)), "bedava" if price == 0 else "%d Tuğra" % price]
+		upgrade_btn.text = "Emin misin? %d Tuğra" % price if price > 0 and _sure.finish_asked(job) else "%s · Bitir: %s" % [GameState.format_duration(GameState.seconds_left(job)), "bedava" if price == 0 else "%d Tuğra" % price]
 		upgrade_btn.disabled = price > GameState.tugra()
 		_show_cost({}, -1, "%s, seviye %d oluyor" % [GameData.building_name(job["building"]), job["target_level"]])
 		_dress_action(upgrade_btn)
@@ -2701,6 +2706,9 @@ func _on_upgrade_pressed() -> void:
 		return
 	var plot_id: String = _active_slot.slot_id
 	if not GameState.job_for(plot_id).is_empty():
+		if not _sure.finish(GameState, GameState.job_for(plot_id)):
+			_refresh_actions()
+			return
 		var err: String = await Vip.speed_up(plot_id)
 		if err != "":
 			show_toast(err, true)

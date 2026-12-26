@@ -46,6 +46,7 @@ func _initialize() -> void:
 
 	# The screen.
 	gs.plots[divan]["level"] = 12
+	root.size = Vector2i(600, 1332)
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
 	await frames()

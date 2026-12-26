@@ -221,7 +221,8 @@ func strike(side: String, led := {}) -> Dictionary:
 		return {}
 	var i: int = gs.current
 	var c := _city(i)
-	var ours := _home(i, "land" if side == TOWN else "sea")
+	# A battle the player led took its time: only what sailed out in it can be missing from it.
+	var ours: Dictionary = led["attacker"]["start"] if side == PORT and not led.is_empty() else _home(i, "land" if side == TOWN else "sea")
 	var owner := holder(side)
 	var fight: Dictionary = Battle.fight(_strikers(side), force(side), 0, gs.battle_bonus(gs.pashas.seated(i))) if led.is_empty() else led
 	_settle(i, ours, gs.allies.shared(i, ours, fight["attacker"]["end"], gs.now()) if side == TOWN else fight["attacker"]["end"])

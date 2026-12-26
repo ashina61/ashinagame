@@ -88,7 +88,8 @@ func _run() -> void:
 	gs.plots["slot_05"] = {"building": "sancakbeyi_konagi", "level": 1}
 	check(st.check_seat() != "", "it costs akçe")
 	gs.resources["akce"] = 12000.0
-	gs.cities[0]["resources"] = {}
+	for res in gs.cities[0]["resources"]:
+		gs.cities[0]["resources"][res] = 0.0
 	gs.realm.data["plans"][gs.cities[0]["id"]] = [{"plot": "slot_05", "building": "palace"}]
 	var old: String = gs.cities[0]["id"]
 	var why: String = st.take_seat()

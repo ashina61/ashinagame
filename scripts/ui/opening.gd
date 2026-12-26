@@ -303,6 +303,7 @@ func _enter() -> void:
 	story.done.connect(_leave)
 
 func _leave() -> void:
+	GameState.begin_reign()
 	leaving.emit()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var veil: Control = CloudVeil.new()

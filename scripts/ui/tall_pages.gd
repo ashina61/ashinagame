@@ -12,6 +12,7 @@ const HOME := {"divan": "divan", "medrese": "medrese", "market": "bedesten", "is
 	"treaties": "kervansaray", "routes": "haritahane"}
 const GOODS := ["kereste", "mermer", "kahve", "cini", "guherchile"]
 
+var _sure := preload("res://scripts/ui/sure.gd").new()   # Tuğra is asked twice
 var d: Control
 var gs: Node
 var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
@@ -347,6 +348,8 @@ func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 		c.add_child(left)
 		var bar := _bar(c)
 		var done := _btn("Finish", "", true, func():
+			if not _sure.finish(gs, gs.job_for(plot)):
+				return
 			var err: String = await d.get_node("/root/Vip").speed_up(plot)
 			d.notice.emit(err if err != "" else "İnşaat bitti", err != ""))
 		done.custom_minimum_size.x = 210
@@ -356,7 +359,7 @@ func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 			left.text = "Seviye %d yapılıyor · %s" % [job["target_level"], gs.format_duration(gs.seconds_left(job))]
 			bar.value = gs.job_progress(job)
 			var price: int = gs.speedup_cost(job)
-			done.text = "Bitir · bedava" if price == 0 else "Bitir · %d Tuğra" % price
+			done.text = "Bitir · bedava" if price == 0 else "Emin misin? %d Tuğra" % price if _sure.finish_asked(job) else "Bitir · %d Tuğra" % price
 			done.disabled = price > gs.tugra())
 		return
 	if level >= int(GameData.building(id).get("max_level", 20)):
@@ -1181,6 +1184,9 @@ func _quest(body: Control) -> void:
 	var bar := _bar(row, 22)
 	var count := UiTheme.label("", 23, Paper.INK, UiTheme.bold_font())
 	row.add_child(count)
+	var hint := _text("", 21, Paper.GREEN, true)
+	hint.name = "Hint"
+	v.add_child(hint)
 	var gift := _line(v, 14)
 	gift.add_child(UiTheme.label("Ödül", 23, Paper.HEAD, UiTheme.title_font()))
 	gift.add_child(UiTheme.cost_row(q.get("reward", {}), 25, -1, false, true))
@@ -1195,6 +1201,8 @@ func _quest(body: Control) -> void:
 		bar.max_value = maxi(1, p[1])
 		bar.value = p[0]
 		count.text = "%d / %d" % [mini(p[0], p[1]), p[1]]
+		hint.text = gs.quest_hint(q)
+		hint.visible = hint.text != ""
 		claim.disabled = p[0] < p[1]
 		claim.text = "Ödülü al" if p[0] >= p[1] else "Henüz bitmedi")
 	var step := _text("%d. tavsiye / %d" % [gs.quest_step + 1, GameData.quests.size()], 20, Paper.MUTED)

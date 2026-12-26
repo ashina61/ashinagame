@@ -28,7 +28,7 @@ func _ready() -> void:
 	chip.tooltip_text = "Koordinata git"
 	chip.pressed.connect(toggle)
 	add_child(chip)
-	home_btn = _dark_button("HomeCoordinate", "Şehrime dön", 18)
+	home_btn = _dark_button("HomeCoordinate", "Ev adam", 18)
 	home_btn.pressed.connect(func(): _go(GameData.island_grid(GameState.city.get("island", ""))))
 	add_child(home_btn)
 	_build_panel()

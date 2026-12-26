@@ -27,6 +27,7 @@ var list: VBoxContainer
 var _with: VBoxContainer      # over a private talk: with whom, and the way back
 var row: HBoxContainer
 var edit: LineEdit
+var _alone: Label
 var _oath: PanelContainer
 var _who: PanelContainer
 var _shown := ""
@@ -84,6 +85,10 @@ func _ready() -> void:
 	tabs.name = "Tabs"
 	tabs.add_theme_constant_override("separation", 8)
 	_with = _padded(v, VBoxContainer.new())
+	# Above the lines, not among them: it must be seen whenever nobody real is listening.
+	_alone = _padded(v, _label("Sunucu açılana dek seninle bilgisayar valileri konuşur.", 17, Paper.MUTED))
+	_alone.name = "Alone"
+	_alone.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	scroll = _padded(v, ScrollContainer.new())
 	scroll.name = "Scroll"
 	scroll.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -287,6 +292,8 @@ func _refresh() -> void:
 		c.queue_free()
 	list.alignment = BoxContainer.ALIGNMENT_END
 	var who: String = talk().partner(channel)
+	_alone.visible = channel != Sohbet.ALLIANCE and not (talk().posted(who) if who != "" else talk().live())
+	_alone.get_parent().visible = _alone.visible
 	if who != "":
 		_private_head(who)
 	if channel == Sohbet.ALLIANCE and Alliance.mine().is_empty():
@@ -308,10 +315,6 @@ func _refresh() -> void:
 		b.custom_minimum_size = Vector2(250, 48)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		list.add_child(b)
-	if not all.is_empty() and channel != Sohbet.ALLIANCE and not (talk().posted(who) if who != "" else talk().live()):
-		var note := _label("Sunucu açılana dek seninle bilgisayar valileri konuşur.", 17, Paper.MUTED)
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		list.add_child(note)
 	var before := {}
 	for l in all.slice(-SHOWN):
 		list.add_child(_line(l, before))
