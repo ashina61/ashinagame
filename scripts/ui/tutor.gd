@@ -46,7 +46,7 @@ func _init(ui: Control) -> void:
 		{"say": "Ambar'ı seç. Ambar malını saklar, yağmadan da korur.", "at": func(): return _card(),
 			"until": func(): return _built("ambar")},
 		{"say": "Ustalar işe koyuldu! Kalan süreyi buradan izlersin. İnşaat mal ister: önce kereste, sonra mermer.", "clear": true, "at": func(): return _rect(hud.queue_chip)},
-		{"say": "Korkma, Sultan'ın himayesindesin: Divanhane 5. seviyeye gelene kadar kimse sana saldıramaz.", "at": func(): return hud.shield_rect()},
+		{"say": "Korkma, Sultan'ın himayesindesin: Divanhane %d. seviyeye gelene kadar kimse sana saldıramaz." % GameState.shield_divan(), "at": func(): return hud.shield_rect()},
 		{"say": "Danışmanların sağda. Biri kırmızı yanarsa ona kulak ver.", "at": func(): return _rect(hud.advisor_bar)},
 		{"say": "Bu düğme seni adaya götürür: ocaklar, komşular ve deniz orada.", "at": func(): return _rect(hud.view_btn)},
 		{"say": "Bundan sonrası sende %s! Soldaki görevleri sırayla yap, gerisini ben anlatırım. Bu da benden küçük bir hediye." % GameState.profile["name"], "last": true},

@@ -16,6 +16,7 @@ signal visit_requested(island_id: String, spot: String)
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
 const BuildSheet := preload("res://scripts/ui/build_sheet.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const ShieldCard := preload("res://scripts/ui/shield_card.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const TouchButton := preload("res://scripts/ui/touch_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
@@ -131,6 +132,7 @@ func _ready() -> void:
 	dialog.akin_wanted.connect(open_akin)
 	dialog.drill_wanted.connect(func(times: float): show_akin(GameState.drill_defense(times)))
 	dialog.practice_wanted.connect(open_practice)
+	dialog.shield_risked.connect(ask_shield)
 	dialog.sea_practice_wanted.connect(func(): show_akin(GameState.naval.practice(), "", [], true))
 	dialog.sea_strike_wanted.connect(func(): show_akin(GameState.naval.open_strike(), "", [], false, func(d: RefCounted) -> Dictionary: return GameState.siege.strike("port", d.result())))
 	dialog.conquest_wanted.connect(_go_conquer)
@@ -641,9 +643,10 @@ func _build_quick() -> void:
 ## Once a second: what waits for the player, and the cover while he rests.
 func _refresh_quick() -> void:
 	shield_btn.visible = GameState.shielded()
-	if _was_shielded and not shield_btn.visible and is_inside_tree():
+	if _was_shielded and not shield_btn.visible and is_inside_tree() and not GameState.shield_word_due():
 		show_toast("Sultan'ın himayesi sona erdi. Şehrini artık kendin koru!", true)
 	_was_shielded = shield_btn.visible
+	_say_shield()
 	var on: bool = _upright and nav.visible and not GameState.realm.resting()
 	quick_bar.visible = on
 	if on:
@@ -1813,6 +1816,8 @@ func go_back() -> bool:
 	if is_instance_valid(raid_page):
 		if raid_page.is_inside_tree():
 			raid_page.go_back()
+	elif has_node("ShieldCard"):
+		get_node("ShieldCard").answer(false)
 	elif has_node("PracticeCard"):
 		get_node("PracticeCard").answer(false)
 	elif _moving != "":
@@ -1847,10 +1852,39 @@ func open_practice() -> void:
 	close_panel()
 	show_akin(GameState.practice_raid(), "", [], true)
 
-## Asked once, when the town lies open and nothing else is up.
+## The town lies open and nothing else is up.
+func _calm() -> bool:
+	return not (has_node("PracticeCard") or has_node("ShieldCard") or is_instance_valid(raid_page) or dialog.visible or build_sheet.visible \
+			or city_sheet.visible or _view != "city" or not is_visible_in_tree())
+
+## This work would end the Sultan's protection: the Vezir asks before go() starts it.
+func ask_shield(go: Callable) -> void:
+	if has_node("ShieldCard"):
+		return
+	var card: Control = ShieldCard.new()
+	add_child(card)
+	card.chosen.connect(func(yes: bool):
+		if yes:
+			go.call())
+
+## The protection has ended with the Divan (perhaps while the player was away): said once.
+func _say_shield() -> void:
+	if not GameState.shield_word_due() or not _calm():
+		return
+	GameState.shield_word_said()
+	var card: Control = ShieldCard.new()
+	card.over = true
+	add_child(card)
+	card.chosen.connect(func(yes: bool):
+		if yes:
+			for plot in GameState.plots:
+				if GameData.fits_plot("surlar", plot):
+					focus_plot_requested.emit(plot)
+					return)
+
+## Asked once, when nothing else is up.
 func _offer_practice() -> void:
-	if not GameState.practice_due() or has_node("PracticeCard") or is_instance_valid(raid_page) or dialog.visible or build_sheet.visible \
-			or city_sheet.visible or _view != "city" or not is_visible_in_tree():
+	if not GameState.practice_due() or not _calm():
 		return
 	GameState.practice_asked()
 	var card: Control = preload("res://scripts/ui/practice_card.gd").new()
@@ -2402,11 +2436,23 @@ func _on_upgrade_pressed() -> void:
 			show_toast("İnşaat bitti")
 	elif _active_slot.building_id == "":
 		build_sheet.open(plot_id)
-	elif _upright and GameState.check_upgrade(plot_id) in [GameState.Result.BUSY, GameState.Result.NOT_ENOUGH]:
-		var why: String = GameState.realm.add_plan(plot_id)
-		show_toast(why if why != "" else "%s sıraya eklendi" % GameData.building_name(_active_slot.building_id), why != "")
+	elif GameState.ends_shield(plot_id):
+		ask_shield(_raise.bind(_active_slot))
 	else:
-		_report(GameState.start_upgrade(plot_id), _active_slot.building_id)
+		_raise(_active_slot)
+	if is_instance_valid(_active_slot):
+		_refresh_actions()
+
+## The next level of this building: at once, or into the line when it has to wait.
+func _raise(slot: Node2D) -> void:
+	if not is_instance_valid(slot):
+		return
+	var plot_id: String = slot.slot_id
+	if _upright and GameState.check_upgrade(plot_id) in [GameState.Result.BUSY, GameState.Result.NOT_ENOUGH]:
+		var why: String = GameState.realm.add_plan(plot_id)
+		show_toast(why if why != "" else "%s sıraya eklendi" % GameData.building_name(slot.building_id), why != "")
+	else:
+		_report(GameState.start_upgrade(plot_id), slot.building_id)
 	if is_instance_valid(_active_slot):
 		_refresh_actions()
 

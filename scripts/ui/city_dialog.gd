@@ -12,6 +12,8 @@ signal conquest_wanted(stop: int, army: Dictionary, pasha: String)
 ## An exercise on the walls against an enemy so many times as strong as the garrison.
 signal drill_wanted(times: float)
 signal practice_wanted
+## The work ordered would end the Sultan's protection: go() starts it once the player agrees.
+signal shield_risked(go: Callable)
 signal ornament_tried(id: String)
 signal akin_film(fight: Dictionary)
 signal closed
@@ -363,13 +365,13 @@ func _fill_building() -> void:
 		var up := _button("Yükselt", true)
 		up.name = "Upgrade"
 		up.custom_minimum_size = Vector2(230, 66)
-		up.pressed.connect(func():
+		up.pressed.connect(risk.bind(_plot_id, func():
 			var result := GameState.start_upgrade(_plot_id)
 			if result == GameState.Result.OK:
 				notice.emit("%s inşaatı başladı" % GameData.building_name(id), false)
 				close()
 			else:
-				notice.emit({GameState.Result.NOT_ENOUGH: "Kaynak yetmiyor", GameState.Result.BUSY: "Önce süren inşaat bitmeli"}.get(result, "Şimdi yükseltilemez"), true))
+				notice.emit({GameState.Result.NOT_ENOUGH: "Kaynak yetmiyor", GameState.Result.BUSY: "Önce süren inşaat bitmeli"}.get(result, "Şimdi yükseltilemez"), true)))
 		actions.add_child(up)
 		_live_labels["upgrade"] = up
 	right.add_child(actions)
@@ -378,6 +380,13 @@ func _fill_building() -> void:
 	more.pressed.connect(func(): open_help("buildings", id))
 	actions.add_child(more)
 	_fill_works(id)
+
+## Does it, or lets the Vezir ask first when it would end the Sultan's protection.
+func risk(plot_id: String, go: Callable) -> void:
+	if GameState.ends_shield(plot_id):
+		shield_risked.emit(go)
+	else:
+		go.call()
 
 var _works_armed := ""
 
@@ -395,9 +404,9 @@ func _fill_works(id: String) -> void:
 	var offered: bool = _tall() and GameState.check_upgrade(_plot_id) in [GameState.Result.BUSY, GameState.Result.NOT_ENOUGH]
 	var line_up := _button("Sıraya ekle", false)
 	line_up.name = "Plan"
-	line_up.pressed.connect(func():
+	line_up.pressed.connect(risk.bind(_plot_id, func():
 		var why: String = realm.add_plan(_plot_id)
-		notice.emit(why if why != "" else "Yükseltme sıraya eklendi", why != ""))
+		notice.emit(why if why != "" else "Yükseltme sıraya eklendi", why != "")))
 	line_up.visible = not offered
 	row.add_child(line_up)
 	var move := _button("Taşı", false)
@@ -2168,7 +2177,7 @@ const EFFECT_NAMES := {
 const DayLight := preload("res://scripts/day_light.gd")
 const GUIDE := [
 	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider. Bir binayı 7. seviyeye ve üstüne çıkarırken ustalar yevmiye olarak akçe de ister."],
-	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 5. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
+	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 8. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
 	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
 	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür. Ada haritasındaki Meydan düğmesinden komşularla konuşur, konu açar, cevap yazarsın."],
 	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],

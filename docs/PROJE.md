@@ -148,7 +148,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Yeni giriş (0.35): 3D şehirden gün batımı kapağı, altın logo, yaklaşan kamera, dalgalar ve martılar; haritalar arası geçişte açılan bulutlar
 - [x] İşgal ve abluka (0.36): işgal edilen şehirde düşman ordugâhı, devriyeler ve sancağı; ablukada limanı kapatan kadırgalar; Kuşatma sayfasından ayaklanma, donanmayla yarma, fidye (`scripts/core/siege.gd`, `scripts/city_siege.gd`)
 - [x] Öğretici (0.36): vezir 16 kısa adımda ilk işçiyi, ilk ödülü ve ilk binayı yaptırır (`scripts/ui/tutor.gd`); ilk görevlerde saldırı yok, baskın en sonda
-- [x] Sultan'ın himayesi (0.36): Divan 5'e, ikinci şehre ya da ilk saldırıya kadar kimse saldıramaz (`GameState.shielded`)
+- [x] Sultan'ın himayesi (0.36): Divan 8'e (0.63.2'ye kadar 5), ikinci şehre ya da ilk saldırıya kadar kimse saldıramaz (`GameState.shielded`); himayeyi bitirecek seviyeden önce Vezir sorar, bitince haber verir (`scripts/ui/shield_card.gd`)
 - [x] 28 arma, 12 sancak rengi (0.36); Hünkâr Beratı sahibi telefondan kendi resmini yükler (`scripts/own_arma.gd`)
 - [x] On hâlli binalar (0.39): 1, 2, 4, 6, 8, 10, 12, 14, 17 ve 20. seviyede bina gözle görülür büyür (kanat, ek ev, avlu, kule, teras, taç kapı); aradaki her seviye kapısına bir ziyaretçi daha getirir. Yeni görünüm eski ve yeni resimle kutlanır, bina sayfası sıradakinin seviyesini söyler
 - [x] Esnaf loncaları (0.37): günlük görev, şenlik ve başarılar himmet kazandırır; himmet verilen lonca bütün şehirlere yarar, bir hafta uğranmazsa bağ soğur (`Realm.give_guild`, `data/realm.json` "guilds")

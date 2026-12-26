@@ -151,6 +151,10 @@ func colony(body: Control) -> void:
 		[UiTheme.icon("kaynaklar"), "Yükleme", func(): return gs.format_duration(gs.loading_seconds(_load()))],
 		[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.travel_seconds(gs.city["island"], id))],
 		[UiTheme.icon("gemi"), "Şayka", func(): return str(settle.ships_needed(_load()))]])
+	if gs.shielded():
+		var warn: Label = p._text("İkinci şehrin kurulunca Sultan'ın himayesi kalkar; şehirlerine saldırılabilir. Geri dönüşü yok.", 20, Paper.RED, true)
+		warn.name = "ShieldWarning"
+		p._add(body, warn)
 	p.orderly._go(body, "Found", "Yola çıkar", d._found_colony, func(): return gs.check_colony(id, d._colony["spot"], _load()))
 	# What comes after.
 	var after: VBoxContainer = p._card(body, "After", false, 6)

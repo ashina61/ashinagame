@@ -1017,7 +1017,11 @@ func _finish_jobs(t: float) -> Array[Dictionary]:
 			finished.append(job)
 	for job in finished:
 		queue.erase(job)
+		var safe: bool = job["building"] == "divan" and shielded()
 		plots[job["plot"]] = {"building": job["building"], "level": int(job["target_level"])}
+		if safe and not shielded():
+			stats["shield_off"] = 1
+			stats["shield_word"] = 1   # the Vezir still has to say so
 		_dirty = true
 	return finished
 
@@ -1252,6 +1256,8 @@ func from_dict(data: Dictionary) -> bool:
 		_load_single_city(data, version)
 	if time_debt["owed"] > owed + 3600.0:
 		add_news("divan", "Telefonun saati ileri gitmiş. Şehir fazladan yaşadığı süreyi (%s) sen yokken dinlenerek kapatacak." % format_span(int(time_debt["owed"])), now(), 0)
+	if not shielded():
+		stats["shield_off"] = 1
 	_emit_all()
 	advance()
 	return true
@@ -4382,7 +4388,20 @@ func shielded() -> bool:
 		and building_level("divan", 0) < shield_divan()
 
 func shield_divan() -> int:
-	return int(GameData.army.get("ai", {}).get("shield_divan", 5))
+	return int(GameData.army.get("ai", {}).get("shield_divan", 8))
+
+## Would the next level ordered for this plot (after those at work and in line) end the protection?
+func ends_shield(plot_id: String) -> bool:
+	return shielded() and building_of(plot_id) == "divan" \
+		and level_of(plot_id) + (0 if job_for(plot_id).is_empty() else 1) + realm.planned_levels(plot_id) + 1 == shield_divan()
+
+## The protection ended with the Divan and nobody has told the player yet.
+func shield_word_due() -> bool:
+	return int(stats.get("shield_word", 0)) == 1
+
+func shield_word_said() -> void:
+	stats.erase("shield_word")
+	_dirty = true
 
 ## He attacked: the protection is gone for good.
 func _drop_shield() -> void:

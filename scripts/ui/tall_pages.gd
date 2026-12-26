@@ -344,7 +344,7 @@ func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 	var row := _line(v)
 	var price := _flow(row)
 	price.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var up := _btn("LevelUp", "Yükselt", true, func(): _raise(id, plot))
+	var up := _btn("LevelUp", "Yükselt", true, func(): d.risk(plot, _raise.bind(id, plot)))
 	up.custom_minimum_size.x = 210
 	up.size_flags_horizontal = Control.SIZE_SHRINK_END
 	up.icon = UiTheme.icon("yukselt")

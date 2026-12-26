@@ -298,7 +298,7 @@
 				"building": "divan",
 				"level": 5
 			},
-			"text": "Bu seviyede himaye sona erer ve devletin gerçek bir devlet sayılır. Surun ve askerin hazırsa yükselt!",
+			"text": "Şehrin büyüyor. Sultan'ın himayesi Divanhane 8. seviyeye çıkınca biter; o güne kadar surunu ve askerini hazırla.",
 			"reward": {
 				"akce": 600,
 				"kereste": 500,
