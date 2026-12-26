@@ -15,6 +15,7 @@ const GOODS := ["kereste", "mermer", "kahve", "cini", "guherchile"]
 var d: Control
 var gs: Node
 var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
+var ulak: RefCounted = preload("res://scripts/ui/ulak_page.gd").new(self)
 var siege: RefCounted = preload("res://scripts/ui/siege_page.gd").new(self)
 var orderly: RefCounted = preload("res://scripts/ui/orderly_pages.gd").new(self)
 var vali: RefCounted = preload("res://scripts/ui/vali_page.gd").new(self)
@@ -98,7 +99,8 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"settings":
 			me.fill(body)
 			return true
-		"report": return orderly.report(body)
+		"reports": ulak.list(body)
+		"report": ulak.one(body)
 		"shield": siege.shield(body)
 		_: return false
 	return true

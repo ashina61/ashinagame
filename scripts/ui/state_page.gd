@@ -174,7 +174,7 @@ const OPENS := {"Sıralama": 2, "Savaş provası": 2, "İnşaat sırası": 2, "B
 
 ## What the menu gains when the Divanhane reaches this level.
 static func opened_at(level: int) -> Array:
-	return OPENS.keys().filter(func(k): return OPENS[k] == level)
+	return OPENS.keys().filter(func(k): return OPENS[k] == level and not (k == "Ulu eserler" and GameState.works.shelved))
 
 ## Pages that belong together, with a row of picture tabs over them: what goes out, the bazaar
 ## and the state. [page, tab, picture, name in OPENS].
@@ -192,7 +192,7 @@ func _divan() -> int:
 
 ## here = the page that is open; its own tab is shown even if a building led to it before its time.
 func _rooms(door: String, here := "") -> Array:
-	return DOORS[door].filter(func(x): return x[0] == here or (_divan() >= int(OPENS.get(x[3], 0)) and (x[0] != "market" or gs().building_level("bedesten") > 0)))
+	return DOORS[door].filter(func(x): return (x[0] != "works" or not gs().works.shelved) and (x[0] == here or (_divan() >= int(OPENS.get(x[3], 0)) and (x[0] != "market" or gs().building_level("bedesten") > 0))))
 
 func enter(page: String) -> void:
 	match page:
@@ -749,7 +749,8 @@ func _drill(body: VBoxContainer) -> void:
 		var lost := Battle.count(fight["attacker"]["lost"])
 		_row(body, "Result", UiTheme.icon("kupa" if fight["won"] else "uyari"), "Zafer" if fight["won"] else "Mağlubiyet",
 			"%d tur sürdü. Kaybın %d / %d asker, düşmanın kaybı %d." % [fight["rounds"].size(), lost, Battle.count(_troops), Battle.count(fight["defender"]["lost"])], null, null, fight["won"])
-		d._add_replay(fight)
+		if not fight["rounds"].is_empty():
+			body.add_child(_press("LandReplay", "Savaşı izle", true, func(): d.watch(fight)))
 	else:
 		body.add_child(_note("Aşağıdan savaşacak asker seç.", C_BAD))
 	body.add_child(_head("Senin ordun · %d asker" % Battle.count(_troops)))

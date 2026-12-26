@@ -17,7 +17,7 @@ func frames(n := 4) -> void:
 
 ## Presses the button `path` names, "Row/Button" looking for the row first.
 func press(path: String) -> void:
-	var at: Node = d.body
+	var at: Node = d.get_node_or_null("SancakPicker") if d.has_node("SancakPicker") else d.body
 	for part in path.split("/"):
 		at = at.find_child(part, true, false) if at else null
 	if at == null or not (at as Button).is_visible_in_tree() or (at as Button).disabled:
@@ -97,8 +97,11 @@ func _run() -> void:
 
 	d.open_settings("crest")
 	await frames()
+	await press("PickSign")
 	await press("Emblem_lale")
+	await press("Pick_renk")
 	await press("Flag_1")
+	await press("Done")
 	check(gs.profile.emblem == "lale" and int(gs.profile.flag) == 1, "arma and colour")
 	gs.profile.tugra = 100
 	d.open_vip("berat")

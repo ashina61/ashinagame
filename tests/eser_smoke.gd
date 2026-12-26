@@ -20,6 +20,11 @@ func run() -> void:
 	gs.save_path = "user://test_eser.json"
 	gs.new_game()
 	var w: RefCounted = gs.works
+	ok("taken out for now", w.shelved)
+	w.data["list"]["su_kemeri"] = {"stage": 5, "stock": {}, "until": 0.0, "nth": 0}
+	ok("helps nobody meanwhile", w.bonus("growth_pct") == 0.0 and not w.open())
+	w.data = w.fresh()
+	w.shelved = false
 	ok("shut at first", w.begin("su_kemeri") != "")
 	var divan: String = gs.plot_with("divan")
 	gs.cities[0]["plots"][divan]["level"] = 14

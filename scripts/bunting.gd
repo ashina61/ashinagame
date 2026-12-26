@@ -69,6 +69,65 @@ func fly(top: Vector2, length: float, height: float, phase: float, color: Color,
 		var at := top + Vector2(length * 0.40, height * 0.5 + sin(phase - 2.1) * height * 0.07)
 		_arms.append([emblem, Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side))])
 
+## One big flag, near enough to see its weave: it hangs a little at the free end, light and shade
+## run over it with the wind, a gilt hem goes round it and the arma lies in its folds.
+## A length below nought flies to the left.
+static func sheet(on: CanvasItem, top: Vector2, length: float, height: float, phase: float, color: Color, emblem: Texture2D = null) -> void:
+	const N := 16
+	const ROWS := 4
+	var at := func(t: float, v: float) -> Vector2:
+		var free := minf(1.0, t * 1.6)
+		var bow := sin(phase - t * 6.4 + v * 0.7) * 0.10 * free + sin(phase * 1.7 - t * 11.0) * 0.025 * free
+		return top + Vector2(length * (t - 0.035 * t * t * (1.0 + sin(phase - 2.0))), height * (v * (1.0 - 0.07 * t) + bow + 0.13 * t * t))
+	var light := func(t: float, v: float) -> float:
+		return 1.0 + cos(phase - t * 6.4 + v * 0.7) * 0.30 * minf(1.0, t * 2.2) + 0.06 * (1.0 - v)
+	# The fly is cut in a swallow's tail.
+	var end := func(v: float) -> float: return 1.0 - 0.17 * (1.0 - absf(v * 2.0 - 1.0))
+	var points := PackedVector2Array()
+	var tones := PackedColorArray()
+	var ids := PackedInt32Array()
+	for i in N + 1:
+		for j in ROWS + 1:
+			var v := float(j) / ROWS
+			var t: float = float(i) / N * float(end.call(v))
+			var k: float = light.call(t, v)
+			points.append(at.call(t, v))
+			tones.append(Color(color.r * k, color.g * k, color.b * k, color.a))
+			if i > 0 and j > 0:
+				var n := points.size() - 1
+				ids.append_array([n, n - 1, n - ROWS - 1, n - 1, n - ROWS - 2, n - ROWS - 1])
+	RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), ids, points, tones)
+	var hem := PackedVector2Array()
+	for i in N + 1:
+		hem.append(at.call(float(i) / N, 0.0))
+	hem.append(at.call(0.83, 0.5))
+	for i in range(N, -1, -1):
+		hem.append(at.call(float(i) / N, 1.0))
+	hem.append(hem[0])
+	on.draw_polyline(hem, Color(GILT.darkened(0.12), color.a), maxf(0.9, height * 0.045), true)
+	if emblem == null:
+		return
+	# The arma in strips, each with its own fold; never mirrored.
+	var side := height * 0.86
+	var wide := side / absf(length)
+	var from := 0.40 - wide * 0.5
+	points = PackedVector2Array()
+	tones = PackedColorArray()
+	ids = PackedInt32Array()
+	var on_it := PackedVector2Array()
+	for i in 9:
+		var u := i / 8.0
+		var t := from + wide * u
+		for v in [0.07, 0.93]:
+			var k: float = light.call(t, v)
+			points.append(at.call(t, v))
+			tones.append(Color(k * 1.18, k * 1.18, k * 1.18, color.a))
+			on_it.append(Vector2(u if length > 0.0 else 1.0 - u, 0.0 if v < 0.5 else 1.0))
+		if i > 0:
+			var n := points.size() - 1
+			ids.append_array([n, n - 1, n - 2, n - 1, n - 3, n - 2])
+	RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), ids, points, tones, on_it, PackedInt32Array(), PackedFloat32Array(), emblem.get_rid())
+
 ## A short straight stroke: a wing.
 func streak(a: Vector2, b: Vector2, thick: float, color: Color) -> void:
 	var off := (b - a).orthogonal().normalized() * thick * 0.5

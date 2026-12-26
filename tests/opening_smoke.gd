@@ -83,8 +83,12 @@ func _new_player() -> void:
 	story.find_child("Go", true, false).pressed.emit()
 	check(not bool(gs.profile.get("intro", false)), "a bad name does not pass")
 	story._name_edit.text = "Yaman Elif"
+	story.find_child("PickColour", true, false).pressed.emit()
+	await frames()
 	story.find_child("Flag_3", true, false).pressed.emit()
 	story.find_child("Emblem_lale", true, false).pressed.emit()
+	story.get_node("SancakPicker").close()
+	await frames()
 	story.find_child("Go", true, false).pressed.emit()
 	check(await until(func(): return not is_instance_valid(b), 5.0), "the cover leaves")
 	var main: Node = current_scene

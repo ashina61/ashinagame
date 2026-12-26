@@ -198,7 +198,8 @@ for kd in sorted({t[0] for t in TREES}):
         k=leaves(kd,i+5); k.mats=K.mats; k.tex=K.tex; c=bpy.data.collections.new(f'{kd}{i}'); k.build(f'{kd}{i}',c); proto[kd,i]=c
 for i,(kd,u,v,s,lv) in enumerate(TREES):
     if not inside(u,v,80): continue
-    q=R.uniform(.9,1.1); h=s*R.uniform(.9,1.1); w=R.uniform(0,6.28); u,v=C.warp(u,v)
+    Q=random.Random(i) if 'cevre' in sys.argv else R                # the same tree in every picture it reaches into
+    q=Q.uniform(.9,1.1); h=s*Q.uniform(.9,1.1); w=Q.uniform(0,6.28); u,v=C.warp(u,v)
     for p in proto[kd,i%3].objects:
         e=bpy.data.objects.new('t',p.data); e.location=(u*SC,-v*SC,0); e.scale=(s*q,s*q,h); e.rotation_euler=(0,0,w); e.color=(lv/255.,)*3+(1,); S.collection.objects.link(e)
 # ---- land, shore and sea bed as one sheet; the water over it

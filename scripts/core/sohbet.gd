@@ -77,8 +77,9 @@ static func _read_lines(raw: Array, most: int) -> Array:
 func island_channel() -> String:
 	return "ada:" + String(gs.city.get("island", ""))
 
+## The open rooms; the private talks stand among the letters (ui/ulak_page.gd).
 func channels() -> Array:
-	return [WORLD, island_channel(), ALLIANCE, PRIVATE]
+	return [WORLD, island_channel(), ALLIANCE]
 
 ## The channel of the private talk with one person.
 static func with(who: String) -> String:
@@ -157,16 +158,13 @@ func lines(channel: String) -> Array:
 		out = _room(channel)["lines"].filter(func(l): return float(l["at"]) <= t)
 	return out.filter(func(l): return l.get("me", false) or not blocked(String(l["name"])))
 
-## The newest word anywhere, for the strip on the screen: {} or the line + "channel".
+## The newest word in the open rooms, for the button on the screen: {} or the line + "channel".
 func last() -> Dictionary:
 	var best := {}
 	for c in channels():
 		var l := lines(c)
 		if not l.is_empty() and (best.is_empty() or float(l[-1]["at"]) > float(best["at"])):
 			best = l[-1].merged({"channel": c})
-	var letters := partners()
-	if not letters.is_empty() and (best.is_empty() or float(letters[0]["last"]["at"]) > float(best["at"])):
-		best = letters[0]["last"].merged({"channel": with(letters[0]["name"])})
 	return best
 
 func unread(channel: String) -> int:

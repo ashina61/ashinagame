@@ -258,17 +258,8 @@ func _draw_goods() -> void:
 			a.append(p+v)
 		bar.draw_colored_polygon(a, BRASS)
 
-## The menu bar: the row of the talk, and under it the buttons with the map's in a pointed arch.
 func _draw_shelf() -> void:
-	var down := TALK_ROW if _talk_row() else 0.0
-	if down > 0.0:
-		Bars.surface(nav_bar, Vector2(nav_bar.size.x, down + 4.0), false)
-		nav_bar.draw_rect(Rect2(0, 0, nav_bar.size.x, 2), Color("d8ab55"))
-	nav_bar.draw_set_transform(Vector2(0, down))
-	var room := Vector2(nav_bar.size.x, nav_bar.size.y - down)
-	Bars.shelf(nav_bar, room, 5)
-	Bars.draw_arch(nav_bar, room.x * 0.5, 62.0, 1.0, room.y)
-	nav_bar.draw_set_transform(Vector2.ZERO)
+	Bars.shelf(nav_bar, nav_bar.size)
 
 ## Landscape: ribbons behind the plaque's words.
 func _draw_ribbons() -> void:
@@ -431,7 +422,7 @@ func _build_chrome() -> void:
 	alliance_btn.pressed.connect(func(): dialog.open_alliance())
 	missions_btn = _nav_button("MissionsButton", "Seferler", "bar:sefer")
 	missions_btn.pressed.connect(func(): dialog.open_missions())
-	reports_btn = _nav_button("ReportsButton", "Raporlar", "bar:rapor")
+	reports_btn = _nav_button("ReportsButton", "Ulak", "bar:rapor")
 	reports_btn.pressed.connect(func(): dialog.open_reports())
 	world_btn = _nav_button("WorldButton", "Dünya", "bar:dunya")
 	world_btn.pressed.connect(func(): view_requested.emit("world"))
@@ -1007,18 +998,17 @@ func _lay_upright(view: Vector2) -> void:
 	for b in nav.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.look = "hero" if b == view_btn else "tab"
-		b.custom_minimum_size = Vector2(view.x / 5.0, 86)
+		b.custom_minimum_size = Vector2(view.x / 5.0 - 1.0, 90)
 	nav.columns = 5
 	_refresh_queue()
 	nav.reset_size()
-	nav.size.x = view.x
-	nav.position = Vector2(0, view.y - bottom - nav.size.y - 5.0)
-	nav_bar.position = Vector2(0, nav.position.y - 6.0 - (TALK_ROW if _talk_row() else 0.0))
+	nav.size.x = view.x - 4.0
+	nav.position = Vector2(2, view.y - bottom - nav.size.y - 4.0)
+	nav_bar.position = Vector2(0, nav.position.y - 15.0)
 	nav_bar.size = Vector2(view.x, view.y - nav_bar.position.y)
 	nav_bar.visible = nav.visible
 	nav_bar.queue_redraw()
-	chat_strip.position = nav_bar.position + Vector2(6, 5)
-	chat_strip.size = Vector2(view.x - 12.0, TALK_ROW - 11.0)
+	chat_strip.position = Vector2(8, nav_bar.position.y - chat_strip.size.y - 8.0)
 	world_btn.size = world_btn.custom_minimum_size
 	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 14.0)
 	square_btn.size = square_btn.custom_minimum_size
@@ -1310,6 +1300,14 @@ func _refresh_square() -> void:
 		var fresh: int = GameState.meydan.unread(_shown_island())
 		square_btn.badge = str(fresh) if fresh > 0 else ""
 
+## Reports, letters and private words not read yet.
+func _refresh_ulak() -> void:
+	var unread: int = GameState.unread_reports() + GameState.talk.unread(GameState.talk.PRIVATE)
+	var says := str(mini(unread, 99)) if unread > 0 else ""
+	if reports_btn.badge != says:
+		reports_btn.badge = says
+		reports_btn.attention = unread > 0
+
 func _refresh_nav() -> void:
 	_refresh_square()
 	# Hamle: missions this city has under way / how many it may have.
@@ -1317,9 +1315,7 @@ func _refresh_nav() -> void:
 	missions_btn.badge_gold = true
 	_tell_army()
 	missions_btn.attention = not GameState.incoming_attacks().is_empty()
-	var unread := GameState.unread_reports()
-	reports_btn.badge = str(unread) if unread > 0 else ""
-	reports_btn.attention = unread > 0
+	_refresh_ulak()
 	var waiting := GameState.rewards_waiting()
 	tasks_btn.badge = str(waiting) if waiting > 0 else ""
 	tasks_btn.attention = waiting > 0
@@ -1552,7 +1548,7 @@ func _place_quest() -> void:
 	_quest_title.custom_minimum_size.x = minf(view.x - 210.0, UiTheme.bold_font().get_string_size(_quest_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 6.0) if _upright else 230.0
 	if _upright:
 		left = 6.0
-		floor_y = nav_bar.position.y - 6.0
+		floor_y = (chat_strip.position.y if _may_talk() else nav_bar.position.y) - 6.0
 		quest_chip.get_child(0).get_node("Portrait").custom_minimum_size = Vector2(60, 60)
 	quest_chip.reset_size()
 	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
@@ -1702,11 +1698,7 @@ func set_resource_amounts(snapshot: Dictionary) -> void:
 		value.text = "—" if amount == null else str(amount)
 
 static func _short(value: float) -> String:
-	if value >= 1000000:
-		return "%.1fM" % (floorf(value / 100000) / 10.0)
-	if value >= 10000:
-		return "%.1fB" % (floorf(value / 100) / 10.0)
-	return GameState.format_amount(value)
+	return GameState.format_short(value)
 
 ## "+40/sa", "+1,2B/sa" or "-6/sa"; empty when nothing changes.
 static func _rate_text(r: float) -> String:
@@ -1874,6 +1866,8 @@ func go_back() -> bool:
 		celebration.town_card.find_child("Later", true, false).pressed.emit()
 	elif is_instance_valid(dialog._replay):
 		dialog._clear_replay()
+	elif dialog.has_node("SancakPicker"):
+		dialog.get_node("SancakPicker").close()
 	elif dialog.visible or build_sheet.visible or city_sheet.visible or picks.visible or bottom_panel.visible:
 		close_panel()
 	elif sea_chart.panel.visible:
@@ -2339,11 +2333,10 @@ func _finish_move(slot: Node2D) -> void:
 var _placing := {}
 var place_bar: PanelContainer
 
-## The talk: a strip with the last word over the bottom bar, and the sheet it opens.
+## The talk: a round button over the bottom bar, and the sheet it opens.
 var chat: Control
 var chat_strip: Button
-const TALK_ROW := 49.0
-var _had_row := false
+var _had_talk := false
 
 func _make_chat() -> void:
 	chat_strip = preload("res://scripts/ui/chat_strip.gd").new()
@@ -2359,24 +2352,31 @@ func _make_chat() -> void:
 	chat.closed.connect(_refresh_chat)
 	chat.island_wanted.connect(func(id: String): island_requested.emit(id))
 	chat.alliance_wanted.connect(func(): dialog.open_alliance())
+	chat.letters_wanted.connect(func(): dialog.open_reports("letter"))
 
 func open_chat(where := "") -> void:
+	if where == GameState.talk.PRIVATE:
+		dialog.open_reports("letter")
+		return
 	close_panel()
+	chat.inset = dialog._top_inset()
 	chat.move_to_front()
 	chat.open(where, header.size.y + 8.0)
 
-## Has the menu bar its row of the talk? Not in a town still learning, nor when the player shut it.
-func _talk_row() -> bool:
-	return _upright and GameState.talk.data["strip"] and GameState.building_level("divan") >= 2 and not has_node("Tutor")
+## Not in a town still learning.
+func _may_talk() -> bool:
+	return _upright and GameState.building_level("divan") >= 2 and not has_node("Tutor")
 
 func _refresh_chat() -> void:
-	var row := _talk_row()
-	if row != _had_row:
-		_had_row = row
+	var may := _may_talk()
+	if may != _had_talk:
+		_had_talk = may
 		_apply_safe_area()
-	chat_strip.visible = row and nav.visible and not bottom_panel.visible
+	_refresh_ulak()
+	chat_strip.visible = may and nav.visible and not bottom_panel.visible
 	if chat_strip.visible:
-		chat_strip.refresh()
+		# The map's own buttons stand at the right edge.
+		chat_strip.refresh(get_viewport_rect().size.x - chat_strip.position.x - (110.0 if world_btn.visible else 10.0))
 
 func _make_place_bar() -> void:
 	place_bar = PanelContainer.new()

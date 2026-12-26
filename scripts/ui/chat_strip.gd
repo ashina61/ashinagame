@@ -1,58 +1,72 @@
-extends Button
-## The last word of the talk, in a slim strip over the bottom bar: a tap opens the talk (chat_panel.gd).
+extends "res://scripts/ui/icon_button.gd"
+## The way into the talk: a round button that floats over the menu bar. When something new is
+## said, the words stand beside it for a while; a tap on either opens the talk (chat_panel.gd).
 
-const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const STAYS := 7.0
 
+var pill: Button
 var _words: Label
-var _dot: Label
 var _was := ""
+var _left := 0.0
 
 func _init() -> void:
+	super()
 	name = "ChatStrip"
-	focus_mode = Control.FOCUS_NONE
+	text = "Sohbet"
+	look = "coin"
+	set_icon_name("bar:sohbet")
+	custom_minimum_size = Vector2(66, 66)
+	size = custom_minimum_size
+	pill = Button.new()
+	pill.name = "Words"
+	pill.focus_mode = Control.FOCUS_NONE
+	pill.show_behind_parent = true
 	for state in ["normal", "hover", "pressed"]:
-		add_theme_stylebox_override(state, UiTheme.box(Color("081a2acc") if state != "pressed" else Color("17405af0"), Color("d8ab5577"), 1, 12))
-	var h := HBoxContainer.new()
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
-	h.add_theme_constant_override("separation", 6)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(h)
-	var pic := TextureRect.new()
-	pic.texture = UiTheme.icon("mektup")
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size = Vector2(26, 26)
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(pic)
-	_words = UiTheme.label("Sohbet", 19, Color("f6ecd6"))
+		var b := UiTheme.box(Color("081a2ad9") if state != "pressed" else Color("17405af0"), Color("d8ab5599"), 1, 21)
+		pill.add_theme_stylebox_override(state, b)
+	pill.pressed.connect(func(): pressed.emit())
+	pill.hide()
+	add_child(pill)
+	_words = UiTheme.label("", 19, Color("f6ecd6"))
 	_words.clip_text = true
 	_words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(_words)
-	_dot = UiTheme.label("", 15, Color.WHITE, UiTheme.bold_font())
-	_dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dot.add_theme_stylebox_override("normal", UiTheme.box(Color("b23a26"), Color.TRANSPARENT, 0, 10))
-	_dot.custom_minimum_size = Vector2(22, 0)
-	_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(_dot)
+	pill.add_child(_words)
 
 static func _called(who: String) -> String:
 	var rank: Dictionary = GameState.fermans.rank_of(who)
 	return "%s %s" % [rank["name"], who] if not rank.is_empty() else who
 
-## Once a second or so.
-func refresh() -> void:
+## Once a second or so. `room`: how far the words may reach to the right.
+func refresh(room: float, since := 1.0) -> void:
 	var talk: RefCounted = GameState.talk
+	# The red mark is for those who speak to us: the alliance and the island, not the whole world.
+	var n: int = talk.unread(talk.ALLIANCE) + talk.unread(talk.island_channel())
+	badge = str(mini(n, 99)) if n > 0 else ""
+	_left -= since
 	var l: Dictionary = talk.last()
-	# The red mark is for those who speak to us: the alliance, the island and private words, not the whole world.
-	var n: int = talk.unread(talk.ALLIANCE) + talk.unread(talk.island_channel()) + talk.unread(talk.PRIVATE)
-	var now := "%s %d" % [l.get("text", ""), n]
-	if now == _was:
-		return
-	_was = now
-	_words.text = "Sohbet" if l.is_empty() else String(l["text"]) if String(l["name"]) == "" else "%s: %s" % ["Sen" if l.get("me", false) else _called(l["name"]), l["text"]]
-	_dot.text = str(mini(n, 99))
-	_dot.visible = n > 0
+	var now := "%s|%s" % [l.get("name", ""), l.get("text", "")]
+	if now != _was and not l.is_empty():
+		# What stood there when the game opened is no news.
+		if _was != "" and not l.get("me", false):
+			_left = STAYS
+			_words.text = String(l["text"]) if String(l["name"]) == "" else "%s: %s" % [_called(l["name"]), l["text"]]
+		_was = now
+	elif _was == "":
+		_was = "|"
+	var says: bool = _left > 0.0 and talk.data["strip"]
+	if says:
+		var wide := minf(room - 34.0, _words.get_theme_font("font").get_string_size(_words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 64.0)
+		pill.position = Vector2(34, 12)
+		pill.size = Vector2(wide, 42)
+		_words.position = Vector2(42, 0)
+		_words.size = Vector2(wide - 56.0, 42)
+	if says and not pill.visible:
+		pill.modulate.a = 0.0
+		pill.show()
+		create_tween().tween_property(pill, "modulate:a", 1.0, 0.25)
+	elif not says and pill.visible:
+		var t := create_tween()
+		t.tween_property(pill, "modulate:a", 0.0, 0.25)
+		t.tween_callback(pill.hide)

@@ -101,7 +101,7 @@ func _blocked(p: Vector2) -> bool:
 
 func _under(list: Array[Control], p: Vector2) -> bool:
 	for control in list:
-		if control.is_visible_in_tree() and control.get_global_rect().has_point(p):
+		if control.is_visible_in_tree() and (control.get_global_rect().has_point(p) or (control.has_method("covers") and control.covers(p))):
 			return true
 	return false
 

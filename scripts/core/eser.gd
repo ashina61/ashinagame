@@ -8,10 +8,14 @@ var gs: Node
 var rules: Dictionary = {}
 ## {"now": id, "imece": when it was called last, "list": {id: {"stage", "stock", "until", "nth"}}}
 var data: Dictionary = {}
+## Taken out of the game for now (data/eserler.json): nobody sees them, they help nobody and
+## nothing rises. What a save holds of them is kept for the day they come back.
+var shelved := false
 
 func _init(state: Node) -> void:
 	gs = state
 	rules = GameData.works
+	shelved = bool(rules.get("shelved", false))
 	data = fresh()
 
 static func fresh() -> Dictionary:
@@ -68,10 +72,12 @@ func look(id: String) -> int:
 	return 1 if stage(id) < 2 else 2
 
 func open() -> bool:
-	return gs.building_level("divan", 0) >= int(rules["divan"])
+	return not shelved and gs.building_level("divan", 0) >= int(rules["divan"])
 
 func bonus(key: String) -> float:
 	var total := 0.0
+	if shelved:
+		return total
 	for id in data["list"]:
 		var d := def(id)
 		total += float(d["step"].get(key, 0.0)) * stage(id)
@@ -190,11 +196,11 @@ func _changed() -> void:
 
 func next_event(t: float) -> float:
 	var id := current()
-	return maxf(t, float(data["list"][id]["until"])) if id != "" and building(id) else INF
+	return maxf(t, float(data["list"][id]["until"])) if not shelved and id != "" and building(id) else INF
 
 func tick(t: float) -> void:
 	var id := current()
-	if id == "" or not building(id) or float(data["list"][id]["until"]) > t:
+	if shelved or id == "" or not building(id) or float(data["list"][id]["until"]) > t:
 		return
 	var x: Dictionary = data["list"][id]
 	x["stage"] = int(x["stage"]) + 1

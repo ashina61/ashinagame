@@ -250,12 +250,14 @@ static func art(battle: RefCounted) -> PackedStringArray:
 			out.append(DIR + key + ".webp")
 	if Camp.mine() == "altin":
 		out.append(Film.DIR + "mehter_altin.webp")
+		out.append(Film.DIR + "mehter_kac_altin.webp")
 	for tone in ["al", "mavi" if in_town else "eskiya"]:
 		for kind in ["er", "agir"]:
 			out.append(Film.DIR + "%s_%s.webp" % [kind, tone])
 		if tone != "eskiya":
 			out.append(Film.DIR + "agir_%s_yon.webp" % tone)
 			out.append(Film.DIR + "mehter_%s.webp" % tone)
+			out.append(Film.DIR + "mehter_kac_%s.webp" % tone)
 	out.append(Film.DIR + "er_al_arka.webp")
 	if not in_town:
 		out.append(DIR + "zemin.webp")
@@ -1088,6 +1090,7 @@ func _ended() -> void:
 		report = settle.call(sim)
 	elif practice:
 		_gift = GameState.finish_practice(sim)
+	_camp.rout("mavi" if sim.hilals() > 0 else Camp.mine(), sim.from_town(HEART) if _town else sim.field * 0.5)
 	Audio.battle(false)
 	Audio.play("victory" if sim.hilals() > 0 else "defeat", -3.0)
 	if sim.hilals() >= 2:

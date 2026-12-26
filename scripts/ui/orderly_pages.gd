@@ -492,17 +492,10 @@ func _go(body: Control, node_name: String, text: String, does: Callable, check: 
 # --- The report of a battle ----------------------------------------------------------------
 
 ## Own attacks and defences. The rest (letters, spies, corsairs) keep their own pages.
-func report(body: Control) -> bool:
+func report(body: Control, r: Dictionary) -> void:
 	var d: Control = p.d
 	var gs: Node = p.gs
-	var r: Dictionary = {}
-	for x in gs.reports:
-		if x["id"] == d._report_id:
-			r = x
-	if r.is_empty() or r.get("kind", "raid") in ["letter", "spy", "pirate_raid", "pirate_defense"]:
-		return false
 	var defense: bool = r.get("kind") == "defense"
-	d.title_label.text = d.report_title(r)
 	var head: VBoxContainer = p._card(body, "Verdict", r["won"])
 	var h: HBoxContainer = p._line(head, 14)
 	h.add_child(p._framed(UiTheme.icon("kupa" if r["won"] else "harp"), Vector2(92, 92)))
@@ -511,8 +504,7 @@ func report(body: Control) -> bool:
 	if defense:
 		c.add_child(p._text("%s, müttefikin %s şehrine saldırdı." % [r.get("owner", ""), r["target"]] if r.get("mode", "") == "support" else "%s, garnizonuna karşı ayaklandı." % r.get("owner", "") if r.get("mode", "") == "rising" else "%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]], 20, Paper.INK))
 	else:
-		var mode: String = {"occupy": "İşgal seferi", "blockade": "Liman ablukası", "revolt": "Ayaklanma", "harbour": "Limanı kurtarma", "fetih": "Fetih seferi", "devriye": "Deniz devriyesi", "hisar": "Hisar akını"}.get(r.get("mode", "raid"), "Eşkıya baskını" if r.get("camp", false) else "Yağma seferi")
-		c.add_child(p._text("%s: %s → %s" % [mode, r.get("from", ""), r["target"]], 20, Paper.INK))
+		c.add_child(p._text("%s: %s → %s" % [p.ulak.kind_name(r), r.get("from", ""), r["target"]], 20, Paper.INK))
 		c.add_child(p._text("%s · seviye %d" % ["Eşkıyalar" if r.get("camp", false) else r.get("owner", ""), int(r.get("level", 1))], 20, Paper.MUTED))
 	for line in _verdicts(r, defense):
 		head.add_child(p._text(line[0], 20, line[1]))
@@ -530,8 +522,6 @@ func report(body: Control) -> bool:
 		_fight(body, r["sea"], true, defense, foe, d.harbour_of(r))
 	if not r.get("land", {}).is_empty():
 		_fight(body, r["land"], false, defense, foe)
-	p._add(body, p._btn("Back", "Tüm raporlar", false, d.open_reports))
-	return true
 
 func _verdicts(r: Dictionary, defense: bool) -> Array:
 	var gs: Node = p.gs
@@ -629,7 +619,7 @@ func _akin(v: VBoxContainer, fight: Dictionary) -> void:
 func _ticket(fight: Dictionary, sea: bool, on_tap: Callable) -> Control:
 	var pic := TextureRect.new()
 	pic.name = "Ticket"
-	pic.texture = load("res://assets/map/savas/%s.webp" % ("deniz" if sea else ("kusatma" if int(fight.get("wall_start", 0)) > 0 else "meydan")))
+	pic.texture = load("res://assets/map/savas/%s.webp" % ("deniz_an" if sea else ("kusatma" if int(fight.get("wall_start", 0)) > 0 else "meydan")))
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.clip_contents = true

@@ -90,12 +90,31 @@ func _run() -> void:
 	main.ui_hud.dialog.open_governor(m["id"])
 	await process_frame
 	check(main.ui_hud.dialog.find_child("tax_agir", true, false) != null, "the governor's page")
+	# Everything is done on the page itself.
+	var d: Control = main.ui_hud.dialog
+	d.find_child("tax_hafif", true, false).pressed.emit()
+	check(m["vali"]["tax"] == "hafif", "a tap on the coins sets the tax")
+	d.find_child("order_vakif", true, false).pressed.emit()
+	await process_frame
+	check(m["vali"]["order"] == "iltizam", "the medal only shows what it would do")
+	d.find_child("SetOrder", true, false).pressed.emit()
+	await process_frame
+	check(m["vali"]["order"] == "vakif" and d.find_child("SetOrder", true, false) == null, "then it is set up")
+	check(d.find_child("Do_ekmek", true, false).disabled and not d.find_child("Do_ambar", true, false).disabled, "an order just given has to wait")
+	d.find_child("ChangeVali", true, false).pressed.emit()
+	await process_frame
+	d.find_child("Vali_kadi", true, false).pressed.emit()
+	await process_frame
+	d.find_child("Post_kadi", true, false).pressed.emit()
+	await process_frame
+	check(m["vali"]["who"] == "kadi" and d.find_child("Deeds", true, false) != null, "another man in office, and back to his page")
 	main.ui_hud.dialog.open_cities()
 	await process_frame
 	check(main.ui_hud.dialog.find_child("Held_" + m["id"], true, false) != null, "listed with our cities")
 	# A handful of men cannot hold an angry town.
 	main.visit(isl, spot)
 	m["units"] = {"azap": 2}
+	m["vali"].merge({"who": "defterdar", "tax": "agir", "order": "iltizam"}, true)
 	m["vali"]["unrest"] = 99.0
 	m["vali"]["at"] = gs.now()
 	gs.clock_offset += 3600.0 * 3.0

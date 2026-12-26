@@ -27,7 +27,7 @@ const SCENES := {
 }
 const PAGES := {
 	"iskele": "liman", "transport": "liman", "colony": "deniz", "places": "sehirler", "missions": "seferler", "market": "carsi", "empire": "sehirler",
-	"army": "meydan", "raid": "kusatma", "deploy": "meydan", "reports": "raporlar", "letter": "raporlar", "tophane": "tophane",
+	"army": "meydan", "raid": "kusatma", "deploy": "meydan", "reports": "raporlar", "report": "raporlar", "letter": "raporlar", "tophane": "tophane",
 	"diplomacy": "arz", "treaties": "arz", "vip": "arz", "pirate": "tayfa", "tasks": "sandik", "alliance": "ittifak",
 	"divan": "divan", "state": "divan", "advisor": "divan", "medrese": "medrese", "help": "medrese", "kahvehane": "kahvehane",
 	"governor": "divan", "pashas": "divan", "works": "sehirler", "conquest": "kusatma", "patrol": "deniz", "goc": "deniz", "towers": "kusatma", "yurt": "ittifak", "forts": "kusatma", "tale": "carsi", "ally": "ittifak", "square": "carsi", "cities": "sehirler", "menu": "sehirler",

@@ -74,6 +74,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Profil ve ayarlar (0.70): Profil (seviye yolu, puanlar), Sancak, Tuğra (Divan Defteri) ve Ayarlar resimli sekmelerde; açma kapamalar madalyon, sıfırlama kendi sayfasında sorulur
 - [x] Her şey yerli yerinde (0.71): menü üç kapıya indi (Seferler, Çarşı, Devlet; içleri resimli sekmeli), özel mesajlar Sohbet › Özel'de, Serdar ve rütbeliler sohbette unvanlı, ulu eserlerin yeri şehirde kazıklı, gelen saldırı kart ve şeritle haber verilir, Taht Adası / hisar / karakollar canlı (ittifak bayrağı, talim yapan bölükler, dolanan kadırgalar), kaynaklar bollaştı
 - [x] Paşaların gönlü (0.73): paşa parayla alınmaz, istediği iki iş yapılınca gelir; sadakat, kaftan, küsüp gitme, esir düşme ve kurtarma, karşı paşayı yakalama; kemerli divan sayfası
+- [x] Ulak, sancak ve vali konağı (0.74): raporlar, mektuplar ve özel mesajlar tam ekran Ulak sayfasında; alt çubuk kabartma, sohbet yüzen düğmede; sancağa basınca açılan pencerede 60 arma ve 20 renk; vali sayfası tek sahne (vali, öfke ibresi, haraç sandığı, resimli emirler); yenilen ordunun mehteri çalgısını bırakıp kaçar
 - [x] Denizler (0.72): deniz savaşı oyuncunun kendi limanının ve surlarının önünde (ya da adacıklı açık denizde), dolanan ve rampa eden gemiler, deniz kulelerinin topları, amiral sancağı, kaydırılan/yaklaşan kamera; Deniz Devriyesi: harami filoları, ganimet, kaptanlık rütbesi
 - [ ] Gerçek oyuncular arası mektup ve sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
 - [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, şehir (altyapı hazır, kilitli)
@@ -212,7 +213,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Aylar süren oyun (0.61): uzun inşaat ve araştırma süreleri, barutluların vuruşunu artıran Fişekhane, ittifakta makamlar, davet, "şehrine git", ittifak görevleri, pazarda satış (gerçek oyuncu satışı sunucu gelince)
 - [x] Canlı deniz cengi (0.61): gemileri rüzgâra göre sürme, borda ateşi, rampa, gemi ele geçirme; Savaş provası'nda deniz talimi
 - [x] Paşalar (0.61): hizmete alınan, savaştıkça seviye atlayan, hüner öğrenen, orduya ya da şehre komuta eden 12 paşa
-- [x] Ulu eserler (0.62): surların dışında aylar süren, aşama aşama yükselen beş büyük yapı; her aşama bütün devlete kalıcı fayda
+- [ ] Ulu eserler (0.62; 0.74'te rafa kalktı, yerleri yeniden düşünülecek: `data/eserler.json` `shelved`): surların dışında aylar süren, aşama aşama yükselen beş büyük yapı; her aşama bütün devlete kalıcı fayda
 - [x] Şehir olayları (0.62): iki günde bir gelen, karar isteyen 18 küçük hikâye
 - [x] Fetih seferi (0.63): 5 diyar, 40 hedef; akın ve deniz cengiyle alınır, haraç öder, arada ayaklanır
 - [x] Yeni dünya düzeni ve göç (0.64): ortada Taht Adası (1), sarı halkada Büyük Hisar (8, bölge başına bir), yeşil halkada karakol (16) ve oyuncuların başladığı adalar; bir ittifak üyesi şehrini müttefiklerinin yanına taşır (ilki bedava, sonrakiler kat kat akçe, 14 gün ara, 12–24 saat yol; Tuğra ile satılmaz)

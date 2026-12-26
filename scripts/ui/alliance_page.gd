@@ -7,6 +7,7 @@ extends RefCounted
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Sancak := preload("res://scripts/sancak.gd")
+const Picker := preload("res://scripts/ui/sancak_picker.gd")
 const C_TEXT := Color("f7e6c9")
 const C_MUTED := Color("cfb995")
 const C_GOLD := Color("f0c060")
@@ -544,7 +545,7 @@ func _manage(body: VBoxContainer, m: Dictionary) -> void:
 		if not alone:
 			body.add_child(_note("Ayrılmak için önce Üyeler sekmesinden liderliği birine ver."))
 
-## Colour and arma of the alliance; a tap changes them for everybody.
+## Colour and arma of the alliance, chosen in the same window as the player's own.
 func _banner(body: VBoxContainer, m: Dictionary) -> void:
 	body.add_child(_section("İttifak sancağı"))
 	var look: Dictionary = al().banner_of(m)
@@ -556,48 +557,22 @@ func _banner(body: VBoxContainer, m: Dictionary) -> void:
 	h.add_theme_constant_override("separation", 14)
 	body.add_child(h)
 	h.add_child(_shield(m, 120))
-	var colors := HFlowContainer.new()
-	colors.name = "BannerColors"
-	colors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	colors.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	colors.add_theme_constant_override("h_separation", 8)
-	colors.add_theme_constant_override("v_separation", 8)
-	h.add_child(colors)
-	var paint := func(f: int, e: String):
-		var err: String = await al().set_banner(f, e)
-		if err != "":
-			d.notice.emit(err, true)
-		d._rebuild()
-	for i in GameState.FLAG_COLORS.size():
-		colors.add_child(_swatch("Color_%d" % i, Color(GameState.FLAG_COLORS[i]), i == flag, null, func(): paint.call(i, look["emblem"])))
-	var armas := HFlowContainer.new()
-	armas.name = "BannerArmas"
-	armas.add_theme_constant_override("h_separation", 8)
-	armas.add_theme_constant_override("v_separation", 8)
-	body.add_child(armas)
-	for e in GameState.EMBLEMS:
-		armas.add_child(_swatch("Arma_" + e, look["color"], e == look["emblem"], Sancak.arma(e), func(): paint.call(flag, e)))
-
-func _swatch(node_name: String, face: Color, on: bool, tex: Texture2D, does: Callable) -> Button:
-	var b := Button.new()
-	b.name = node_name
-	b.focus_mode = Control.FOCUS_NONE
-	b.set_meta("skinned", true)
-	b.custom_minimum_size = Vector2(62, 62) if tex else Vector2(54, 54)
-	for state in ["normal", "hover", "pressed"]:
-		var look: StyleBox = UiTheme.box(face, Color("ffc53d") if on else Color("7a5b30"), 5 if on else 1, 14)
-		look.set_content_margin_all(7)
-		b.add_theme_stylebox_override(state, look)
-	if tex:
-		var pic := TextureRect.new()
-		pic.texture = tex
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(pic)
-		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-	b.pressed.connect(does)
-	return b
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	side.add_theme_constant_override("separation", 10)
+	h.add_child(side)
+	var choose := func(tab: String):
+		var win := Picker.open(d, flag, look["emblem"], tab, "İttifak sancağı")
+		win.done.connect(func(f: int, e: String):
+			if f == flag and e == look["emblem"]:
+				return
+			var err: String = await al().set_banner(f, e)
+			if err != "":
+				d.notice.emit(err, true)
+			d._rebuild())
+	side.add_child(art.press("PickSign", "Armayı değiştir", true, func(): choose.call("arma")))
+	side.add_child(art.press("PickColour", "Rengi değiştir", false, func(): choose.call("renk")))
 
 ## What each rank may do. The leader taps to give his officers a right or take it back.
 func _rights(body: VBoxContainer, m: Dictionary) -> void:

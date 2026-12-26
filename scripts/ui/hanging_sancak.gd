@@ -7,6 +7,8 @@ const GILT := Color("e0b04a")
 
 var color := Color("b3262b")
 var emblem := "hilal"
+## Hangs quietly: one of many in a list.
+var still := false
 var _time := randf() * 6.0
 
 static func make(banner: Dictionary, box: Vector2) -> Control:
@@ -19,7 +21,7 @@ static func make(banner: Dictionary, box: Vector2) -> Control:
 	return s
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
+	if not still and is_visible_in_tree():
 		_time += delta
 		queue_redraw()
 

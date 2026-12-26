@@ -1,7 +1,8 @@
 extends RefCounted
 ## The one look of every bar, chip and square button on the map: a plain
-## lacivert face, one hairline of gold, no pattern and no ornament. The only
-## shape with a flourish is the pointed arch in the middle of the menu.
+## lacivert face, one hairline of gold, no pattern and no ornament. The menu bar under
+## the thumb is modelled (tools/gorsel/sehir3d/altbar.py): a lacquered tray with a gilt
+## cornice, a sunk panel for every tab and a turned medallion for the map in its middle.
 
 const NIGHT := Color("0d1c30")
 const FACE := Color("1a3352")
@@ -38,29 +39,38 @@ static func surface(on: CanvasItem, size: Vector2, at_top: bool) -> void:
 	on.draw_polygon(PackedVector2Array([Vector2(0, y), Vector2(size.x, y), Vector2(size.x, y + reach), Vector2(0, y + reach)]), PackedColorArray([fade, fade, off, off]))
 	on.draw_rect(Rect2(0, y - (2.0 if at_top else 0.0), size.x, 2), LINE)
 
-## The menu bar under the thumb: carved lacivert with a gilt moulding along the top,
-## a niche of light behind every picture and a gilt drop between two of them.
-static func shelf(on: CanvasItem, size: Vector2, tabs: int) -> void:
-	surface(on, size, false)
-	var deep := Color(0, 0, 0, 0.0)
-	on.draw_polygon(PackedVector2Array([Vector2(0, 5), Vector2(size.x, 5), Vector2(size.x, 26), Vector2(0, 26)]),
-		PackedColorArray([Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.09), deep, deep]))
-	on.draw_rect(Rect2(0, 0, size.x, 5), Color("7a5420"))
-	on.draw_rect(Rect2(0, 0.5, size.x, 3), Color("f0cb74"))
-	on.draw_rect(Rect2(0, 7, size.x, 1), Color(0, 0, 0, 0.35))
-	var w := size.x / tabs
-	for i in tabs:
-		if i != tabs / 2:
-			glow(on, Vector2(w * (i + 0.5), 32), Vector2(58, 46), Color(0.42, 0.72, 0.95, 0.30))
-	for i in range(1, tabs):
-		var x := w * i
-		if i in [tabs / 2, tabs / 2 + 1]:
-			continue
-		on.draw_line(Vector2(x, 16), Vector2(x, size.y - 12), Color(0, 0, 0, 0.35), 2.0)
-		on.draw_line(Vector2(x + 1.5, 16), Vector2(x + 1.5, size.y - 12), Color(1, 1, 1, 0.08), 1.0)
-		var c := Vector2(x, 44)
-		on.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(5, 0), c + Vector2(0, 8), c + Vector2(-5, 0)]), Color("7a5420"))
-		on.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(3.5, 0), c + Vector2(0, 6), c + Vector2(-3.5, 0)]), Color("f0cb74"))
+## The menu bar's tray: cornice and lacquer, drawn on to the edge of the screen.
+static func shelf(on: CanvasItem, size: Vector2) -> void:
+	var tex := piece("zemin")
+	var room := tex.get_size()
+	var one := room.y / 116.0
+	# A soft shadow on the map above it.
+	on.draw_polygon(PackedVector2Array([Vector2(0, -16), Vector2(size.x, -16), Vector2(size.x, 2), Vector2(0, 2)]),
+		PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.4), Color(0, 0, 0, 0.4)]))
+	on.draw_texture_rect_region(tex, Rect2(0, 0, size.x, 22), Rect2(0, 3.5 * one, room.x, 22 * one))
+	on.draw_texture_rect_region(tex, Rect2(0, 22, size.x, maxf(0.0, size.y - 22)), Rect2(0, 25.5 * one, room.x, 88 * one))
+
+## A modelled piece of the bar: "zemin", "goz", "madalyon", "sikke", "kunye".
+static func piece(id: String) -> Texture2D:
+	return PIECES[id]
+
+## Loaded beforehand: a texture loaded inside _draw comes out as a blank box on the first frame.
+const PIECES := {"zemin": preload("res://assets/ui/bar/alt_zemin.webp"), "goz": preload("res://assets/ui/bar/alt_goz.webp"),
+	"madalyon": preload("res://assets/ui/bar/alt_madalyon.webp"), "sikke": preload("res://assets/ui/bar/alt_sikke.webp"),
+	"kunye": preload("res://assets/ui/bar/alt_kunye.webp")}
+
+## The same stretched over `r`; its corners, `rim` wide, keep their shape.
+static func stretch(on: CanvasItem, id: String, r: Rect2, rim: float, tint := Color.WHITE) -> void:
+	var tex := piece(id)
+	var ts := tex.get_size()
+	var sx := [0.0, rim * 3.0, ts.x - rim * 3.0, ts.x]
+	var sy := [0.0, rim * 3.0, ts.y - rim * 3.0, ts.y]
+	var dx := [r.position.x, r.position.x + rim, r.end.x - rim, r.end.x]
+	var dy := [r.position.y, r.position.y + rim, r.end.y - rim, r.end.y]
+	for j in 3:
+		for i in 3:
+			on.draw_texture_rect_region(tex, Rect2(dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]),
+				Rect2(sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j]), tint)
 
 ## Soft light: an ellipse that fades to nothing at its edge.
 static func glow(on: CanvasItem, c: Vector2, half: Vector2, tint: Color) -> void:
@@ -118,34 +128,3 @@ static func plus(on: CanvasItem, c: Vector2) -> void:
 		return b), Rect2(c - Vector2(10, 10), Vector2(20, 20)))
 	on.draw_rect(Rect2(c - Vector2(5.5, 1.5), Vector2(11, 3)), Color.WHITE)
 	on.draw_rect(Rect2(c - Vector2(1.5, 5.5), Vector2(3, 11)), Color.WHITE)
-
-## The pointed (ogee) arch that lifts the map button out of the menu bar.
-static func arch(centre: float, half: float, top: float, foot: float) -> PackedVector2Array:
-	var side := PackedVector2Array()
-	var shoulder := top + 34.0
-	side.append(Vector2(half, foot))
-	for i in 15:
-		var t := i / 14.0
-		var a := Vector2(half, shoulder)
-		var b := Vector2(half, top + 11.0)
-		var c := Vector2(half * 0.34, top + 13.0)
-		var d := Vector2(0, top)
-		side.append(a.bezier_interpolate(b, c, d, t))
-	var out := PackedVector2Array()
-	for p in side:
-		out.append(Vector2(centre + p.x, p.y))
-	for i in range(side.size() - 2, -1, -1):
-		out.append(Vector2(centre - side[i].x, side[i].y))
-	return out
-
-static func draw_arch(on: CanvasItem, centre: float, half: float, top: float, foot: float) -> void:
-	var shape := arch(centre, half, top, foot)
-	var tint := PackedColorArray()
-	for p in shape:
-		tint.append(Color("2a8b8c").lerp(Color("123f4c"), clampf((p.y - top) / (foot - top), 0.0, 1.0)))
-	on.draw_colored_polygon(arch(centre, half + 8.0, top - 9.0, foot), Color(0, 0, 0, 0.28))
-	on.draw_colored_polygon(arch(centre, half + 5.0, top - 6.0, foot), Color("7a5420"))
-	on.draw_colored_polygon(arch(centre, half + 3.5, top - 4.5, foot), Color("f0cb74"))
-	on.draw_polygon(shape, tint)
-	glow(on, Vector2(centre, top + 62.0), Vector2(half - 4.0, 54.0), Color(0.72, 1.0, 0.92, 0.42))
-	on.draw_polyline(arch(centre, half - 5.0, top + 6.0, foot), Color(1.0, 0.9, 0.62, 0.45), 1.5, true)

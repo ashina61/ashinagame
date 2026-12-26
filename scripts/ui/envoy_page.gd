@@ -12,7 +12,7 @@ const OPENINGS := [
 	["Ticaret", "Bedesten'im mallarınıza açıktır. Kereste, mermer, kahve; konuşalım."],
 	["Tehdit", "Ordum hazır, gemilerim denizde. Haracını yolla ya da surlarının ardında bekle."],
 ]
-const SEAL := preload("res://assets/ui/iznik_07/muhur.webp")
+const SEAL := preload("res://assets/ui/bar/muhur.webp")
 const UNKNOWN := "Bilinmiyor"
 
 var p: RefCounted   # tall_pages.gd
@@ -239,12 +239,11 @@ func desk(body: Control, to: Dictionary) -> void:
 		look.set_content_margin_all(14)
 		edit.add_theme_stylebox_override(state, look)
 	v.add_child(edit)
-	# The foot of the letter: the writer's name, and the tuğra once it is pressed on.
+	# The foot of the letter: the writer's name, and the seal once it is pressed on.
 	var foot: HBoxContainer = p._line(v, 12)
-	var stamp: TextureRect = p._pic(SEAL, 76)
+	var stamp: TextureRect = p._pic(SEAL, 92)
 	stamp.name = "Stamp"
-	stamp.modulate = Color(1, 1, 1, 0.22)
-	stamp.pivot_offset = Vector2(38, 38)
+	stamp.pivot_offset = Vector2(46, 46)
 	var by: VBoxContainer = p._column(foot, 0)
 	by.add_child(p._text(String(GameState.profile.get("name", "Bey")), 23, Paper.HEAD, true))
 	by.add_child(p._text(String(GameState.city.get("name", "")), 18, Paper.MUTED))
@@ -252,7 +251,7 @@ func desk(body: Control, to: Dictionary) -> void:
 	var left: Label = p._text("", 17, Paper.MUTED)
 	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(left)
-	var send: Button = p._btn("SendLetter", "Tuğranı bas, gönder", true, func(): pass, 66)
+	var send: Button = p._btn("SendLetter", "Mührünü bas, gönder", true, func(): pass, 66)
 	var count := func():
 		draft = edit.text
 		left.text = "%d / %d" % [draft.length(), GameState.LETTER_MAX]
@@ -275,7 +274,7 @@ func desk(body: Control, to: Dictionary) -> void:
 		if player:
 			GameState.talk.keep(to, draft, true, GameState.now())
 		draft = ""
-		# The tuğra comes down on the paper, then the letter goes to its place among the private talks.
+		# The seal comes down on the paper, then the letter goes to its place among the private talks.
 		Audio.play("build", -4.0)
 		stamp.modulate.a = 0.0
 		stamp.scale = Vector2.ONE * 2.2

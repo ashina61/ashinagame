@@ -193,14 +193,30 @@ var naval: Naval = Naval.new(self)
 var pazar: Dictionary = bazaar.fresh()
 ## Founding sancaks and choosing the capital.
 var settle: Settle = Settle.new(self)
-const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c"]
-## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
+const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c",
+	"e6d8b8", "dba52a", "2c8a3e", "103f34", "4a90c4", "c4496a", "647583", "e07a2c"]
+const FLAG_NAMES := ["Al", "Çam yeşili", "Deniz mavisi", "Mor", "Hardal", "Kömür", "Turkuaz", "Gece mavisi", "Kiremit", "Vişne", "Zeytin", "Toprak",
+	"Fildişi", "Altın sarısı", "Zümrüt", "Orman", "Gök mavisi", "Gül", "Çelik", "Turuncu"]
+## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.webp.
 const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal",
-	"capa", "gunes", "yay", "tug", "karanfil", "anahtar", "kandil", "migfer", "top", "teber", "kilic", "zeytin", "ruzgar", "kopru", "kavuk", "kitap", "kurt", "aslan"]
+	"capa", "gunes", "yay", "tug", "karanfil", "anahtar", "kandil", "migfer", "top", "teber", "kilic", "zeytin", "ruzgar", "kopru", "kavuk", "kitap", "kurt", "aslan",
+	"boga", "geyik", "ayi", "at", "baykus", "yilan", "akrep", "yunus", "ari", "koc", "fil", "atnali", "terazi", "kumsaati", "yaba", "oklar", "gurz", "hancer", "dumen", "fener",
+	"gul", "simsek", "alev", "dag", "yuzuk", "ibrik", "cinar", "basak", "uzum", "davul", "nazar", "sorguc"]
+## As the picker lays them out.
+const EMBLEM_GROUPS := {
+	"Hayvanlar": ["kurt", "aslan", "kartal", "at", "atnali", "boga", "geyik", "ayi", "koc", "fil", "baykus", "yunus", "yilan", "akrep", "ari"],
+	"Cenk": ["kilic", "pala", "hancer", "teber", "gurz", "yay", "oklar", "kalkan", "migfer", "top"],
+	"Deniz": ["gemi", "capa", "dumen", "fener", "yaba"],
+	"Gök ve toprak": ["hilal", "yildiz", "gunes", "simsek", "alev", "cinar", "selvi", "lale", "gul", "karanfil", "zeytin", "nar", "uzum", "basak", "dag"],
+	"Şan ve uğur": ["sorguc", "kavuk", "tug", "davul", "yuzuk", "terazi", "anahtar", "kule", "kopru", "ruzgar", "kitap", "kandil", "ibrik", "kumsaati", "nazar"],
+}
 const EMBLEM_NAMES := {"hilal": "Hilal", "yildiz": "Sekiz köşeli yıldız", "lale": "Lale", "nar": "Nar",
 	"selvi": "Selvi", "gemi": "Kadırga", "kule": "Kule", "pala": "Pala", "kalkan": "Kalkan", "kartal": "Kartal",
 	"capa": "Çapa", "gunes": "Güneş", "yay": "Ok ve yay", "tug": "Tuğ", "karanfil": "Karanfil", "anahtar": "Kale anahtarı", "kandil": "Kandil", "migfer": "Miğfer",
-	"top": "Top", "teber": "Teber", "kilic": "Çifte kılıç", "zeytin": "Zeytin dalı", "ruzgar": "Rüzgâr gülü", "kopru": "Köprü", "kavuk": "Kavuk", "kitap": "Kitap", "kurt": "Bozkurt", "aslan": "Aslan", "ozel": "Kendi sancağın"}
+	"top": "Top", "teber": "Teber", "kilic": "Çifte kılıç", "zeytin": "Zeytin dalı", "ruzgar": "Rüzgâr gülü", "kopru": "Köprü", "kavuk": "Kavuk", "kitap": "Kitap", "kurt": "Bozkurt", "aslan": "Aslan",
+	"boga": "Boğa", "geyik": "Geyik", "ayi": "Ayı", "at": "At", "baykus": "Baykuş", "yilan": "Yılan", "akrep": "Akrep", "yunus": "Yunus", "ari": "Arı", "koc": "Koç", "fil": "Fil",
+	"atnali": "Nal ve nazar", "terazi": "Terazi", "kumsaati": "Kum saati", "yaba": "Üç dişli yaba", "oklar": "Üç ok", "gurz": "Çifte gürz", "hancer": "Hançer", "dumen": "Dümen", "fener": "Deniz feneri",
+	"gul": "Gül", "simsek": "Şimşek", "alev": "Alev", "dag": "Yüce dağ", "yuzuk": "Yakut yüzük", "ibrik": "İbrik", "cinar": "Ulu çınar", "basak": "Başak", "uzum": "Üzüm", "davul": "Davul", "nazar": "Nazar", "sorguc": "Sorguç", "ozel": "Kendi sancağın"}
 const NAME_MIN := 2
 const NAME_MAX := 20
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
@@ -2787,6 +2803,14 @@ func mark_report_read(report_id: String) -> void:
 			_dirty = true
 			reports_changed.emit()
 
+## All of them, or one kind, are read.
+func mark_reports_read(filter := "all") -> void:
+	for r in reports:
+		if filter == "all" or report_group(r) == filter:
+			r["read"] = true
+	_dirty = true
+	reports_changed.emit()
+
 ## Throws reports away: all, or one kind ("letter", "spy", "battle"). Returns how many.
 func clear_reports(filter := "all") -> int:
 	var keep := reports.filter(func(r): return filter != "all" and report_group(r) != filter)
@@ -5298,6 +5322,14 @@ static func format_change(value: float) -> String:
 ## 10 -> "+%10", -20 -> "-%20": the Turkish order.
 static func format_percent(value: float) -> String:
 	return "%s%%%d" % ["-" if roundi(value) < 0 else "+", absi(roundi(value))]
+
+## 12345 -> "12.3B" (bin), 1234567 -> "1.2M".
+static func format_short(value: float) -> String:
+	if value >= 1000000:
+		return "%.1fM" % (floorf(value / 100000) / 10.0)
+	if value >= 10000:
+		return "%.1fB" % (floorf(value / 100) / 10.0)
+	return format_amount(int(value))
 
 ## 1234 -> "1.234", Turkish thousands separator.
 static func format_amount(value: int) -> String:
