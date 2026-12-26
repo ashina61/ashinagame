@@ -29,6 +29,7 @@ var towers: RefCounted = preload("res://scripts/ui/kule_page.gd").new(self)
 var goc: RefCounted = preload("res://scripts/ui/goc_page.gd").new(self)
 var yurt: RefCounted = preload("res://scripts/ui/yurt_page.gd").new(self)
 var forts: RefCounted = preload("res://scripts/ui/hisar_page.gd").new(self)
+var me: RefCounted = preload("res://scripts/ui/profil_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var market_tab := "tuccar"
 var _amount := 0          # which step of the market amounts
@@ -41,13 +42,12 @@ func fill(body: VBoxContainer, mode: String) -> bool:
 	var drawn := _draw_page(body, mode)
 	if drawn:
 		for l in body.find_children("*", "Label", true, false):
-			l.add_theme_constant_override("outline_size", 0)   # ink on paper needs no rim
+			if not l.has_meta("rim"):
+				l.add_theme_constant_override("outline_size", 0)   # ink on paper needs no rim
 	return drawn
 
 func _draw_page(body: VBoxContainer, mode: String) -> bool:
 	gs = d.get_node("/root/GameState")
-	_ticks.clear()
-	_cost_shown.clear()
 	var home: String = d._army_building if mode == "army" else HOME.get(mode, "")
 	if home != "" and mode != "abide" and gs.building_level(home) > 0:
 		_level_card(body, home, gs.plot_with(home))
@@ -92,12 +92,20 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"towers": towers.fill(body)
 		"yurt": yurt.fill(body)
 		"forts": forts.fill(body)
+		"settings":
+			me.fill(body)
+			return true
 		"report": return orderly.report(body)
 		"shield": siege.shield(body)
 		_: return false
 	return true
 
 ## Called with every live refresh of the dialog.
+## The old page is gone, and with it what kept its numbers fresh.
+func hush() -> void:
+	_ticks.clear()
+	_cost_shown.clear()
+
 func tick() -> void:
 	for t in _ticks:
 		t.call()

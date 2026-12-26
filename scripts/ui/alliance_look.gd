@@ -100,6 +100,7 @@ func tabs(body: Control, list: Array, now: String, pick: Callable) -> void:
 		var on: bool = t[0] == now
 		var b := Button.new()
 		b.name = "Tab_" + t[0]
+		b.set_meta("plain", true)
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(0, 88)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
