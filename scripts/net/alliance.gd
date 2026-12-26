@@ -74,6 +74,12 @@ const ERRORS := {
 	"already building": "Külliyede aynı anda bir yapı yükselir.",
 	"already prepared": "Zaten hazır.",
 	"already aided": "Bu hafta onarım yardımı aldın.",
+	"not the war hour": "Savaş akşamı bitti; bu akın sayılmadı.",
+	"already raided": "Bir akın daha için biraz bekle.",
+	"fort is ours": "Burası zaten sizin.",
+	"fort is safe": "Yeni alındı: üç gün kimse saldıramaz.",
+	"too many forts": "İttifakınız bundan fazlasını tutamaz.",
+	"needs a hisar": "Taht'a yalnız Büyük Hisar tutan ittifaklar saldırabilir.",
 	"alliances_tag_key": "Bu kısaltma başka bir ittifakın.",
 	"alliances_name_key": "Bu ad başka bir ittifakın.",
 }
@@ -597,12 +603,23 @@ func refresh(search := "") -> String:
 		for island in yurts["data"]:
 			var x: Dictionary = yurts["data"][island]
 			_remote["yurts"][island] = x.merged({"ours": x["id"] == String(_remote["mine"].get("id", "")), "stage": _gs().yurt.stage(x)})
+	# Strongholds; a server from before them has none, and nobody holds anything.
+	var forts: Dictionary = await online.call_rpc("fort_state", {})
+	var back := []
+	if forts["code"] < 300 and forts["data"] is Dictionary and forts["data"].get("forts") is Dictionary:
+		_remote["forts"] = forts["data"]["forts"]
+		_remote["fort_goals"] = forts["data"].get("goals", {})
+		_remote["season0"] = int(forts["data"].get("season0", 0))
+		_gs().forts.data["drill"] = forts["data"].get("drill", {})
+		back = forts["data"].get("home", [])
 	var calls: Dictionary = await online.call_rpc("alliance_invites_state", {})
 	for side in ["sent", "got"]:
 		_remote[side] = []
 		if calls["code"] < 300 and typeof(calls["data"]) == TYPE_DICTIONARY:
 			for x in calls["data"].get(side, []):
 				_remote[side].append(x.merged({"alliance": str(x.get("alliance", "")), "at": _time(String(x.get("at", "")))}, true))
+	for id in back:
+		await _gs().forts.recall(id)      # it fell, or we left them
 	r = await online._request("GET", "/rest/v1/alliance_applications?select=alliance_id&user_id=eq.%s" % uid, null)
 	_remote["applied"] = r["data"].map(func(x): return str(x["alliance_id"])) if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY else []
 	r = await online._request("GET", "/rest/v1/alliance_members?select=alliance_id,rank&user_id=eq.%s" % uid, null)

@@ -125,6 +125,8 @@ func needs(index := -1) -> Array:
 		{"id": "gemi", "name": "Gemilerin ve askerlerin evde olsun", "ok": not gs.missions.any(func(m): return m["kind"] != "attack_in" and (m.get("from", "") == c["id"] or m.get("to", "") == c["id"]))},
 		{"id": "huzur", "name": "Şehre saldıran ya da el koyan olmasın", "ok": not gs.siege.occupied(i) and not gs.siege.port_shut(i) and not _attacked(c["id"])},
 	]
+	if gs.forts.war_day(gs.now()):
+		out.append({"id": "savas", "name": "Hisar savaşının olduğu gün göç edilmez; yarını bekle", "ok": false})
 	if rest_left() > 0:
 		out.append({"id": "ara", "name": "Son göçten sonra %d gün geçsin: %s kaldı" % [int(rule("days", 14)), gs.format_span(rest_left())], "ok": false})
 	if price() > 0:

@@ -1453,7 +1453,7 @@ func _process(delta: float) -> void:
 const ACTION_ICONS := {
 	"Yükselt": ["yukselt", "Yükselt"], "İnşa ediliyor": ["sure", ""], "İnşa": ["insa", "İnşa Et"],
 	"Kurulacak": ["insa", "Kur"], "Yönet": ["yonet", "Yönet"], "Diplomasi": ["anlasma", "Diplomasi"],
-	"Adaya git": ["git", "Adaya git"], "İttifaka bak": ["anlasma", "İttifaka bak"], "Şehre git": ["sehir", "Şehre git"], "Şehre geç": ["sehir", "Şehre geç"],
+	"Adaya git": ["git", "Adaya git"], "Hisara bak": ["harp", "Hisara bak"], "İttifaka bak": ["anlasma", "İttifaka bak"], "Şehre git": ["sehir", "Şehre git"], "Şehre geç": ["sehir", "Şehre geç"],
 	"Kaynak gönder": ["git", "Gönder"], "Göç et": ["git", "Göç et"], "Sancak kur": ["sancak", "Sancak kur"], "Seferler": ["seferler", "Seferler"],
 	"Saldır": ["saldir", "Saldır"], "Yağma et": ["saldir", "Yağma et"], "İptal": ["iptal", "İptal"],
 	"İnşaat sırası dolu": ["sure", "Sıra dolu"], "En üst seviye": ["onay", "En üst"], "Yükseltilemez": ["kilit", "Kapalı"],
@@ -2083,10 +2083,9 @@ func show_island_info(info: Dictionary) -> void:
 			upgrade_btn.text = "İttifaka bak"
 		"fort":
 			meta_label.text = "%s  ·  %d:%d  ·  %s" % [{"taht": "Denizlerin tahtı", "hisar": "Büyük Hisar", "karakol": "Karakol"}[info["fort"]], info["cell"].x, info["cell"].y, GameData.region_name(info["region"]).trim_suffix("nda") if info["region"] >= 0 else "dünyanın ortası"]
-			cost_label.text = {"taht": "Buraya şehir kurulmaz; yalnız Büyük Hisar sahibi ittifaklar göz dikebilir.", "hisar": "Boğazı tutan kale. Bir ittifak alır, faydası bütün üyelerine olur.", "karakol": "Küçük kale. Bir ittifak alır, üyelerinin üretimi artar."}[info["fort"]]
-			cost_label.text += "  ·  Yolculuk %s" % GameState.format_span(info["distance"])
-			upgrade_btn.text = "Savaşlar yakında"
-			upgrade_btn.disabled = true
+			cost_label.text = "%s  ·  Surlar %%%d  ·  %s" % [dialog._upright.forts._who(info["id"]), ceili(GameState.forts.strength(info["id"]) * 100.0), dialog._upright.forts.Pasa.words(GameState.forts.power(info["id"]))]
+			cost_label.text += "  ·  " + GameState.forts.evening_words(info["fort"])
+			upgrade_btn.text = "Hisara bak"
 		_:
 			meta_label.text = "Boş şehir yeri"
 			cost_label.text = "Buraya yeni bir şehir (sancak) kurabilirsin."
@@ -2445,6 +2444,8 @@ func _on_upgrade_pressed() -> void:
 				island_requested.emit(_island_info["id"])
 			"kulliye":
 				dialog.visit_alliance(_island_info["yurt"]["id"])
+			"fort":
+				dialog.open_forts(_island_info["id"])
 			"settling":
 				dialog.open_missions()
 			"empty":

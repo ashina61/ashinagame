@@ -5,6 +5,7 @@ extends RefCounted
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
+const WorldMap := preload("res://scripts/world_map.gd")
 const Hanging := preload("res://scripts/ui/hanging_sancak.gd")
 const Bars := preload("res://scripts/ui/bars.gd")
 const LIGHT := Color("fff6e2")
@@ -260,6 +261,24 @@ func _home(body: Control) -> void:
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		purse.add_child(n)
 	purse.add_child(press("GoPurse", "Kasa", false, func(): d.open_yurt("kasa"), 48))
+	_strongholds(body)
+
+## The strongholds we hold, and the next evening of war.
+func _strongholds(body: Control) -> void:
+	var f: RefCounted = GameState.forts
+	var ids: Array = f.held(f.mine())
+	var soon: String = "karakol"
+	for of in f.KINDS:
+		if float(f.evening(of, GameState.now())["open"]) < float(f.evening(soon, GameState.now())["open"]):
+			soon = of
+	var on: bool = f.fighting(soon)
+	var line: HBoxContainer = p()._line(p()._card(body, "Forts", on, 8), 14)
+	line.add_child(p()._pic(WorldMap.picture(ids[0] if not ids.is_empty() else "hisar_1"), 104))
+	var c: VBoxContainer = p()._column(line, 2)
+	p()._head(c, "Hisarlar", 24)
+	c.add_child(p()._text(", ".join(ids.map(func(id): return GameData.island_brief(id)["name"])) if not ids.is_empty() else "Henüz hisarınız yok", 20, Paper.INK if not ids.is_empty() else Paper.MUTED, not ids.is_empty()))
+	c.add_child(p()._text("%s: %s" % [f.rules["kinds"][soon]["name"], f.evening_words(soon)], 19, Paper.RED if on else Paper.MUTED, on))
+	line.add_child(press("GoForts", "Aç", true, func(): d.open_forts(), 60))
 
 ## Told once, on the pages where it matters: the other people are not real yet.
 func sample_note(body: Control) -> void:

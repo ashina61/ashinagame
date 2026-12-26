@@ -57,6 +57,7 @@ var pazar: Dictionary = {}
 var pashas: Dictionary = {}
 var works: Dictionary = {}
 var hearth: Dictionary = {}   # ittifak yurdu, külliye, kasa
+var forts: Dictionary = {}    # karakol, hisar, taht, boğaz vergisi
 var tales: Dictionary = {}
 var conquest: Dictionary = {}
 var ornaments: Dictionary = {}  # what the feasts sell for the town (data/ornaments.json)
@@ -109,6 +110,7 @@ func _init() -> void:
 	pazar = _read_json("res://data/pazar.json")
 	pashas = _read_json("res://data/pasalar.json")
 	hearth = _read_json("res://data/yurt.json")
+	forts = _read_json("res://data/hisar.json")
 	works = _read_json("res://data/eserler.json")
 	tales = _read_json("res://data/olaylar.json")
 	conquest = _read_json("res://data/fetih.json")

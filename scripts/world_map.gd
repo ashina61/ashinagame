@@ -342,16 +342,18 @@ func _island(id: String) -> void:
 
 ## The square sancak of an alliance on its gilt pole.
 func _banner(foot: Vector2, colour: Color, emblem: Texture2D, size := 1.0) -> void:
-	var g := _grow() * size
+	sancak(self, foot, colour, emblem, _grow() * size)
+
+static func sancak(on: CanvasItem, foot: Vector2, colour: Color, emblem: Texture2D, g: float) -> void:
 	var top := foot - Vector2(0, 72 * g)
-	draw_line(foot, top, Color("3b2f25"), 5.5 * g, true)
-	draw_line(foot, top, Color("d9a441"), 3.0 * g, true)
+	on.draw_line(foot, top, Color("3b2f25"), 5.5 * g, true)
+	on.draw_line(foot, top, Color("d9a441"), 3.0 * g, true)
 	var cloth := PackedVector2Array([top + Vector2(0, 2) * g, top + Vector2(46, 6) * g, top + Vector2(40, 21) * g, top + Vector2(46, 38) * g, top + Vector2(0, 35) * g])
-	draw_colored_polygon(cloth, colour)
+	on.draw_colored_polygon(cloth, colour)
 	cloth.append(cloth[0])
-	draw_polyline(cloth, Color("ffe7a0"), 2.0 * g, true)
-	draw_circle(top, 4.5 * g, Color("f0c060"), true, -1.0, true)
-	draw_texture_rect(emblem, Rect2(top + Vector2(7, 7) * g, Vector2(25, 25) * g), false)
+	on.draw_polyline(cloth, Color("ffe7a0"), 2.0 * g, true)
+	on.draw_circle(top, 4.5 * g, Color("f0c060"), true, -1.0, true)
+	on.draw_texture_rect(emblem, Rect2(top + Vector2(7, 7) * g, Vector2(25, 25) * g), false)
 
 func _fort(id: String) -> void:
 	var kind := GameData.island_kind(id)
@@ -360,6 +362,15 @@ func _fort(id: String) -> void:
 	var line := ""
 	if _zoom >= CLOSE:
 		line = "%d:%d · %s" % [cell.x, cell.y, GameState.format_span(GameState.travel_seconds(GameState.city.get("island", ""), id))]
+	var who: Dictionary = GameState.forts.holder(id)
+	if not who.is_empty():
+		var look := Alliance.banner_of(who)
+		_banner(island_pos(id) + Vector2(0, -_width(id) * 0.1), look["color"], Sancak.arma(look["emblem"]), 1.25)
+	if GameState.forts.fighting(kind):
+		var at := island_pos(id) + Vector2(0, _width(id) * 0.08)
+		draw_circle(at, 25.0 * g, Color("c22f20"), true, -1.0, true)
+		draw_circle(at, 21.0 * g, Color("fbeecb"), true, -1.0, true)
+		draw_texture_rect(SWORDS, Rect2(at - Vector2.ONE * 17.0 * g, Vector2.ONE * 34.0 * g), false)
 	Sign.plate(self, island_pos(id) + Vector2(0, _width(id) * 0.27), GameData.island_brief(id)["name"], line, UiTheme.icon("sancak"), kind != "karakol", g)
 
 ## Swords and anchors over the islands where a town or a port is held, by us or against us.
@@ -429,7 +440,7 @@ func _route(m: Dictionary) -> void:
 	# Wake behind the ship.
 	for i in range(1, 5):
 		draw_circle(ship - dir * (26.0 + i * 13.0) + Vector2(0, 12), 9.0 - i * 1.6, Color(1, 1, 1, 0.4 - i * 0.08), true, -1.0, true)
-	var tex := _tex("gemi_savas" if hostile or m["kind"] in ["raid", "occupy", "blockade"] else "gemi")
+	var tex := _tex("gemi_savas" if hostile or m["kind"] in ["raid", "occupy", "blockade", "fort"] else "gemi")
 	var size := Vector2.ONE * 84.0 * _grow()
 	size.y *= float(tex.get_height()) / tex.get_width()
 	draw_set_transform(ship + Vector2(0, sin(Time.get_ticks_msec() / 500.0) * 2.0), 0.0, Vector2(-1.0 if dir.x < 0.0 else 1.0, 1.0))

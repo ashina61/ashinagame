@@ -365,6 +365,12 @@ func _trouble() -> void:
 		["Akin5", "Orta oba · sv. 5", func(): return try_.call(5)],
 		["Akin8", "Toplu oba · sv. 8", func(): return try_.call(8)],
 		["Akin18", "Büyük oba · sv. 18", func(): return try_.call(18)]], Paper.RED)
+	_card("İttifak ve hisar", "Önce bir ittifakta ol. Savaş borusu bütün hisarları iki saat açar.", [
+		["Horns", "Savaş borusunu çal", func(): return Cheats.horns()],
+		["Lead", "Lider ol", func(): return Cheats.lead(), PLUM],
+		["Purse", "Kasayı doldur", func(): return Cheats.purse()],
+		["Karakol", "Karakol ver", func(): return Cheats.fort("karakol"), PLUM],
+		["Hisar", "Büyük Hisar ver", func(): return Cheats.fort("hisar"), PLUM]], Paper.RED)
 	_card("Şehrin hâli", "Savaşsız, hemen olur.", [
 		["Held", "Şehir işgal altında", func(): Cheats.seize("held"), PLUM],
 		["Port", "Liman ablukada", func(): Cheats.seize("port"), PLUM],

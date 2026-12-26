@@ -1152,19 +1152,19 @@ func _fill_missions() -> void:
 		row.add_theme_constant_override("separation", 12)
 		body.add_child(row)
 		var isl := GameData.island_data(m["island"])
-		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "occupy": "İşgal", "blockade": "Abluka", "spy": "Hafiye", "recall": "Hafiye dönüşü", "deploy": "Konuşlandırma", "gift": "Hediye", "support": "Destek", "swap": "Takas"}.get(m["kind"], "Sefer")
+		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "occupy": "İşgal", "blockade": "Abluka", "spy": "Hafiye", "recall": "Hafiye dönüşü", "deploy": "Konuşlandırma", "gift": "Hediye", "support": "Destek", "fort": "Hisar seferi", "swap": "Takas"}.get(m["kind"], "Sefer")
 		var text := "%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]]
 		var color := C_TEXT
 		var target_name: String = GameState.neighbor_at(m["island"], m["spot"]).get("city", isl.get("name", ""))
 		row.add_child(_thumb(UiTheme.icon({"transport": "git", "colonize": "sancak", "raid": "saldir", "occupy": "saldir", "blockade": "gemi",
-			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "gift": "odul", "support": "destek", "swap": "anlasma", "attack_in": "saldir"}.get(m["kind"], "seferler")), 44))
+			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "gift": "odul", "support": "destek", "swap": "anlasma", "attack_in": "saldir", "fort": "saldir"}.get(m["kind"], "seferler")), 44))
 		var action: Button = null
 		if m["phase"] == "siege":
 			var b: Dictionary = m["battle"]
 			var morale: Array = b["morale"]
 			text = "Kuşatma · %s · tur %d / %d · moral %d–%d" % [target_name, b["rounds"].size(), int(GameData.battle_rule("max_rounds", 12)), roundi(morale[0]), roundi(morale[1])]
 			if m.get("akin", false):
-				text = "Akın · %s · ordun seni bekliyor" % target_name
+				text = "Akın · %s · %s" % [target_name, "ordun seni bekliyor" if GameState.akin_waits(m["id"]) else "savaş saatini bekliyor"]
 			color = UiTheme.C_ACCENT
 			action = _button("Geri çekil", false)
 			action.name = "Retreat"
@@ -1884,6 +1884,8 @@ static func report_title(r: Dictionary) -> String:
 		return ("Şehir kurtuldu · %s" if r["won"] else "Ayaklanma bastırıldı · %s") % r["target"]
 	if r.get("mode", "") == "harbour":
 		return ("Liman kurtarıldı · %s" if r["won"] else "Abluka yarılamadı · %s") % r["target"]
+	if r.get("mode", "") == "hisar":
+		return ("Alındı · %s" if r.get("taken", false) else "Surlar dövüldü · %s" if r["won"] else "Akın püskürtüldü · %s") % r["target"]
 	if r.get("mode", "") == "fetih":
 		return ("Fetih · %s" if r["won"] else "Fetih: %s dayandı") % r["target"]
 	if r.get("mode", "") == "blockade":
@@ -2809,6 +2811,13 @@ func open_goc(island := "") -> void:
 func open_yurt(tab := "kulliye") -> void:
 	_upright.yurt.fresh(tab)
 	_open("yurt")
+
+## The strongholds of the sea, or one of them.
+func open_forts(id := "", job := "") -> void:
+	_raid = {}
+	_raid_counts.clear()
+	_upright.forts.fresh(id, job)
+	_open("forts")
 
 ## Another alliance as a visitor sees it.
 func visit_alliance(id: String) -> void:
@@ -4371,7 +4380,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "goc", "yurt"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "goc", "yurt", "forts"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4776,7 +4785,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "goc": "gemi", "yurt": "anlasma", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "goc": "gemi", "yurt": "anlasma", "forts": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4955,7 +4964,7 @@ func _hero_id() -> String:
 				"spy":
 					return "hafiye"
 			return "serasker"
-		"raid", "deploy", "tophane", "drill", "pashas", "conquest":
+		"raid", "deploy", "tophane", "drill", "pashas", "conquest", "forts":
 			return "serasker"
 		"pirate":
 			return "kaptan"
@@ -5000,6 +5009,7 @@ const HERO_LINES := {
 	"governor": "Vali emrini bekler paşam.",
 	"pashas": "Paşasız ordu, dümensiz gemidir.",
 	"conquest": "Beş diyar, tek sancak paşam!",
+	"forts": "Boğazı tutan, denizi tutar.",
 	"works": "Taş üstüne taş, ad üstüne ad paşam.",
 	"goc": "Yurt, dostun yanıdır paşam.",
 	"yurt": "Birlikten kuvvet, kuvvetten külliye doğar.",
