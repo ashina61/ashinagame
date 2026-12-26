@@ -9,6 +9,7 @@ const Bars := preload("res://scripts/ui/bars.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Hanging := preload("res://scripts/ui/hanging_sancak.gd")
 const DayLight := preload("res://scripts/day_light.gd")
+const Plaque := preload("res://scripts/ui/plaque.gd")
 const Medal := preload("res://scripts/ui/medal_switch.gd")
 const SEAL := preload("res://assets/ui/iznik_07/muhur.webp")
 const CHEST := preload("res://assets/ui/iznik_07/sandik.webp")
@@ -53,13 +54,9 @@ func fill(body: Control) -> void:
 
 # --- Parts ------------------------------------------------------------------------------
 
-## A plate in the player's own colour.
+## A plate with a ribbon in this colour.
 func _plate(body: Control, node_name: String, cloth: Color) -> VBoxContainer:
-	var plate := PanelContainer.new()
-	plate.name = node_name
-	var face := UiTheme.box(cloth.lerp(Paper.NAVY, 0.55).darkened(0.12), Paper.GOLD, 3, 18)
-	face.set_content_margin_all(14)
-	plate.add_theme_stylebox_override("panel", face)
+	var plate := Plaque.make(node_name, cloth)
 	p._add(body, plate)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)

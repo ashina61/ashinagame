@@ -609,7 +609,7 @@ func _show_end() -> void:
 
 func _what_next() -> String:
 	if practice:
-		return "Talimdi: gemiler ödünçtü, kimse batmadı. Menü › Savaş provası'nda yine deneyebilirsin."
+		return "Talimdi: gemiler ödünçtü, kimse batmadı. Seferler › Talim'de yine deneyebilirsin."
 	if report.has("words"):
 		return report["words"]
 	if settle.is_valid():

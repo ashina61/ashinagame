@@ -550,7 +550,8 @@
 		"late": {
 			"from_level": 10,
 			"pct_per_level": 5,
-			"loot_pct_per_level": 9
+			"loot_pct_per_level": 9,
+			"hoard": 1.1
 		},
 		"fleet_from_level": {
 			"kadirga": [
@@ -618,7 +619,8 @@
 			"late": {
 				"from_level": 10,
 				"pct_per_level": 5,
-				"loot_pct_per_level": 9
+				"loot_pct_per_level": 9,
+				"hoard": 1.1
 			},
 			"wall_per_level": 0.34,
 			"stock_per_level": {
@@ -643,7 +645,9 @@
 			"drill_cost": 2,
 			"upkeep": 2,
 			"ransom_per_level": 150,
-			"bridgehead_pct": 40, "flee_after": 3, "flee_hours": 48
+			"bridgehead_pct": 40,
+			"flee_after": 3,
+			"flee_hours": 48
 		}
 	},
 	"spy": {

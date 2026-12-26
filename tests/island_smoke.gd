@@ -63,9 +63,11 @@ func _test() -> void:
 	foreign._refresh()
 	check(foreign.guard_label.text.contains("Sur: 3") and foreign.guard_label.text.contains("Asker: Bilinmiyor"), "a spy shows what he saw, no more")
 	gs.reports.clear()
-	var said: int = gs.reports.size()
+	var talk: String = gs.talk.with("Mehmed Ağa")
 	check(gs.write_letter("Mehmed Ağa", "Çamlıca", "  ") != "", "an empty letter stays home")
-	check(gs.write_letter("Mehmed Ağa", "Çamlıca", "Barış yapalım") == "" and gs.reports.size() == said + 1 and gs.reports[0]["answers"] == "Barış yapalım", "a governor answers a letter")
+	var sent: String = gs.write_letter("Mehmed Ağa", "Çamlıca", "Barış yapalım")
+	gs.clock_offset += 10.0      # he takes a moment to write back
+	check(sent == "" and gs.talk.lines(talk).size() == 2 and gs.talk.lines(talk)[0]["text"] == "Barış yapalım" and gs.reports.is_empty(), "a governor answers a letter")
 	check(gs.write_letter("Mehmed Ağa", "Çamlıca", "Yine ben") != "", "one letter at a time")
 	foreign.close()
 	await process_frame

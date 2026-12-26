@@ -2,26 +2,144 @@
 	"divan": 12,
 	"stages": 5,
 	"goods": [
-		{"kereste": 30000, "mermer": 25000},
-		{"kereste": 60000, "mermer": 60000},
-		{"kereste": 110000, "mermer": 120000, "own": 15000},
-		{"kereste": 180000, "mermer": 210000, "own": 35000},
-		{"kereste": 280000, "mermer": 360000, "own": 70000, "akce": 250000}
+		{
+			"kereste": 60000,
+			"mermer": 50000
+		},
+		{
+			"kereste": 120000,
+			"mermer": 120000
+		},
+		{
+			"kereste": 220000,
+			"mermer": 240000,
+			"own": 30000
+		},
+		{
+			"kereste": 360000,
+			"mermer": 420000,
+			"own": 70000
+		},
+		{
+			"kereste": 560000,
+			"mermer": 720000,
+			"own": 140000,
+			"akce": 250000
+		}
 	],
-	"days": [2, 4, 7, 12, 20],
-	"dearer": [1.0, 1.35, 1.8, 2.4, 3.2],
-	"imece": {"hours": 3, "every_hours": 20},
-	"stage_names": ["Temel", "Duvarlar", "Kemerler", "Kubbeler", "Son taş"],
+	"days": [
+		2,
+		4,
+		7,
+		12,
+		20
+	],
+	"dearer": [
+		1.0,
+		1.35,
+		1.8,
+		2.4,
+		3.2
+	],
+	"imece": {
+		"hours": 3,
+		"every_hours": 20
+	},
+	"stage_names": [
+		"Temel",
+		"Duvarlar",
+		"Kemerler",
+		"Kubbeler",
+		"Son taş"
+	],
 	"works": {
-		"su_kemeri": {"name": "Ulu Su Kemeri", "own": "cini", "at": [-700, -1312], "size": 1.2, "text": "Dağların suyu kemer kemer şehirlere iner; çeşmeler hiç susmaz.",
-			"step": {"growth_pct": 3, "happiness": 5}, "done": {"housing": 150, "growth_pct": 10}},
-		"ulu_kulliye": {"name": "Ulu Külliye", "own": "cini", "at": [700, -1345], "size": 1.0, "text": "Camisi, medreseleri, aşhanesi: âlim de yolcu da kapısını açık bulur.",
-			"step": {"science_pct": 2, "happiness": 5}, "done": {"science_pct": 6, "happiness": 25}},
-		"buyuk_carsi": {"name": "Büyük Çarşı", "own": "kahve", "at": [-345, -1372], "size": 0.72, "text": "Yüz kubbenin altında yedi iklimin malı satılır.",
-			"step": {"tax_pct": 2}, "done": {"tax_pct": 5, "ship_capacity_pct": 10}},
-		"deniz_hisari": {"name": "Deniz Hisarı", "own": "guherchile", "at": [-560, 1352], "size": 1.0, "text": "Körfezin ağzındaki kayalıkta nöbet tutar; geçeni o görür, geçmeyeni o bilir.",
-			"step": {"naval_attack_pct": 1, "travel_pct": -1}, "done": {"naval_attack_pct": 5, "travel_pct": -5}},
-		"ulu_dokumhane": {"name": "Ulu Dökümhane", "own": "guherchile", "at": [325, -1372], "size": 0.72, "text": "Beş ocağı gece gündüz yanar, dökülen topun sesi adadan adaya duyulur.",
-			"step": {"attack_pct": 1}, "done": {"wall_damage_pct": 10, "powder_pct": 5}}
+		"su_kemeri": {
+			"name": "Ulu Su Kemeri",
+			"own": "cini",
+			"at": [
+				-700,
+				-1312
+			],
+			"size": 1.2,
+			"text": "Dağların suyu kemer kemer şehirlere iner; çeşmeler hiç susmaz.",
+			"step": {
+				"growth_pct": 3,
+				"happiness": 5
+			},
+			"done": {
+				"housing": 150,
+				"growth_pct": 10
+			}
+		},
+		"ulu_kulliye": {
+			"name": "Ulu Külliye",
+			"own": "cini",
+			"at": [
+				700,
+				-1345
+			],
+			"size": 1.0,
+			"text": "Camisi, medreseleri, aşhanesi: âlim de yolcu da kapısını açık bulur.",
+			"step": {
+				"science_pct": 2,
+				"happiness": 5
+			},
+			"done": {
+				"science_pct": 6,
+				"happiness": 25
+			}
+		},
+		"buyuk_carsi": {
+			"name": "Büyük Çarşı",
+			"own": "kahve",
+			"at": [
+				-345,
+				-1372
+			],
+			"size": 0.72,
+			"text": "Yüz kubbenin altında yedi iklimin malı satılır.",
+			"step": {
+				"tax_pct": 2
+			},
+			"done": {
+				"tax_pct": 5,
+				"ship_capacity_pct": 10
+			}
+		},
+		"deniz_hisari": {
+			"name": "Deniz Hisarı",
+			"own": "guherchile",
+			"at": [
+				-560,
+				1352
+			],
+			"size": 1.0,
+			"text": "Körfezin ağzındaki kayalıkta nöbet tutar; geçeni o görür, geçmeyeni o bilir.",
+			"step": {
+				"naval_attack_pct": 1,
+				"travel_pct": -1
+			},
+			"done": {
+				"naval_attack_pct": 5,
+				"travel_pct": -5
+			}
+		},
+		"ulu_dokumhane": {
+			"name": "Ulu Dökümhane",
+			"own": "guherchile",
+			"at": [
+				325,
+				-1372
+			],
+			"size": 0.72,
+			"text": "Beş ocağı gece gündüz yanar, dökülen topun sesi adadan adaya duyulur.",
+			"step": {
+				"attack_pct": 1
+			},
+			"done": {
+				"wall_damage_pct": 10,
+				"powder_pct": 5
+			}
+		}
 	}
 }

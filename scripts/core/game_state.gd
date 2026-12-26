@@ -572,7 +572,14 @@ func _site_rate(res: String) -> float:
 	var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
 	var pct := bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else bonus("lux_pct")
 	pct += production_boost(res) + bonus("site_pct")
-	return working_hands(res) * float(per_worker.get(res, 0.0)) * (1.0 + pct / 100.0) * (1.0 - corruption())
+	return working_hands(res) * float(per_worker.get(res, 0.0)) * site_yield(res) * (1.0 + pct / 100.0) * (1.0 - corruption())
+
+## A deep vein gives more to every hand: 1.0 on the first eight levels of a site, more above.
+func site_yield(res: String, island_id := "") -> float:
+	var table := _site_table(res)
+	if table.is_empty():
+		return 1.0
+	return 1.0 + float(table[clampi(site_level(res, island_id), 1, table.size()) - 1].get("yield", 0)) / 100.0
 
 ## Workers counted by what they do: those above the site's limit are in each
 ## other's way and give only a share of a full day's work.
@@ -600,7 +607,7 @@ func production_breakdown(res: String) -> Dictionary:
 	if res in city_sites():
 		var per_worker: Dictionary = GameData.econ("per_worker_hour", {})
 		out["workers"] = int(workers.get(res, 0))
-		out["base"] = working_hands(res) * float(per_worker.get(res, 0.0))
+		out["base"] = working_hands(res) * float(per_worker.get(res, 0.0)) * site_yield(res)
 		out["pct"] = (bonus("wood_pct") if res == "kereste" else bonus("marble_pct") if res == "mermer" else bonus("lux_pct")) + production_boost(res) + bonus("site_pct")
 		out["gross"] = _site_rate(res)
 	if res == "kahve":
@@ -1542,8 +1549,12 @@ func actions_free(index := -1) -> int:
 		return 0
 	return action_points(index) - actions_used(index)
 
+## The realm's best İskele builds its hulls: the higher it is, the more a şayka carries.
 func ship_capacity() -> int:
-	return roundi(int(GameData.econ("ships", {}).get("capacity", 500)) * (1.0 + bonus("ship_capacity_pct") / 100.0))
+	var hold := float(GameData.econ("ships", {}).get("capacity", 500))
+	for i in cities.size():
+		hold = maxf(hold, GameData.effect("iskele", "ship_load", building_level("iskele", i)))
+	return roundi(hold * (1.0 + bonus("ship_capacity_pct") / 100.0))
 
 func ships_away() -> int:
 	var n := 0
@@ -2085,7 +2096,9 @@ func _ai_base(island_id: String, level: int, camp := false) -> Dictionary:
 		for part in [garrison, fleet, stock]:
 			var swell := 1.0 + over * float(late["loot_pct_per_level" if part == stock else "pct_per_level"]) / 100.0
 			for id in part:
-				part[id] = roundi(int(part[id]) * swell)
+				# Their stores grow with the times as the player's do; their gold does not.
+				var hoard := pow(float(late.get("hoard", 1.0)), over) if part == stock and id != "akce" else 1.0
+				part[id] = roundi(int(part[id]) * swell * hoard)
 	return {"units": garrison, "fleet": fleet, "stock": stock}
 
 ## A neighbour town as it stands at time `at`: after a raid it rebuilds over "recover_hours".
@@ -2905,8 +2918,9 @@ func daily_reward(day: int) -> Dictionary:
 		divan = building_level("divan", 0)
 	var scale := 1.0 + maxi(0, divan - 1) * float(GameData.econ("daily", {}).get("scale_per_divan_level", 0.2))
 	var out := {}
+	var swell := pow(float(GameData.econ("daily", {}).get("late", 1.0)), maxi(0, divan - 10))
 	for res in base:
-		out[res] = roundi(float(base[res]) * scale)
+		out[res] = roundi(float(base[res]) * scale * (1.0 if res == "akce" else swell))
 	return out
 
 ## Pays today's reward into the current city; {} when already taken today.
@@ -4908,26 +4922,28 @@ func _letter(sender: String, title: String, text: String, answers := "") -> void
 	_add_report(_new_report("letter", now(), letter))
 
 const LETTER_MAX := 600
-const LETTER_WAIT := 600.0   # a governor answers one letter in ten minutes
+const LETTER_WAIT := 20.0   # a governor reads one letter at a time
 const HARSH := ["savaş", "yağma", "teslim", "haraç", "yıkar", "yakar", "ordu", "boyun eğ", "kılıç", "saldır"]
 const WARM := ["barış", "dost", "özür", "affet", "anlaşma", "kardeş", "sulh", "hediye"]
 const TRADE := ["mal", "ticaret", "kereste", "mermer", "kahve", "çini", "güherçile", "pazar"]
 
-## Writes to a governor of the game; he answers by his mood and the words used.
+## Writes to a governor of the game; he answers by his mood and the words used. Both letters
+## stand in the private talks (core/sohbet.gd).
 ## Returns "" or why it could not be sent. Players get theirs through Social.mail_send.
-func write_letter(owner: String, town: String, text: String) -> String:
+func write_letter(owner: String, town: String, text: String, to := {}) -> String:
 	text = text.strip_edges().left(LETTER_MAX)
 	if text == "":
 		return "Mektup boş; önce iki satır yaz."
-	for r in reports:
-		if r.get("answers", "") != "" and r.get("from", "") == owner and now() - float(r["time"]) < LETTER_WAIT:
-			return "%s önceki mektubuna yeni cevap verdi; biraz bekle." % owner
+	for l in talk.data["letters"].get(owner, {}).get("lines", []):
+		if l["me"] and absf(now() - float(l["at"])) < LETTER_WAIT:
+			return "%s önceki mektubunu okuyor; az sonra yaz." % owner
 	var low := text.to_lower()
 	var said := func(words: Array) -> int: return words.filter(func(w): return low.contains(w)).size()
 	var angry := grudge_left(owner) > 0
-	var answer := "Selamınız baş üstüne. %s kapıları size kapalı değildir; bir ihtiyaç olursa yazınız." % town
+	var nameless := town == "" or town == owner      # met in the talk: his town is not known here
+	var answer := "Selamınız baş üstüne. %s kapıları size kapalı değildir; bir ihtiyaç olursa yazınız." % ("Şehrimizin" if nameless else town)
 	if said.call(HARSH) > said.call(WARM):
-		answer = "Kılıç gölgesiyle korkan %s'de vali olmaz. Geleceğiniz varsa göreceğiniz de var." % town if not has_treaty(owner) \
+		answer = "Kılıç gölgesiyle korkan %s'de vali olmaz. Geleceğiniz varsa göreceğiniz de var." % ("bu şehir" if nameless else town) if not has_treaty(owner) \
 			else "Dost bildiğimiz ağızdan bu sözler yakışmadı. Anlaşmamızın hatırına duymamış sayıyoruz."
 	elif angry:
 		answer = "Sözünüz tatlı, lakin yaramız taze. Bir hediyeniz gönlümüzü mürekkepten çabuk alır."
@@ -4937,8 +4953,10 @@ func write_letter(owner: String, town: String, text: String) -> String:
 		answer = "Sulh isteyene kapımız açık. Elçiniz kültür anlaşması getirirse mührümüzü basarız."
 	elif said.call(TRADE) > 0:
 		answer = "Tüccarlarımız Bedesten'de sizinkilerle buluşsun; iyi mala iyi akçe veririz."
-	_letter(owner, "Cevap · %s" % town, answer, text)
-	_dirty = true
+	if to.is_empty():
+		to = {"name": town, "owner": owner, "island": "", "id": "", "kind": "neighbor"}
+	talk.keep(to, text, true, now())
+	talk.keep(to, answer, false, now() + randf_range(3.0, 9.0))
 	return ""
 
 # --- Neighbours strike back ----------------------------------------------------
@@ -5047,6 +5065,7 @@ func _resolve_defense(m: Dictionary, t: float) -> void:
 		report["mode"] = "occupy"
 	elif fight["won"]:
 		var capacity := Battle.count(fight["attacker"]["end"]) * int(GameData.army.get("ai", {}).get("revenge", {}).get("loot_per_soldier", 15))
+		capacity = roundi(capacity * pow(float(GameData.army["ai"]["late"].get("hoard", 1.0)), maxi(0, int(m.get("level", 1)) - int(GameData.army["ai"]["late"]["from_level"]))))
 		if m.has("led"):
 			# They carry off what lay in the part of the town they took.
 			capacity = roundi(capacity * int(fight["akin"]["pct"]) / 100.0)
@@ -5078,8 +5097,10 @@ func burning(index := -1) -> float:
 
 # --- Bedesten (merchant) ----------------------------------------------------
 
-func market_limit() -> int:
-	return building_level("bedesten") * int(GameData.econ("market", {}).get("units_per_level", 250))
+func market_limit(at := -1) -> int:
+	var level := at if at >= 0 else building_level("bedesten")
+	var rule: Dictionary = GameData.econ("market", {})
+	return roundi(level * int(rule.get("units_per_level", 250)) * pow(float(rule.get("late", 1.0)), maxi(0, level - 8)))
 
 ## The listed price of one unit, before the crowd moves it.
 func buy_price(res: String) -> int:

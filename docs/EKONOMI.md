@@ -81,8 +81,9 @@ Divan seviyesiyle büyür: her seviye %20.
 
 ## Depo
 
-Ambar: `1.500 + 1.500 × (seviye − 1)^1,4` (+ taban 1.500, + Antrepo).
-En pahalı bina bedeli (Divan 30, ≈ 220 B kereste) azami depoya sığar.
+Ambar: `1.500 + 1.500 × (seviye − 1)^1,4`, 8. seviyeden sonra her seviye bir de `× 1,15` (+ taban 1.500, + Antrepo).
+Korunan mal aynı biçimde büyür: `300 + 250 × (seviye − 1)^1,45`, 8'den sonra `× 1,15`.
+En pahalı bina bedeli azami depoya sığar.
 
 ## Araştırma
 
@@ -156,3 +157,17 @@ Oyuncunun bir ayda her şeyi bitirmemesi için:
 - **Fetih seferi**: hedefler arası keşif süresi 2, 6, 14, 26, 40 saat (beş diyarda), asıl engel ordunun gücüdür. Ödüller hilâl başına bir
   kez verilir. Haraç: seviye × 5 akçe/saat (üç hilâlde), kese 16 saatte dolar; kırk hedefin hepsinde yaklaşık 3.500 akçe/saat.
   İsyan bastırmak ilk ödülün yarısını verir, 3-5 günde bir olur.
+
+## Bol kaynak (0.71.0)
+
+Sorun: 25. seviye Ambar 300 bin mal alıyordu, üretim de geç oyunda neredeyse hiç artmıyordu.
+
+- Binaların `effects` satırındaki dördüncü sayı geç oyun çarpanıdır (`GameData.effect`): 8. seviyeden sonra her
+  seviyede bir kez daha çarpar. Depo, korunan mal, yükleme ve şayka yükü bunu kullanır.
+- Koru ve ocaklar 16 seviyedir (`site_levels`); 9. seviyeden sonra işçi başına üretim de artar (`yield`, en çok %96).
+- Şaykanın yükü İskele ile büyür (`ship_load`), Bedesten'in bir seferlik sınırı `market.late` ile.
+- Geç binaların bedeli de büyür (`late` içindeki `cost*`): kereste tam, taş yarıdan fazla, diğer mallar az.
+- Bilgisayar şehirlerinin deposu ve ganimeti de aynı ölçüde büyür (`_ai_base`).
+
+60 günlük benzetim (ordulu oyuncu): 20. gün Divan 13, depo 172 bin, saatte +2.927 kereste; 30. gün Divan 15, 221 bin,
++3.573; 45. gün Divan 16, 281 bin, +4.399. İlerleme hızı eskisiyle aynı, eldeki mal ve üretim yaklaşık iki katı.

@@ -23,5 +23,8 @@ for i,(x,q,z,o) in enumerate(J['farms']):
         farm(K,*uv(x,q),z,R,.42,int(o))
         if R.random()<.5: a=uv(x,q); farm(K,a[0]+(0 if o else 17),a[1]+(17 if o else 0),z,R,.36,int(o),1)
 if small: maket.on_island(K,W,J,Z,name,land)
+if land:                                                            # where the game's own flags, men and guns go: parts of the picture's width, from its middle
+    w=win[2]-win[0]; json.dump([[k,round((x-(win[0]+win[2])/2)/w,4),round((y-(win[1]+win[3])/2)/w,4)]+[round(v/w,4) if k=='sancak' else round(v,1) for v in m] for k,x,y,*m in __import__('kale').LIVE],open(f'r/adason/{name}_can.json','w'))
+if 'yer=1' in sys.argv: sys.exit()                                   # only the places, no picture
 K.build(); print('built',round(time.time()-t0,1),flush=True)
 sahne(S,float(A.get('exp',.35))); camera(S,*win,float(A.get('px',1.31)),out,int(A.get('spp',10)),int(A.get('thr',4))); bpy.ops.render.render(write_still=True); print('rendered',name,round(time.time()-t0,1),flush=True)

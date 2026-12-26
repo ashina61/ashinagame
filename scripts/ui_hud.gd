@@ -152,6 +152,10 @@ func _ready() -> void:
 	dialog.tower_shown.connect(func(i: int):
 		close_panel()
 		look_requested.emit(preload("res://scripts/core/kule.gd").site(i)))
+	dialog.work_shown.connect(func(id: String):
+		close_panel()
+		var at: Array = GameState.works.def(id)["at"]
+		look_requested.emit(Vector2(at[0], at[1])))
 	dialog.view_wanted.connect(func(v: String): view_requested.emit(v))
 	build_sheet = BuildSheet.new()
 	build_sheet.name = "BuildSheet"
@@ -251,10 +255,17 @@ func _draw_goods() -> void:
 			a.append(p+v)
 		bar.draw_colored_polygon(a, BRASS)
 
-## The menu bar: a plain face with the map button standing in a pointed arch.
+## The menu bar: the row of the talk, and under it the buttons with the map's in a pointed arch.
 func _draw_shelf() -> void:
-	Bars.shelf(nav_bar, nav_bar.size, 5)
-	Bars.draw_arch(nav_bar, nav_bar.size.x * 0.5, 62.0, -48.0, nav_bar.size.y)
+	var down := TALK_ROW if _talk_row() else 0.0
+	if down > 0.0:
+		Bars.surface(nav_bar, Vector2(nav_bar.size.x, down + 4.0), false)
+		nav_bar.draw_rect(Rect2(0, 0, nav_bar.size.x, 2), Color("d8ab55"))
+	nav_bar.draw_set_transform(Vector2(0, down))
+	var room := Vector2(nav_bar.size.x, nav_bar.size.y - down)
+	Bars.shelf(nav_bar, room, 5)
+	Bars.draw_arch(nav_bar, room.x * 0.5, 62.0, 1.0, room.y)
+	nav_bar.draw_set_transform(Vector2.ZERO)
 
 ## Landscape: ribbons behind the plaque's words.
 func _draw_ribbons() -> void:
@@ -656,6 +667,7 @@ func _refresh_quick() -> void:
 		show_toast("Sultan'ın himayesi sona erdi. Şehrini artık kendin koru!", true)
 	_was_shielded = shield_btn.visible
 	_say_shield()
+	_watch_alarms()
 	var on: bool = _upright and nav.visible and not GameState.realm.resting()
 	quick_bar.visible = on
 	if on:
@@ -998,14 +1010,14 @@ func _lay_upright(view: Vector2) -> void:
 	nav.reset_size()
 	nav.size.x = view.x
 	nav.position = Vector2(0, view.y - bottom - nav.size.y - 5.0)
-	nav_bar.position = Vector2(0, nav.position.y - 6.0)
+	nav_bar.position = Vector2(0, nav.position.y - 6.0 - (TALK_ROW if _talk_row() else 0.0))
 	nav_bar.size = Vector2(view.x, view.y - nav_bar.position.y)
 	nav_bar.visible = nav.visible
 	nav_bar.queue_redraw()
-	chat_strip.position = Vector2(6, nav_bar.position.y - 49.0)
-	chat_strip.size = Vector2(view.x * 0.5 - 62.0, 46)
+	chat_strip.position = nav_bar.position + Vector2(6, 5)
+	chat_strip.size = Vector2(view.x - 12.0, TALK_ROW - 11.0)
 	world_btn.size = world_btn.custom_minimum_size
-	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 26.0)
+	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 14.0)
 	square_btn.size = square_btn.custom_minimum_size
 	square_btn.position = Vector2(world_btn.position.x, world_btn.position.y - square_btn.size.y - 12.0)
 	sea_chart.place(header.size.y, nav_bar.position.y, _view == "world")
@@ -1210,10 +1222,14 @@ func _build_siege_strip() -> void:
 		var look := UiTheme.box(Color("8f1d1a") if state != "pressed" else Color("6d1412"), Color("f0c060"), 2, 13)
 		siege_strip.add_theme_stylebox_override(state, look)
 	siege_strip.pressed.connect(func():
-		if GameState.akin_waiting().is_empty():
-			dialog.open_siege()
+		var near: Array = alarms().filter(func(a): return a["kind"] == "coming")
+		near.sort_custom(func(a, b): return a["until"] < b["until"])
+		if not GameState.akin_waiting().is_empty():
+			open_akin()
+		elif not near.is_empty():
+			show_alarm(near[0])
 		else:
-			open_akin())
+			dialog.open_siege())
 	add_child(siege_strip)
 	_siege_words = UiTheme.label("", 17, Color("fff1d0"), UiTheme.bold_font())
 	_siege_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1231,11 +1247,17 @@ func _refresh_siege() -> void:
 	var port: String = g.holder("port")
 	# An army before a bandits' camp waits only a while for its captain: that comes first.
 	var waiting: Dictionary = GameState.akin_waiting()
-	siege_strip.visible = _upright and nav.visible and (town != "" or port != "" or not waiting.is_empty())
+	var near: Array = alarms().filter(func(a): return a["kind"] == "coming") if _upright and nav.visible else []
+	near.sort_custom(func(a, b): return a["until"] < b["until"])
+	siege_strip.visible = _upright and nav.visible and (town != "" or port != "" or not waiting.is_empty() or not near.is_empty())
 	if not siege_strip.visible:
 		return
 	if not waiting.is_empty():
 		_siege_words.text = "%s!\n%s · %s" % [GameState.akin_word(waiting), {"gate": "Savunmayı yönet", "sea": "Donanmayı yönet"}.get(waiting["phase"], "Akını yönet"), GameState.format_duration(maxi(0, ceili(float(waiting["next_round"]) - GameState.now())))]
+		siege_strip.self_modulate = Color.WHITE.lerp(Color(1.45, 1.25, 1.1), 0.5 + 0.5 * sin(_time * 5.0))
+		return
+	if not near.is_empty():
+		_siege_words.text = "%s\n%s · %s" % ["Abluka geliyor!" if near[0]["goal"] == "blockade" else "Saldırı geliyor!", GameState.cities[near[0]["city"]]["name"], GameState.format_duration(maxi(0, ceili(float(near[0]["until"]) - GameState.now())))]
 		siege_strip.self_modulate = Color.WHITE.lerp(Color(1.45, 1.25, 1.1), 0.5 + 0.5 * sin(_time * 5.0))
 		return
 	_siege_words.text = "%s\n%s · %s" % ["Şehir işgalde, liman ablukada" if town != "" and port != "" else "Şehir işgal altında" if town != "" else "Liman ablukada",
@@ -1435,7 +1457,7 @@ func _on_job_finished(job: Dictionary) -> void:
 		if job["building"] == "divan" and GameState.current == 0:
 			var opened: Array = StatePage.opened_at(level)
 			if not opened.is_empty():
-				sub = "Menüde yeni: " + ", ".join(opened)
+				sub = "Yeni açıldı: " + ", ".join(opened)
 				opened_menu = sub
 		if level > 1 and level in GameData.tier_levels:
 			celebration.new_look("%s · Seviye %d" % [name, level], GameData.building_texture(job["building"], level - 1),
@@ -1527,7 +1549,7 @@ func _place_quest() -> void:
 	_quest_title.custom_minimum_size.x = minf(view.x - 210.0, UiTheme.bold_font().get_string_size(_quest_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 6.0) if _upright else 230.0
 	if _upright:
 		left = 6.0
-		floor_y = nav_bar.position.y - 51.0
+		floor_y = nav_bar.position.y - 6.0
 		quest_chip.get_child(0).get_node("Portrait").custom_minimum_size = Vector2(60, 60)
 	quest_chip.reset_size()
 	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
@@ -1832,6 +1854,8 @@ func go_back() -> bool:
 	if is_instance_valid(raid_page):
 		if raid_page.is_inside_tree():
 			raid_page.go_back()
+	elif has_node("AlarmCard"):
+		get_node("AlarmCard").answer(false)
 	elif has_node("ShieldCard"):
 		get_node("ShieldCard").answer(false)
 	elif has_node("PracticeCard"):
@@ -1874,8 +1898,81 @@ func open_practice() -> void:
 
 ## The town lies open and nothing else is up.
 func _calm() -> bool:
-	return not (chat.visible or has_node("PracticeCard") or has_node("ShieldCard") or is_instance_valid(raid_page) or dialog.visible or build_sheet.visible \
+	return not (chat.visible or has_node("AlarmCard") or has_node("PracticeCard") or has_node("ShieldCard") or is_instance_valid(raid_page) or dialog.visible or build_sheet.visible \
 			or city_sheet.visible or _view != "city" or not is_visible_in_tree())
+
+# --- The alarm: enemies on their way, at the gate, or inside --------------------------------------
+
+const AlarmCard := preload("res://scripts/ui/alarm_card.gd")
+var _alarmed := {}      # what has been told since the game was opened
+
+## Everything that threatens our towns now, the worst first (see alarm_card.gd).
+func alarms() -> Array:
+	var out := []
+	var g := GameState
+	for m in g.incoming_attacks():
+		var i := g.city_index(m["to"])
+		if i < 0:
+			continue
+		var here: bool = m["phase"] in ["gate", "sea"]
+		if here and m.get("akin_begun", false) or not here and m["phase"] != "out":
+			continue
+		var word := {"kind": "here" if here else "coming", "city": i, "who": m.get("owner", ""), "goal": m.get("goal", "loot"), "mission": m["id"],
+			"until": float(m["next_round"] if here else m["arrive"]), "from": m.get("town", ""), "key": "%s:%s" % ["here" if here else "in", m["id"]]}
+		if here:
+			out.push_front(word)
+		else:
+			out.append(word)
+	for i in g.cities.size():
+		for side in ["held", "port"]:
+			var who: String = g.siege.holder(side, i)
+			if who != "":
+				out.append({"kind": "fallen", "city": i, "who": who, "goal": "occupy" if side == "held" else "blockade", "mission": "", "from": "",
+					"until": g.now() + g.siege.seconds_left(side, i), "key": "%s:%s:%s" % [side, g.cities[i]["id"], who]})
+	return out
+
+func _watch_alarms() -> void:
+	var all := alarms()
+	var known := {}
+	for a in all:
+		known[a["key"]] = true
+	for key in _alarmed.keys():
+		if not known.has(key):
+			_alarmed.erase(key)      # freed: if he comes again it is told again
+	if all.is_empty() or has_node("AlarmCard") or has_node("ShieldCard") or has_node("PracticeCard") or has_node("Tutor") or chat.visible or dialog.visible \
+			or build_sheet.visible or is_instance_valid(raid_page) or placing() or not is_visible_in_tree():
+		return
+	for a in all:
+		if not _alarmed.has(a["key"]):
+			_alarmed[a["key"]] = true
+			show_alarm(a)
+			return
+
+func show_alarm(a: Dictionary) -> void:
+	if has_node("AlarmCard"):
+		return
+	var card: Control = AlarmCard.new()
+	card.word = a
+	add_child(card)
+	Audio.play("alert")
+	card.chosen.connect(func(go: bool):
+		if go:
+			_answer_alarm(a))
+
+func _answer_alarm(a: Dictionary) -> void:
+	if a["kind"] == "here":
+		open_akin(a["mission"])
+		return
+	if a["city"] != GameState.current:
+		GameState.switch_city(a["city"])
+	if a["kind"] == "fallen":
+		dialog.open_siege()
+		return
+	for b in (["tersane", "surlar"] if a["goal"] == "blockade" else ["surlar", "kisla"]):
+		if GameState.building_level(b) > 0:
+			focus_plot_requested.emit(GameState.plot_with(b))
+			return
+	dialog.open_missions()
 
 ## This work would end the Sultan's protection: the Vezir asks before go() starts it.
 func ask_shield(go: Callable) -> void:
@@ -1913,7 +2010,7 @@ func _offer_practice() -> void:
 		if go:
 			open_practice()
 		else:
-			show_toast("Talim akını Menü › Savaş provası'nda bekliyor"))
+			show_toast("Talim akını Seferler › Talim'de bekliyor"))
 
 ## A stronghold of the campaign; the map opens again when the battle is over.
 func _go_conquer(stop: int, army: Dictionary, pasha: String) -> void:
@@ -2231,6 +2328,8 @@ var place_bar: PanelContainer
 ## The talk: a strip with the last word over the bottom bar, and the sheet it opens.
 var chat: Control
 var chat_strip: Button
+const TALK_ROW := 49.0
+var _had_row := false
 
 func _make_chat() -> void:
 	chat_strip = preload("res://scripts/ui/chat_strip.gd").new()
@@ -2244,7 +2343,6 @@ func _make_chat() -> void:
 	add_child(chat)
 	chat.notice.connect(show_toast)
 	chat.closed.connect(_refresh_chat)
-	chat.letter_wanted.connect(func(to: Dictionary): dialog.open_letter(to))
 	chat.island_wanted.connect(func(id: String): island_requested.emit(id))
 	chat.alliance_wanted.connect(func(): dialog.open_alliance())
 
@@ -2253,9 +2351,16 @@ func open_chat(where := "") -> void:
 	chat.move_to_front()
 	chat.open(where, header.size.y + 8.0)
 
+## Has the menu bar its row of the talk? Not in a town still learning, nor when the player shut it.
+func _talk_row() -> bool:
+	return _upright and GameState.talk.data["strip"] and GameState.building_level("divan") >= 2 and not has_node("Tutor")
+
 func _refresh_chat() -> void:
-	chat_strip.visible = _upright and nav.visible and GameState.talk.data["strip"] and GameState.building_level("divan") >= 2 and not has_node("Tutor") \
-		and not picks.visible and not bottom_panel.visible
+	var row := _talk_row()
+	if row != _had_row:
+		_had_row = row
+		_apply_safe_area()
+	chat_strip.visible = row and nav.visible and not bottom_panel.visible
 	if chat_strip.visible:
 		chat_strip.refresh()
 

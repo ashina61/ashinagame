@@ -42,7 +42,31 @@ func lay(art: Sprite2D) -> void:
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		halves.append(s)
 		art.add_child(s)   # the things of the town are sorted by depth: these stay with the ground
+	_lay_north(art)
 	set_snow(_snow)
+
+## A strip of open country beyond the walls, so that what stands there (city_great.gd) can be drawn down
+## from under the top bar. Cut from the outskirts of a raid (akin/cevre_ust.webp).
+const NORTH := 300.0
+const LAP := 40.0
+func _lay_north(art: Sprite2D) -> void:
+	var all: Vector2 = GameData.town_size
+	var look := ShaderMaterial.new()
+	look.shader = _country.shader
+	look.set_shader_parameter("grows", false)
+	Ground.place(look, -1)
+	look.set_shader_parameter("part", Vector4(0.0, (LAP - NORTH) / all.y, 1.0, NORTH / all.y))
+	look.set_shader_parameter("melt", Vector4(0, 0, 0, LAP * 0.9 / NORTH))
+	_looks.append(look)
+	var s := Sprite2D.new()
+	s.name = "North"
+	s.centered = false
+	s.texture = preload("res://assets/map/city_north.webp")
+	s.position = Vector2(-all.x * 0.5, -all.y * 0.5 + LAP - NORTH) / art.scale
+	s.scale = Vector2(all.x, NORTH) / s.texture.get_size() / art.scale
+	s.material = look
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.add_child(s)
 
 ## A little picture, painted again when the Divan rises: which spots of this half have changed.
 func _mask(half: int) -> ViewportTexture:

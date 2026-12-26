@@ -141,14 +141,12 @@ func _test() -> void:
 	for i in 6:
 		await process_frame
 	check(view.encloses(c._who.get_global_rect()), "the card fits")
-	var letter := []
-	c.letter_wanted.connect(func(to): letter.append(to))
+	var to: String = gs.talk.lines("genel").filter(func(l): return not l["me"])[-1]["name"]
 	c._who.find_child("Letter", true, false).pressed.emit()
 	for i in 6:
 		await process_frame
-	check(letter.size() == 1 and hud.dialog.visible and not c.visible, "a letter from the talk")
-	hud.dialog.close()
-	hud.open_chat()
+	check(c.visible and gs.talk.partner(c.channel) == to and c.row.is_visible_in_tree(), "a private talk from the open one: %s" % c.channel)
+	hud.open_chat("genel")
 	await c._silence(gs.talk.lines("genel").filter(func(l): return not l["me"])[-1], "")
 	check(c.list.find_child("Blocked", true, false) != null, "the silenced can be found")
 	c.show_blocked()

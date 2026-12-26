@@ -12,6 +12,7 @@ const LOOKS := ["a", "b"]
 ## Width of an island's picture; the land itself fills about four fifths of it.
 const ISLAND_WIDTH := 236.0
 ## The strongholds stand out from afar.
+const WorldFort := preload("res://scripts/world_fort.gd")
 const FORT_WIDTH := {"taht": 760.0, "hisar": 390.0, "karakol": 262.0}
 const FORT_COLOUR := {"taht": Color("d0402c"), "hisar": Color("e0a52e"), "karakol": Color("4d9a5c")}
 ## Size of one coordinate on the map.
@@ -107,6 +108,7 @@ func _tex(id: String) -> Texture2D:
 ## read at the moment an island comes in sight, each of them would stop the hand for a blink.
 var _coming := ""
 var _drifters := {}        # coordinate -> a ship that tacks to and fro
+var _forts := {}           # coordinate -> the living part of a stronghold (world_fort.gd)
 var _under_way := false    # a way was drawn last time
 var _idle := 0.0
 
@@ -172,6 +174,10 @@ func _process(delta: float) -> void:
 			var a: float = t * d["pace"] + d["phase"]
 			node.position = d["home"] + Vector2(sin(a) * d["span"], sin(a * 2.0) * 8.0 + sin(t * 1.4 + d["phase"]) * 1.5)
 			node.flip_h = cos(a) < 0.0
+	for c in _forts:
+		var fort: Node2D = _forts[c]
+		if view.grow(fort.wide * 0.6).has_point(fort.position):
+			fort.live(delta, fort.wide * _zoom > 200.0)
 	var mid := view.get_center()
 	for d in _clouds:
 		var p: Vector2 = d["home"] + Vector2(t * d["wind"], 0) - mid
@@ -247,6 +253,7 @@ func _clear_cell(c: Vector2i) -> void:
 		n.queue_free()
 	_cells.erase(c)
 	_drifters.erase(c)
+	_forts.erase(c)
 
 func _set_cell(c: Vector2i) -> void:
 	_cells[c] = {"nodes": []}
@@ -262,6 +269,14 @@ func _set_cell(c: Vector2i) -> void:
 		layer.add_child(n)
 		_cells[c]["nodes"].append(n)
 	_cells[c]["sign"] = _cells[c]["nodes"][1]
+	if GameData.island_kind(id) != "":
+		var fort := WorldFort.new()
+		fort.setup(GameData.island_kind(id), _picture_name(id), _width(id))
+		fort.position = island_pos(id)
+		add_child(fort)
+		move_child(fort, _ways.get_index())
+		_cells[c]["nodes"].append(fort)
+		_forts[c] = fort
 
 func _draw_land(on: Node2D, id: String) -> void:
 	if id == selected_id:
@@ -282,6 +297,10 @@ func _strew(cell: Vector2i) -> void:
 	var dice := absi(hash(cell))
 	# Off the grid, or the open sea looks like wallpaper.
 	var at := (Vector2(cell) - CENTER + Vector2(dice / 7 % 60 - 30, dice / 431 % 60 - 30) * 0.013) * TILE
+	for id in GameData.strongholds():
+		var off := (at - island_pos(id)) / _width(id)
+		if absf(off.x) < 0.8 and absf(off.y) < 0.68:
+			return      # there the galleys of the stronghold sail
 	var node: Sprite2D
 	match dice % 15:
 		0, 1:
@@ -490,15 +509,19 @@ func _fort(on: Node2D, id: String) -> void:
 	if _signed >= CLOSE:
 		line = "%d:%d · %s" % [cell.x, cell.y, GameState.format_span(GameState.travel_seconds(GameState.city.get("island", ""), id))]
 	var who: Dictionary = GameState.forts.holder(id)
-	if not who.is_empty():
-		var look := Alliance.banner_of(who)
-		_banner(on, Vector2(0, -_width(id) * 0.1), look["color"], Sancak.arma(look["emblem"]), 1.25)
+	var fort: Node2D = _forts.get(cell)
+	var look: Dictionary = Alliance.banner_of(who) if not who.is_empty() else {}
+	if fort:
+		fort.cloth = look.get("color", Color.TRANSPARENT)
+		fort.arma = Sancak.arma(look["emblem"]) if not who.is_empty() else null
+		fort.big = g
+		fort.fighting = GameState.forts.fighting(kind)
 	if GameState.forts.fighting(kind):
 		var at := Vector2(0, _width(id) * 0.08)
 		on.draw_circle(at, 25.0 * g, Color("c22f20"), true, -1.0, true)
 		on.draw_circle(at, 21.0 * g, Color("fbeecb"), true, -1.0, true)
 		on.draw_texture_rect(SWORDS, Rect2(at - Vector2.ONE * 17.0 * g, Vector2.ONE * 34.0 * g), false)
-	Sign.plate(on, Vector2(0, _width(id) * 0.27), GameData.island_brief(id)["name"], line, UiTheme.icon("sancak"), kind != "karakol", g)
+	Sign.plate(on, Vector2(0, _width(id) * ((fort.pier() if fort else 0.33) + 0.035)), GameData.island_brief(id)["name"], line, Sancak.arma(look["emblem"]) if not who.is_empty() else UiTheme.icon("ada"), kind != "karakol", g)
 
 ## Swords and anchors over the islands where a town or a port is held, by us or against us.
 func _held(on: Node2D, id: String) -> void:

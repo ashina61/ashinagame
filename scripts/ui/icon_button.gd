@@ -163,8 +163,8 @@ func _draw() -> void:
 			s = 62.0
 			c.y = 28.0
 		elif look == "hero":
-			s = 92.0
-			c.y = 16.0
+			s = 80.0
+			c.y = 27.0
 		var tint := Color(1, 1, 1, 0.45) if disabled else Color.WHITE
 		if look != "":   # it stands on the bar, so it throws a shadow
 			Bars.glow(self, c + Vector2(0, s * 0.46), Vector2(s * 0.46, 9), Color(0, 0, 0, 0.55))

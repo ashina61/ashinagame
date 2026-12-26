@@ -23,6 +23,7 @@ var meydan: RefCounted = preload("res://scripts/ui/meydan_page.gd").new(self)
 var bazaar: RefCounted = preload("res://scripts/ui/bazaar_page.gd").new(self)
 var ally: RefCounted = preload("res://scripts/ui/ally_page.gd").new(self)
 var pasha: RefCounted = preload("res://scripts/ui/pasa_page.gd").new(self)
+const DepoBar := preload("res://scripts/ui/depo_bar.gd")
 var great: RefCounted = preload("res://scripts/ui/eser_page.gd").new(self)
 var conquest: RefCounted = preload("res://scripts/ui/fetih_page.gd").new(self)
 var towers: RefCounted = preload("res://scripts/ui/kule_page.gd").new(self)
@@ -406,8 +407,37 @@ func _building(body: Control) -> void:
 		gains.hide()
 	_next(v, id, level)
 	_work(v, id, plot, level)
+	if id in ["ambar", "antrepo"]:
+		_depot(body)
 	_looks(body, id, level)
 	d._fill_works(id)
+
+## The store of the town, good by good: how much there is, how much of it no raider can take.
+func _depot(body: Control) -> void:
+	var v := _card(body, "Depot", false, 9)
+	var h := _line(v, 8)
+	_head(h, "Depoda", 25)
+	var room := UiTheme.label("", 20, Paper.MUTED, UiTheme.bold_font())
+	h.add_child(room)
+	_live(func(): room.text = "Her maldan %s" % gs.format_amount(int(gs.storage_cap())))
+	for res in ["kereste", "mermer", "kahve", "cini", "guherchile"]:
+		var l := _line(v, 10)
+		l.add_child(_pic(UiTheme.resource_icon(res), 38))
+		var bar := DepoBar.new()
+		l.add_child(bar)
+		var n := UiTheme.label("", 20, Paper.INK, UiTheme.bold_font())
+		n.custom_minimum_size.x = 104
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.add_child(n)
+		_live(func():
+			bar.set_to(gs.amount(res), gs.storage_cap(), gs.safe_amount())
+			n.text = gs.format_amount(gs.amount(res)))
+	var key := _line(v, 8)
+	key.add_child(_pic(preload("res://assets/ui/bar/kalkan.svg"), 30))
+	var says := _text("", 20, Paper.INK)
+	says.name = "Kept"
+	key.add_child(says)
+	_live(func(): says.text = "Her maldan %s birimi yağmacı bulamaz. Fazlası (sarı) açıkta kalır; Ambar yükseldikçe korunan artar." % gs.format_amount(gs.safe_amount()))
 
 var _looks_open := false
 
@@ -1200,12 +1230,14 @@ func _goods(body: Control, res: String) -> void:
 	c.add_child(UiTheme.label("Hazinede" if money else "%s · depoda" % GameData.resource_name(res), 21, Paper.MUTED))
 	var have := UiTheme.label("", 32, Paper.INK, UiTheme.title_font())
 	c.add_child(have)
-	var bar := _bar(c) if not money else null
+	var bar: Control = null
+	if not money:
+		bar = DepoBar.new()
+		c.add_child(bar)
 	_live(func():
 		have.text = gs.format_amount(gs.amount(res)) + ("" if money else " / %s" % gs.format_amount(int(gs.storage_cap())))
 		if bar:
-			bar.max_value = gs.storage_cap()
-			bar.value = gs.amount(res))
+			bar.set_to(gs.amount(res), gs.storage_cap(), gs.safe_amount()))
 	var rows := []
 	if money:
 		rows.append(["Vergi (%s kişi)" % gs.format_amount(int(b["workers"])), "+%s" % gs.format_amount(roundi(b["tax"]))])
@@ -1227,6 +1259,8 @@ func _goods(body: Control, res: String) -> void:
 		if net > 0.0:
 			rows.append(["Depo dolmasına", "Dolu!" if gs.amount(res) >= gs.storage_cap() else gs.format_span(int((gs.storage_cap() - gs.amount(res)) / net * 3600.0))])
 		rows.append(["Yağmadan korunan", gs.format_amount(gs.safe_amount())])
+		var bare: int = maxi(0, gs.amount(res) - gs.safe_amount())
+		rows.append(["Yağmaya açık", gs.format_amount(bare) if bare > 0 else "Yok"])
 	for pair in rows:
 		var l := _line(v)
 		l.add_child(_text(pair[0], 21, Paper.MUTED))
@@ -1281,7 +1315,10 @@ func _site(body: Control) -> void:
 	h.add_child(_framed(UiTheme.resource_icon(res), Vector2(112, 104)))
 	var c := _column(h, 3)
 	_head(c, "Seviye %d" % gs.site_level(res), 28)
-	c.add_child(_text("Adadaki herkesin ortak ocağı. Büyüdükçe daha çok işçi çalışır.", 20, Paper.MUTED))
+	c.add_child(_text("Adadaki herkesin ortak ocağı. Büyüdükçe daha çok işçi çalışır, 9. seviyeden sonra her işçi daha çok çıkarır.", 20, Paper.MUTED))
+	var more := roundi((gs.site_yield(res) - 1.0) * 100.0)
+	if more > 0:
+		c.add_child(_text("Her işçi %%%d fazla çıkarıyor" % more, 21, Paper.INK, true))
 	d._worker_row(res)
 	var g := _card(body, "Donate", false, 10)
 	_head(g, "Ocağı büyüt", 25)
@@ -1292,7 +1329,7 @@ func _site(body: Control) -> void:
 	bar.name = "SiteProgress"
 	d._live_labels["bar"] = bar
 	var row := _line(g, 8)
-	for amount in [100, 500, 2000]:
+	for amount in d.site_gifts(res):
 		var n: int = amount
 		var b := _btn("Donate%d" % n, "+%s" % gs.format_amount(n), true, func():
 			var given: int = gs.donate(res, n)

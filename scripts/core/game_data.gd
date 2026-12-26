@@ -168,12 +168,18 @@ func build_seconds(building_id: String, target_level: int) -> int:
 ## Every value is rounded up to a multiple of 5 so prices read cleanly.
 func build_cost(building_id: String, target_level: int) -> Dictionary:
 	var cost := {}
+	# A grown town handles far more goods, and its works swallow them; what comes from
+	# other islands grows less, for it has to be carried or bought.
+	var late: Dictionary = econ("late", {})
+	var bend := int(late.get("cost_to", 99))
+	var swell := pow(float(late.get("cost", 1.0)), maxi(0, mini(target_level, bend) - int(late.get("cost_from", 99)))) \
+		* pow(float(late.get("cost_then", 1.0)), maxi(0, target_level - bend))
 	for res in building(building_id).get("cost", {}):
 		var rule: Dictionary = building(building_id)["cost"][res]
 		var from := int(rule.get("from_level", 1))
 		var amount := 0
 		if target_level >= from:
-			amount = ceili(float(rule["base"]) * pow(float(rule["growth"]), target_level - from) / 5.0) * 5
+			amount = ceili(float(rule["base"]) * pow(float(rule["growth"]), target_level - from) * pow(swell, float(late.get({"kereste": "cost_wood", "mermer": "cost_stone"}.get(res, "cost_far"), 1.0))) / 5.0) * 5
 		cost[res] = amount
 	var wage := build_wage(target_level)
 	if wage > 0:
@@ -188,14 +194,16 @@ func build_wage(target_level: int) -> int:
 	return ceili(float(rule["base"]) * pow(float(rule["growth"]), target_level - int(rule["from_level"])) / 10.0) * 10
 
 ## Value of a building effect at a level: base + per_level * (level - 1), or with a
-## third number base + per_level * (level - 1)^curve so later levels give more;
+## third number base + per_level * (level - 1)^curve so later levels give more, and
+## with a fourth the whole of it swells by that much with every level above the tenth;
 ## 0 when not built.
 func effect(building_id: String, key: String, level: int) -> float:
 	var rule: Array = building(building_id).get("effects", {}).get(key, [])
 	if rule.is_empty() or level < 1:
 		return 0.0
 	if rule.size() > 2:
-		return float(roundi(float(rule[0]) + float(rule[1]) * pow(level - 1, float(rule[2]))))
+		var late := pow(float(rule[3]), maxi(0, level - 10)) if rule.size() > 3 else 1.0
+		return float(roundi((float(rule[0]) + float(rule[1]) * pow(level - 1, float(rule[2]))) * late))
 	return float(rule[0]) + float(rule[1]) * (level - 1)
 
 func research_def(research_id: String) -> Dictionary:

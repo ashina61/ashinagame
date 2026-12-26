@@ -7,7 +7,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Town := preload("res://scripts/town_view.gd")
 
 const BOUNDS := {
-	"city": Rect2(-1290, -1420, 2580, 2920),
+	"city": Rect2(-1290, -1640, 2580, 3140),
 	"island": Rect2(-780, -1330, 1560, 2660),
 }
 
@@ -377,7 +377,7 @@ func _on_map_tapped(p: Vector2) -> void:
 				return
 			var great: String = city_map.great.hit(p) if city_map.great else ""
 			if great != "" and city_map.plot_at(p) == "":
-				ui_hud.dialog.open_works()
+				ui_hud.dialog.open_works(great)
 				return
 			if city_map.works and city_map.works.hit(p) and city_map.plot_at(p) == "":
 				ui_hud.dialog.open_towers()

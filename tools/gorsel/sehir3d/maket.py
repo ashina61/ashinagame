@@ -260,10 +260,10 @@ def hisar(m):
     """A fort of the narrows: a ring of wall with five round towers, and a great keep with guns on its roof."""
     import kale as F; wall(m,98,20,0,10); K=m.put(); K.lathe('arnavut',0,0,[(95,0),(95,1),(0,1)],40,(1.0,.97,.9),rep=1,sc=60)
     for i,a in enumerate((pi/4-.62,pi/4+.62,pi/4+1.9,pi/4-1.9,pi/4+pi)): F.tower(m,96*math.cos(a),96*math.sin(a),17,40 if i<2 else 48,0,24 if i in(0,1) else 0)
-    K=m.put(-6,-6); K.lathe('moloz',0,0,[(48,0),(45,12),(47,13),(0,13)],30,F.STONE,rep=6,sc=46); F.tower(m,-6,-6,35,82,12,0,3); F.tower(m,-14,-14,14,26,94)
+    K=m.put(-6,-6); K.lathe('moloz',0,0,[(48,0),(45,12),(47,13),(0,13)],30,F.STONE,rep=6,sc=46); F.tower(m,-6,-6,35,82,12,0,3); F.tower(m,-14,-14,14,26,94,-1)
     F.barrack(m,54,-34,pi/2,50); F.barrack(m,-34,56,0,50); m.tree('servi',62,18,.8); m.tree('servi',18,64,.8)
 def karakol(m):
-    import kale as F; wall(m,66,16,1,8); b=Big(m,1.06); K=b.put(); K.lathe('arnavut',0,0,[(64,0),(63,.6),(0,.6)],30,(1.0,.97,.9),rep=1,sc=60); F.tower(m,-6,-6,21,62,0,0,2); R=random.Random(5)
+    import kale as F; wall(m,66,16,1,8); b=Big(m,1.06); K=b.put(); K.lathe('arnavut',0,0,[(64,0),(63,.6),(0,.6)],30,(1.0,.97,.9),rep=1,sc=60); F.tower(m,-6,-6,21,62,0,-1,2); R=random.Random(5)
     F.barrack(m,38,-24,pi/2,40); F.barrack(m,-26,40,0,40)
     [m.tree('servi',u,v,.8) for u,v in((-62,-44),(62,-58),(-70,30))]
 def taht(m):
@@ -284,8 +284,7 @@ def taht(m):
 def on_island(K,W,J,Z,name,land=None):
     good,ab=name.split('_'); n=Z.shape
     if land:
-        import kale as F; F.garrison(K,W,land); px,pq=J['piers'][0][:2]
-        for x,q,k,a in dict(t=((-150,34,.62,.5),(178,18,.62,-.5),(-300,-80,.5,.2)),h=((-120,12,.5,.5),(112,8,.5,-.5)),k=((78,2,.4,-.4),))[ab]: gemi(Big(M(K,W,*uv(px+x,pq+q),0),k),1)
+        import kale as F; F.garrison(K,W,land); px,pq=J['piers'][0][:2]; K.put(*uv(px,pq),0); F.mark(K,'iskele'); K.put(*uv(px*.8,pq-70),land.z(px*.8,pq-70)); F.mark(K,'yol')
     for x,q,h,k in J['places']:
         m=M(K,W,*uv(x,q),h-.4)
         if k=='yer': globals()[good](m)

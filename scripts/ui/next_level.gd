@@ -31,8 +31,7 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 		"kisla", "tersane":
 			out.append({"icon": "sure", "text": "%s %%%d daha kısa sürer" % ["Talim" if id == "kisla" else "Gemi yapımı", mini(60, 3 * level)]})
 		"bedesten":
-			var per := int(GameData.econ("market", {}).get("units_per_level", 250))
-			out.append({"icon": "iktisat", "text": "Bir seferde %s mal alıp satarsın (şimdi %s)" % [gs.format_amount(up * per), gs.format_amount(level * per)]})
+			out.append({"icon": "iktisat", "text": "Bir seferde %s mal alıp satarsın (şimdi %s)" % [gs.format_amount(gs.market_limit(up)), gs.format_amount(gs.market_limit(level))]})
 		"tophane":
 			var step := int(gs._forge_rule().get("tophane_level_per_step", 6))
 			var top := int(gs._forge_rule().get("max_level", 3))
@@ -124,6 +123,6 @@ static func _effect(gs: Node, id: String, key: String, was: float, will: float) 
 		"scholars": ["ilim", "%s âlim çalışabilir (şimdi %s)"], "treaties": ["mektup", "%s anlaşma yapabilirsin (şimdi %s)"],
 		"spies": ["hafiye", "%s hafiye besleyebilirsin (şimdi %s)"], "crew_cap": ["gemi", "%s tayfa besleyebilirsin (şimdi %s)"],
 		"imams": ["memnuniyet", "%s imam görev alır (şimdi %s)"], "governance": ["sancak", "%s sancağa kadar rüşvet olmaz (şimdi %s)"],
-		"loading": ["gemi", "Dakikada %s mal yüklenir (şimdi %s)"]}
+		"loading": ["gemi", "Dakikada %s mal yüklenir (şimdi %s)"], "ship_load": ["gemi", "Her şayka %s mal taşır (şimdi %s)"]}
 	var w: Array = words.get(key, ["yukselt", key + " %s (şimdi %s)"])
 	return {"icon": w[0], "text": w[1] % [gs.format_amount(b), gs.format_amount(a)]}

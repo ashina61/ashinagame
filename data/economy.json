@@ -76,6 +76,46 @@
 			{
 				"workers": 300,
 				"donation": 26000
+			},
+			{
+				"workers": 340,
+				"donation": 40000,
+				"yield": 12
+			},
+			{
+				"workers": 380,
+				"donation": 62000,
+				"yield": 24
+			},
+			{
+				"workers": 420,
+				"donation": 95000,
+				"yield": 36
+			},
+			{
+				"workers": 460,
+				"donation": 145000,
+				"yield": 48
+			},
+			{
+				"workers": 500,
+				"donation": 220000,
+				"yield": 60
+			},
+			{
+				"workers": 540,
+				"donation": 330000,
+				"yield": 72
+			},
+			{
+				"workers": 580,
+				"donation": 480000,
+				"yield": 84
+			},
+			{
+				"workers": 620,
+				"donation": 700000,
+				"yield": 96
 			}
 		],
 		"special": [
@@ -110,6 +150,46 @@
 			{
 				"workers": 230,
 				"donation": 31000
+			},
+			{
+				"workers": 265,
+				"donation": 48000,
+				"yield": 12
+			},
+			{
+				"workers": 300,
+				"donation": 74000,
+				"yield": 24
+			},
+			{
+				"workers": 335,
+				"donation": 114000,
+				"yield": 36
+			},
+			{
+				"workers": 370,
+				"donation": 174000,
+				"yield": 48
+			},
+			{
+				"workers": 405,
+				"donation": 264000,
+				"yield": 60
+			},
+			{
+				"workers": 440,
+				"donation": 396000,
+				"yield": 72
+			},
+			{
+				"workers": 475,
+				"donation": 576000,
+				"yield": 84
+			},
+			{
+				"workers": 510,
+				"donation": 840000,
+				"yield": 96
 			}
 		]
 	},
@@ -134,13 +214,42 @@
 		"base_seconds": 480,
 		"per_tile_seconds": 420
 	},
-	"late": {"from_level": 10, "to_level": 18, "time": 1.2, "then": 1.06},
+	"late": {
+		"from_level": 10,
+		"to_level": 18,
+		"time": 1.2,
+		"then": 1.06,
+		"cost_from": 6,
+		"cost": 1.15,
+		"cost_far": 0.15,
+		"cost_to": 14,
+		"cost_then": 1.07,
+		"cost_stone": 0.6
+	},
 	"colony": {
-		"palace_levels": [1, 8, 14, 19, 23],
+		"palace_levels": [
+			1,
+			8,
+			14,
+			19,
+			23
+		],
 		"population": 50,
 		"cost": {
-			"kereste": [1000, 4000, 12000, 40000, 100000],
-			"akce": [3000, 25000, 250000, 3000000, 10000000]
+			"kereste": [
+				1000,
+				4000,
+				12000,
+				60000,
+				250000
+			],
+			"akce": [
+				3000,
+				25000,
+				250000,
+				3000000,
+				10000000
+			]
 		},
 		"ships": 2,
 		"stock": {
@@ -150,7 +259,18 @@
 			"akce": 10000
 		}
 	},
-	"goc": {"hours": [12, 24], "hours_per_tile": 0.3, "price": 50000, "days": 14, "calm_hours": 24, "beside": 3, "goals": 10},
+	"goc": {
+		"hours": [
+			12,
+			24
+		],
+		"hours_per_tile": 0.3,
+		"price": 50000,
+		"days": 14,
+		"calm_hours": 24,
+		"beside": 3,
+		"goals": 10
+	},
 	"market": {
 		"buy_price": {
 			"kereste": 2,
@@ -160,7 +280,13 @@
 			"guherchile": 7
 		},
 		"sell_ratio": 0.5,
-		"units_per_level": 250, "climb": 0.5, "climb_max": 4.0, "sag": 0.3, "sag_min": 0.4, "calm_hours_per_limit": 8
+		"units_per_level": 250,
+		"climb": 0.5,
+		"climb_max": 4.0,
+		"sag": 0.3,
+		"sag_min": 0.4,
+		"calm_hours_per_limit": 8,
+		"late": 1.06
 	},
 	"diplomacy": {
 		"treaty_happiness": 12,
@@ -185,7 +311,11 @@
 		"audit_clears": 0.05,
 		"audit_hours": 6
 	},
-	"wage": {"from_level": 7, "base": 580, "growth": 1.25},
+	"wage": {
+		"from_level": 7,
+		"base": 580,
+		"growth": 1.25
+	},
 	"max_discount_pct": 50,
 	"daily": {
 		"scale_per_divan_level": 0.2,
@@ -216,7 +346,8 @@
 				"mermer": 500,
 				"akce": 1000
 			}
-		]
+		],
+		"late": 1.1
 	},
 	"coffee": {
 		"happiness_per_step": 20,

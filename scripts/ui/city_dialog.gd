@@ -29,7 +29,8 @@ signal plot_wanted(plot_id: String)
 signal move_wanted(plot_id: String)
 signal tower_wanted(kind: String, from: int)   # a site for a new tower, or a new one for the tower at from
 signal tower_shown(site: int)
-signal talk_wanted
+signal work_shown(id: String)     # where a great work stands, or would
+signal talk_wanted(where: String)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
@@ -857,6 +858,11 @@ func open_site(res: String) -> void:
 	_rebuild()
 	show()
 
+## The gifts offered at a site: they grow with what its next level asks for.
+static func site_gifts(res: String) -> Array:
+	var need: int = GameState.site_next_need(res)
+	return [100, 500, 2000] if need < 12000 else [1000, 5000, 20000] if need < 100000 else [5000, 25000, 100000]
+
 func _fill_site() -> void:
 	title_label.text = "%s · Seviye %d" % [GameData.site_name(_site), GameState.site_level(_site)]
 	_worker_row(_site)
@@ -875,7 +881,7 @@ func _fill_site() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	body.add_child(row)
-	for amount_value in [100, 500, 2000]:
+	for amount_value in site_gifts(_site):
 		var b := _button("+%s kereste" % GameState.format_amount(amount_value), true)
 		b.name = "Donate%d" % amount_value
 		b.custom_minimum_size = Vector2(0, 64)
@@ -1133,22 +1139,11 @@ func _found_colony() -> void:
 func _fill_missions() -> void:
 	title_label.text = "Seferler · Hamle %d / %d" % [GameState.actions_free(), GameState.action_points()]
 	var unread := GameState.unread_reports()
-	var to_reports := _button("Savaş raporları" + (" (%d yeni)" % unread if unread > 0 else ""), false)
+	var to_reports := _button("Savaş raporları" + (" (%d yeni)" % unread if unread > 0 else ""), unread > 0)
 	to_reports.name = "Reports"
 	to_reports.custom_minimum_size = Vector2(300, 52)
 	to_reports.pressed.connect(open_reports)
 	body.add_child(to_reports)
-	var standing := _button("Düzenli seferler", false)
-	standing.name = "Routes"
-	standing.custom_minimum_size = Vector2(300, 52)
-	standing.pressed.connect(func(): state.open("routes"))
-	body.add_child(standing)
-	if GameState.campaign.open():
-		var war := _button("Fetih seferi", true)
-		war.name = "Conquest"
-		war.custom_minimum_size = Vector2(300, 60)
-		war.pressed.connect(open_conquest)
-		body.add_child(war)
 	if GameState.missions.is_empty():
 		_empty_state("res://assets/ui/iznik_08/rota.webp", "Denizde gemin yok",
 			"Boştaki şayka: %d · Hamle: %d / %d. Adada bir komşuya dokun: yağma, hafiye, diplomasi ya da sancak kurmak için sefer buradan izlenir." % [
@@ -2184,7 +2179,7 @@ const EFFECT_NAMES := {
 	"travel_cut": "Yol kısalması %", "mercenaries": "Paralı asker", "charity_hours": "Hayır süresi (saat)",
 	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "powder_pct": "Barutlu vuruş +%", "coffee_save_pct": "Kahve tasarrufu %",
 	"growth_pct": "Nüfus artışı +%", "wall": "Sur gücü", "treaties": "Anlaşma yeri", "spies": "Hafiye yeri",
-	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme (dakikada mal)",
+	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme (dakikada mal)", "ship_load": "Şayka yükü",
 }
 
 const DayLight := preload("res://scripts/day_light.gd")
@@ -2192,7 +2187,7 @@ const GUIDE := [
 	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider. Bir binayı 7. seviyeye ve üstüne çıkarırken ustalar yevmiye olarak akçe de ister."],
 	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 8. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
 	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
-	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür. Ada haritasındaki Meydan düğmesinden komşularla konuşur, konu açar, cevap yazarsın."],
+	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür. Ada haritasındaki Meydan düğmesinden komşularla konuşur, konu açar, cevap yazarsın. Alt çubuğun üstündeki şeride dokunca Sohbet açılır: Dünya, İttifak, Ada ve Özel. Birine yazdığın mektuplar da onun cevapları da Özel sekmesinde durur. Bir isme dokunup “Şikâyet et” dersen şikâyetin gizlice oyunun yönetimine gider; o kişi bunu öğrenmez."],
 	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],
 	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın: aynı maldan art arda çok alırsan fiyatı yükselir, birkaç saatte eski hâline döner."],
 	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Başkent dışında en çok 5 sancak kurulur; Saray 1, 8, 14, 19 ve 23. seviyede birer sancak daha tutar. Her yeni sancak öncekinden kat kat pahalıdır; beşincisi aylarca birikim ister. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
@@ -2809,8 +2804,14 @@ func open_pashas(id := "") -> void:
 	_open("pashas")
 
 ## The great works outside the walls.
-func open_works() -> void:
+func open_works(id := "") -> void:
 	_open("works")
+	var card := body.find_child("Work_" + id, true, false) if id != "" else null
+	if card:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if is_instance_valid(card):
+			scroll.ensure_control_visible(card)
 
 ## The towers inside the wall.
 func open_towers() -> void:
@@ -3951,6 +3952,7 @@ func _rebuild() -> void:
 	_worker_rows.clear()
 	_upright.hush()
 	_layout_page()
+	state.doors(body, _mode)
 	if _tall() and _upright.fill(body, _mode):
 		pass
 	elif _mode == "building":
@@ -4123,8 +4125,8 @@ func _refresh_live() -> void:
 			_live_labels["bar"].value = GameState.site_progress(_site)
 		else:
 			_live_labels["need"].text = "Ocak en üst seviyede."
-		for amount_value in [100, 500, 2000]:
-			_live_labels["donate%d" % amount_value].disabled = need == 0 or GameState.amount("kereste") < 1
+		for key in _live_labels.keys().filter(func(k): return String(k).begins_with("donate")):
+			_live_labels[key].disabled = need == 0 or GameState.amount("kereste") < 1
 	if _mode == "medrese" and _live_labels.has("experiment"):
 		_live_labels["experiment_info"].text = "%s  →  +%d ilim" % [cost_text(GameState.experiment_cost()), GameState.experiment_gain()]
 		_live_labels["experiment"].disabled = not GameState.can_experiment()

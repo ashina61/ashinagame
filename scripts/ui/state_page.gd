@@ -176,46 +176,96 @@ const OPENS := {"Sıralama": 2, "Savaş provası": 2, "İnşaat sırası": 2, "B
 static func opened_at(level: int) -> Array:
 	return OPENS.keys().filter(func(k): return OPENS[k] == level)
 
+## Pages that belong together, with a row of picture tabs over them: what goes out, the bazaar
+## and the state. [page, tab, picture, name in OPENS].
+const DOORS := {
+	"sefer": [["missions", "Yolda", "seferler", ""], ["conquest", "Fetih", "sancak", "Fetih seferi"], ["pashas", "Paşalar", "harp", "Paşalar"],
+		["routes", "Düzenli", "gemi", "Düzenli sefer"], ["drill", "Talim", "kupa", "Savaş provası"]],
+	"carsi": [["market", "Bedesten", "iktisat", ""], ["guilds", "Loncalar", "artis", "Loncalar"], ["swap", "Sarraf", "kaynaklar", "Sarraf"]],
+	"devlet": [["divan", "Halk", "piyade", ""], ["plan", "İnşaat", "insa", "İnşaat sırası"], ["state", "Nizam", "divan", "Nizam"],
+		["treaties", "Anlaşma", "anlasma", "Anlaşmalar"], ["works", "Ulu eser", "eser", "Ulu eserler"]],
+}
+
+## The Divanhane of the capital; who has colonies has seen the first doors long ago.
+func _divan() -> int:
+	return maxi(gs().building_level("divan", 0), 5 if gs().cities.size() > 1 else 0)
+
+## here = the page that is open; its own tab is shown even if a building led to it before its time.
+func _rooms(door: String, here := "") -> Array:
+	return DOORS[door].filter(func(x): return x[0] == here or (_divan() >= int(OPENS.get(x[3], 0)) and (x[0] != "market" or gs().building_level("bedesten") > 0)))
+
+func enter(page: String) -> void:
+	match page:
+		"missions": d.open_missions()
+		"conquest": d.open_conquest()
+		"pashas": d.open_pashas()
+		"market": d.open_market()
+		"divan": d.open_divan()
+		"treaties": d.open_treaties()
+		"works": d.open_works()
+		"state": open("state", "nizam")
+		_: open(page)
+
+## The tabs of the door this page stands behind.
+func doors(body: Control, mode: String) -> void:
+	if (mode == "state" and not tab in ["nizam", "kemal"]) or (mode == "conquest" and d._upright.conquest._stop >= 0) or (mode == "pashas" and d._upright.pasha._who != ""):
+		return
+	for door in DOORS:
+		if DOORS[door].any(func(x): return x[0] == mode):
+			var rooms := _rooms(door, mode)
+			if rooms.size() > 1:
+				d._alliance.art.tabs(body, rooms.map(func(x): return [x[0], x[1], UiTheme.icon(x[2]), _count(x[0])]), mode, enter)
+				body.get_child(-1).name = "Doors"
+			return
+
+## A number that calls for the eye, or "".
+func _count(page: String) -> String:
+	var n := 0
+	match page:
+		"missions": n = gs().missions.filter(func(m): return m["kind"] == "attack_in").size()
+		"plan": n = realm().plan().size()
+	return str(n) if n > 0 else ""
+
 func _menu(body: VBoxContainer) -> void:
 	var g := gs()
-	var divan: int = maxi(g.building_level("divan", 0), 5 if g.cities.size() > 1 else 0)
+	var divan := _divan()
 	# What has its own button on the town screen (reports, daily gift, the people's page)
-	# is not repeated here; Kemal stands beside Nizam and in the Medrese.
+	# is not repeated here, and what belongs together stands behind one door.
+	for x in [["sefer", "Seferler", "seferler"], ["carsi", "Çarşı", "iktisat"], ["devlet", "Devlet", "divan"]]:
+		var rooms := _rooms(x[0])
+		if not rooms.is_empty():
+			d._upright._link(body, "Door_" + x[0], UiTheme.icon(x[2]), x[1], ", ".join(rooms.map(func(r): return r[1])), enter.bind(rooms[0][0]))
 	var groups := [
-		["Şehirlerin", [
-			["Şehirlerim", "sehir", d.open_cities], ["Genel bakış", "kaynaklar", func(): d.open_empire()],
-			["İnşaat sırası", "insa", func(): open("plan")], ["Düzenli sefer", "gemi", func(): open("routes")],
-			["Loncalar", "artis", func(): open("guilds")], ["Sarraf", "iktisat", func(): open("swap")],
-			["Ulu eserler", "eser", func(): d.open_works()],
-		]],
-		["Devlet ve komşular", [
-			["Fetih seferi", "harp", func(): d.open_conquest()], ["Paşalar", "piyade", func(): d.open_pashas()],
-			["Nizam", "divan", func(): open("state", "nizam")], ["Anlaşmalar", "anlasma", d.open_treaties],
-			["Sohbet", "mektup", func(): d.talk_wanted.emit()], ["Abide", "destek", d.open_abide],
-			["Sıralama", "kupa", func(): open("state", "sira")], ["Unvanlar", "sancak", func(): open("titles")],
+		["Şehirlerin ve şanın", [
+			["Şehirlerim", "sehir", d.open_cities], ["Genel bakış", "kaynaklar", func(): d.open_empire()], ["Abide", "destek", d.open_abide],
+			["Sıralama", "kupa", func(): open("state", "sira")], ["Unvanlar", "sancak", func(): open("titles")], ["Berat", "odul", func(): d.open_vip()],
 		]],
 		["Yardım ve ayarlar", [
-			["Savaş provası", "harp", func(): open("drill")], ["Berat", "odul", func(): d.open_vip()],
-			["Ansiklopedi", "bilgi", func(): d.open_help()], ["Notlarım", "kalem", func(): open("state", "not")],
+			["Sohbet", "mektup", func(): d.talk_wanted.emit("")], ["Ansiklopedi", "bilgi", func(): d.open_help()], ["Notlarım", "kalem", func(): open("state", "not")],
 			["İnziva", "sure", func(): open("state", "inziva")], ["Ayarlar", "ayarlar", func(): d.open_settings("options")],
 		]],
 	]
 	var coming := {}
+	for what in OPENS:
+		if OPENS[what] > divan:
+			coming.get_or_add(int(OPENS[what]), []).append(what)
 	for group in groups:
 		var items: Array = group[1].filter(func(item): return divan >= int(OPENS.get(item[0], 0)))
-		for item in group[1]:
-			if not item in items:
-				coming.get_or_add(int(OPENS[item[0]]), []).append(item[0])
 		if items.is_empty():
 			continue
 		body.add_child(_head(group[0]))
-		var grid := GridContainer.new()
-		grid.set_meta("fitted", true)
-		grid.columns = 3 if d._tall() else 6
-		grid.add_theme_constant_override("h_separation", 10)
-		grid.add_theme_constant_override("v_separation", 10)
-		body.add_child(grid)
-		for item in items:
+		# Rows of three; what is left over shares its row, so no hole stays in the page.
+		var across := 3 if d._tall() else 6
+		if items.size() == 4:
+			across = 2 if d._tall() else 4
+		var grid: HBoxContainer
+		for k in items.size():
+			var item: Array = items[k]
+			if k % across == 0:
+				grid = HBoxContainer.new()
+				grid.set_meta("fitted", true)
+				grid.add_theme_constant_override("separation", 10)
+				body.add_child(grid)
 			var b := Button.new()
 			b.name = "Menu_" + String(item[0]).replace(" ", "_")
 			b.focus_mode = Control.FOCUS_NONE
@@ -250,11 +300,13 @@ func _menu(body: VBoxContainer) -> void:
 # --- Devlet ----------------------------------------------------------------------------
 
 func _state(body: VBoxContainer) -> void:
-	var tabs: HBoxContainer = d._tab_row([["nizam", "Nizam"], ["kemal", "Kemal"], ["sira", "Sıralama"], ["not", "Notlar"], ["inziva", "İnziva"]], tab, func(id: String):
-		tab = id
-		_armed = ""
-		d._rebuild())
-	body.add_child(tabs)
+	if tab in ["nizam", "kemal"]:
+		body.add_child(d._tab_row([["nizam", "Nizam"], ["kemal", "Kemal"]], tab, func(id: String):
+			tab = id
+			_armed = ""
+			d._rebuild()))
+	else:
+		d.title_label.text = {"sira": "Sıralama", "not": "Notlarım", "inziva": "İnziva"}[tab]
 	match tab:
 		"nizam": _orders(body)
 		"kemal": _mastery(body)
@@ -530,10 +582,11 @@ func _guilds(body: VBoxContainer) -> void:
 	var r := realm()
 	var least := int(r.rules["guilds"]["gift"])
 	var earn: Dictionary = r.rules["guilds"]["earn"]
+	_how(body, [["gorev", "Görev bitir,\nhimmet kazan"], ["el", "Himmeti\nloncaya ver"], ["artis", "Bütün şehirlerin\ngüçlensin"]])
 	_row(body, "Favour", UiTheme.icon("el"), "%s himmet" % gs().format_amount(r.favour()),
 		"Günün sandığı %d, başarılar %d, şenlik basamakları %d himmet kazandırır." % [int(earn["chest"]), int(earn["achievement"]), int(earn["festival"])],
 		_press("GoTasks", "Görevler", true, d.open_tasks), null, true)
-	body.add_child(_note("Himmet verdiğin lonca sana bağlanır ve bütün şehirlerine yarar. %d gün uğramazsan bağ bir basamak soğur." % int(r.rules["guilds"]["calm_days"])))
+	body.add_child(_note("Lonca, zanaatkârların birliğidir. Bağ on basamaktır; %d gün himmet vermezsen bir basamak soğur." % int(r.rules["guilds"]["calm_days"])))
 	for g in r.rules["guilds"]["list"]:
 		var id: String = g["id"]
 		var open_: bool = r.guild_open(id)
@@ -544,11 +597,12 @@ func _guilds(body: VBoxContainer) -> void:
 		b.disabled = r.check_guild(id) != ""
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 5)
-		if level > 0:
-			var now := {}
-			for key in g["effects"]:
-				now[key] = float(g["effects"][key]) * level
-			v.add_child(_effects(now))
+		var now := {}
+		for key in g["effects"]:
+			now[key] = float(g["effects"][key]) * maxi(level, 1)
+		v.add_child(_effects(now))
+		if level == 0:
+			v.add_child(_note("Her basamakta bu kadar artar, 10 basamağa kadar."))
 		if open_:
 			v.add_child(_pips(level, r.rules["guilds"]["levels"].size()))
 			var words := "En üst bağ" if missing == 0 else "Sonraki basamağa %d himmet" % missing
@@ -556,6 +610,21 @@ func _guilds(body: VBoxContainer) -> void:
 				words += " · %s sonra soğur" % gs().format_span(r.guild_calm(id))
 			v.add_child(_note(words))
 		_row(body, "GuildRow_" + id, UiTheme.icon(g["icon"]), g["name"], g["text"] if level == 0 else "", b, v, level > 0)
+
+## Three pictures with an arrow between them: how a thing works, at a glance.
+func _how(body: VBoxContainer, steps: Array) -> void:
+	var v: VBoxContainer = d._upright._card(body, "How", true, 4)
+	var h: HBoxContainer = d._upright._line(v, 4)
+	for i in steps.size():
+		if i > 0:
+			h.add_child(UiTheme.label("›", 40, Color("8a5f24"), UiTheme.bold_font()))
+		var c: VBoxContainer = d._upright._column(h, 2)
+		var pic: TextureRect = d._upright._pic(UiTheme.icon(steps[i][0]), 58)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		c.add_child(pic)
+		var l := UiTheme.label(steps[i][1], 18, preload("res://scripts/ui/tall_skin.gd").HEAD, UiTheme.bold_font())
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.add_child(l)
 
 ## Ten small lamps; the lit ones are the levels reached.
 func _pips(have: int, of: int) -> HBoxContainer:
