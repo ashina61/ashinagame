@@ -455,7 +455,7 @@ func _options(body: Control) -> void:
 	for e in [["build", "usta", "İnşaat bitince"], ["attack", "kilic", "Saldırı gelince"], ["daily", "hediye", "Ödül hazırken"]]:
 		var key: String = e[0]
 		g.add_child(Medal.make("Notify_" + key, e[1], e[2], func(): return GameState.profile["notify"][key], func(): GameState.set_notify(key, not GameState.profile["notify"][key])))
-	news.add_child(art._middle(p._text("Telefona bildirim, Play Store sürümüyle başlayacak.", 17, Paper.MUTED)))
+	news.add_child(art._middle(p._text("Seçimin saklanır; telefona bildirim, Play Store sürümüyle başlayacak.", 17, Paper.MUTED)))
 	var doors := _grid(body, "Doors", 4)
 	for e in [["Help", "kitap", "Yardım", func(): d.open_help("guide")], ["Policy", "muhafiz", "Gizlilik", func(): d.open_help("gizlilik")],
 		["Soon", "yakinda", "Yakında", func(): _go("soon")], ["Reset", "sifirla", "Hesabı sil" if _account() else "Sıfırla", func(): _go("reset")]]:

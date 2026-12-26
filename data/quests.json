@@ -51,7 +51,7 @@
 				"type": "gifts",
 				"count": 3
 			},
-			"text": "Halk seni sevdikçe binaların üstünde keseler belirir. Üstlerine dokun, içindekiler senin.",
+			"text": "Binalarının üstünde zaman zaman hediye keseleri belirir; aynı anda en çok üçü bekler. Üstlerine dokun, içindekiler senin.",
 			"reward": {
 				"akce": 150,
 				"kereste": 100
@@ -298,7 +298,7 @@
 				"building": "divan",
 				"level": 5
 			},
-			"text": "Şehrin büyüyor. Sultan'ın himayesi Divanhane 8. seviyeye çıkınca biter; o güne kadar surunu ve askerini hazırla.",
+			"text": "Şehrin büyüyor. Sultan'ın himayesi Divanhane 8. seviyeye çıkınca, ya da sen birine saldırınca biter; o güne kadar surunu ve askerini hazırla.",
 			"reward": {
 				"akce": 600,
 				"kereste": 500,

@@ -180,7 +180,7 @@ static func opened_at(level: int) -> Array:
 ## and the state. [page, tab, picture, name in OPENS].
 const DOORS := {
 	"sefer": [["missions", "Yolda", "seferler", ""], ["conquest", "Fetih", "sancak", "Fetih seferi"], ["patrol", "Devriye", "denizcilik", "Deniz devriyesi"], ["pashas", "Paşalar", "harp", "Paşalar"],
-		["routes", "Düzenli", "gemi", "Düzenli sefer"], ["drill", "Talim", "kupa", "Savaş provası"]],
+		["routes", "Düzenli", "gemi", "Düzenli sefer"], ["drill", "Prova", "kupa", "Savaş provası"]],
 	"carsi": [["market", "Bedesten", "iktisat", ""], ["guilds", "Loncalar", "artis", "Loncalar"], ["swap", "Sarraf", "kaynaklar", "Sarraf"]],
 	"devlet": [["divan", "Halk", "piyade", ""], ["plan", "İnşaat", "insa", "İnşaat sırası"], ["state", "Nizam", "divan", "Nizam"],
 		["treaties", "Anlaşma", "anlasma", "Anlaşmalar"], ["works", "Ulu eser", "eser", "Ulu eserler"]],
@@ -251,6 +251,8 @@ func _menu(body: VBoxContainer) -> void:
 			["İnziva", "emblems/kandil", func(): open("state", "inziva")], ["Ayarlar", "icons/ayarlar", func(): d.open_settings("options")],
 		]],
 	]
+	if Social.keeper.at_desk():
+		groups[1][1].insert(1, ["Muhtesip", "emblems/terazi", d.open_muhtesip])
 	var coming := {}
 	for what in OPENS:
 		if OPENS[what] > divan:
@@ -268,7 +270,7 @@ func _menu(body: VBoxContainer) -> void:
 				rows.add_theme_constant_override("separation", 8)
 				board.add_child(rows)
 			var item: Array = items[k]
-			art._tile(rows, "Menu_" + String(item[0]).replace(" ", "_"), art._figure(load("res://assets/ui/%s.webp" % item[1])), item[0], "", 124, false, item[2])
+			art._tile(rows, "Menu_" + String(item[0]).replace(" ", "_"), art._figure(load("res://assets/ui/%s.webp" % item[1])), item[0], "", 124, false, item[2], art.DIM, str(Social.keeper.waiting) if item[0] == "Muhtesip" and Social.keeper.waiting > 0 else "")
 	if not coming.is_empty():
 		var next: int = coming.keys().min()
 		art._say_on(art._board(body, "NextDoors", ""), "Divanhane %d. seviyede açılır: %s." % [next, ", ".join(coming[next])], 19, art.DIM)
@@ -444,7 +446,7 @@ func _routes(body: VBoxContainer) -> void:
 		if x["note"] != "":
 			text += ". Son sefer çıkamadı: %s." % String(x["note"]).to_lower()
 		_row(body, "Route_%d" % id, UiTheme.resource_icon(x["res"]), "%s %s" % [g.format_amount(x["amount"]), GameData.resource_name(x["res"])], text,
-			_sure("StopRoute_%d" % id, "Bitir", func():
+			_sure("StopRoute_%d" % id, "Durdur", func():
 				r.remove_route(id)
 				_done("", "Düzenli sefer bitti")))
 	if g.cities.size() < 2:
@@ -740,6 +742,7 @@ func _drill(body: VBoxContainer) -> void:
 		d._rebuild()))
 	for b in quick.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 60
 	body.add_child(quick)
 	for unit_id in GameData.units_of("kisla"):
 		var id: String = unit_id

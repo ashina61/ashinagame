@@ -324,7 +324,8 @@ func _on_finish() -> void:
 		_ended()
 	else:
 		_asked = true
-		_finish.text = "Emin misin?"
+		_finish.text = "Evet, çekil"
+		_say("Çekilirsen savaş kaybedilir; yüzen gemilerin döner.")
 		get_tree().create_timer(3.0).timeout.connect(func():
 			_asked = false
 			if is_instance_valid(_finish) and not sim.over:
@@ -334,7 +335,13 @@ func _leave() -> void:
 	closed.emit()
 	queue_free()
 
+## The phone's back key never gives a battle up: it asks, and pressed again it takes the question back.
 func go_back() -> void:
+	if _asked and sim.begun and not sim.over:
+		_asked = false
+		_finish.text = "Çekil"
+		_say("Savaş sürüyor.")
+		return
 	_on_finish()
 
 # --- The finger -------------------------------------------------------------------------------------
@@ -689,7 +696,10 @@ func _show_end() -> void:
 		l.custom_minimum_size.x = WIDE - 48
 		v.add_child(l)
 	line.call("Deniz zaferi!" if sim.victory() else "Donanma geri çekildi", 40, GOLD if sim.victory() else Color("ff9b7d"), UI.title_font())
-	line.call("Kaybımız %d gemi  ·  Düşman kaybı %d gemi" % [Battle.count(ours["lost"]), Battle.count(theirs["lost"])], 21, PALE)
+	var lost := Battle.count(ours["lost"])
+	var sent := Battle.count(sim._start[sim.mine])
+	line.call("Çıkan %d gemi  ·  Batan %d  ·  Dönen %d" % [sent, lost, sent - lost], 21, PALE)
+	line.call("Düşman: %d gemiden %d battı" % [Battle.count(sim._start[1 - sim.mine]), Battle.count(theirs["lost"])], 21, Color("d8c8a8"))
 	var prize: Dictionary = fight.get("captured", {})
 	if not prize.is_empty() and not practice:
 		line.call("Ele geçirilen gemiler donanmana katıldı: " + ", ".join(prize.keys().map(func(id): return "%d %s" % [prize[id], GameData.unit_name(id)])), 20, GOLD)

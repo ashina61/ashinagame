@@ -581,7 +581,7 @@ func show_who(l: Dictionary, complain := false) -> void:
 	c.add_child(_label("“%s”" % l["text"], 19, Paper.MUTED))
 	if complain:
 		v.add_child(_label("Neden şikâyet ediyorsun?", 21, Paper.INK, true))
-		v.add_child(_label("Şikâyetin, yazdığı sözle birlikte oyun yönetimine gider. Kimin şikâyet ettiği ona söylenmez; sen de onu artık görmezsin.", 18, Paper.MUTED))
+		v.add_child(_label("Şikâyetin, yazdığı sözle birlikte Muhtesip'e gider, o da uyarır, susturur ya da yasaklar. Sonucu mektupla öğrenirsin. Kimin şikâyet ettiği ona söylenmez; sen de onu artık görmezsin.", 18, Paper.MUTED))
 		for reason in GameData.talk["reasons"]:
 			v.add_child(_act("Reason", reason, func(): _silence(l, reason)))
 	else:
@@ -624,4 +624,4 @@ func _silence(l: Dictionary, reason: String) -> void:
 	_drop_who()
 	_shown = ""
 	_refresh()
-	notice.emit(why if why != "" else ("%s artık sana görünmez" % l["name"] if reason == "" else ("Şikâyetin oyun yönetimine iletildi; %s sana görünmez" if talk().live() else "%s artık sana görünmez. Sunucu açılınca şikâyetler oyun yönetimine gidecek") % l["name"]), why != "")
+	notice.emit(why if why != "" else ("%s artık sana görünmez" % l["name"] if reason == "" else ("Şikâyetin Muhtesip'e gitti; %s sana görünmez" if talk().live() or not Social.keeper.trial.is_empty() else "%s artık sana görünmez. Sunucu açılınca şikâyetler Muhtesip'e gidecek") % l["name"]), why != "")

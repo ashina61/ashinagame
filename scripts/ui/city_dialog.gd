@@ -2578,6 +2578,11 @@ func open_governor(mission_id: String) -> void:
 	_upright.vali.show_town(mission_id)
 	_open("governor")
 
+## The desk of those who watch over the players' manners.
+func open_muhtesip() -> void:
+	_upright.muhtesip.show_desk()
+	_open("muhtesip")
+
 ## The commanders in our service; one of them, or all.
 func open_pashas(id := "") -> void:
 	_upright.pasha.show_one(id)
@@ -3767,7 +3772,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["reports", "report", "letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "patrol", "goc", "yurt", "forts", "towers", "settings"]:
+	elif _mode in ["reports", "report", "letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "patrol", "goc", "yurt", "forts", "towers", "muhtesip", "settings"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4199,7 +4204,7 @@ func _enlarge(node: Node) -> void:
 		_enlarge(c)
 
 ## Pages that begin with a scene of their own instead of the banner of the page.
-const OWN_SCENE := ["governor", "alliance", "yurt", "forts", "goc", "ally"]
+const OWN_SCENE := ["governor", "alliance", "yurt", "forts", "goc", "ally", "muhtesip"]
 
 func is_page() -> bool:
 	return _mode != "" and not _mode in SMALL_MODES
@@ -4295,10 +4300,16 @@ func _fit_sheet() -> void:
 
 ## Wrapped words need a few frames to learn their height; only then does the
 ## sheet remember it, and a new one becomes visible.
+var _settling := 0
+
 func _settle_sheet() -> void:
+	_settling += 1
+	var turn := _settling
 	card.modulate.a = 0.0
 	for i in 3:
 		await get_tree().process_frame
+		if turn != _settling:   # another page was opened meanwhile, it settles itself
+			return
 	if not visible or not is_page() or not _tall():
 		card.modulate.a = 1.0
 		return

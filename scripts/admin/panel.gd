@@ -374,6 +374,15 @@ func _trouble() -> void:
 		["Taht", "Taht'ı ver", func(): return Cheats.fort("taht"), PLUM],
 		["RivalLord", "Taht rakipte", func(): return Cheats.rival_lord(), PLUM],
 		["SeasonOver", "Sezonu bitir", func(): return Cheats.season_over()]], Paper.RED)
+	_card("Muhtesip masası", "Örnek şikâyetlerle açılır. Sohbette birini şikâyet edersen o da bu kutuya düşer.", [
+		["Keeper", "Masaya otur", func():
+			var hud: Node = get_tree().root.find_child("UiHud", true, false)
+			if hud == null:
+				return "Önce oyuna gir."
+			Social.keeper.start_trial()
+			go_back()
+			hud.dialog.open_muhtesip()
+			return ""]], PLUM)
 	_card("Şehrin hâli", "Savaşsız, hemen olur.", [
 		["Held", "Şehir işgal altında", func(): Cheats.seize("held"), PLUM],
 		["Port", "Liman ablukada", func(): Cheats.seize("port"), PLUM],

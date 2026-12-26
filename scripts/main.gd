@@ -169,8 +169,9 @@ func _ready() -> void:
 	ui_hud.look_requested.connect(func(at: Vector2): _glide(at))
 	GameState.city_changed.connect(_on_city_changed)
 	Sancak.arma()
-	GameState.city_changed.connect(Sancak.dye)
-	GameState.profile_changed.connect(Sancak.dye)   # a new colour dyes every banner
+	for s: Signal in [GameState.city_changed, GameState.profile_changed]:
+		if not s.is_connected(Sancak.dye):   # a static call outlives the scene
+			s.connect(Sancak.dye)   # a new colour dyes every banner
 	if OS.is_debug_build() and ResourceLoader.exists(ADMIN):
 		admin = load(ADMIN).new()
 		admin.hud = ui_hud

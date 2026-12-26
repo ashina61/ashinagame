@@ -5424,12 +5424,12 @@ static func format_change(value: float) -> String:
 static func format_percent(value: float) -> String:
 	return "%s%%%d" % ["-" if roundi(value) < 0 else "+", absi(roundi(value))]
 
-## 12345 -> "12.3B" (bin), 1234567 -> "1.2M".
+## 12345 -> "12,3B" (bin), 1234567 -> "1,2M".
 static func format_short(value: float) -> String:
 	if value >= 1000000:
-		return "%.1fM" % (floorf(value / 100000) / 10.0)
+		return ("%.1fM" % (floorf(value / 100000) / 10.0)).replace(".", ",")
 	if value >= 10000:
-		return "%.1fB" % (floorf(value / 100) / 10.0)
+		return ("%.1fB" % (floorf(value / 100) / 10.0)).replace(".", ",")
 	return format_amount(int(value))
 
 ## 1234 -> "1.234", Turkish thousands separator.

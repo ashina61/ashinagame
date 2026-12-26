@@ -33,6 +33,7 @@ var towers: RefCounted = preload("res://scripts/ui/kule_page.gd").new(self)
 var goc: RefCounted = preload("res://scripts/ui/goc_page.gd").new(self)
 var yurt: RefCounted = preload("res://scripts/ui/yurt_page.gd").new(self)
 var forts: RefCounted = preload("res://scripts/ui/hisar_page.gd").new(self)
+var muhtesip: RefCounted = preload("res://scripts/ui/muhtesip_page.gd").new(self)
 var me: RefCounted = preload("res://scripts/ui/profil_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var market_tab := "tuccar"
@@ -97,6 +98,7 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"towers": towers.fill(body)
 		"yurt": yurt.fill(body)
 		"forts": forts.fill(body)
+		"muhtesip": muhtesip.fill(body)
 		"settings":
 			me.fill(body)
 			return true
@@ -665,9 +667,13 @@ func _tile(node_name: String, tex: Texture2D, caption: String, lit := false, hig
 	var font := UiTheme.bold_font()
 	var size := 20
 	var room := 520.0 / 4.0 - 16.0 if high < 160 else 160.0
-	while size > 15 and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+	while size > 18 and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
 		size -= 1
 	l.add_theme_font_size_override("font_size", size)
+	if " " in caption and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		l.text = caption.replace(" ", "\n")
+		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_constant_override("line_spacing", -5)
 	l.clip_text = true
 	v.add_child(l)
 	d._squish(b)

@@ -157,7 +157,7 @@ func lines(channel: String) -> Array:
 		_grow(channel)
 		var t: float = gs.now()
 		out = _room(channel)["lines"].filter(func(l): return float(l["at"]) <= t)
-	return out.filter(func(l): return l.get("me", false) or not blocked(String(l["name"])))
+	return out.filter(func(l): return l.get("me", false) or not (blocked(String(l["name"])) or Social.keeper.hushed(String(l["name"]))))
 
 ## The newest word in the open rooms, for the button on the screen: {} or the line + "channel".
 func last() -> Dictionary:
@@ -205,13 +205,15 @@ func block(who: String, yes := true) -> String:
 	gs._dirty = true
 	return ""
 
-## Goes to the keepers of the game (table player_reports on the server), never to the one complained
+## Goes to the Muhtesip (scripts/net/muhtesip.gd), never to the one complained
 ## of; he falls silent here at once.
 func report(line: Dictionary, reason: String) -> String:
 	if live():
 		var why: String = await Social.report(String(line["name"]), reason, String(line["text"]), "chat")
 		if why != "":
 			return why
+	elif not Social.keeper.trial.is_empty():
+		Social.keeper.file(line, reason)
 	return await block(String(line["name"]))
 
 # --- Speaking ----------------------------------------------------------------------------------

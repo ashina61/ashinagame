@@ -74,7 +74,7 @@ func _all(body: Control) -> void:
 		_sought(body, court.seeking)
 	p._section(body, "Namı duyulanlar")
 	if court.list.is_empty() and court.seeking == "":
-		p._add(body, p._text("Paşa parayla gelmez. Birini seç, istediğini yap, gönlünü kazan; ordunun başına geçsin ya da şehrini yönetsin.", 20, Paper.INK, true))
+		p._add(body, p._text("Paşa yalnız parayla gelmez. Birini seç, istediğini yap, gönlünü kazan, sonra karşılama bedelini öde; ordunun başına geçsin ya da şehrini yönetsin.", 20, Paper.INK, true))
 	var grid := GridContainer.new()
 	grid.name = "Strangers"
 	grid.columns = 3
@@ -423,8 +423,9 @@ func _one(body: Control, x: Dictionary) -> void:
 		for skill in court.rules["skills"]:
 			if court.rules["skills"][skill]["branch"] == branch[0]:
 				_skill(b, x, skill)
+	var pay := int(float(court.rules["pay_hour"][0]) + float(court.rules["pay_hour"][1]) * int(x["level"]))
 	var foot: VBoxContainer = p._card(body, "Foot", false, 8)
-	foot.add_child(p._text("Aylığı saatte %d akçe; payitaht öder. Yenilirse birkaç saat yaralı yatar; bozguna uğrarsa esir düşebilir, ama ölmez." % int(float(court.rules["pay_hour"][0]) + float(court.rules["pay_hour"][1]) * int(x["level"])), 19, Paper.MUTED))
+	foot.add_child(p._text("Ücreti saatte %d, günde %s akçe; payitaht öder. Yenilirse birkaç saat yaralı yatar; bozguna uğrarsa esir düşebilir, ama ölmez." % [pay, GameState.format_amount(pay * 24)], 19, Paper.MUTED))
 	var row: HBoxContainer = p._line(foot, 10)
 	if not x["skills"].is_empty():
 		row.add_child(p._btn("Forget", "Sıfırla · %s akçe" % GameState.format_amount(court.reset_cost(x)), false, func(): _done(court.forget(id), "Bütün puanlar geri geldi"), 56))

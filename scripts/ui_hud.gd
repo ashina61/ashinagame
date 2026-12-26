@@ -129,6 +129,7 @@ func _ready() -> void:
 	_build_chrome()
 	_build_context()
 	_build_picks()
+	preload("res://scripts/ui/closed_door.gd").watch(self)
 	dialog = CityDialog.new()
 	dialog.name = "Dialog"
 	add_child(dialog)
@@ -338,7 +339,7 @@ func _build_chrome() -> void:
 	pv.add_theme_constant_override("separation", 2)
 	ph.add_child(pv)
 	city_badge = TouchButton.new()
-	city_badge.reach = Vector4(6, 12, 0, 0)
+	city_badge.reach = Vector4(6, 26, 0, 0)
 	city_badge.name = "CityBadge"
 	city_badge.focus_mode = Control.FOCUS_NONE
 	city_badge.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -361,7 +362,7 @@ func _build_chrome() -> void:
 	people_btn = _stat_button("PeopleButton", UiTheme.resource_icon("nufus"), "Nüfus · Divan")
 	people_btn.pressed.connect(func(): dialog.open_divan())
 	people_btn.custom_minimum_size.y = 34
-	people_btn.reach = Vector4(6, 1, 30, 12)
+	people_btn.reach = Vector4(6, 1, 30, 26)
 	people_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	people_btn.custom_minimum_size.x = 153
 	people_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -1319,8 +1320,15 @@ func _refresh_nav() -> void:
 	var waiting := GameState.rewards_waiting()
 	tasks_btn.badge = str(waiting) if waiting > 0 else ""
 	tasks_btn.attention = waiting > 0
-	var badge: String = "%s  (%d/%d) ▾" % [GameState.city.get("name", ""), GameState.current + 1, GameState.cities.size()] \
-		if GameState.cities.size() > 1 else str(GameState.city.get("name", "")) + "  ▾"
+	# A long name is cut, never the count or the arrow behind it.
+	var tail := "  (%d/%d) ▾" % [GameState.current + 1, GameState.cities.size()] if GameState.cities.size() > 1 else "  ▾"
+	var town := String(GameState.city.get("name", ""))
+	var badge := town + tail
+	var font := UiTheme.title_font()
+	var big := city_badge.get_theme_font_size("font_size")
+	while town.length() > 3 and font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > city_badge.custom_minimum_size.x - 4.0:
+		town = town.left(-1).strip_edges()
+		badge = town + "…" + tail
 	_refresh_profile()
 	if online_btn:
 		_refresh_online()

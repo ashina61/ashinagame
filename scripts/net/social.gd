@@ -40,6 +40,11 @@ const ERRORS := {
 	"pact protects": "Aranızdaki anlaşma buna izin vermiyor.",
 	"too many attacks": "Aynı anda en çok 10 seferin olabilir.",
 	"no such battle": "Bu sefer artık yok.",
+	"silenced": "Muhtesip seni susturdu; ceza bitene kadar yazamazsın.",
+	"banned": "Hesabın kapalı.",
+	"no such penalty": "Bu ceza zaten bitmiş.",
+	"no reason": "Bir sebep seç.",
+	"bad verdict": "Bu ceza verilemez.",
 	"empty army": "Ordusuz sefer olmaz.",
 }
 
@@ -50,6 +55,8 @@ var server_state: Dictionary = {}
 ## Tests turn this on to skip the build switch (never the server one).
 var force_build := false
 var _score_timer := 0.0
+## Complaints and penalties (scripts/net/muhtesip.gd).
+var keeper: RefCounted = preload("res://scripts/net/muhtesip.gd").new()
 
 func _ready() -> void:
 	var file := FileAccess.open(FEATURES_PATH, FileAccess.READ)
@@ -69,6 +76,8 @@ func _process(delta: float) -> void:
 		_score_timer = 0.0
 		if is_open("rankings"):
 			report_score()
+		if _online():
+			keeper.ask()
 
 # --- Locks -----------------------------------------------------------------
 
@@ -105,6 +114,7 @@ func refresh_features() -> void:
 	if r["code"] < 300 and typeof(r["data"]) == TYPE_DICTIONARY:
 		server_state = r["data"]
 		changed.emit()
+	await keeper.ask()
 
 # --- Mail ------------------------------------------------------------------
 
