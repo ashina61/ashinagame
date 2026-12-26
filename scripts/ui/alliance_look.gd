@@ -717,7 +717,7 @@ func wall(body: Control, rows: Array, mine: String, ranked: bool) -> void:
 			t.add_child(_rank_plate(place))
 
 func _rank_plate(place: int) -> Label:
-	var l := UiTheme.label(str(place), 20, LIGHT, UiTheme.title_font())
+	var l := UiTheme.label(str(place), 20, Color("2b1a08") if place <= 3 else LIGHT, UiTheme.title_font())
 	var face: Color = MEDALS[place - 1] if place <= 3 else Color("3a5470")
 	l.add_theme_stylebox_override("normal", UiTheme.box(face, face.lightened(0.4), 1, 8))
 	l.position = Vector2(6, 6)
