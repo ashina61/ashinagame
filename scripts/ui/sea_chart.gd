@@ -143,7 +143,7 @@ func toggle() -> void:
 		return
 	field_x.text = str(_centre.x)
 	field_y.text = str(_centre.y)
-	_note.text = "%d ada. Haritada bir yere dokun ya da koordinatı yaz." % GameData.island_ids().size()
+	_note.text = "Büyük kırmızı: Taht. Sarı: Büyük Hisar. Yeşil: Karakol. Bir yere dokun ya da koordinatı yaz."
 	for old in _towns.get_children():
 		old.queue_free()
 	for c in GameState.cities:
@@ -209,8 +209,19 @@ func _draw_chart() -> void:
 		chart.draw_line(Vector2(at * step.x, 0), Vector2(at * step.x, chart.size.y), Color(1, 1, 1, 0.08), 1.0)
 		chart.draw_line(Vector2(0, at * step.y), Vector2(chart.size.x, at * step.y), Color(1, 1, 1, 0.08), 1.0)
 	var spot := func(cell: Vector2i) -> Vector2: return (Vector2(cell) - Vector2.ONE * 0.5) * step
-	for id in GameData.island_ids():
+	# The wheel of the sea: the waters of the Taht, of the great hisars and of the homes.
+	var hub: Vector2 = (GameData.middle() - Vector2.ONE * 0.5) * step
+	for pair in [["start_to", Color("7fc98a22")], ["start_from", Color("f0c24a33")], ["empty", Color("e0503a44")]]:
+		chart.draw_circle(hub, GameData.ring(pair[0]) * step.x, pair[1], true, -1.0, true)
+		chart.draw_arc(hub, GameData.ring(pair[0]) * step.x, 0.0, TAU, 96, Color(pair[1], 0.7), 1.5, true)
+	for id in GameData.island_ids().filter(func(i): return GameData.island_kind(i) == ""):
 		chart.draw_circle(spot.call(GameData.island_grid(id)), step.x * 0.48, GOOD_COLOURS.get(GameData.island_brief(id)["resource"], Color.WHITE) * Color(1, 1, 1, 0.8))
+	for id in GameData.strongholds():
+		var kind := GameData.island_kind(id)
+		var at: Vector2 = spot.call(GameData.island_grid(id))
+		var r: float = {"taht": 13.0, "hisar": 9.0, "karakol": 6.0}[kind]
+		chart.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r - 2), at + Vector2(r + 2, 0), at + Vector2(0, r + 2), at + Vector2(-r - 2, 0)]), Color("10233c"))
+		chart.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]), {"taht": Color("ff6a4d"), "hisar": Color("ffc83d"), "karakol": Color("8ff0a0")}[kind])
 	for c in GameState.cities:
 		var p: Vector2 = spot.call(GameData.island_grid(c["island"]))
 		chart.draw_circle(p, 8.0, Color("10233c"), true, -1.0, true)

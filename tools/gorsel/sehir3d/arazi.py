@@ -7,7 +7,7 @@ from PIL import Image,ImageDraw
 from scipy import ndimage as nd
 K=.58; CE=math.sqrt(1-K*K); DK=os.environ.get('DOKU','s/doku1'); f32=np.float32
 good=sys.argv[1]; small=sys.argv[2] if len(sys.argv)>2 else ''; name=good+('_'+small if small else ''); os.makedirs('r/ada',exist_ok=True)
-SEED=dict(mermer=3,kahve=11,cini=23,guherchile=37)[good]+(dict(a=100,b=200)[small] if small else 0)
+SEED=dict(mermer=3,kahve=11,cini=23,guherchile=37)[good]+(dict(a=100,b=200,t=300,h=404,k=500)[small] if small else 0)
 W=json.load(open('/home/user/ashinagame/data/world.json')); R=np.random.default_rng(SEED)
 if small: HX,HQ,ST=430,560,3.; PL=[]
 else: HX,HQ,ST=1100,2420,4.
@@ -22,12 +22,12 @@ if not small:
     # a superellipse with bays and capes, and every town safely inside
     e=(np.abs(X)/AX)**2.7+(np.abs(Q+0)/AQ)**2.7; e=e**(1/2.7); body=(1-e)*AX+noise(95,1)*27+noise(230,12)*20+noise(34,2)*8
 else:
-    places=dict(a=[(98,62,16,'sehir'),(-102,14,22,'yer')],b=[(-112,6,18,'sehir'),(116,-6,24,'yer')])[small]; AX,AQ=276,276/K*.62
+    places=dict(a=[(98,62,16,'sehir'),(-102,14,22,'yer')],b=[(-112,6,18,'sehir'),(116,-6,24,'yer')],t=[(0,-14,64,'taht')],h=[(0,-6,34,'hisar')],k=[(0,0,30,'karakol')])[small]; AX={'t':292,'h':196,'k':136}.get(small,276); AQ=AX/K*(.62 if small in 'ab' else .74)
     th=np.arctan2(Q/AQ,X/AX); r=np.hypot(X/AX,Q/AQ); body=(1-r)*AX+noise(70,1)*22+noise(22,2)*6
     if small=='b': c=np.hypot(X-6,(Q-345)*.9); body=np.minimum(body,c-150)            # a bay opens to the viewer
 PLQ=[(x,(y+h*CE)/K,h,k) for x,y,h,k in places]
 for x,q,h,k in PLQ:
-    if k=='sehir' or small: body=np.maximum(body,(150 if not small else 108)-np.hypot(X-x,(Q-q)*(.72 if not small else .9)))
+    if k=='sehir' or small: body=np.maximum(body,(150 if not small else 108 if small in 'ab' else dict(t=196,h=140,k=92)[small])-np.hypot(X-x,(Q-q)*(.72 if not small else .9)))
 land=body>0; d=(nd.distance_transform_edt(land)-nd.distance_transform_edt(~land))*ST; d=nd.gaussian_filter(d.astype(f32),6/ST)
 # ---- heights
 u=1. if not small else .8
@@ -37,10 +37,11 @@ mid=sm(110,330,d) if not small else sm(40,190,d); n1,n2,n3=noise(150,4),noise(62
 ridge=(1-np.abs(np.tanh(n1*.9)))**1.6; ridge2=1-np.abs(np.tanh(n2*.9))
 top=dict(mermer=150,kahve=135,cini=95,guherchile=120)[good]*(1 if not small else .95)
 Z=shore+mid*(34+top*ridge*(.55+.45*ridge2)+10*n2+3*n3)
-if small: Z=shore+mid*(12+top*np.exp(-(((X+(10 if small=='a' else 0))/170)**2+((Q+170)/110)**2))*1.25*(.7+.4*ridge2)+6*n2+2*n3)
+if small and small in 'hkt': cl=np.maximum(cl,.75); Z=(1-cl)*(9*sm(0,46,d)+14*sm(40,190,d))+cl*(26*sm(0,13,d)+5*sm(20,150,d))+mid*(14+6*n2+2*n3)
+elif small: Z=shore+mid*(12+top*np.exp(-(((X+(10 if small=='a' else 0))/170)**2+((Q+170)/110)**2))*1.25*(.7+.4*ridge2)+6*n2+2*n3)
 cap=np.full(Z.shape,1e4,f32); flat=np.zeros(Z.shape,f32); zt=np.zeros(Z.shape,f32); near=np.full(Z.shape,1e4,f32)
 for x,q,h,k in PLQ:
-    r0=(112 if k in('sehir','yer') else 92) if not small else 92; dd=np.hypot(X-x,Q-q); side=np.hypot(X-x,(Q-q))
+    r0=(112 if k in('sehir','yer') else 92) if not small else dict(t=170,h=112,k=66).get(small,92); dd=np.hypot(X-x,Q-q); side=np.hypot(X-x,(Q-q))
     cap=np.minimum(cap,h+np.maximum(0,dd-r0-25)*.85); fr=(np.abs(X-x)<150)&(Q>q); cap=np.where(fr,np.minimum(cap,h+np.maximum(0,(Q-q)*K-r0*K-6)/CE*.8),cap)
     w=1-sm(r0,r0+(75 if not small else 45),dd); zt=np.where(w>flat,h,zt); flat=np.maximum(flat,w); near=np.minimum(near,dd-r0)
 Z=np.where(Z>cap,cap+(Z-cap)*.06,Z); Z=Z*(1-flat)+zt*flat
@@ -54,8 +55,8 @@ if not small:
     kor,ozel,abi,kam=t[16:20]
     for a,b,c in((kor,ozel,.09),(ozel,abi,-.08),(kor,kam,-.07),(ozel,t[2],.1),(ozel,t[13],-.1),(kor,t[4],-.08),(kor,t[11],.1),(kam,t[6],.08),(kam,t[9],-.07),(abi,t[1],-.1),(abi,t[14],.08)): roads.append((bez(a,b,c),12))
 else:
-    t=[(p[0],p[1]) for p in PLQ]; roads.append((bez(t[0],t[1],.12 if small=='a' else -.10),13)); piers=[]
-    sx=t[0][0]+(26 if small=='a' else 66); jj=int((sx+HX)/ST); ii=max(i for i in range(ny) if d[i,jj]>0); sq=float(Q[ii,0]); roads.append((bez(t[0],(sx,sq-6),.05),12)); piers=[(sx,sq,46.,0.)]
+    t=[(p[0],p[1]) for p in PLQ]; piers=[]; len(t)>1 and roads.append((bez(t[0],t[1],.12 if small=='a' else -.10),13))
+    sx=t[0][0]+dict(a=26,b=66,t=60,h=34,k=26)[small]; jj=int((sx+HX)/ST); ii=max(i for i in range(ny) if d[i,jj]>0); sq=float(Q[ii,0]); roads.append((bez(t[0],(sx,sq-6),.05),12)); piers=[(sx,sq,46.,0.)]
 rd=Image.new('L',(nx,ny)); dr=ImageDraw.Draw(rd)
 for p,w in roads: dr.line([((a+HX)/ST,(b+HQ)/ST) for a,b in p],fill=255,width=max(2,round((w+22)/ST)),joint='curve')
 rm=nd.gaussian_filter(np.asarray(rd).astype(f32)/255,10/ST); rm=np.clip(rm*1.3,0,1)*(1-flat); Z=Z*(1-rm)+nd.gaussian_filter(Z,34/ST)*rm
@@ -84,7 +85,7 @@ R=np.random.default_rng(SEED+7); fld=np.zeros((ny,nx),bool); trees=[]; farms=[];
 zat=lambda x,q:float(Z[int(np.clip(round((q+HQ)/ST),0,ny-1)),int(np.clip(round((x+HX)/ST),0,nx-1))]); at=lambda M,x,q:M[int(np.clip(round((q+HQ)/ST),0,ny-1)),int(np.clip(round((x+HX)/ST),0,nx-1))]
 STRIP=dict(mermer=[('bahce',(1.1,1.1,.9)),('cimen',(1.35,1.2,.85)),('toprak',(1.05,1.,.92)),('cimen',(.85,.95,.72))],kahve=[('bahce',(.85,1.05,.75)),('bahce',(.95,1.1,.8)),('cimen',(.8,1.,.65)),('toprak',(.9,.78,.66))],cini=[('toprak',(1.2,.80,.62)),('bahce',(1.1,1.,.8)),('cimen',(1.3,1.12,.75)),('lale',(1.5,.52,.42))],guherchile=[('cimen',(1.7,1.4,.85)),('cimen',(1.55,1.32,.9)),('toprak',(1.2,1.1,.95)),('bahce',(1.2,1.1,.85))])[good]
 TX={n:tex('bahce' if n=='lale' else n,46) for n in{s[0] for s in STRIP}}
-want=(34 if good!='kahve' else 40) if not small else 5; tries=0; done=0
+want=(34 if good!='kahve' else 40) if not small else 5 if small in 'ab' else 0; tries=0; done=0
 while done<want and tries<9000:
     tries+=1; x,q=R.uniform(-AX*.9,AX*.9),R.uniform(-AQ*.93,AQ*.93); w,h=R.uniform(64,150)*(1 if not small else .62),R.uniform(74,165)*(1 if not small else .62); an=math.radians(R.choice([45,45,38,52,-45])); c,s=math.cos(an),math.sin(an)
     C=[(x+i*w/2*c-j*h/2*s,q+i*w/2*s+j*h/2*c) for i,j in((-1,-1),(1,-1),(1,1),(-1,1),(0,0),(0,-1),(1,0),(0,1),(-1,0))]

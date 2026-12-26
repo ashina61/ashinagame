@@ -4,7 +4,8 @@
 # er_al_arka: the same men going away from us: 0-5 walk, 6 stands, 7-9 strike, 10-11 load. Inside this file a pose is a number
 #   as of old (0-3 walk, 4-11 the rest); the six steps are pose 0 with beden.POSE['gait'].
 # agir_*: guns (0 ready, 1 firing, 2 wrecked, 3 loading); agir_*_yon: the same guns laid other ways, a row for each of LAID
-#   (ready, firing, loading), the ways to the left are their mirror pictures; gemi_*: ships (two strokes of the oars, 2 shot to pieces)
+#   (ready, firing, loading), the ways to the left are their mirror pictures; gemi_*: ships (two strokes of the oars, 2 shot to pieces);
+#   gemi_*_yon: every ship laid seven ways (WAYS), whole and wrecked
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from insan import *
 from mathutils import Matrix
@@ -206,7 +207,9 @@ for tn,T in(('al',RED),('mavi',BLUE)):
     SETS['agir_'+tn]=lambda n,T=T:sheet2(n,[heavy(r,T,i) for r in HEAVY for i in range(4)],288,176,4,77,20,px=PX)
     SETS['agir_'+tn+'_yon']=lambda n,T=T:sheet2(n,[heavy(r,T,i) for r in HEAVY for _ in LAID for i in(0,1,3)],256,216,3,77,60,[t for _ in HEAVY for t in LAID for _ in range(3)],px=PX)
     SETS['gemi_'+tn]=lambda n,T=T:sheet2(n,[ship(r,T,i) for r in FLEET for i in range(3)],448,352,3,180,56,14.,px=PX)
+    SETS['gemi_'+tn+'_yon']=lambda n,T=T:sheet2(n,[ship(r,T,i) for r in FLEET for i in(0,2) for _ in WAYS],448,392,7,159,134,list(WAYS)*14,px=PX*4/7)
 LAID=[55,90,-40,-88]      # degrees: 0 right, 90 towards us
+WAYS=[0,30,60,90,-30,-60,-90]      # the live sea battle: a row for the whole ship and one for the wreck, the ways to the left are mirrored
 PX=float(os.environ.get('PX','1'))
 if __name__=='__main__':
     for n in sys.argv[3:] or SETS: SETS[n](n)

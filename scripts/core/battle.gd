@@ -44,7 +44,7 @@ static func start(attacker: Dictionary, defender: Dictionary, wall_level := 0, t
 		"cover": minf(wall_level * float(_rule("wall_cover_pct_per_level", 6)), float(_rule("wall_cover_max_pct", 60))),
 		"width": width_for(town_level),
 		"morale": [100.0 + float(att_up.get("_bonus", {}).get("morale", 0)), 100.0 + float(def_up.get("_bonus", {}).get("morale", 0))],
-		"ammo": [_ammo_of(att), _ammo_of(def)], "rounds": [], "over": false, "won": false, "fled": "",
+		"ammo": [_ammo_of(att), _ammo_of(def)], "rounds": [], "over": false, "won": false, "fled": "", "mercy": [mercy(att_up), mercy(def_up)],
 	}
 	_check_end(state)
 	return state
@@ -95,13 +95,17 @@ static func retreat(state: Dictionary) -> void:
 static func result(state: Dictionary) -> Dictionary:
 	return {
 		"won": state["won"], "rounds": state["rounds"], "fled": state["fled"], "width": state["width"],
-		"attacker": _side(state["att_start"], state["att"].duplicate()), "defender": _side(state["def_start"], state["def"].duplicate()),
+		"attacker": _side(state["att_start"], state["att"].duplicate(), state.get("mercy", [0.0, 0.0])[0]), "defender": _side(state["def_start"], state["def"].duplicate(), state.get("mercy", [0.0, 0.0])[1]),
 		"wall_start": roundi(float(state["wall_start"])), "wall_end": roundi(float(state["wall"])),
 	}
 
 ## Losses of one side, the healed taken off, for a battle fought elsewhere (akin.gd).
-static func ledger(start_: Dictionary, end: Dictionary) -> Dictionary:
-	return _side(start_, end.duplicate())
+static func ledger(start_: Dictionary, end: Dictionary, up := {}) -> Dictionary:
+	return _side(start_, end.duplicate(), mercy(up))
+
+## Percent of the fallen a healers' tent brings back.
+static func mercy(up: Dictionary) -> float:
+	return float(up.get("_bonus", {}).get("mercy_pct", 0))
 
 static func _check_end(state: Dictionary) -> void:
 	var att_ok := can_fight(state["att"])
@@ -163,12 +167,15 @@ static func damage(army: Dictionary, up := {}) -> float:
 		total += int(army[unit_id]) * attack_of(unit_id, up)
 	return total
 
-## A unit's attack after its Tophane level and research ("_bonus": attack_pct / naval_attack_pct).
+## A unit's attack after its Tophane level and research ("_bonus": attack_pct / naval_attack_pct;
+## powder_pct for those who shoot with gunpowder, units.json "powder").
 static func attack_of(unit_id: String, up := {}, melee := false) -> float:
 	var level := int(up.get(unit_id, {}).get("attack", 0))
 	var u: Dictionary = _gd().unit(unit_id)
 	var base := float(u.get("melee", u.get("attack", 0))) if melee else float(u.get("attack", 0))
 	var extra := float(up.get("_bonus", {}).get("naval_attack_pct" if u.get("kind", "") == "sea" else "attack_pct", 0))
+	if u.get("powder", false):
+		extra += float(up.get("_bonus", {}).get("powder_pct", 0))   # Fişekhane
 	return base * (1.0 + (level * float(_rule("upgrade_attack_pct", 10)) + extra) / 100.0)
 
 static func armor_of(unit_id: String, up := {}) -> float:
@@ -299,7 +306,7 @@ static func _apply(army: Dictionary, raw: float, wounds: Dictionary, up := {}) -
 	return lost
 
 ## Start, end and losses of one side; surviving cerrahs bring some of the fallen back.
-static func _side(start: Dictionary, end: Dictionary) -> Dictionary:
+static func _side(start: Dictionary, end: Dictionary, more := 0.0) -> Dictionary:
 	var lost := {}
 	var fallen := 0
 	for unit_id in start:
@@ -312,7 +319,7 @@ static func _side(start: Dictionary, end: Dictionary) -> Dictionary:
 	for unit_id in end:
 		if _gd().unit(unit_id).get("heal", false):
 			healers += int(end[unit_id])
-	var budget := mini(healers * int(_rule("heal_per_cerrah", 3)), floori(fallen * float(_rule("heal_max_share", 0.5))))
+	var budget := mini(healers * int(_rule("heal_per_cerrah", 3)), floori(fallen * float(_rule("heal_max_share", 0.5)))) + floori(fallen * more / 100.0)
 	var healed := {}
 	if budget > 0:
 		for role in _gd().army.get("target_order", []):

@@ -7,7 +7,7 @@
 			"short": "Saray",
 			"category": "Yönetim",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
@@ -45,7 +45,7 @@
 					15
 				]
 			},
-			"summary": "Başkent sarayı. Halkın gönlünü kazanır; her seviyesi bir sancak daha kurmanı sağlar.",
+			"summary": "Başkent sarayı. Halkın gönlünü kazanır; 1, 8, 14, 19 ve 23. seviyede birer sancak daha kurmanı sağlar.",
 			"city": "capital",
 			"requires": "sancak_nizami"
 		},
@@ -84,7 +84,7 @@
 			"name": "Bedesten",
 			"category": "Ekonomi",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 40,
 			"time_growth": 1.38,
 			"art": [
@@ -153,7 +153,7 @@
 			"name": "Medrese",
 			"category": "İlim",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 45,
 			"time_growth": 1.38,
 			"art": [
@@ -250,7 +250,7 @@
 			"name": "Kahvehane",
 			"category": "Halk",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 40,
 			"time_growth": 1.38,
 			"art": [
@@ -280,7 +280,7 @@
 			"name": "Hamam",
 			"category": "Halk",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 50,
 			"time_growth": 1.38,
 			"art": [
@@ -315,7 +315,7 @@
 			"name": "İskele",
 			"category": "Liman",
 			"plot": "coast",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 45,
 			"time_growth": 1.38,
 			"art": [
@@ -344,7 +344,7 @@
 			"name": "Kervansaray",
 			"category": "Diplomasi",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 50,
 			"time_growth": 1.38,
 			"art": [
@@ -373,7 +373,7 @@
 			"name": "Hafiyehane",
 			"category": "Diplomasi",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 50,
 			"time_growth": 1.38,
 			"art": [
@@ -433,7 +433,7 @@
 			"name": "Baltacı Ocağı",
 			"category": "Üretim",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
@@ -464,7 +464,7 @@
 			"name": "Taşçıbaşı",
 			"category": "Üretim",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
@@ -496,7 +496,7 @@
 			"short": "Değirmen",
 			"category": "Üretim",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
@@ -527,7 +527,7 @@
 			"name": "Çinihane",
 			"category": "Üretim",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
@@ -558,7 +558,7 @@
 			"name": "Baruthane",
 			"category": "Üretim",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 60,
 			"time_growth": 1.38,
 			"art": [
@@ -654,7 +654,7 @@
 			"plot": "land",
 			"city": "colony",
 			"requires": "sancak_nizami",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 80,
 			"time_growth": 1.38,
 			"art": [
@@ -698,7 +698,7 @@
 			"name": "Cami",
 			"category": "Halk",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 80,
 			"time_growth": 1.38,
 			"art": [
@@ -741,7 +741,7 @@
 			"name": "Antrepo",
 			"category": "Depo",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 70,
 			"time_growth": 1.38,
 			"art": [
@@ -843,6 +843,10 @@
 			"requires": "barut",
 			"discounts": "guherchile",
 			"effects": {
+				"powder_pct": [
+					2,
+					1.5
+				],
 				"discount_pct": [
 					1,
 					1
@@ -859,7 +863,7 @@
 					"from_level": 2
 				}
 			},
-			"summary": "Barut ve fişek denemelerinin yapıldığı yer. Her seviye inşaatlarda, asker ve gemi yetiştirmede ve Tophane'de güherçile masrafını %1 azaltır."
+			"summary": "Barutun ve fişeğin ustası. Tüfekçi, humbaracı, top ve toplu gemiler her seviyede daha sert vurur; inşaat, asker, gemi ve Tophane işlerinde güherçile masrafı %1 azalır. Bütün şehirlerin için en yüksek Fişekhanen geçerlidir."
 		},
 		"kilerhane": {
 			"name": "Kilerhane",
@@ -930,7 +934,7 @@
 			"name": "Karaborsa",
 			"category": "Ticaret",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 70,
 			"time_growth": 1.36,
 			"art": [
@@ -965,7 +969,7 @@
 			"name": "Vakıf Dairesi",
 			"category": "Halk",
 			"plot": "land",
-			"max_level": 20,
+			"max_level": 25,
 			"base_seconds": 70,
 			"time_growth": 1.36,
 			"art": [

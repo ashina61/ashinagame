@@ -1,9 +1,10 @@
 #!/bin/bash
-# Everything the game needs of the 3D town, from the ground up: bash v40/boya.sh sur|zemin|yer|bina
+# Everything the game needs of the 3D town, from the ground up: bash v40/boya.sh sur|zemin|yer|boy|bina
 # Leaves alone what is already there: move the old results away first (r/yer, r/gorev, r/tek10, r/lim10).
 #  sur    the four looks of the wall and the two of the moat, clear layers in four strips -> r/yer/sur<look><strip>
 #  zemin  the painted earth of the seven moments -> r/zemin<n>.png  (one at a time, 7 GB)
 #  yer    the country round the town once (taban*), the town inside at every moment, sharper (dolu<n><k>, sev<n><k>)
+#  boy    how high the town stands over each spot, for people who walk behind houses -> r/boy (oyuna.py siper)
 #  bina   all buildings in all looks, 640 px -> r/tek10, r/lim10
 cd "$(dirname "$0")/.."; export DOKU=s/doku1 O=r/yer SC=1.34; mkdir -p $O r/gorev
 export S1=-1290,-1270,1290,-790 S2=-1290,-800,-960,610 S3=960,-800,1290,610 S4=-1290,600,-960,1130 S5=960,600,1290,1130
@@ -19,4 +20,5 @@ zemin) for n in 0 1 2 3 4 5 6; do [ -f r/gorev/z$n ] || { v/bin/python v40/zemin
 yer) { for n in 0 1 2 3 4 5 6; do for k in 1 2 3; do echo dolu$n$k $n 6 T$k $SC; [ $n = 0 ] || echo sev$n$k $n 1 T$k $SC pass; done; done
   echo taban1 6 6 B1 1; echo taban5 6 6 B5 1; for k in 2 3 4; do echo taban$k 0 6 B$k 1; done; } | xargs -P ${P:-2} -L1 bash -c 'one "$@"' x;;
 bina) PXL=640 bash v40/toplu.sh tek 8 ${P:-4} 1 2 3 4 5 6 7 8 9 10; PXL=640 bash v40/toplu.sh lim 8 ${P:-4} 1 2 3 4 5 6 7 8 9 10;;
+boy) mkdir -p r/boy; for n in 0 1 2 3 4 5 6; do for k in 1 2 3; do echo $n $k; done; done | xargs -P 3 -L1 bash -c 'w=T$2; ../b3/bin/python v40/sehir.py $1 r/boy/b$1$2.png scale=.67 spp=1 thr=1 win=${!w} boy > r/boy/b$1$2.log 2>&1' x;;
 esac; echo bitti

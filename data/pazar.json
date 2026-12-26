@@ -1,0 +1,15 @@
+{
+	"_note": "Oyuncu pazarı (scripts/core/pazar.gd). Oranlar Bedesten tüccarının alış fiyatına göredir: tüccar 1,0'a satar, 0,5'e alır.",
+	"mine_max": 5,
+	"per_limit": 2,
+	"days": 3,
+	"stalls": 10,
+	"stall_hours": [6, 20],
+	"town_units": [90, 260],
+	"ask": [0.78, 1.08],
+	"bid": [0.55, 0.8],
+	"barter": [0.8, 1.15],
+	"cap": {"sell": 0.85, "buy": 1.2, "barter": 1.05},
+	"sell_hours": [0.7, 9.0],
+	"price_most": 4.0
+}

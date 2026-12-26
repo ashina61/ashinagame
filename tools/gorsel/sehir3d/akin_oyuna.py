@@ -37,7 +37,7 @@ for f in sorted(glob.glob(src + "/*.png")):
         al = np.where(shadow, al * fade, al); a[..., 3] = al * 255
         grey = a[..., :3].mean(-1, keepdims=True)
         a[..., :3] = np.clip((grey + (a[..., :3] - grey) * .74) * np.array([.93, .88, .79]), 0, 255)
-    if n[:3] == "kis" or n[:5] == "fetih" or n.endswith("_altin"):      # senlik.py: the picture ends before the shadow does
+    if n[:3] == "kis" or n[:5] == "fetih" or n[:6] == "serdar" or n.endswith("_altin"):      # senlik.py: the picture ends before the shadow does
         dark = np.clip((60 - a[..., :3].max(-1)) / 40, 0, 1)
         fade = np.clip((al.shape[1] - 2 - np.arange(al.shape[1])) / (al.shape[1] * .17), 0, 1)
         al = np.where(al < .97, al * (1 - dark * (1 - fade)), al); a[..., 3] = al * 255

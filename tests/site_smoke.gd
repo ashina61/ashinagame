@@ -36,6 +36,7 @@ func _test() -> void:
 	check(not slot.scaffold.visible, "the scaffolding is gone")
 	gs.plots["slot_03"] = {"building": "neccarhane", "level": 1}
 	city._refresh_plot("slot_03")
+	game.camera.position = slot.position   # only who is seen moves
 	await process_frame
 	check(slot.crew._men.size() == 2, "the carpenters are at work")
 	var before: Vector2 = slot.crew._men[1]["node"].position

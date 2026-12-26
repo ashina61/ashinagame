@@ -15,7 +15,7 @@
 		]
 	},
 	"mastery": {
-		"cost": 6000, "growth": 1.35,
+		"cost": 200000, "growth": 1.35,
 		"branches": {
 			"iktisat": {"name": "İktisatta Kemal", "effects": {"tax_pct": 2, "happiness": 5}},
 			"ilim": {"name": "İlimde Kemal", "effects": {"science_pct": 2}},
@@ -38,7 +38,7 @@
 		"building": "karaborsa", "lots": 3, "price_factor": 2.2, "sell_share": 0.45, "people_per_level": 6, "goods_worth": 2.0
 	},
 	"routes": {"base": 1, "iskele_levels_per_route": 4, "max": 6, "hours": [6, 12, 24]},
-	"plans": {"free": 2, "berat": 5},
+	"plans": {"free": 3, "berat": 5},
 	"guilds": {
 		"calm_days": 7, "gift": 10,
 		"earn": {"chest": 20, "festival": 15, "achievement": 10},

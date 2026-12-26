@@ -1,0 +1,67 @@
+{
+	"divan": 4,
+	"every_hours": [40, 64],
+	"open_hours": 24,
+	"remember": 6,
+	"list": [
+		{"id": "yangin", "name": "Mahallede yangın!", "icon": "uyari", "text": "Rüzgâr alevi damdan dama taşıyor. Tulumbacılar omuzlarında tulumbayla kapında bekliyor.", "choices": [
+			{"label": "Masrafı Divan karşılasın", "after": "Alev bir sokakta söndürüldü; halk duacın.", "goods": {"akce": -4}, "hours": 36, "effects": {"happiness": 25}},
+			{"label": "Mahalleli kendi söndürsün", "after": "On hane kül oldu, gidenler gitti.", "people": -4, "hours": 24, "effects": {"happiness": -15}}]},
+		{"id": "kervan", "name": "Yabancı bir kervan", "icon": "iktisat", "text": "Uzak diyardan kırk develik bir kervan geldi. Tüccarbaşı malını ucuza bırakıp dönmek istiyor.", "choices": [
+			{"label": "Malı toptan al", "after": "Develer boş döndü, ambar şenlendi.", "goods": {"akce": -5, "kahve": 3, "cini": 3, "guherchile": 3}},
+			{"label": "Çarşıda tezgâh kursun", "after": "Çarşı iki gün panayıra döndü.", "hours": 48, "effects": {"tax_pct": 6}},
+			{"label": "Yoluna devam etsin", "after": "Kervan çıngıraklarla uzaklaştı."}]},
+		{"id": "cambaz", "name": "Cambazlar geldi", "icon": "memnuniyet", "text": "Meydana ip gerdiler. Çocuklar şimdiden kapıda; bahşiş senden bekleniyor.", "choices": [
+			{"label": "Üç gün gösteri yapsınlar", "after": "Bütün şehir ağzı açık izledi.", "goods": {"akce": -2}, "hours": 60, "effects": {"happiness": 35}},
+			{"label": "Şimdi sırası değil", "after": "İpleri toplayıp gittiler."}]},
+		{"id": "salgin", "name": "Hastalık söylentisi", "icon": "uyari", "text": "Limana inen bir gemiciyle gelen humma kıyı mahallesinde görüldü. Hekimbaşı ferman istiyor.", "choices": [
+			{"label": "Hekimlere ne lazımsa verin", "after": "Humma üç günde söndü.", "goods": {"akce": -4}, "ilim": 10},
+			{"label": "Liman bir gün kapansın", "after": "Yayılmadı ama çarşı durgun geçti.", "hours": 30, "effects": {"tax_pct": -12}},
+			{"label": "Söylentidir, geçer", "after": "Geçmedi; çok kişi köyüne döndü.", "people": -8}]},
+		{"id": "narh", "name": "Ekmek pahalandı", "icon": "kaynaklar", "text": "Fırıncılar unu bahane edip fiyatı yükseltti. Halk Divan'dan söz bekliyor.", "choices": [
+			{"label": "Ekmeğe narh koy", "after": "Fiyat indi, fırıncı homurdandı.", "hours": 36, "effects": {"happiness": 25, "tax_pct": -6}},
+			{"label": "Çarşı kendi yolunu bulsun", "after": "Kese doldu, yüzler asıldı.", "hours": 36, "effects": {"tax_pct": 6, "happiness": -20}}]},
+		{"id": "define", "name": "Temelden küp çıktı", "icon": "odul", "text": "Ustalar temel kazarken ağzı mühürlü bir küp buldu. İçi altın dolu.", "choices": [
+			{"label": "Hazineye alınsın", "after": "Küp mühürlenip hazineye indi.", "goods": {"akce": 5}},
+			{"label": "Yarısı bulana verilsin", "after": "Şehir üç gün bunu konuştu.", "goods": {"akce": 2}, "hours": 60, "effects": {"happiness": 25}},
+			{"label": "Medreseye bağışlansın", "after": "Âlimler yeni kitaplar getirtti.", "ilim": 30}]},
+		{"id": "goc", "name": "Kapıda bir kafile", "icon": "sehir", "text": "Köyü sel almış otuz aile sur dibinde konaklıyor. İçlerinde ustalar da var.", "choices": [
+			{"label": "Şehre yerleşsinler", "after": "Boş evler ışıdı.", "people": 7, "hours": 24, "effects": {"happiness": -10}},
+			{"label": "Azık verip uğurla", "after": "Dua ederek yola çıktılar.", "goods": {"akce": -1}, "hours": 24, "effects": {"happiness": 12}}]},
+		{"id": "rusvet", "name": "Defterdeki açık", "icon": "yolsuzluk", "text": "Müfettiş, gümrük kâtibinin defterinde kaybolan akçeyi buldu. Kâtip ortak olmanı teklif ediyor.", "choices": [
+			{"label": "Azledilsin", "after": "Kâtip sürüldü, defterler düzeldi.", "graft": -0.06, "hours": 36, "effects": {"happiness": 15}},
+			{"label": "Payımı alırım, sussun", "after": "Kese ağırlaştı, vicdan da.", "goods": {"akce": 4}, "graft": 0.05}]},
+		{"id": "seyyah", "name": "Gezgin bir âlim", "icon": "ilim", "text": "Yedi iklim gezmiş bir seyyah kapını çaldı. Heybesi harita ve kitap dolu.", "choices": [
+			{"label": "Medresede ağırla", "after": "Üç gün üç gece anlattı, herkes yazdı.", "goods": {"akce": -2}, "hours": 72, "effects": {"science_pct": 15}},
+			{"label": "Haritalarını satın al", "after": "Kaptanlar yeni bir geçit öğrendi.", "goods": {"akce": -3}, "hours": 72, "effects": {"travel_pct": -10}},
+			{"label": "Yolu açık olsun", "after": "Selam verip geçti."}]},
+		{"id": "firtina", "name": "Lodos limanı vurdu", "icon": "gemi", "text": "Gece çıkan lodos iskeledeki kayıkları birbirine kattı. Kalafat ustaları tahta bekliyor.", "choices": [
+			{"label": "Tersane kerestesinden verin", "after": "Sabaha bütün kayıklar suya indi.", "goods": {"kereste": -4}},
+			{"label": "Reisler kendi yapsın", "after": "Yarım yükle sefere çıktılar.", "hours": 48, "effects": {"ship_capacity_pct": -15}}]},
+		{"id": "meddah", "name": "Meddahın dili", "icon": "mektup", "text": "Kahvehanede bir meddah seni anlatıp herkesi güldürüyor. Anlattığı pek de yalan değil.", "choices": [
+			{"label": "Gül ve bahşiş ver", "after": "Artık yalnız iyi yanlarını anlatıyor.", "goods": {"akce": -1}, "hours": 36, "effects": {"happiness": 20}},
+			{"label": "Kahvehaneden çıkarın", "after": "Şehir bir süre sessiz kaldı.", "hours": 30, "effects": {"happiness": -20, "corruption_pct": -10}}]},
+		{"id": "ocak", "name": "Ocakta göçük", "icon": "insa", "text": "Taş ocağının ağzı çöktü. Kimse ölmedi ama yol kapalı, işçiler bekliyor.", "choices": [
+			{"label": "Payanda için tahta gönder", "after": "İki günlük iş yarım günde bitti.", "goods": {"kereste": -3}},
+			{"label": "Elleriyle açsınlar", "after": "Ocak ağır ağır açıldı.", "hours": 30, "effects": {"site_pct": -12}}]},
+		{"id": "dugun", "name": "Sarrafın düğünü", "icon": "kupa", "text": "Şehrin en zengin sarrafı kızını evlendiriyor. Kırk sofra kurulacak, seni de bekliyor.", "choices": [
+			{"label": "Bir top kumaşla git", "after": "Bütün esnaf elini öptü.", "goods": {"akce": -2}, "hours": 60, "effects": {"tax_pct": 7}},
+			{"label": "Selam gönder", "after": "Nazikçe teşekkür ettiler."}]},
+		{"id": "usta", "name": "Göçen ustalar", "icon": "insa", "text": "Üç kardeş usta, takımlarıyla geldi. Dükkân verirsen ocaklarında çalışacaklar.", "choices": [
+			{"label": "Dükkân yaptır", "after": "Çekiç sesi sabaha kadar susmadı.", "goods": {"kereste": -3}, "hours": 72, "effects": {"site_pct": 9}},
+			{"label": "Lonca yer bulsun", "after": "Birkaç gün hamallık edip gittiler.", "hours": 24, "effects": {"site_pct": 3}}]},
+		{"id": "leylek", "name": "Damdaki leylek", "icon": "ada", "text": "Divanhane'nin kubbesine leylek yuva yaptı. Kâtipler gürültüden şikâyetçi, halk uğur sayıyor.", "choices": [
+			{"label": "Yuvaya dokunulmasın", "after": "Leylek üç yavru çıkardı.", "hours": 60, "effects": {"happiness": 18}},
+			{"label": "Yuvayı cami damına taşıyın", "after": "Kâtipler rahat etti, defterler yetişti.", "hours": 48, "effects": {"tax_pct": 4}}]},
+		{"id": "mektep", "name": "Çocuklar mektep istiyor", "icon": "medrese", "text": "Mahalle imamı kapıya yirmi çocukla geldi. Boş bir ambarı mektebe çevirmek istiyorlar.", "choices": [
+			{"label": "Mektep açılsın", "after": "Cıvıltı sokağa taştı.", "goods": {"akce": -2, "kereste": -1}, "hours": 72, "effects": {"growth_pct": 12, "science_pct": 5}},
+			{"label": "Seneye bakarız", "after": "Çocuklar başı önde döndü.", "hours": 18, "effects": {"happiness": -8}}]},
+		{"id": "hirsiz", "name": "Bedesten'de hırsız", "icon": "kilit", "text": "Geceleri tezgâhlar soyuluyor. Bekçibaşı daha çok adam, esnaf daha çok fener istiyor.", "choices": [
+			{"label": "Askerden bekçi yazılsın", "after": "Hırsız ilk gece yakalandı.", "soldiers": 20, "hours": 36, "effects": {"happiness": 15}},
+			{"label": "Sokaklara fener asılsın", "after": "Gece çarşısı bile kuruldu.", "goods": {"akce": -2}, "hours": 60, "effects": {"tax_pct": 5}},
+			{"label": "Esnaf başının çaresine baksın", "after": "Dükkânlar erken kapanır oldu.", "hours": 30, "effects": {"tax_pct": -8}}]},
+		{"id": "pehlivan", "name": "Er meydanı", "icon": "dunya", "text": "Pehlivanlar yağlanmış, davul zurna hazır. Ödülü Divan koyarsa bütün ada gelecek.", "choices": [
+			{"label": "Ödül benden: bir koç, bir kese", "after": "Meydan hıncahınç doldu.", "goods": {"akce": -3}, "hours": 48, "effects": {"happiness": 30, "tax_pct": 4}},
+			{"label": "Kendi aralarında güreşsinler", "after": "Küçük ama güzel bir gün oldu.", "hours": 18, "effects": {"happiness": 8}}]}
+	]
+}

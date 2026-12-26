@@ -36,9 +36,11 @@ func places(body: Control) -> void:
 	elif gs.building_level("palace", 0) < 1:
 		c.add_child(p._text("Önce başkentte Payitaht Sarayı kurulmalı.", 20, Paper.RED))
 	elif used >= gs.max_cities():
-		c.add_child(p._text("Yeni sancak için Payitaht Sarayı %d. seviye olmalı." % used, 20, Paper.RED))
+		c.add_child(p._text("Bütün sancaklarını kurdun: en çok %d sancak olur." % settle.most_colonies() if settle.next_palace() == 0
+			else "Yeni sancak için Payitaht Sarayı %d. seviye olmalı." % settle.next_palace(), 20, Paper.RED))
 	else:
 		c.add_child(p._text("%d sancak daha kurabilirsin." % (gs.max_cities() - used), 20, Paper.GREEN, true))
+	_ladder(v)
 	v.add_child(p._text("Sende olmayan malın adasını seç: her şehir kendi adasının malını çıkarır. Yollar %s şehrinden sayılır." % gs.city["name"], 20, Paper.MUTED))
 	for place in settle.places():
 		_place(body, place)
@@ -46,6 +48,29 @@ func places(body: Control) -> void:
 		d.view_wanted.emit("world")
 		d.close()))
 	_ask_server(settle.places())
+
+## The five sancaks as steps: founded, next, or what they will ask for.
+func _ladder(v: Control) -> void:
+	var settle: RefCounted = p.gs.settle
+	var have: int = settle.colonies()
+	for i in settle.most_colonies():
+		var line: HBoxContainer = p._line(v, 10)
+		line.name = "Step_%d" % (i + 1)
+		line.modulate.a = 1.0 if i <= have else 0.62
+		line.add_child(p._pic(UiTheme.icon("onay" if i < have else "sancak"), 30))
+		var title: Label = p._text("%d. sancak" % (i + 1), 20, Paper.GREEN if i < have else Paper.INK, i <= have)
+		title.autowrap_mode = TextServer.AUTOWRAP_OFF
+		title.custom_minimum_size.x = 112
+		title.size_flags_horizontal = Control.SIZE_FILL
+		line.add_child(title)
+		if i < have:
+			line.add_child(p._text("Kuruldu", 20, Paper.GREEN))
+			continue
+		var level: Label = p._text("Saray %d" % int(settle.palace_levels()[i]), 20,
+			Paper.INK if p.gs.building_level("palace", 0) >= int(settle.palace_levels()[i]) else Paper.RED)
+		line.add_child(level)
+		var price: HBoxContainer = UiTheme.cost_row({"akce": settle.cost(i)["akce"]}, 20, -1, false)
+		line.add_child(price)
 
 func _place(body: Control, place: Dictionary) -> void:
 	var d: Control = p.d
@@ -126,6 +151,10 @@ func colony(body: Control) -> void:
 		[UiTheme.icon("kaynaklar"), "Yükleme", func(): return gs.format_duration(gs.loading_seconds(_load()))],
 		[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.travel_seconds(gs.city["island"], id))],
 		[UiTheme.icon("gemi"), "Şayka", func(): return str(settle.ships_needed(_load()))]])
+	if gs.shielded():
+		var warn: Label = p._text("İkinci şehrin kurulunca Sultan'ın himayesi kalkar; şehirlerine saldırılabilir. Geri dönüşü yok.", 20, Paper.RED, true)
+		warn.name = "ShieldWarning"
+		p._add(body, warn)
 	p.orderly._go(body, "Found", "Yola çıkar", d._found_colony, func(): return gs.check_colony(id, d._colony["spot"], _load()))
 	# What comes after.
 	var after: VBoxContainer = p._card(body, "After", false, 6)
@@ -134,8 +163,11 @@ func colony(body: Control) -> void:
 	for res in settle.rule("stock", {}):
 		stock.append("%s %s" % [gs.format_amount(int(settle.rule("stock", {})[res])), GameData.resource_name(res).to_lower()])
 	after.add_child(p._text("Şehir bir Divanhane, %d kişi ve %s ile başlar." % [settle.people(), ", ".join(stock)], 20, Paper.INK))
-	after.add_child(p._text("%d şehirle yolsuzluk çıkmasın diye başkentte Saray, her sancakta Sancakbeyi Konağı %d. seviye olmalı." % [
+	after.add_child(p._text("%d şehirle yolsuzluk çıkmasın diye her sancakta Sancakbeyi Konağı %d. seviye olmalı." % [
 		gs.cities.size() + settle.on_the_way() + 1, gs.cities.size() + settle.on_the_way()], 20, Paper.INK))
+	if settle.colonies() + 1 < settle.most_colonies():
+		after.add_child(p._text("Bundan sonraki sancak %s akçe ve Saray %d. seviye ister." % [
+			gs.format_amount(settle.cost(settle.colonies() + 1)["akce"]), int(settle.palace_levels()[settle.colonies() + 1])], 20, Paper.MUTED))
 
 func _land(body: Control, id: String, isl: Dictionary) -> void:
 	var gs: Node = p.gs

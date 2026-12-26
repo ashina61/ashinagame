@@ -15,8 +15,9 @@ static func _lit(c: Color) -> Color:
 	var l: Color = DayLight.lamp
 	return Color(c.r * l.r, c.g * l.g, c.b * l.b, c.a)
 
+## `open` 1 shows the whole plate, 0 only the seal (the name rolls in like a scroll).
 ## `seal` is a short text or a Texture2D; "" leaves it out. `g` scales it all.
-static func plate(on: CanvasItem, at: Vector2, title: String, sub: String, seal: Variant, own := false, g := 1.0, seal_color := GOLD) -> Rect2:
+static func plate(on: CanvasItem, at: Vector2, title: String, sub: String, seal: Variant, own := false, g := 1.0, seal_color := GOLD, open := 1.0) -> Rect2:
 	var font := UiTheme.bold_font()
 	var big := roundi(17 * g)
 	var small := roundi(14 * g)
@@ -29,7 +30,7 @@ static func plate(on: CanvasItem, at: Vector2, title: String, sub: String, seal:
 		disc = 28.0 * g
 	elif String(seal) != "":
 		disc = maxf(24.0 * g, font.get_string_size(seal, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 12.0 * g)
-	var size := Vector2(words + disc + 14.0 * g, tall)
+	var size := Vector2((words + 14.0 * g) * open + disc, tall)
 	var box := Rect2(at - Vector2(size.x * 0.5, 0), size)
 	var round := roundi(8 * g)
 	on.draw_style_box(UiTheme.box(OWN if own else PLATE, _lit(GOLD), 1 if own else 0, round), box)
@@ -38,6 +39,8 @@ static func plate(on: CanvasItem, at: Vector2, title: String, sub: String, seal:
 	elif disc > 0.0:
 		on.draw_style_box(UiTheme.box(_lit(seal_color), Color.TRANSPARENT, 0, round), Rect2(box.position, Vector2(disc, tall)))
 		on.draw_string(font, Vector2(box.position.x, box.position.y + tall * 0.5 + 6.0 * g), seal, HORIZONTAL_ALIGNMENT_CENTER, disc, big, Color("1b1206") if seal_color.get_luminance() > 0.3 else Color.WHITE)
+	if open < 0.55:
+		return box
 	var left := box.position.x + disc + 6.0 * g
 	on.draw_string(font, Vector2(left, box.position.y + 18.0 * g), title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, _lit(Color("fff3df")))
 	if sub != "":

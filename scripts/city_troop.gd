@@ -5,6 +5,9 @@ extends Node2D
 ## (tools/gorsel/sehir3d/kol.py), the streets those of data/city_layout.json.
 
 const Town := preload("res://scripts/town_view.gd")
+const Sight := preload("res://scripts/sight.gd")
+const Life := preload("res://scripts/city_life.gd")
+const Growth := preload("res://scripts/city_growth.gd")
 const SHEET := preload("res://assets/map/halk/kol.webp")
 const CELL := Vector2(176, 168)
 const FOOT := 20.0
@@ -22,12 +25,19 @@ const LONG := 420.0
 var files: Array = []      # {"kind", "line", "length", "d", "men": [Sprite2D], "wait"}
 var _streets: Array = []
 var _time := 0.0
+var _part := 0.0
 var _state := ""
+var _shade: Node2D
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	y_sort_enabled = true
 	_rng.seed = 1361
+	_shade = Node2D.new()
+	_shade.z_index = -1
+	_shade.material = Growth.behind_flat
+	_shade.draw.connect(_draw_shadows)
+	add_child(_shade)
 	for raw in GameData.city_life.get("streets", []):
 		var line := PackedVector2Array()
 		for p in raw:
@@ -64,6 +74,7 @@ func refresh() -> void:
 			s.centered = false
 			s.offset = Vector2(-CELL.x * 0.5, FOOT - CELL.y)
 			s.scale = Vector2.ONE * SIZE
+			s.material = Growth.behind
 			add_child(s)
 			file["men"].append(s)
 		_send(file)
@@ -84,9 +95,13 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_time += delta
+	_part += delta
+	if _part < Sight.STEP or Sight.covered:
+		return
 	for f in files:
-		_march(f, delta)
-	queue_redraw()
+		_march(f, _part)
+	_part = 0.0
+	_shade.queue_redraw()
 
 func _march(file: Dictionary, delta: float) -> void:
 	var kind: Dictionary = file["kind"]
@@ -117,13 +132,13 @@ func _march(file: Dictionary, delta: float) -> void:
 		var step := int(fposmod(file["d"] / float(kind["stride"]) + (i % 2) * 0.08, 1.0) * STEPS)
 		s.region_rect.position.x = (step + (STEPS if way.y < -absf(way.x) * 0.25 else 0)) * CELL.x
 
-func _draw() -> void:
+func _draw_shadows() -> void:
+	var view := Sight.view(self).grow(40.0)
 	for f in files:
+		var r := 5.0 if int(f["kind"]["row"]) == 0 else 11.0
 		for m in f["men"]:
-			if m.visible:
-				draw_set_transform(m.position, 0.0, Vector2(1.0, 0.45))
-				draw_circle(Vector2(2, 0), 5.0 if int(f["kind"]["row"]) == 0 else 11.0, Color(0.05, 0.08, 0.03, 0.26 * m.modulate.a))
-	draw_set_transform(Vector2.ZERO)
+			if m.visible and view.has_point(m.position):
+				Life.shade(_shade, m.position, r, m.modulate.a)
 
 static func _length(line: PackedVector2Array) -> float:
 	var total := 0.0

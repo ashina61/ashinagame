@@ -298,7 +298,7 @@
 				"building": "divan",
 				"level": 5
 			},
-			"text": "Bu seviyede himaye sona erer ve devletin gerçek bir devlet sayılır. Surun ve askerin hazırsa yükselt!",
+			"text": "Şehrin büyüyor. Sultan'ın himayesi Divanhane 8. seviyeye çıkınca biter; o güne kadar surunu ve askerini hazırla.",
 			"reward": {
 				"akce": 600,
 				"kereste": 500,
@@ -354,7 +354,7 @@
 				"building": "palace",
 				"level": 1
 			},
-			"text": "Sancak açmak için başkentte saray gerekir; her seviyesi bir sancak daha tutar. Payitaht Sarayı'nı kur.",
+			"text": "Sancak açmak için başkentte saray gerekir; büyüdükçe en çok beş sancak tutar. Payitaht Sarayı'nı kur.",
 			"reward": {
 				"kereste": 400,
 				"mermer": 150

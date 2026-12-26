@@ -5,6 +5,8 @@ extends Node2D
 
 const Town := preload("res://scripts/town_view.gd")
 const CityWall := preload("res://scripts/city_wall.gd")
+const Bunting := preload("res://scripts/bunting.gd")
+const Sight := preload("res://scripts/sight.gd")
 const Sancak := preload("res://scripts/sancak.gd")
 
 ## Fire burns before these.
@@ -15,6 +17,7 @@ var _towers: Array[Vector2] = []
 var _wall := 0
 var stage := 0
 var _time := 0.0
+var _part := 0.0
 var _smoke: Array[Vector2] = []
 ## Hearths of the quarters: every so many houses one has its fire lit.
 var _hearths: Array[Vector2] = []
@@ -76,14 +79,18 @@ func refresh() -> void:
 			_domes.append(Vector2(p["pos"]))
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
-		_time += delta
+	_part += delta
+	if _part >= Sight.STEP and is_visible_in_tree() and not Sight.covered:
+		_time += _part
+		_part = 0.0
 		queue_redraw()
 
 func _puff(at: Vector2, r: float, tint: Color) -> void:
 	draw_texture_rect(_blot, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, tint)
 
+## Only what is on the screen; everything of one picture in a row, so that it is drawn at one stroke.
 func _draw() -> void:
+	var view := Sight.view(self).grow(110.0)
 	# Cloud shadows cross the land in a minute or two.
 	for i in 3:
 		var at := Vector2(fposmod(_time * (11.0 + i * 3.0) + i * 740.0, 3800.0) - 1900.0, -900.0 + i * 620.0)
@@ -91,39 +98,51 @@ func _draw() -> void:
 			var size := Vector2(420.0 - k * 60.0, 190.0 - k * 22.0)
 			draw_texture_rect(_blot, Rect2(at + Vector2(k * 170.0 - 200.0, k % 2 * 46.0) - size * 0.5, size), false, Color(0.02, 0.08, 0.12, 0.13))
 	for s in _smoke.size():
+		if not view.has_point(_smoke[s]):
+			continue
 		for i in 5:
 			var t := fposmod(_time * 0.22 + i * 0.2 + s * 0.37, 1.0)
 			var drift := Vector2(sin(t * 5.0 + s) * 5.0 + t * 26.0, -t * 74.0)
 			_puff(_smoke[s] + drift, 7.0 + t * 17.0, Color(0.93, 0.93, 0.95, 0.5 * sin(t * PI)))
 	for s in _hearths.size():
+		if not view.has_point(_hearths[s]):
+			continue
 		# A thin blue thread over the roofs that the wind lays down.
 		for i in 4:
 			var t := fposmod(_time * 0.13 + i * 0.25 + s * 0.29, 1.0)
 			var drift := Vector2(sin(t * 4.0 + s * 1.7) * 3.0 + t * t * 34.0, -t * 46.0)
 			_puff(_hearths[s] + drift, 2.6 + t * 9.0, Color(0.86, 0.89, 0.94, 0.42 * sin(t * PI)))
 	for s in _sparks.size():
+		if not view.has_point(_sparks[s]):
+			continue
 		# The furnace breathes: a warm glow and a few sparks that rise and die.
 		_puff(_sparks[s] + Vector2(0, 12), 26.0 + 5.0 * sin(_time * 5.0 + s) + 3.0 * sin(_time * 13.0), Color(1.0, 0.55, 0.18, 0.30))
 		for i in 7:
 			var t := fposmod(_time * 0.55 + i * 0.143, 1.0)
 			var turn := floorf(_time * 0.55 + i * 0.143) + i * 5.0
-			draw_circle(_sparks[s] + Vector2(sin(turn * 12.9) * 20.0 * t + sin(t * 9.0 + i) * 3.0, -58.0 * t), 1.9 * (1.0 - t) + 0.4, Color(1.0, 0.78 - 0.3 * t, 0.3, 1.0 - t), true, -1.0, true)
+			_puff(_sparks[s] + Vector2(sin(turn * 12.9) * 20.0 * t + sin(t * 9.0 + i) * 3.0, -58.0 * t), (1.9 * (1.0 - t) + 0.4) * 1.7, Color(1.0, 0.78 - 0.3 * t, 0.3, 1.0 - t))
 	var banner: Dictionary = Town.banner()
 	var color: Color = banner["color"]
 	var emblem := Sancak.arma(banner["emblem"])
+	var all := Bunting.new()
 	if _wall >= 2:
 		for i in _towers.size():
-			var top := Sancak.pole(self, _towers[i] + Vector2(0, 0 if _wall == 3 else CityWall.LOWER_WALK), 50.0, 3.0)
-			Sancak.fly(self, top, 44.0, 23.0, _time * 4.2 + i * 1.3, color, emblem)
+			if view.has_point(_towers[i]):
+				var top := all.pole(_towers[i] + Vector2(0, 0 if _wall == 3 else CityWall.LOWER_WALK), 50.0, 3.0)
+				all.fly(top, 44.0, 23.0, _time * 4.2 + i * 1.3, color, emblem)
 	for i in _flags.size():
-		Sancak.fly(self, _flags[i][0], _flags[i][1].x, _flags[i][1].y, _time * 3.6 + i * 1.7, color, emblem)
+		if view.has_point(_flags[i][0]):
+			all.fly(_flags[i][0], _flags[i][1].x, _flags[i][1].y, _time * 3.6 + i * 1.7, color, emblem)
 	for i in _domes.size():
-		_pigeons(_domes[i], i)
-	for i in 4:
-		_gull(i)
+		if view.has_point(_domes[i]):
+			_pigeons(all, _domes[i], i)
+	all.hang(self)
+	if view.end.y > 1050.0:
+		for i in 4:
+			_gull(i)
 
-## Pigeons that rise from the square of a mosque, circle over its dome and settle.
-func _pigeons(centre: Vector2, which: int) -> void:
+## Pigeons that rise from the small square of a quarter ("mescit" in the plan), circle over it and settle.
+func _pigeons(all: Bunting, centre: Vector2, which: int) -> void:
 	var round_ := fposmod(_time / 26.0 + which * 0.41, 1.0)
 	if round_ > 0.62:
 		return   # they sit in the courtyard
@@ -134,7 +153,8 @@ func _pigeons(centre: Vector2, which: int) -> void:
 		var at := centre + Vector2(cos(a) * r.x, sin(a) * r.y - 34.0 - 74.0 * up - (i % 5) * 5.0)
 		var beat := sin(_time * 17.0 + i * 1.9) * 3.4
 		var tint := Color(0.93, 0.94, 0.96, minf(1.0, up * 4.0)) if i % 3 else Color(0.60, 0.64, 0.71, minf(1.0, up * 4.0))
-		draw_polyline(PackedVector2Array([at + Vector2(-4.6, -beat), at, at + Vector2(4.6, -beat)]), tint, 2.0, true)
+		all.streak(at + Vector2(-4.6, -beat), at, 2.0, tint)
+		all.streak(at, at + Vector2(4.6, -beat), 2.0, tint)
 
 ## A gull: two curved wings and a small body on a wide loop over the bay.
 func _gull(i: int) -> void:

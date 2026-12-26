@@ -49,6 +49,7 @@ const MOST_HOUSES := 12
 const CROWD := 60              # so many figures are a crowd
 const WORKS := ["karakol", "tabya"]
 const POUR := 0.13            # seconds between two men of a held finger
+const Pasa := preload("res://scripts/core/pasa.gd")
 const FACES := {"yagmur": "topcu", "boru": "saldir", "sancak": "sancak", "halk": "memnuniyet"}
 
 var sim: Akin
@@ -59,6 +60,7 @@ var armed := ""               # a command waiting for its place
 var _replay: Array = []
 var _replaying := false
 var _gift := {}               # for the first practice won
+var settle := Callable()       # what comes of a battle that is no mission: (sim) -> report
 var practice := false          # the first raid, with lent men: the Serasker stands by (akin_coach.gd)
 var _speed := 1.0
 var _part := 0.0              # how far into the next step
@@ -306,15 +308,16 @@ func _build_panel() -> void:
 		_finish.text = "Kapat"
 		return
 	var x := 11.0
+	var wide: float = 584.0 / sim.commands().size()
 	for id in sim.commands():
 		var b := UI.button("", false)
 		b.name = "Command_" + id
 		b.position = Vector2(x, 14)
-		b.size = Vector2(140, 60)
-		x += 146.0
+		b.size = Vector2(wide - 6.0, 60)
+		x += wide
 		b.pressed.connect(_on_command.bind(id))
 		_panel.add_child(b)
-		_faces["!" + id] = UI.icon(FACES[id]) if FACES.has(id) else load("res://scripts/ui/city_dialog.gd").unit_picture(id)
+		_faces["!" + id] = Pasa.face(sim.pasha()) if id == "pasa" else UI.icon(FACES[id]) if FACES.has(id) else load("res://scripts/ui/city_dialog.gd").unit_picture(id)
 		var on := Control.new()
 		on.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		on.mouse_filter = MOUSE_FILTER_IGNORE
@@ -551,6 +554,8 @@ func _on_start() -> void:
 		return
 	if mission != "":
 		GameState.begin_akin(mission)
+	elif settle.is_valid():
+		GameState.campaign.begin()
 	sim.start()
 	_say("")
 	_shout("Hücum ediyorlar!" if sim.defend else "Hücum!")
@@ -598,10 +603,12 @@ func _refresh_panel() -> void:
 		_spells[id][1].queue_redraw()
 
 func _on_command(id: String) -> void:
-	if id == "boru":
+	if id in ["boru", "pasa"]:
 		if sim.command(id):
 			Audio.play("nara", -2.0)
-			_shout("Hücum!")
+			_shout("Hücum!" if id == "boru" else "Dayanın yiğitlerim!")
+			if id == "pasa":
+				_say("%s öne çıktı: askerin kısa süre yarı yara alır." % GameData.pashas["who"][sim.pasha()]["name"])
 			for m in sim.men:
 				if m.side == sim.mine and m.out < 0.0 and m.n % 3 == 0:
 					_show.ring(m.pos, 6.0, 46.0, Color(1.0, 0.84, 0.45, 0.6), 0.5)
@@ -692,6 +699,8 @@ func touch_field(at: Vector2) -> void:
 		_finish.text = "Bitir"
 		if mission != "":
 			GameState.begin_akin(mission)
+		elif settle.is_valid():
+			GameState.campaign.begin()
 		Audio.play("nara", -5.0)
 	sim.drop(picked, at)
 	_sound("train", -14.0, 0.2)
@@ -1075,6 +1084,8 @@ func _ended() -> void:
 	if mission != "":
 		report = GameState.finish_akin(mission, sim)
 		mission = ""
+	elif settle.is_valid():
+		report = settle.call(sim)
 	elif practice:
 		_gift = GameState.finish_practice(sim)
 	Audio.battle(false)
@@ -1122,8 +1133,12 @@ func _show_end() -> void:
 	line.call({0: "Oba dayandı" if not _town else "Şehir dayandı", 1: "Akın başarılı", 2: "Büyük zafer!", 3: "Oba yerle bir!" if not _town else "%s düştü!" % sim.town["name"]}[int(fight["akin"]["hilal"])], 40, GOLD if won else Color("ff9b7d"), UI.title_font())
 	line.call("%s %%%d kadarı yıkıldı  ·  Kaybımız %d  ·  %s kaybı %d" % ["Şehrin" if _town else "Obanın", fight["akin"]["pct"], Battle.count(fight["attacker"]["lost"]), "Düşman" if _town else "Eşkıya", Battle.count(fight["defender"]["lost"])], 20, PALE)
 	var loot: Dictionary = report.get("loot", {})
+	if report.has("words"):
+		line.call(report["words"], 21, Color("e8dcc0"))
 	if not loot.is_empty():
 		_goods(v, loot)
+	elif report.has("words"):
+		pass
 	elif not _gift.is_empty():
 		line.call("İlk zaferinin hediyesi:", 20, Color("d8c8a8"))
 		_goods(v, _gift)
@@ -1131,7 +1146,7 @@ func _show_end() -> void:
 		line.call("Talimdi, kimse ölmedi. Savaş provasından istediğin kadar deneyebilirsin.", 20, Color("d8c8a8"))
 	else:
 		line.call("Ganimet almak için %s en az %%%d kadarını yık." % ["şehrin" if _town else "obanın", int(GameData.akin["hilal"][0])] if not won else "Taşınacak mal kalmamıştı." if not report.is_empty() else "Deneme akınıydı: ordun da ambarın da olduğu gibi duruyor.", 20, Color("d8c8a8"))
-	_go_home(v, "Ganimetle dön" if not loot.is_empty() else "Şehre dön" if practice else "Orduyu geri çek")
+	_go_home(v, "Ganimetle dön" if not loot.is_empty() else "Şehre dön" if practice or won and settle.is_valid() else "Orduyu geri çek")
 
 ## The end of a defence: what they carried off, or what they left before the walls.
 func _last_word(v: VBoxContainer, line: Callable, won: bool) -> void:
@@ -1659,7 +1674,7 @@ func _draw_command(on: Control, id: String) -> void:
 	var words: Array = String(GameData.akin["commands"][id]["name"]).split(" ")
 	for i in words.size():
 		_text(on, Vector2(44, 36 if words.size() == 1 else 27 + i * 19), words[i], 16, Color(PALE, tone.a))
-	_text(on, Vector2(125, 19), "×%d" % int(sim.uses[id]), 16, Color(GOLD, tone.a), true)
+	_text(on, Vector2(on.size.x - 14.0, 19), "×%d" % int(sim.uses[id]), 16, Color(GOLD, tone.a), true)
 
 ## A card of the camp: the pavilion, a breastwork, a battery.
 func _draw_tool(b: Button, key: String) -> void:

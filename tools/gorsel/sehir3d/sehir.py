@@ -2,7 +2,7 @@
 import bpy,sys,os,json,math,random,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from kit import *; import kent as C; import binalar as B
-n=int(sys.argv[1]); out=sys.argv[2]; A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); scale=float(A.get('scale',.5)); spp=int(A.get('spp',24)); PASS='pass' in sys.argv; ID='kimlik' in sys.argv; WRECK='yikik' in sys.argv; PASS=PASS or ID      # kimlik: which house drew this point (r + 200 g, from 1); yikik: every house in ruins
+n=int(sys.argv[1]); out=sys.argv[2]; A=dict(a.split('=') for a in sys.argv[3:] if '=' in a); scale=float(A.get('scale',.5)); spp=int(A.get('spp',24)); PASS='pass' in sys.argv; ID='kimlik' in sys.argv; WRECK='yikik' in sys.argv; BOY='boy' in sys.argv; PASS=PASS or ID or BOY      # kimlik: which house drew this point (r + 200 g, from 1); yikik: every house in ruins; boy: how high above the ground this point stands (game units on the screen), for people who walk behind the houses
 SUR=int(A['sur']) if 'sur' in A else None      # the wall alone, on a clear ground: 0 the ditch, 1 the first low wall, 2 battlements, 3 full height; 4 the moat before it while dry, 5 full of water
 KAP='kapak' in sys.argv                                           # the cover: the whole town seen from the sea
 win=[float(v) for v in A['win'].split(',')] if 'win' in A else [-C.E.ART[0]/2,-C.E.ART[1]/2,C.E.ART[0]/2,C.E.ART[1]/2]
@@ -35,6 +35,27 @@ def mosque(y):
     for q in range(4): K.lathe('tas',u1-24+7*math.cos(q*1.57+.7),v1-28+7*math.sin(q*1.57+.7),[(.9,6),(.9,17)],6)
     K.lathe('kursun',u1-24,v1-28,[(11,16.5),(7,20),(0,24)],8)
     tree('servi',u0+14,v1-16,1.1); tree('servi',u0+14,v0+20,1.25); tree('servi',u1-16,v0+16,1.1); tree('cinar',u0+18,(v0+v1)/2+20,.9)
+def shops(x0,y0,x1,y1,k,front='v'):
+    """A row of small shops under one tiled roof, shutters down to a bench and an awning over each."""
+    R=random.Random(k); K.box('siva',x0,y0,x1,y1,0,22,(1.12,1.03,.88),52); K.hip('kiremit',x0,y0,x1,y1,22,13,6,(1.02,.96,.92),58,R.random())
+    L_=(x1-x0) if front=='v' else (y1-y0); n_=max(2,round(L_/19)); w=L_/n_
+    for i in range(n_):
+        c=R.choice([(.95,.88,.74),(.85,.30,.22),(.40,.55,.42),(.82,.62,.30)]); a=i*w+2; b=(i+1)*w-2
+        if front=='v':
+            K.window((x0+a,y1),(x0+b,y1),0,14,.5,'cam',(.62,.46,.32)); K.f('kumas' if c[0]==.85 else 'siva',[(x0+a,y1+11,12),(x0+b,y1+11,12),(x0+b,y1+.6,18),(x0+a,y1+.6,18)],[(0,0),(.5,0),(.5,.2),(0,.2)],(1.3,1,1) if c[0]==.85 else c); K.box('ahsap',x0+a,y1,x0+b,y1+6,0,5,(1.3,1.05,.8),30)
+        else:
+            K.window((x1,y0+b),(x1,y0+a),0,14,.5,'cam',(.62,.46,.32)); K.f('kumas' if c[0]==.85 else 'siva',[(x1+11,y0+b,12),(x1+11,y0+a,12),(x1+.6,y0+a,18),(x1+.6,y0+b,18)],[(0,0),(.5,0),(.5,.2),(0,.2)],(1.3,1,1) if c[0]==.85 else c); K.box('ahsap',x1,y0+a,x1+6,y0+b,0,5,(1.3,1.05,.8),30)
+def square(y):
+    """The small square of a quarter: a plane tree with its bench, a street fountain under wide eaves, shops round two sides."""
+    u0,v0,u1,v1=y['r']; k=y['k']; m=(u0+u1)/2; q=(v0+v1)/2
+    shops(u0+6,v0+6,u1-30,v0+48,k); shops(u0+6,v0+58,u0+46,v1-26,k+1,'u')
+    x,z=m+16,q+20                                                 # the fountain: a stone cube, a basin on each side, a broad roof of tiles
+    for h,e in((2.5,30),(5,25)): K.box('tas',x-e,z-e,x+e,z+e,0,h,(1.02,1,.94),60)
+    K.box('tas',x-15,z-15,x+15,z+15,5,34,(1.08,1.05,.98),70); K.box('tas',x-16.2,z-16.2,x+16.2,z+16.2,31,34.5,(.95,.92,.86)); K.box('ahsap',x-27,z-27,x+27,z+27,34.5,36,(1.3,1.0,.72),30); K.hip('kiremit',x-20,z-20,x+20,z+20,36,13,8,(1.02,.96,.92),58,.3)
+    for a,b in(((x-8,z+15),(x+8,z+15)),((x+15,z+8),(x+15,z-8))): K.window(a,b,9,27,.8,'cini' if 'cini' in K.tex else 'cam',(1.1,1.06,.98))
+    K.box('tas',x-10,z+15,x+10,z+22,5,10,(1.05,1.02,.96),40); K.box('su',x-8.5,z+16,x+8.5,z+20.5,10,10.3); K.box('tas',x+15,z-10,x+22,z+10,5,10,(1.05,1.02,.96),40); K.box('su',x+16,z-8.5,x+20.5,z+8.5,10,10.3)
+    a,b=u1-34,v0+76; K.lathe('tas',a,b,[(15,0),(15,6),(11,6),(11,4)],14,(1.03,1,.94)); K.lathe('toprak',a,b,[(11,4.5),(0,4.5)],12); tree('cinar',a,b,1.25)
+    a,b=u0+74,v1-24; K.lathe('tas',a,b,[(11,0),(11,5),(8,5),(8,3.5)],12,(1.03,1,.94)); tree('cinar',a,b,.85); tree('servi',u1-14,v1-14,.95); tree('servi',u1-14,v0+16,1.05)
 if SUR is None:
     for i,h in enumerate(J['houses']):
         K.lvl=tag(i) or new(h['b'],h['ks'],h['ku'])
@@ -42,7 +63,7 @@ if SUR is None:
     for y in J['yards']:
         K.lvl=new(y['b'],y['ks'])
         if y['ks']>n or not inside((y['r'][0]+y['r'][2])/2,(y['r'][1]+y['r'][3])/2,140): continue
-        if 'mosque' in y: mosque(y); continue
+        if 'mosque' in y: (mosque if y['mosque']==1 else square)(y); continue      # 2: a square with a fountain in the place of a mosque
         R=random.Random(y['k']); u0,v0,u1,v1=y['r']; x,yy=C.scr((u0+u1)/2,(v0+v1)/2)
         if C.depth(x,yy)<60: continue
         m=u0+(u1-u0)*R.uniform(.35,.65); gwall(m,v0,m+2.6,v1,8)
@@ -231,9 +252,16 @@ S.render.engine='CYCLES'; S.cycles.device='CPU'; S.cycles.samples=spp; S.cycles.
 if PASS:                                                          # not a picture but a list: which level drew this point
     m=bpy.data.materials.new('sev'); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; N.clear(); o=N.new('ShaderNodeOutputMaterial'); e=N.new('ShaderNodeEmission'); at=N.new('ShaderNodeAttribute'); at.attribute_name='lvl'; ob=N.new('ShaderNodeObjectInfo'); ad=N.new('ShaderNodeVectorMath'); L.new(at.outputs['Color'],ad.inputs[0]); L.new(ob.outputs['Color'],ad.inputs[1]); L.new(ad.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])
     zm=bpy.data.materials.new('zsev'); zm.use_nodes=True; N=zm.node_tree.nodes; L=zm.node_tree.links; N.clear(); o=N.new('ShaderNodeOutputMaterial'); e=N.new('ShaderNodeEmission'); im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.getcwd()+f'/r/zsev{n}.png'); im.image.colorspace_settings.name='Non-Color'; im.interpolation='Closest'; L.new(im.outputs[0],e.inputs[0]); L.new(e.outputs[0],o.inputs[0])
+    if BOY:
+        N=m.node_tree.nodes; L=m.node_tree.links; ge=N.new('ShaderNodeNewGeometry'); sx=N.new('ShaderNodeSeparateXYZ'); mu_=N.new('ShaderNodeMath'); mu_.operation='MULTIPLY'; mu_.inputs[1].default_value=.8146/SC/255; L.new(ge.outputs['Position'],sx.inputs[0]); L.new(sx.outputs[2],mu_.inputs[0]); L.new(mu_.outputs[0],[q for q in N if q.type=='EMISSION'][0].inputs[0]); zm=m
     for me in bpy.data.meshes:
         if me.materials: me.materials[0]=zm if me.name.startswith('zemin') and not ID else m
     for ob in S.collection.objects:
         if ob.name!='t' and not ob.name.startswith('t.'): ob.color=(0,0,0,1)
     S.view_settings.view_transform='Raw'; S.view_settings.look='None'; S.view_settings.exposure=0; S.cycles.samples=1; S.cycles.use_denoising=False; S.render.dither_intensity=0; S.cycles.pixel_filter_type='BOX'; S.cycles.filter_width=.01
+if 'kes' in A:                                                     # only some spots again, each x0,y0,x1,y1 in game units: the same picture, empty elsewhere -> out_0.png, out_1.png (yama.py puts them in)
+    S.render.use_border=True; S.render.use_crop_to_border=False
+    for i,q in enumerate(A['kes'].split(';')):
+        q=[float(v) for v in q.split(',')]; S.render.border_min_x,S.render.border_max_x=(min(1,max(0,(v-win[0])/W)) for v in(q[0],q[2])); S.render.border_max_y,S.render.border_min_y=(min(1,max(0,1-(v-win[1])/H)) for v in(q[1],q[3])); S.render.filepath=os.path.abspath(out)[:-4]+f'_{i}.png'; bpy.ops.render.render(write_still=True)
+    print('rendered',round(time.time()-t0,1)); sys.exit()
 bpy.ops.render.render(write_still=True); print('rendered',round(time.time()-t0,1))

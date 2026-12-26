@@ -96,7 +96,35 @@ def fetih_flama(K):                                                  # a long ba
     m=[tuple(a+b for a,b in zip(G(4,0),(f[0]*1.,f[1]*1.,0)))][0]; P=lambda r,a,o=0:(m[0]-f[1]*(r*math.cos(a)+o)*1,m[1]+f[0]*(r*math.cos(a)+o),m[2]+r*math.sin(a)-4); n=18
     for i in range(n):
         a,b=[math.radians(35+290*(i+k)/n) for k in(0,1)]; cloth(K,[P(5.6,a),P(5.6,b),P(4.5,b,1.5),P(4.5,a,1.5)],ALTIN)
-NEW=dict(kis_tezgah_0=106,kis_tezgah_1=106,kis_tezgah_2=106,kis_salep=84,kis_mangal=66,kis_kardan=64,kis_direk=92,ordu_ota_altin=252,ordu_cad_altin=80,fetih_flama=120)
+def plinth(K,w,h,t=(1.12,1.08,1.)):
+    for a,z0,z1 in((w+4,0,2.4),(w+2,2.4,4.4),(w,4.4,h-2),(w+2,h-2,h)): K.box('tas',-a,-a,a,a,z0,z1,t,40)
+def serdar_anit(K):                                                  # the monument of the victory: arms and colours taken in war, heaped on a stone bed
+    for a,z0,z1 in((36,0,4),(32,4,8),(27,8,30),(30,30,33.5)): K.box('tas',-a,-a,a,a,z0,z1,(1.08,1.04,.96),40)
+    for x0,y0,x1,y1 in((-19,27,19,28),(27,-19,28,19)): K.box('bakir',x0,y0,x1,y1,12,26,BRONZE,30)
+    pipe(K,'ahsap',(0,0,33),(0,0,82),1.8,(.6,.36,.24),1.4,8); K.lathe('demir',0,0,[(6.4,78),(6.6,83),(5.2,89),(2,94),(.6,99),(0,101)],16,(3.4,3.3,3.2)); K.lathe('altin',0,0,[(6.9,77.4),(7.1,79),(6.7,80)],16,(1.2,1.,.7))
+    K.lathe('demir',0,0,[(3,58),(8.4,62),(9.4,70),(7,76),(3,78)],14,(2.6,2.55,2.5))                      # a cuirass and a helmet on a stake
+    for i,(a,t) in enumerate(((-.95,CRIM),(-.55,(.10,.20,.42)),(-.2,GOLD2),(.2,CRIM),(.55,(.10,.26,.16)),(.95,CRIM))):   # the colours, fanned out
+        f=(.7071,-.7071); e=math.sin(a); u=math.cos(a); q=lambda r,w=0:(f[0]*(e*r+u*w)-3,f[1]*(e*r+u*w)-3,40+u*r-e*w); pipe(K,'ahsap',q(0),q(62),.9,(.7,.42,.26),.7,6); ball_(K,*q(64),1.7)
+        n=6; w=15*(1 if a>0 else -1)
+        for k in range(n):
+            g=lambda j:(lambda p,o:(p[0]+o,p[1]+o,p[2]-j*j*.35))(q(58,w*j/n),1.2*math.sin(j*1.5)); h=lambda j:(lambda p,o:(p[0]+o,p[1]+o,p[2]-j*j*.35))(q(36,w*j/n),1.2*math.sin(j*1.5)); cloth(K,[h(k),h(k+1),g(k+1),g(k)],t if k!=n-1 else ALTIN)
+    for x,y in((21,8),(8,21)):                                                                            # round shields leaning on it
+        for r,d,m,t in((9,0,'bakir',BRONZE),(6.4,.7,'bez',CRIM),(2.4,1.8,'altin',(1.2,1.,.7))): pipe(K,m,(x+d*.6,y+d*.6,42+d*.5),(x+d*.6+.7,y+d*.6+.7,42.5+d*.5),r,t,r*.92,18)
+    for s in(-1,1): f=(.7071*s,-.7071*s); a,b=(-f[0]*22+13,-f[1]*22+13,36),(f[0]*20+13,f[1]*20+13,46); pipe(K,'bakir',a,b,3.6,BRONZE,2.8,12); pipe(K,'cam',b,tuple(q+w for q,w in zip(b,(f[0]*.3,f[1]*.3,.1))),1.6,(.3,.3,.3),None,10)
+    for sx in(-1,1):
+        for sy in(-1,1): K.lathe('demir',sx*31,sy*31,[(4.4*math.sin(k*math.pi/7),8.4-4.4*math.cos(k*math.pi/7)) for k in range(8)],12,(1.4,1.4,1.45))
+BRONZE=(.34,.42,.30)
+def serdar_top(K):                                                   # a great gun of the conquest on its stone bed, shot heaped before it
+    K.box('tas',-34,-14,30,14,0,6,(1.1,1.06,.98),40); K.box('tas',-32,-12,28,12,6,9,(1.16,1.12,1.04),40); D_=BRONZE
+    for x,h in((-20,15),(10,18)): K.box('ahsap',x-3,-10,x+3,10,9,h,(.8,.5,.32),16)
+    P=lambda t:(-30+66*t,0,17+9*t); L=[(0,.16,8.4,8.4),(.16,.2,9.6,9.6),(.2,.52,8.2,7.6),(.52,.56,9.,9.),(.56,.92,7.4,6.6),(.92,1.,8.6,8.6)]
+    for a,b,r0,r1 in L: pipe(K,'bakir' if r0<8.5 and a not in(0,) else 'altin',P(a),P(b),r0,D_ if r0<8.5 else (.75,.6,.36),r1,18)
+    pipe(K,'cam',P(1.),P(1.004),4.6,(.3,.3,.3),4.6,14); ball_(K,-34,0,17,3.4)
+    for x,y,z in((20,22,3.6),(12,22,3.6),(28,22,3.6),(16,28,3.6),(24,28,3.6),(20,24.4,9.4)): K.lathe('demir',x,y,[(3.7*math.sin(k*math.pi/7),z-3.7*math.cos(k*math.pi/7)) for k in range(8)],12,(1.3,1.3,1.35))
+def serdar_tug(K):                                                   # the standard of a commander: three horsetails under a gilt ball
+    K.lathe('tas',0,0,[(8,0),(8,4),(6,4),(6,8),(3,9),(0,9)],8,(1.14,1.1,1.02)); pipe(K,'ahsap',(0,0,8),(0,0,92),1.5,(.95,.18,.13),1.1,8); ball_(K,0,0,97,4.2); K.lathe('altin',0,0,[(1.2,100),(.7,105),(0,110)],8,(1.2,1.,.7)); pipe(K,'ahsap',(-7,7,80),(7,-7,80),.9,(1.0,.3,.18),None,7)
+    for x,y,z,r,t in((0,0,90,1.25,IVORY),(-7,7,79,1.,CRIM),(7,-7,79,1.,(.20,.13,.10))): K.lathe('altin',x,y,[(1.2,z),(2.7,z+1.4),(1.2,z+2.8)],10,(1.2,1.,.7)); K.lathe('bez',x,y,[(.4,z-26*r),(3.6*r,z-19*r),(4.2*r,z-10*r),(3.*r,z-3),(1.,z+.4)],12,t)
+NEW=dict(kis_tezgah_0=106,kis_tezgah_1=106,kis_tezgah_2=106,kis_salep=84,kis_mangal=66,kis_kardan=64,kis_direk=92,ordu_ota_altin=252,ordu_cad_altin=80,fetih_flama=120,serdar_anit=170,serdar_top=104,serdar_tug=128)
 if __name__=='__main__':
     akin.SIZE.update(NEW)
     for n in NEW: setattr(akin,n,globals()[n])

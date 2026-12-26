@@ -107,7 +107,7 @@ func _shield(gs: Node) -> void:
 	for id in gs.plots:
 		if gs.building_of(id) == "divan":
 			plot = id
-	gs.plots[plot]["level"] = 5
+	gs.plots[plot]["level"] = gs.shield_divan()
 	check(not gs.shielded(), "a grown Divan ends it")
 	gs.plots[plot]["level"] = 2
 	gs.city["units"] = {"azap": 60}

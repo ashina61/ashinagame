@@ -280,7 +280,7 @@ func _time() -> void:
 
 func _town() -> void:
 	var levels := []
-	for n in [1, 5, 10, 15, 20]:
+	for n in [1, 5, 10, 15, 20, 25]:
 		var level: int = n
 		levels.append(["Level%d" % level, "Hepsi %d. seviye" % level, func(): Cheats.level_all(level)])
 	levels.push_front(["BuildAll", "Boş arsaları doldur", func(): return "%d bina kuruldu." % Cheats.build_all(), PLUM])
@@ -365,6 +365,15 @@ func _trouble() -> void:
 		["Akin5", "Orta oba · sv. 5", func(): return try_.call(5)],
 		["Akin8", "Toplu oba · sv. 8", func(): return try_.call(8)],
 		["Akin18", "Büyük oba · sv. 18", func(): return try_.call(18)]], Paper.RED)
+	_card("İttifak ve hisar", "Önce bir ittifakta ol. Savaş borusu bütün hisarları iki saat açar.", [
+		["Horns", "Savaş borusunu çal", func(): return Cheats.horns()],
+		["Lead", "Lider ol", func(): return Cheats.lead(), PLUM],
+		["Purse", "Kasayı doldur", func(): return Cheats.purse()],
+		["Karakol", "Karakol ver", func(): return Cheats.fort("karakol"), PLUM],
+		["Hisar", "Büyük Hisar ver", func(): return Cheats.fort("hisar"), PLUM],
+		["Taht", "Taht'ı ver", func(): return Cheats.fort("taht"), PLUM],
+		["RivalLord", "Taht rakipte", func(): return Cheats.rival_lord(), PLUM],
+		["SeasonOver", "Sezonu bitir", func(): return Cheats.season_over()]], Paper.RED)
 	_card("Şehrin hâli", "Savaşsız, hemen olur.", [
 		["Held", "Şehir işgal altında", func(): Cheats.seize("held"), PLUM],
 		["Port", "Liman ablukada", func(): Cheats.seize("port"), PLUM],

@@ -52,11 +52,13 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 				out.append({"icon": "gemi", "fresh": true, "text": "Surlar yükselir, limanın ağzına zincir gerilir"})
 			if Akin.moat_of(up) > Akin.moat_of(level):
 				out.append({"icon": "destek", "fresh": true, "text": MOAT[Akin.moat_of(up) - 1]})
-			for w in Akin.works_of(up).slice(Akin.works_of(level).size()):
-				out.append({"icon": "destek" if w[0] == "karakol" else "topcu", "fresh": true, "text": Akin.WORK_WORDS[w[0]][1]})
+			if Akin.works_of(up).size() > Akin.works_of(level).size():
+				out.append({"icon": "destek", "fresh": true, "text": "Sur içine bir savunma kulesi daha kurabilirsin"})
+			if up == int(GameData.akin["town"]["tower"]["kinds"]["tabya"]["wall"]):
+				out.append({"icon": "topcu", "fresh": true, "text": "Top tabyası kurulabilir"})
 			for w in GameData.akin["town"]["works"]:
 				if int(w[3]) > up:
-					out.append({"icon": "destek" if w[0] == "karakol" else "topcu", "text": "%s %d. seviyede kurulur" % [Akin.WORK_WORDS[w[0]][0], int(w[3])]})
+					out.append({"icon": "destek", "text": "Yeni kule yeri %d. seviyede" % int(w[3])})
 					break
 			for i in MOAT.size():
 				var at := int(GameData.akin["town"]["moat"]["levels"][i])
@@ -85,7 +87,11 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 				if int(c.get("level", 0)) == up:
 					out.append({"icon": "gemi", "fresh": true, "text": "Yeni korsan seferi: %s" % c.get("name", "")})
 		"palace":
-			out.append({"icon": "sancak", "fresh": true, "text": "Toplam %d sancak kurabilirsin (şimdi %d)" % [up, level]})
+			var hold: int = gs.settle.held_by(up)
+			if hold > gs.settle.held_by(level):
+				out.append({"icon": "sancak", "fresh": true, "text": "%d. sancağını kurabilirsin" % hold})
+			elif hold < gs.settle.most_colonies():
+				out.append({"icon": "sancak", "text": "%d. sancak %d. seviyede açılır" % [hold + 1, int(gs.settle.palace_levels()[hold])]})
 	if GameData.tier_for_level(up) > GameData.tier_for_level(level):
 		out.append({"icon": "yukselt", "fresh": true, "text": "Bina yeni bir görünüm kazanır"})
 	return out
@@ -99,6 +105,8 @@ static func _effect(gs: Node, id: String, key: String, was: float, will: float) 
 			var good: String = def.get("discounts", "")
 			var what: String = {"guherchile": "İnşaat, asker, gemi ve Tophane işlerinde güherçile", "cini": "İnşaat ve tecrübelerde çini"}.get(good, "İnşaatlarda " + GOODS.get(good, good))
 			return {"icon": "kaynaklar", "text": "%s masrafı %%%d azalır (şimdi %%%d)" % [what, b, a]}
+		"powder_pct":
+			return {"icon": "topcu", "text": "Tüfekçi, humbaracı, top ve toplu gemiler %%%d daha sert vurur (şimdi %%%d)" % [b, a]}
 		"prod_pct":
 			return {"icon": "kaynaklar", "text": "%s üretimi %%%d artar (şimdi %%%d)" % [GameData.resource_name(def.get("boosts", "")), b, a]}
 		"coffee_save_pct":

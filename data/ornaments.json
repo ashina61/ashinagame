@@ -1,8 +1,9 @@
 {
-	"_note": "Etkinlik süsleri (scripts/city_ornament.gd). Yalnız görünüş: savaşa ve ekonomiye etkisi yoktur. Kendi etkinliği sürerken satılır, alınan kalıcıdır; ertesi yıl yine satılır. Fiyatlar GameState.SHOP ve supabase/migrations/0015_ornaments.sql içindedir. scene: [resim, x, y] şehir birimi; ayak noktası.",
+	"_note": "Etkinlik süsleri (scripts/city_ornament.gd). Yalnız görünüş: savaşa ve ekonomiye etkisi yoktur. Kendi etkinliği sürerken satılır, alınan kalıcıdır; ertesi yıl yine satılır. \"won\" yazan satılmaz, Hisar sezonunu kazananlara verilir (hisar.json). Fiyatlar GameState.SHOP ve supabase/migrations/0015_ornaments.sql içindedir. scene: [resim, x, y] şehir birimi; ayak noktası.",
 	"list": [
 		{"id": "kis", "item": "sus_kis", "season": "kis", "name": "Kış Şehri", "text": "Karlı şehir, sahilde panayır tezgâhları ve Divanhane önünde fener dizileri.", "gives": ["Kar, istediğin mevsimde şehrinde kalır", "Sahilde panayır: tezgâhlar, salepçi, kestaneci", "Divanhane önünde ışıl ışıl fenerler"], "look": [-40, 690]},
-		{"id": "fetih", "item": "sus_fetih", "season": "fetih", "name": "Altın Otağ", "text": "Altın işlemeli otağ ve sırmalı mehter takımı, hem şehrinde hem akında.", "gives": ["Sahilde altın otağ ve çadırlar", "Altın kaftanlı mehter şehrinde çalar", "Akında otağın ve mehterin altın olur"], "look": [-40, 690]}
+		{"id": "fetih", "item": "sus_fetih", "season": "fetih", "name": "Altın Otağ", "text": "Altın işlemeli otağ ve sırmalı mehter takımı, hem şehrinde hem akında.", "gives": ["Sahilde altın otağ ve çadırlar", "Altın kaftanlı mehter şehrinde çalar", "Akında otağın ve mehterin altın olur"], "look": [-40, 690]},
+		{"id": "serdar", "won": "Satılmaz. Hisar sezonunu kazanan ittifakın üyelerine verilir.", "name": "Zafer Meydanı", "text": "Sahilde zafer anıtı, iki büyük top ve komutan tuğları.", "gives": ["Sahilde zafer anıtı ve büyük toplar", "Divanhane önünde tuğlar ve sancaklar"], "look": [-40, 690]}
 	],
 	"chest": {"name": "Bayram Sandığı", "tugra": 100, "berat_days": 3, "instead": 80},
 	"sprites": {
@@ -13,6 +14,9 @@
 		"kis_salep": [106.4, 77.9, 45.7, 54.4],
 		"kis_tezgah_0": [126.4, 119.3, 48.9, 81.5],
 		"kis_tezgah_1": [125.7, 111.4, 48.9, 81.5],
-		"kis_tezgah_2": [126.4, 111.4, 48.9, 81.5]
+		"kis_tezgah_2": [126.4, 111.4, 48.9, 81.5],
+		"serdar_anit": [208.6, 177.1, 84.6, 132.1],
+		"serdar_top": [127.1, 88.6, 51.4, 51.9],
+		"serdar_tug": [115.0, 142.1, 21.8, 134.5]
 	}
 }

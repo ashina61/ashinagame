@@ -9,6 +9,7 @@ enum Job { HAMMER, PLANK, STONE, SHOVEL, GUEST }
 const SHEET := preload("res://assets/map/halk/isci.webp")
 const CELL := Vector2(128, 144)
 const SCALE := 0.27
+const Sight := preload("res://scripts/sight.gd")
 const Life := preload("res://scripts/city_life.gd")
 const FOLK := Life.FOLK
 const FOLK_CELL := Life.FOLK_CELL
@@ -35,7 +36,9 @@ const WORKSHOPS := {
 }
 
 var _time := 0.0
+var _part := randf() * Sight.STEP
 var _men: Array = []
+var _hammers := false
 
 func _ready() -> void:
 	set_process(not _men.is_empty())
@@ -44,6 +47,7 @@ func clear() -> void:
 	for man in _men:
 		man["node"].queue_free()
 	_men.clear()
+	_hammers = false
 	set_process(false)
 	queue_redraw()
 
@@ -58,6 +62,7 @@ func add(job: Job, from: Vector2, to: Vector2, phase: float) -> void:
 	s.scale = Vector2.ONE * SCALE
 	s.position = from
 	add_child(s)
+	_hammers = _hammers or job == Job.HAMMER
 	_men.append({"node": s, "job": job, "from": from, "to": to, "phase": phase})
 	set_process(true)
 
@@ -93,9 +98,11 @@ static func edge(footprint: Vector2, straight: bool, t: float, k := 0.88) -> Vec
 	return Vector2(-h.x, 0).lerp(Vector2(0, h.y), t * 2.0) if t < 0.5 else Vector2(0, h.y).lerp(Vector2(h.x, 0), t * 2.0 - 1.0)
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree():
-		return
 	_time += delta
+	_part += delta
+	if _part < Sight.STEP or not is_visible_in_tree() or not Sight.sees(self, global_position, 200.0):
+		return
+	_part = 0.0
 	for man in _men:
 		var node: Sprite2D = man["node"]
 		var job: int = man["job"]
@@ -128,8 +135,11 @@ func _process(delta: float) -> void:
 			frame = 1 if beat < 0.22 or (beat > 0.5 and beat < 0.72) else 0
 		else:
 			frame = int(fposmod(_time * 0.9 + phase, 2.0))
-		node.region_rect.position.x = (job * 2 + frame) * CELL.x
-	queue_redraw()
+		var x := (job * 2 + frame) * CELL.x
+		if node.region_rect.position.x != x:
+			node.region_rect.position.x = x
+	if _hammers:
+		queue_redraw()
 
 func _draw() -> void:
 	# Stone dust where the hammers fall.

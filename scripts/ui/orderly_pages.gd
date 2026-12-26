@@ -127,7 +127,11 @@ func cargo(body: Control) -> void:
 		var owner: String = gs.neighbor_at(d._gift["island"], d._gift["spot"]).get("owner", "")
 		trip[0] = [UiTheme.icon("memnuniyet"), "Yük siler", func(): return gs.format_span(gs.gift_worth(d._gift["island"], d._gift["spot"], d._cargo))]
 		trip[1] = [UiTheme.icon("harp"), "Kin sürer", func(): return gs.format_span(gs.grudge_left(owner))]
+	var goal: String = d._gift["island"] if gift else gs.cities[d._target]["island"]
+	if not gift:
+		trip[1][2] = func(): return gs.format_duration(roundi(gs.travel_seconds(gs.city["island"], goal) * gs.forts.factor(gs.city["island"], goal, false)))
 	p._stats(body, "Voyage", trip)
+	p.forts.strait_card(body, gs.city["island"], goal, false)
 	var load_: VBoxContainer = p._card(body, "Load", false, 4)
 	for res in GameData.econ("resources", []):
 		if res != "akce":
@@ -385,15 +389,24 @@ func raid(body: Control) -> void:
 	if not d._fill_unit_sliders(["sea"] if kind == "blockade" else ["land", "sea"]):
 		_nobody(body, "tersane" if kind == "blockade" else "kisla", "Limanda savaş gemisi yok" if kind == "blockade" else "Şehirde asker yok")
 		return
-	var sums := [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.march_seconds(isl, spot))]]
+	p.forts.strait_card(body, gs.city["island"], isl, true)
+	p.pasha.pick(body)
+	var led: String = d._raid.get("pasha", "")
+	var sums := [[UiTheme.icon("sure"), "Yolculuk", func():
+		var way: int = roundi(gs.march_seconds(isl, spot) * gs.forts.factor(gs.city["island"], isl, true))
+		return gs.format_duration(int(gs.pashas.way(way, led)) if led != "" else way)]]
 	if kind != "blockade":
 		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]])
 		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_troops(d._raid_army("land")) * gs.ship_capacity())])
 	p._stats(body, "Sums", sums, sums.size())
 	if kind != "blockade":
 		_forecast(body, isl, spot)
-	var lead: bool = kind == "raid"
-	if lead:
+	var lead: bool = kind in ["raid", "blockade"]
+	if kind == "blockade":
+		_go(body, "Akin", "Donanmayı kendin yönet", func(): d._send_raid(kind, true), func():
+			return gs.check_blockade(isl, spot, d._raid_army("sea")))
+		p._add(body, p._text("Şehrin savaş gemisi varsa cengi sen yönetirsin: gemilerini rüzgâra göre sürer, borda ateşi açar, düşman gemisini ele geçirebilirsin.", 20, Paper.INK))
+	elif lead:
 		_go(body, "Akin", "Akına çık: kendin yönet", func(): d._send_raid(kind, true), func():
 			return gs.check_raid(isl, spot, d._raid_army("land"), d._raid_army("sea"), kind))
 		p._add(body, p._text("Ordun %s varınca savaşı sen yönetirsin: askerini istediğin yere bırakır, top yağdırır, hücum borusu çalarsın. Yakıp yıktığın kadar ganimet alırsın." % ("obaya" if camp else "şehre"), 20, Paper.INK))
@@ -403,7 +416,7 @@ func raid(body: Control) -> void:
 		return
 	var tip := "Kuşatma turlarla sürer: %s bir tur. Seferler ekranından istediğin an geri çekilebilirsin." % gs.format_duration(gs.round_seconds(spot))
 	if held.is_empty() and (gs.Battle.count(intel["fleet"]) > 0 if intel.has("fleet") else not camp):
-		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
+		tip = "%s önce deniz savaşı olur; kaybedersen asker karaya çıkamaz. Yanında savaş gemisi varsa onu da sen yönetirsin. " % ("Şehrin donanması var:" if intel.has("fleet") else "Şehrin donanması varsa") + tip
 	p._add(body, p._text(tip, 20, Paper.MUTED))
 
 ## Soldiers for an ally's walls: nothing to spy out, nobody to fight on the way.
@@ -430,7 +443,7 @@ func _forecast(body: Control, isl: String, spot: String) -> void:
 		if seen["army"] == army:
 			return
 		seen["army"] = army
-		var f: Dictionary = gs.forecast(isl, spot, army)
+		var f: Dictionary = gs.forecast(isl, spot, army, d._raid.get("pasha", ""))
 		l.visible = not f.is_empty()
 		if f.is_empty():
 			return
@@ -498,11 +511,12 @@ func report(body: Control) -> bool:
 	if defense:
 		c.add_child(p._text("%s, müttefikin %s şehrine saldırdı." % [r.get("owner", ""), r["target"]] if r.get("mode", "") == "support" else "%s, garnizonuna karşı ayaklandı." % r.get("owner", "") if r.get("mode", "") == "rising" else "%s (%s) %s şehrine saldırdı." % [r.get("owner", ""), r.get("from", ""), r["target"]], 20, Paper.INK))
 	else:
-		var mode: String = {"occupy": "İşgal seferi", "blockade": "Liman ablukası", "revolt": "Ayaklanma", "harbour": "Limanı kurtarma"}.get(r.get("mode", "raid"), "Eşkıya baskını" if r.get("camp", false) else "Yağma seferi")
+		var mode: String = {"occupy": "İşgal seferi", "blockade": "Liman ablukası", "revolt": "Ayaklanma", "harbour": "Limanı kurtarma", "fetih": "Fetih seferi", "hisar": "Hisar akını"}.get(r.get("mode", "raid"), "Eşkıya baskını" if r.get("camp", false) else "Yağma seferi")
 		c.add_child(p._text("%s: %s → %s" % [mode, r.get("from", ""), r["target"]], 20, Paper.INK))
 		c.add_child(p._text("%s · seviye %d" % ["Eşkıyalar" if r.get("camp", false) else r.get("owner", ""), int(r.get("level", 1))], 20, Paper.MUTED))
 	for line in _verdicts(r, defense):
 		head.add_child(p._text(line[0], 20, line[1]))
+	p.pasha.mention(head, r)
 	if not r["loot"].is_empty():
 		var loot: VBoxContainer = p._card(body, "Loot")
 		p._head(loot, "Kaybedilen mal" if defense else "Ganimet", 24)
@@ -549,8 +563,10 @@ func _verdicts(r: Dictionary, defense: bool) -> Array:
 		out.append(["Abluka kırıldı; gemilerin geri dönüyor.", Paper.RED])
 	if not r.get("landed", true) and mode != "blockade":
 		out.append(["Düşman donanması geçit vermedi; askerler karaya çıkamadan döndü.", Paper.RED])
-	if r["loot"].is_empty() and r["won"] and not mode in ["blockade", "revolt", "harbour"]:
+	if r["loot"].is_empty() and r["won"] and not mode in ["blockade", "revolt", "harbour", "fetih", "hisar"]:
 		out.append(["Şehrin ambarında alınacak mal kalmamıştı.", Paper.MUTED])
+	if mode == "hisar":
+		out.append([r.get("words", ""), Paper.GREEN if r.get("taken", false) or r["won"] else Paper.INK])
 	if r.get("occupied", false):
 		out.append(["Askerlerin şehirde kaldı: haraç topluyorlar. Seferler ekranından geri çağırabilirsin.", Paper.GREEN])
 	if float(r.get("revenge_at", 0.0)) > gs.now():

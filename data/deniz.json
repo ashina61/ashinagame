@@ -1,0 +1,31 @@
+{
+	"_note": "Deniz cengi: oyuncunun kendi yönettiği deniz savaşı (scripts/core/deniz.gd). Alan 900x1230 birim, rıhtım yukarıda. Gemi gücü units.json'dan gelir; power: her atışta gücün ne kadarı işler, tempo: iki atış arası saniye.",
+	"seconds": 150,
+	"wait_seconds": 600,
+	"gate_seconds": 600,
+	"started_seconds": 240,
+	"most_ships": 8,
+	"rout": 0.12,
+	"pace": 0.72,
+	"rake": 1.4,
+	"wind": 0.4,
+	"grapple": 68,
+	"capture_share": 0.25,
+	"capture_most": 0.2,
+	"ships": {
+		"cektiri": {"speed": 52, "turn": 1.9, "range": 86, "tempo": 1.5, "power": 0.95, "sail": 0.0, "ram": 1.4, "job": "Çabuktur: yanaşır, levent çıkarır. Topçu gemilerin arkasına dolandır."},
+		"kadirga": {"speed": 45, "turn": 1.6, "range": 92, "tempo": 1.6, "power": 1.0, "sail": 0.1, "ram": 1.8, "job": "Mahmuzuyla vurur, yanaşınca levent çıkarır. Batırdığı gemiyi bazen ele geçirir."},
+		"bastarda": {"speed": 39, "turn": 1.2, "range": 170, "tempo": 2.6, "power": 1.55, "sail": 0.15, "bow": true, "job": "Baş toplarıyla uzaktan vurur. Burnu düşmana dönükken en sert atar."},
+		"mavna": {"speed": 27, "turn": 0.8, "range": 215, "tempo": 3.2, "power": 1.9, "sail": 0.6, "job": "Ağır ve kalın gövdeli. Yan dönünce bütün toplarını ateşler."},
+		"kalyon": {"speed": 31, "turn": 0.75, "range": 260, "tempo": 3.4, "power": 2.0, "sail": 1.0, "job": "Borda toplarıyla en uzaktan vurur. Rüzgârı arkasına alınca hızlanır."},
+		"ates_kayigi": {"speed": 60, "turn": 2.2, "range": 30, "tempo": 1.0, "power": 2.6, "sail": 0.2, "splash": 78, "job": "Düşman filosunun ortasına sür: çarpınca patlar, yanındakileri de yakar."},
+		"levazim": {"speed": 34, "turn": 1.2, "range": 150, "tempo": 1.0, "power": 0.0, "sail": 0.5, "mend": 0.011, "job": "Savaşmaz; yanındaki yaralı gemiyi onarır. Arkada tut."}
+	},
+	"commands": {
+		"borda": {"name": "Borda ateşi", "icon": "topcu", "seconds": 0, "times": 1.7, "about": "Bütün toplar aynı anda dolar; ilk atış çok sert vurur."},
+		"kurek": {"name": "Kürek bas", "icon": "denizcilik", "seconds": 9, "times": 1.8, "about": "Bir süre bütün filo hızlanır ve çabuk döner."},
+		"duman": {"name": "Duman perdesi", "icon": "hafiye", "seconds": 8, "times": 0.45, "about": "Duman gemilerini örter; düşman topları çoğunlukla ıskalar."},
+		"rampa": {"name": "Rampa", "icon": "saldir", "seconds": 9, "times": 1.6, "about": "Leventler hücuma kalkar: yanaşan gemiler daha sert vurur, daha çok gemi ele geçirir."}
+	},
+	"talim": {"ours": {"kadirga": 4, "bastarda": 1, "ates_kayigi": 2}, "theirs": {"kadirga": 4, "cektiri": 3}}
+}

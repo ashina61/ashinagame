@@ -28,8 +28,8 @@ const CROWD_COUNT := 8
 const DONKEY := 11
 const CHILDREN := [6, 10]
 const MIN_WALKERS := 12
-const MAX_WALKERS := 60
-const PEOPLE_PER_WALKER := 8.0
+const MAX_WALKERS := 80
+const PEOPLE_PER_WALKER := 6.0
 const WALKER_SCALE := 0.21   # an adult is some 21 units tall: as high as a door
 const GUARD_SCALE := 0.19
 const CityWall := preload("res://scripts/city_wall.gd")
@@ -46,6 +46,8 @@ var crowd: Array[Sprite2D] = []
 var cause := ""
 const Works := preload("res://scripts/city_works.gd")
 const Akin := preload("res://scripts/core/akin.gd")
+const Sight := preload("res://scripts/sight.gd")
+const Growth := preload("res://scripts/city_growth.gd")
 ## Where a big tent of a feast hides people (scripts/city_ornament.gd).
 var behind := PackedVector2Array()
 var _posts := PackedVector2Array()   # the guard posts in the streets: people walk round them
@@ -58,16 +60,25 @@ var _sailers: Array = []
 ## The part of the town on the screen.
 var _seen := Rect2()
 var _time := 0.0
+var _harbour := Rect2()
+## A soft round spot: every shadow is the same picture, so all of them are drawn at one stroke.
+static var _spot := _dark()
 var _guards: Array = []
 var _enemy := false
 var _watch := ""
 var _next_shout := 2.0
 var _shout: Label
+var _shade: Node2D
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	y_sort_enabled = true
 	_rng.seed = 1453
+	_shade = Node2D.new()
+	_shade.z_index = -1   # on the ground, under every building
+	_shade.material = Growth.behind_flat
+	_shade.draw.connect(_draw_shadows)
+	add_child(_shade)
 	var life: Dictionary = GameData.city_life
 	for raw in life.get("streets", []):
 		var line := PackedVector2Array()
@@ -80,6 +91,10 @@ func _ready() -> void:
 		_piers.append(Vector2(p[0], p[1]))
 	for p in life.get("sea_lane", []):
 		_lane.append(Vector2(p[0], p[1]))
+	for p in _piers + Array(_lane):
+		_harbour = Rect2(p, Vector2.ZERO) if _harbour.size == Vector2.ZERO and _harbour.position == Vector2.ZERO else _harbour.expand(p)
+	_harbour = _harbour.grow(90.0)
+	_shade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if _lane.size() >= 2:
 		for i in 2:
 			_sailers.append({"t": _rng.randf(), "speed": _rng.randf_range(9.0, 14.0) / _length(_lane),
@@ -105,11 +120,12 @@ func _ready() -> void:
 	GameState.city_changed.connect(refresh)
 	GameState.plot_changed.connect(func(_plot: String): _sync_guards())
 	GameState.siege_changed.connect(refresh)
+	GameState.towers_changed.connect(refresh)
 	refresh()
 
 func refresh() -> void:
 	_posts.clear()
-	for w in Akin.works_of(Town.building_level("surlar")):
+	for w in Town.posts():
 		_posts.append(Vector2(w[1], w[2]))
 	_sync_walkers()
 	_sync_guards()
@@ -145,8 +161,10 @@ func _new_walker() -> Dictionary:
 	var s := _rng.randi_range(0, _streets.size() - 1)
 	var who := _rng.randi_range(0, FOLK_COUNT - 1)
 	var pace := _rng.randf_range(10.0, 17.0) * (1.6 if who in CHILDREN else 1.0)
+	var node := _person(FOLK, FOLK_CELL, who * STEPS, STEPS, WALKER_SCALE)
+	node.material = Growth.behind
 	return {
-		"node": _person(FOLK, FOLK_CELL, who * STEPS, STEPS, WALKER_SCALE), "donkey": who == DONKEY,
+		"node": node, "donkey": who == DONKEY,
 		"street": s, "d": _rng.randf() * float(_lengths[s]), "dir": 1.0 if _rng.randf() < 0.5 else -1.0,
 		"speed": pace, "side": _rng.randf_range(-5.0, 5.0), "phase": _rng.randf(), "pause": 0.0, "child": who in CHILDREN,
 	}
@@ -157,23 +175,34 @@ func _process(delta: float) -> void:
 	_time += delta
 	if Engine.get_process_frames() % 120 == 0:
 		refresh()
-	_seen = (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(120.0)
-	for w in _walkers:
-		_walk(w, delta)
+	_seen = Sight.view(self).grow(120.0)
+	var turn := Engine.get_process_frames() % 2
+	for i in _walkers.size():
+		_walk(_walkers[i], delta, i % 2 == turn)
 	for g in _guards:
-		_patrol(g, delta)
+		if turn == 0:
+			_patrol(g, delta * 2.0)
 	for s in _sailers:
 		s["t"] = fposmod(s["t"] + s["speed"] * s["dir"] * delta, 1.0)
 	_stir_crowd(delta)
-	queue_redraw()
+	if turn == 0:
+		if _seen.intersects(_harbour):
+			queue_redraw()
+		_shade.queue_redraw()
 
-## Whoever is out of sight takes one long step every tenth frame.
-func _walk(w: Dictionary, delta: float) -> void:
+## Half the people step in this frame, half in the next; whoever is out of sight takes one long
+## step every tenth frame.
+func _walk(w: Dictionary, delta: float, his_turn := true) -> void:
+	if not his_turn:
+		w["owed"] = w.get("owed", 0.0) + delta
+		return
+	delta += w.get("owed", 0.0)
+	w["owed"] = 0.0
 	var node: Sprite2D = w["node"]
 	node.visible = behind.is_empty() or not Geometry2D.is_point_in_polygon(node.position, behind)
 	if node.position != Vector2.ZERO and not _seen.has_point(node.position):
 		w["owed"] = w.get("owed", 0.0) + delta
-		if (Engine.get_process_frames() + node.get_index()) % 10 != 0:
+		if (Engine.get_process_frames() / 2 + node.get_index()) % 5 != 0:
 			return
 		delta = w["owed"]
 	w["owed"] = 0.0
@@ -336,6 +365,8 @@ func _draw() -> void:
 			break   # no merchant comes near
 		var pos: Vector2 = _at(_lane, s["t"] * _length(_lane)) + s["offset"]
 		_draw_boat(pos, sin(_time * 1.2 + s["t"] * 20.0) * 2.5, s["dir"], s["sail"], true)
+
+func _draw_shadows() -> void:
 	for w in _walkers:
 		_shadow(w["node"].position, 9.0 if w["donkey"] else 5.0)
 	for g in _guards:
@@ -346,9 +377,24 @@ func _draw() -> void:
 func _shadow(at: Vector2, r: float) -> void:
 	if not _seen.has_point(at):
 		return
-	draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
-	draw_circle(Vector2(2, 0), r, Color(0.05, 0.08, 0.03, 0.26))
-	draw_set_transform(Vector2.ZERO)
+	shade(_shade, at, r)
+
+## The shadow of one who stands here.
+static func shade(on: CanvasItem, at: Vector2, r: float, much := 1.0) -> void:
+	var half := Vector2(r, r * 0.45) * 1.12
+	on.draw_texture_rect(_spot, Rect2(at + Vector2(2, 0) - half, half * 2.0), false, Color(0.05, 0.08, 0.03, 0.27 * much))
+
+static func _dark() -> GradientTexture2D:
+	var out := GradientTexture2D.new()
+	out.width = 32
+	out.height = 32
+	out.fill = GradientTexture2D.FILL_RADIAL
+	out.fill_from = Vector2(0.5, 0.5)
+	out.fill_to = Vector2(0.5, 0.0)
+	out.gradient = Gradient.new()
+	out.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	out.gradient.offsets = PackedFloat32Array([0.0, 0.72, 1.0])
+	return out
 
 func _draw_boat(p: Vector2, bob: float, dir: float, sail: Color, wake: bool) -> void:
 	var f := 1.0 if dir >= 0.0 else -1.0

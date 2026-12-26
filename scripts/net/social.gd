@@ -19,6 +19,7 @@ const LOCKED_TEXT := "Bu özellik yakında açılacak."
 const OFFLINE_TEXT := "Bunun için çevrimiçi olmalısın."
 const SCORE_SECONDS := 600.0
 const RANKINGS := ["total", "buildings", "research", "army", "cities"]
+const Sohbet := preload("res://scripts/core/sohbet.gd")
 const ERRORS := {
 	"feature locked": LOCKED_TEXT,
 	"no such player": "Bu adda bir oyuncu yok.",
@@ -110,7 +111,7 @@ func refresh_features() -> void:
 func mail_send(to: String, subject: String, body: String) -> String:
 	if to.strip_edges() == "" or subject.strip_edges() == "" or body.strip_edges() == "":
 		return "Alıcı, konu ve mektup boş olmasın."
-	return await _call("mail", "mail_send", {"p_to": to.strip_edges(), "p_subject": subject.left(80), "p_body": body.left(2000)})
+	return await _call("mail", "mail_send", {"p_to": to.strip_edges(), "p_subject": Sohbet.clean(subject.left(80)), "p_body": Sohbet.clean(body.left(2000))})
 
 ## Newest first: [{"id", "from", "to", "subject", "body", "sent_at", "read"}].
 func mail_box() -> Array:
@@ -142,17 +143,18 @@ func chat_post(channel: String, text: String) -> String:
 		return ""
 	return await _call("chat", "chat_post", {"p_channel": channel, "p_body": text.strip_edges().left(300)})
 
-## Lines after after_id, oldest first: [{"id", "name", "body", "at"}].
+## Lines after after_id, oldest first, in the shape scripts/core/sohbet.gd shows them.
 func chat_lines(channel: String, after_id := 0) -> Array:
 	if why_closed("chat") != "":
 		return []
-	var r: Dictionary = await _fetch("/rest/v1/chat_messages?select=id,name,body,at&channel=eq.%s&id=gt.%d&order=id.desc&limit=50"
+	var r: Dictionary = await _fetch("/rest/v1/chat_messages?select=id,user_id,name,body,at&channel=eq.%s&id=gt.%d&order=id.desc&limit=50"
 		% [channel.uri_encode(), after_id])
 	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
 		return []
 	var rows: Array = r["data"]
 	rows.reverse()
-	return rows
+	var me: String = _online_node().user_id
+	return rows.map(func(x): return {"id": int(x["id"]), "name": str(x["name"]), "text": Sohbet.clean(str(x["body"])), "at": _when(x["at"]), "me": x["user_id"] == me})
 
 # --- The island's square ----------------------------------------------------
 
@@ -164,7 +166,7 @@ func square_topics(island: String) -> Array:
 	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
 		return []
 	var me: String = _online_node().user_id
-	return r["data"].map(func(x): return {"id": int(x["id"]), "kind": str(x["kind"]), "title": str(x["title"]), "by": str(x["name"]), "me": x["user_id"] == me,
+	return r["data"].map(func(x): return {"id": int(x["id"]), "kind": str(x["kind"]), "title": Sohbet.clean(str(x["title"])), "by": str(x["name"]), "me": x["user_id"] == me,
 		"at": _when(x["at"]), "last": _when(x["last_at"]), "last_by": str(x["last_by"]), "answers": int(x["answers"]), "fresh": false})
 
 func square_posts(topic: int) -> Array:
@@ -172,7 +174,7 @@ func square_posts(topic: int) -> Array:
 	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
 		return []
 	var me: String = _online_node().user_id
-	return r["data"].map(func(x): return {"name": str(x["name"]), "text": str(x["body"]), "at": _when(x["at"]), "me": x["user_id"] == me})
+	return r["data"].map(func(x): return {"name": str(x["name"]), "text": Sohbet.clean(str(x["body"])), "at": _when(x["at"]), "me": x["user_id"] == me})
 
 func _when(iso: String) -> float:
 	return Time.get_unix_time_from_datetime_string(iso.left(19))
@@ -218,15 +220,15 @@ func market_post(give: String, give_amount: int, want: String, want_amount: int)
 		gs.resources[give] = float(gs.resources.get(give, 0.0)) + give_amount
 	return err
 
-## Open offers on the market, cheapest first for what you want.
-func market_offers(want := "") -> Array:
+## Every open offer with its seller's name, our own marked.
+func market_list() -> Array:
 	if why_closed("market") != "":
 		return []
-	var path := "/rest/v1/market_offers?select=*&status=eq.open&order=created_at.desc&limit=100"
-	if want != "":
-		path += "&give_res=eq." + want
-	var r: Dictionary = await _fetch(path)
-	return r["data"] if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY else []
+	var r: Dictionary = await _online_node().call_rpc("market_list", {})
+	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
+		return []
+	return r["data"].map(func(o): return {"id": int(o["id"]), "owner": String(o["seller"]), "island": String(o["island_id"]), "mine": bool(o["mine"]),
+		"give_res": String(o["give_res"]), "give_amount": int(o["give_amount"]), "want_res": String(o["want_res"]), "want_amount": int(o["want_amount"]), "until": 0.0})
 
 ## Pays for an offer from the current city; the goods arrive as a delivery.
 func market_take(offer: Dictionary) -> String:

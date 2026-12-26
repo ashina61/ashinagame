@@ -83,7 +83,9 @@ func _run() -> void:
 	check(r.add_plan("slot_06", "medrese") == "", "an empty plot can be planned")
 	check(r.add_plan("slot_07", "medrese") != "", "not the same building twice")
 	check(r.add_plan("slot_06") == "" and r.plan().size() == 2, "its next level too")
+	check(r.add_plan("slot_06") == "" and r.plan().size() == 3, "three may wait")
 	check(r.add_plan("slot_01") != "", "the list is short without Berat")
+	check(r.remove_plan(2) and r.plan().size() == 2, "one taken off")
 	rich.call()
 	gs.clock_offset += 86400.0 * 2
 	gs.advance()

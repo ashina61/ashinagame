@@ -51,10 +51,21 @@ var growth: Array = []
 var vali: Dictionary = {}
 ## Talk on the islands' squares (scripts/core/meydan.gd).
 var square: Dictionary = {}
+## Words of the general talk and its filter (scripts/core/sohbet.gd).
+var talk: Dictionary = {}
 ## What allies do for each other (scripts/core/allies.gd).
 var allies: Dictionary = {}
+var pazar: Dictionary = {}
+var pashas: Dictionary = {}
+var works: Dictionary = {}
+var hearth: Dictionary = {}   # ittifak yurdu, külliye, kasa
+var forts: Dictionary = {}    # karakol, hisar, taht, boğaz vergisi
+var fermans: Dictionary = {}  # Cihan Serdarı'nın rütbeleri ve cezaları
+var tales: Dictionary = {}
+var conquest: Dictionary = {}
 var ornaments: Dictionary = {}  # what the feasts sell for the town (data/ornaments.json)
 var akin: Dictionary = {}       # the raid led by the player, scripts/core/akin.gd
+var deniz: Dictionary = {}      # the sea battle led by the player, scripts/core/deniz.gd
 ## World size of the painted ground.
 var town_size := Vector2(1320, 2923)
 var island_size := Vector2(1200, 2160)
@@ -69,6 +80,7 @@ var art_bounds: Dictionary = {}
 var _recent: Array[Texture2D] = []
 var _research_by_id: Dictionary = {}
 var _workshops: Dictionary = {}
+var _forts: Array = []
 
 func _init() -> void:
 	var table: Dictionary = _read_json(BUILDINGS_PATH)
@@ -97,8 +109,18 @@ func _init() -> void:
 	roofs = _read_json("res://data/roofs.json")
 	vali = _read_json("res://data/vali.json")
 	square = _read_json("res://data/meydan.json")
+	talk = _read_json("res://data/sohbet.json")
 	allies = _read_json("res://data/yardim.json")
+	pazar = _read_json("res://data/pazar.json")
+	pashas = _read_json("res://data/pasalar.json")
+	hearth = _read_json("res://data/yurt.json")
+	forts = _read_json("res://data/hisar.json")
+	fermans = _read_json("res://data/ferman.json")
+	works = _read_json("res://data/eserler.json")
+	tales = _read_json("res://data/olaylar.json")
+	conquest = _read_json("res://data/fetih.json")
 	akin = _read_json("res://data/akin.json")
+	deniz = _read_json("res://data/deniz.json")
 	ornaments = _read_json("res://data/ornaments.json")
 	growth = layout.get("growth", [])
 	town_size = _vec(layout.get("size", [1320, 2923]))
@@ -135,7 +157,12 @@ func build_seconds(building_id: String, target_level: int) -> int:
 		return 0
 	var base := float(def.get("base_seconds", 30))
 	var growth := float(def.get("time_growth", 1.3))
-	return maxi(1, roundi(base * pow(growth, target_level - 1)))
+	# The upper levels take days, the last of them weeks: a town should last for many months.
+	var late: Dictionary = econ("late", {})
+	var from := int(late.get("from_level", 99))
+	var to := int(late.get("to_level", 99))
+	var more := pow(float(late.get("time", 1.0)), maxi(0, mini(target_level, to) - from)) * pow(float(late.get("then", 1.0)), maxi(0, target_level - to))
+	return maxi(1, roundi(base * pow(growth, target_level - 1) * more))
 
 ## Resources needed to reach target_level, e.g. {"kereste": 92, "mermer": 0}.
 ## Every value is rounded up to a multiple of 5 so prices read cleanly.
@@ -148,7 +175,17 @@ func build_cost(building_id: String, target_level: int) -> Dictionary:
 		if target_level >= from:
 			amount = ceili(float(rule["base"]) * pow(float(rule["growth"]), target_level - from) / 5.0) * 5
 		cost[res] = amount
+	var wage := build_wage(target_level)
+	if wage > 0:
+		cost["akce"] = int(cost.get("akce", 0)) + wage
 	return cost
+
+## Usta yevmiyesi: from `wage.from_level` on the builders also want akçe, the same for every building.
+func build_wage(target_level: int) -> int:
+	var rule: Dictionary = econ("wage", {})
+	if rule.is_empty() or target_level < int(rule["from_level"]):
+		return 0
+	return ceili(float(rule["base"]) * pow(float(rule["growth"]), target_level - int(rule["from_level"])) / 10.0) * 10
 
 ## Value of a building effect at a level: base + per_level * (level - 1), or with a
 ## third number base + per_level * (level - 1)^curve so later levels give more;
@@ -234,6 +271,32 @@ func island_grid(island_id: String) -> Vector2i:
 func island_at(cell: Vector2i) -> String:
 	return _cells.get(cell, "")
 
+## What stands on an island that nobody lives on: "taht", "hisar", "karakol"; "" for all others.
+func island_kind(island_id: String) -> String:
+	return _chart.get(island_id, {}).get("kind", "")
+
+## The strongholds of the sea of one kind, or all of them, region after region.
+func strongholds(kind := "") -> Array:
+	return _forts if kind == "" else _forts.filter(func(id): return _chart[id]["kind"] == kind)
+
+## Middle of the sea, where the Taht stands.
+func middle() -> Vector2:
+	return _vec(world.get("middle", [40, 40]))
+
+func from_middle(island_id: String) -> float:
+	return Vector2(island_grid(island_id)).distance_to(middle())
+
+func ring(key: String) -> float:
+	return float(world.get("rings", {}).get(key, 0.0))
+
+## The eighth of the sea a coordinate lies in, 0..7 clockwise from the east; -1 at the Taht.
+func region_of(cell: Vector2i) -> int:
+	var off := Vector2(cell) - middle()
+	return -1 if off == Vector2.ZERO else int(fposmod(off.angle(), TAU) / (TAU / 8.0)) % 8
+
+func region_name(region: int) -> String:
+	return "%s sularında" % world["regions"][region] if region >= 0 else "Dünyanın ortasında"
+
 func sea_size() -> Vector2i:
 	return Vector2i(_vec(world.get("size", [80, 80])))
 
@@ -250,10 +313,26 @@ func _chart_islands() -> void:
 		var id := "a_%02d_%02d" % [int(row[0]), int(row[1])]
 		_chart[id] = {"id": id, "name": row[4], "pos": [row[0], row[1]], "resource": goods[int(row[2])],
 			"monument": monuments[int(row[3])], "neighbors": neighbors}
+	for row in wide.get("special", []):
+		var kind: String = row[2]
+		var id: String = kind if kind == "taht" else "%s_%d" % [kind, strongholds(kind).size() + 1]
+		_chart[id] = {"id": id, "name": row[4], "pos": [row[0], row[1]], "resource": "", "monument": "", "neighbors": [], "kind": kind, "region": int(row[3])}
+		_forts.append(id)
 	for id in _chart:
 		var cell := Vector2i(_vec(_chart[id]["pos"]))
 		_places[id] = cell
 		_cells[cell] = id
+
+## The n inhabited islands next to this one, itself first.
+func near_islands(island_id: String, n: int) -> Array:
+	if _near.get("of", "") != island_id or _near["n"] != n:
+		var all := _chart.keys().filter(func(id): return not _chart[id]["neighbors"].is_empty())
+		var here := Vector2(island_grid(island_id))
+		all.sort_custom(func(a, b): return here.distance_squared_to(_places[a]) < here.distance_squared_to(_places[b]))
+		_near = {"of": island_id, "n": n, "list": all.slice(0, n)}
+	return _near["list"]
+
+var _near := {}
 
 ## Grid distance between two islands in world tiles.
 func island_distance(a: String, b: String) -> float:
@@ -264,6 +343,9 @@ func site_name(res: String) -> String:
 
 ## Every island shares one spot layout; only names, resource and neighbours differ.
 func _expand_island(raw: Dictionary) -> Dictionary:
+	if raw.has("kind"):   # a stronghold: no towns, no works, only its walls
+		return {"id": raw["id"], "name": raw["name"], "grid": _vec(raw["pos"]), "resource": "", "kind": raw["kind"], "region": raw["region"],
+			"spots": [], "neighbors": [], "sites": [], "camp": {}, "monument": {}, "player_spot": "", "player_city": ""}
 	var spots: Array = []
 	for s in world.get("spot_layout", []):
 		spots.append({"id": s["id"], "pos": _vec(s["pos"])})

@@ -20,7 +20,7 @@ const APART := 23.0
 ## In streets they walk closer.
 const APART_IN_TOWN := 13.0
 ## Goes up when the same orders would end another way: older raids cannot be played again.
-const RULES := 8
+const RULES := 10
 const POWDER := ["tufekci", "topcu", "sahi", "humbaraci", "lagimci"]
 const GUNS := ["topcu", "sahi", "mancinik"]
 ## Who fights up on the wall, and who can be sent there.
@@ -138,13 +138,14 @@ var level := 1
 var field := CAMP_FIELD
 var seconds := 0.0
 ## {} for a camp; else {"name", "plots": {plot: [building, level]}, "look": how the wall looks, 0-3,
-## "wall": its level, which brings the posts and batteries in the streets}.
+## "wall": its level, "works": the towers in its streets [kind, x, y, _], else as its wall brings them}.
 var town := {}
 var time := 0.0
 var ticks := 0
 var over := false
 var begun := false
 var broken := 0.0                  # share of the camp destroyed, 0..1
+var stand := -9.0                  # until when the paşa's shout steels the men
 var horn := -9.0                   # until when the charge horn drives the men
 var chief_down := false
 var _worth := 0.0
@@ -238,9 +239,13 @@ func bonus_used() -> Dictionary:
 func own() -> Dictionary:
 	return _guard if defend else _army
 
-## The four orders the player can give in this battle.
+## The four orders the player can give in this battle; a fifth when a paşa leads the men.
 func commands() -> Array:
-	return rules()["orders_in" if defend else "orders_out"]
+	var all: Array = rules()["orders_in" if defend else "orders_out"]
+	return all + ["pasa"] if pasha() != "" else all
+
+func pasha() -> String:
+	return String(_up.get("_bonus", {}).get("pasha", ""))
 
 ## How many men one figure stands for, and how many figures there are.
 func _share(all: Dictionary, each: Dictionary, count: Dictionary) -> void:
@@ -507,7 +512,7 @@ func _build_town() -> void:
 		houses[-1].quay = p["kind"] == "coast"
 		houses[-1].yard = YARD * float(p.get("size", 1.0))
 	var posts: Array[House] = []
-	for w in works_of(int(town.get("wall", 0))):
+	for w in posts_of(town):
 		_raise(w[0], from_town(Vector2(w[1], w[2])), 0, Vector2.ZERO)
 		posts.append(houses[-1])
 	for h in houses:
@@ -516,14 +521,13 @@ func _build_town() -> void:
 				if far(h.pos, w.pos) < float(w.rule["cover"]):
 					h.guards.append(w)
 
-## Their name and what a new one means, for the page of the wall.
-const WORK_WORDS := {
-	"karakol": ["Yeni karakol", "Sokağa bir karakol daha: okçuları akıncıya atar, çevresindeki binalar yarı zarar görür"],
-	"tabya": ["Yeni top tabyası", "Meydana bir top tabyası daha: kalabalığın ortasına gülle atar, çevresini korur"]}
-
 ## The guard posts and street batteries that a wall of this level brings: [kind, x, y, from level].
 static func works_of(wall: int) -> Array:
 	return rules()["town"]["works"].filter(func(w): return wall >= int(w[3]))
+
+## Those of this town: what its ruler built ("works"), or what a wall like its brings.
+static func posts_of(town_: Dictionary) -> Array:
+	return town_.get("works", works_of(int(town_.get("wall", 0))))
 
 ## A post or battery nearby still stands: its men keep the building.
 func kept(h: House) -> bool:
@@ -668,7 +672,7 @@ func _man(side: int, id: String, count: int, at: Vector2) -> Man:
 	if defend and side == 0:
 		# They have come to storm a town and are picked men.
 		# The better the town is guarded, the better the men who are sent against it.
-		var more := 1.0 + rule("storm_post") * works_of(int(town.get("wall", 0))).size()
+		var more := 1.0 + rule("storm_post") * posts_of(town).size()
 		m.full *= rule("storm_hp") * more
 		m.hp = m.full
 		m.damage *= rule("storm_hit") * more
@@ -833,6 +837,11 @@ func command(id: String, at := Vector2.ZERO) -> bool:
 				events.append({"k": "drop", "at": spot, "m": m})
 		"boru":
 			horn = time + float(c["seconds"])
+		"pasa":
+			stand = time + float(c["seconds"])
+			for m in men:
+				if m.side == mine and m.out < 0.0:
+					m.hp = minf(m.full, m.hp + m.full * float(c["heal"]))
 		"cerrah":
 			spells.append({"k": id, "at": at, "t": 0.0, "life": float(c["seconds"]), "r": float(c["radius"])})
 		"yagmur":
@@ -2077,6 +2086,8 @@ func _hurt(o: Object, damage: float, by: Man) -> void:
 		return
 	if o is House and not town.is_empty() and float(o.rule["worth"]) > 0.0:
 		damage = _borne(o, damage)
+	if o is Man and o.side == mine and time < stand:
+		damage *= float(rules()["commands"]["pasa"]["guard"])
 	o.hp -= damage
 	o.hurt = time
 	if o is Man and by and o.side == 1 and o.target == null:
@@ -2229,7 +2240,7 @@ func result() -> Dictionary:
 		extra["air"] = air
 	return {
 		"won": (hilals() > 0) != defend, "rounds": [], "fled": "", "width": 0,
-		"attacker": Battle.ledger(_army, ends[0]), "defender": Battle.ledger(_guard, ends[1]),
+		"attacker": Battle.ledger(_army, ends[0], _up if mine == 0 else {}), "defender": Battle.ledger(_guard, ends[1], _up if mine == 1 else {}),
 		"wall_start": 0, "wall_end": 0,
 		"akin": {"pct": floori(broken * 100.0 + 0.001), "hilal": hilals(), "seconds": roundi(time), "level": level, "rules": RULES}.merged(extra),
 	}

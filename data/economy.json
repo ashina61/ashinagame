@@ -134,11 +134,13 @@
 		"base_seconds": 480,
 		"per_tile_seconds": 420
 	},
+	"late": {"from_level": 10, "to_level": 18, "time": 1.2, "then": 1.06},
 	"colony": {
+		"palace_levels": [1, 8, 14, 19, 23],
 		"population": 50,
 		"cost": {
-			"kereste": 1000,
-			"akce": 3000
+			"kereste": [1000, 4000, 12000, 40000, 100000],
+			"akce": [3000, 25000, 250000, 3000000, 10000000]
 		},
 		"ships": 2,
 		"stock": {
@@ -148,6 +150,7 @@
 			"akce": 10000
 		}
 	},
+	"goc": {"hours": [12, 24], "hours_per_tile": 0.3, "price": 50000, "days": 14, "calm_hours": 24, "beside": 3, "goals": 10},
 	"market": {
 		"buy_price": {
 			"kereste": 2,
@@ -157,7 +160,7 @@
 			"guherchile": 7
 		},
 		"sell_ratio": 0.5,
-		"units_per_level": 250
+		"units_per_level": 250, "climb": 0.5, "climb_max": 4.0, "sag": 0.3, "sag_min": 0.4, "calm_hours_per_limit": 8
 	},
 	"diplomacy": {
 		"treaty_happiness": 12,
@@ -182,6 +185,7 @@
 		"audit_clears": 0.05,
 		"audit_hours": 6
 	},
+	"wage": {"from_level": 7, "base": 580, "growth": 1.25},
 	"max_discount_pct": 50,
 	"daily": {
 		"scale_per_divan_level": 0.2,

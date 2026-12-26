@@ -70,7 +70,8 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 
 ### 3. Toplum
 - [x] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Kervansaray; çevrimdışı örnek ittifaklar, Supabase kuralları hazır — docs/cevrimici.md)
-- [ ] Oyuncular arası mektup, genel sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
+- [x] Genel sohbet (0.69): Dünya, ada ve ittifak odaları, alt çubuğun üstünde son sözü gösteren şerit, isimden mektup / ada / engelleme / şikâyet, küfür-telefon-bağlantı süzgeci; sunucu açılana dek bilgisayar valileri konuşur
+- [ ] Gerçek oyuncular arası mektup ve sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
 - [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, şehir (altyapı hazır, kilitli)
 - [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al) (altyapı hazır, kilitli)
 - [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı (altyapı hazır, kilitli)
@@ -148,7 +149,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Yeni giriş (0.35): 3D şehirden gün batımı kapağı, altın logo, yaklaşan kamera, dalgalar ve martılar; haritalar arası geçişte açılan bulutlar
 - [x] İşgal ve abluka (0.36): işgal edilen şehirde düşman ordugâhı, devriyeler ve sancağı; ablukada limanı kapatan kadırgalar; Kuşatma sayfasından ayaklanma, donanmayla yarma, fidye (`scripts/core/siege.gd`, `scripts/city_siege.gd`)
 - [x] Öğretici (0.36): vezir 16 kısa adımda ilk işçiyi, ilk ödülü ve ilk binayı yaptırır (`scripts/ui/tutor.gd`); ilk görevlerde saldırı yok, baskın en sonda
-- [x] Sultan'ın himayesi (0.36): Divan 5'e, ikinci şehre ya da ilk saldırıya kadar kimse saldıramaz (`GameState.shielded`)
+- [x] Sultan'ın himayesi (0.36): Divan 8'e (0.63.2'ye kadar 5), ikinci şehre ya da ilk saldırıya kadar kimse saldıramaz (`GameState.shielded`); himayeyi bitirecek seviyeden önce Vezir sorar, bitince haber verir (`scripts/ui/shield_card.gd`)
 - [x] 28 arma, 12 sancak rengi (0.36); Hünkâr Beratı sahibi telefondan kendi resmini yükler (`scripts/own_arma.gd`)
 - [x] On hâlli binalar (0.39): 1, 2, 4, 6, 8, 10, 12, 14, 17 ve 20. seviyede bina gözle görülür büyür (kanat, ek ev, avlu, kule, teras, taç kapı); aradaki her seviye kapısına bir ziyaretçi daha getirir. Yeni görünüm eski ve yeni resimle kutlanır, bina sayfası sıradakinin seviyesini söyler
 - [x] Esnaf loncaları (0.37): günlük görev, şenlik ve başarılar himmet kazandırır; himmet verilen lonca bütün şehirlere yarar, bir hafta uğranmazsa bağ soğur (`Realm.give_guild`, `data/realm.json` "guilds")
@@ -203,6 +204,20 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Adil oyun ve sağlam kayıt (0.57): iptal edilen iş ödül saymaz, Berat ve ferman oyun kapalıyken de son saniyesine kadar işler, saat oynamak kazandırmaz, iki nesil yedek, okunamayan bulut kaydının üstüne yazılmaz, kendiliğinden yeniden bağlanma
 - [x] İlk oturum (0.58): isteğe bağlı talim akını (ödünç asker, adım adım yol gösteren Serasker, bir kerelik hediye), Savaş provası menüsü Divanhane 2'de açılır, 3-6. seviye şehirlerde daha dirençli muhafızlar (`scripts/ui/akin_coach.gd`, `scripts/ui/practice_card.gd`, `data/akin.json` → `zeal`)
 - [x] Etkinlik süsleri (0.59): Kış Panayırı'nda "Kış Şehri", yeni Fetih Şenliği'nde "Altın Otağ"; Tuğra ile bir kez alınır, almadan şehirde denenir; kilitli Bayram Sandığı; bedava Tuğra azaldı (docs/VIP.md)
+- [x] Denge ve sade sayfalar (0.60): usta yevmiyesi, oynayan Bedesten fiyatı, en çok 5 sancak ve katlanan bedel, 25 seviye, güçlenen toplar; derli toplu menü, kısa bina sayfası, "Hepsini al", kendiliğinden toplanan bina adları (docs/EKONOMI.md)
+- [x] Aylar süren oyun (0.61): uzun inşaat ve araştırma süreleri, barutluların vuruşunu artıran Fişekhane, ittifakta makamlar, davet, "şehrine git", ittifak görevleri, pazarda satış (gerçek oyuncu satışı sunucu gelince)
+- [x] Canlı deniz cengi (0.61): gemileri rüzgâra göre sürme, borda ateşi, rampa, gemi ele geçirme; Savaş provası'nda deniz talimi
+- [x] Paşalar (0.61): hizmete alınan, savaştıkça seviye atlayan, hüner öğrenen, orduya ya da şehre komuta eden 12 paşa
+- [x] Ulu eserler (0.62): surların dışında aylar süren, aşama aşama yükselen beş büyük yapı; her aşama bütün devlete kalıcı fayda
+- [x] Şehir olayları (0.62): iki günde bir gelen, karar isteyen 18 küçük hikâye
+- [x] Fetih seferi (0.63): 5 diyar, 40 hedef; akın ve deniz cengiyle alınır, haraç öder, arada ayaklanır
+- [x] Yeni dünya düzeni ve göç (0.64): ortada Taht Adası (1), sarı halkada Büyük Hisar (8, bölge başına bir), yeşil halkada karakol (16) ve oyuncuların başladığı adalar; bir ittifak üyesi şehrini müttefiklerinin yanına taşır (ilki bedava, sonrakiler kat kat akçe, 14 gün ara, 12–24 saat yol; Tuğra ile satılmaz)
+- [x] İttifak yurdu, külliye ve ortak kasa (0.65): en az 3 üyenin yaşadığı ada yurt ilan edilir, boş yerleri üyelere kalır; ortasında dört yapılı külliye (Kaptan Köşkü, Ortak Medrese, Ortak Kışla, Kervansaray) haftalar içinde yükselir, fayda yurda yakın şehre tam, uzağa yarım; bağışlar gerçek kasada birikir, lider ve Kethüda harcar, herkes defteri görür; savaş hazırlığı, onarım yardımı, haftanın payı; adada yalnız üyeler yaşarsa Tam Yurt (taş yollar, sancaklar, ek bereket)
+- [x] Hisar savaşları ve boğaz vergisi (0.66): karakollar çarşamba, Büyük Hisarlar cumartesi, Taht ayda bir pazar akşamı (18:00-23:00) savaşa açılır; ordusunu yollayan akını kendisi yönetir, en çok yıkan ittifak sancağını diker, üç gün kimse saldıramaz. Alınan yerin faydası bütün üyelere işler, bakımı her pazartesi ortak kasadan ödenir, üyeler içine muhafız bırakır. Büyük Hisar önünden geçen yük gemisi vergi verir, dolaşır ya da gece sızar; savaş gemisi yavaşlar ve haber verilir. Vergi gece yarısı ortak kasaya gider
+- [x] Taht ve 12 haftalık sezon (0.67): tutulan her hisar gece yarısı, alınan her hisar o anda ittifaka şan yazar; on iki hafta sonunda Taht'ı tutan kazanır, Taht boşsa en şanlı olan. Kazananın lideri Cihan Serdarı olur, üyelerin şehrine satılmayan Zafer Meydanı kurulur, ilk üç kasaya akçe girer; sonra bütün hisarlar boşalır, şehirlere dokunulmaz. Hisardaki muhafızlar oradan Taht'a yürüyebilir. Kale adalarının kıyısı top tabyası, yeniçeri safı, çadır ve kadırga doldu; cami, medrese, hamam, bedesten ve Divanhane dışındaki binalardan kubbe ve hilal kalktı
+- [x] Cihan Serdarı'nın fermanları (0.68): altı kişiye rütbe (inşaat, talim, yol, vergi, ilim, ocak), üç rakibe ceza (haraç, usta yasağı, yol kesme). Rütbe başka ittifaktan birine de verilebilir. Hiçbiri parayla satılmaz.
+- [x] Savunma kulelerini oyuncu kurar (0.68): sur içinde hiçbir binaya değmeyen 18 yer; surun seviyesi kaç kule olacağını, oyuncu türünü ve yerini belirler. Her kule öncekinin 1,75 katı mal, 1,9 katı süre ister; tuğrayla hızlanmaz.
+- [x] Gezinme akıcılığı (0.68): dünya haritası parça parça kurulur, ekranda olmayan kıpırdamaz, tam sayfanın ve savaşın arkasındaki harita çizilmez, şehir zemini 17 yerine 1-3 resim okur.
 - [ ] Ramazan/Kurban, Nevruz/Hıdırellez, Deniz Şenliği ve Bağ Bozumu süsleri
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)

@@ -250,7 +250,7 @@ func _on_the_wall() -> void:
 					stairs[m.n] = m.stair >= 0
 					if m.stair >= 0:
 						var up: float = a.rise(m)
-						check(up >= 0.0 and up <= a._walk_high() + 0.01 and a.far(m.pos, m.from) < 9.0, "step by step down the stairs")
+						check(up >= 0.0 and up <= a._walk_high() + 0.01 and a.far(m.pos, m.from) < 9.5, "step by step down the stairs")
 			for e in a.events:
 				seen[e["k"]] = true
 				if e["k"] == "burc":

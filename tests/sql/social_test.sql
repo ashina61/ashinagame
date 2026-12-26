@@ -118,6 +118,9 @@ select pg_temp.as_user('a2');
 create temp table offer as select public.market_post((select island_id from public.cities where user_id = auth.uid()), 'kereste', 500, 'mermer', 250) as id;
 grant all on offer to authenticated;
 select pg_temp.fails($$select public.market_take((select id from offer))$$, 'not yourself');
+do $$ begin
+	if (select count(*) from public.market_list() where mine and give_res = 'kereste') <> 1 then raise exception 'own offer not listed'; end if;
+end $$;
 select pg_temp.fails($$select public.market_post((select island_id from public.cities where user_id = auth.uid()), 'kereste', 10, 'mermer', 900)$$, 'bad price');
 select pg_temp.as_user('b2');
 select public.market_take((select id from offer));
@@ -166,7 +169,12 @@ select pg_temp.fails(format($$select public.pvp_attack(%L, %L, %L, 'yagma', '{"a
 	(select island_id from public.cities c where c.user_id = '00000000-0000-0000-0000-0000000000c2'),
 	(select spot from public.cities c where c.user_id = '00000000-0000-0000-0000-0000000000c2')), 'newcomer protected');
 reset role;
-update public.cities set level = 5;
+update public.cities set level = 7;
+reset role;
+do $$ begin
+	if not public._shielded('00000000-0000-0000-0000-0000000000b2') then raise exception 'protected below Divan 8'; end if;
+end $$;
+update public.cities set level = 8;
 set role authenticated;
 select pg_temp.as_user('a2');
 select pg_temp.fails(format($$select public.pvp_attack(%L, %L, %L, 'yagma', '{"azap": 10}', 60)$$,

@@ -8,6 +8,7 @@ extends RefCounted
 ## A topic: {"id", "kind", "title", "by", "me", "at", "posts": [{"name", "text", "at", "me"}]}.
 ## Lines may lie in the future; they are shown when their time comes. Words: data/meydan.json.
 
+const Sohbet := preload("res://scripts/core/sohbet.gd")
 const TITLE_MAX := 60
 const TEXT_MAX := 400
 const POST_WAIT := 5.0
@@ -178,8 +179,8 @@ func check_speak(island: String) -> String:
 	return "" if gs.cities.any(func(c): return c["island"] == island) else "Bu adada şehrin yok; meydanı yalnız dinleyebilirsin."
 
 func start(island: String, kind: String, title: String, text: String) -> String:
-	title = title.strip_edges().left(TITLE_MAX)
-	text = text.strip_edges().left(TEXT_MAX)
+	title = Sohbet.clean(title.strip_edges().left(TITLE_MAX))
+	text = Sohbet.clean(text.strip_edges().left(TEXT_MAX))
 	var why := check_speak(island)
 	if why != "":
 		return why
@@ -194,7 +195,7 @@ func start(island: String, kind: String, title: String, text: String) -> String:
 	return ""
 
 func say(island: String, id: int, text: String) -> String:
-	text = text.strip_edges().left(TEXT_MAX)
+	text = Sohbet.clean(text.strip_edges().left(TEXT_MAX))
 	var why := check_speak(island)
 	if why != "":
 		return why

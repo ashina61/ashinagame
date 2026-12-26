@@ -1,6 +1,7 @@
 extends Node2D
 ## What the player bought at a feast stands in the town for good: the winter fair on the sea front with
-## its lanterns before the Divanhane, or the golden pavilion with its band (data/ornaments.json).
+## its lanterns before the Divanhane, or the golden pavilion with its band; or, for the winners
+## of a season, the square of victory (data/ornaments.json).
 ## Only looks. The winter ornament also keeps the snow (scripts/city_night.gd). Pictures:
 ## tools/gorsel/sehir3d/senlik.py and mehter.py. Which one is worn: GameState.ornament().
 
@@ -25,6 +26,12 @@ const SCENES := {
 		["fetih_flama", Vector2(-132, 818)], ["fetih_flama", Vector2(132, 818)], ["fetih_flama", Vector2(-312, 800)], ["fetih_flama", Vector2(326, 800)],
 		["fetih_flama", Vector2(-236, -122)], ["fetih_flama", Vector2(-196, -54)], ["fetih_flama", Vector2(-96, -14)],
 	],
+	"serdar": [
+		["serdar_anit", Vector2(0, 778)], ["serdar_top", Vector2(-124, 800)], ["serdar_top", Vector2(132, 800)],
+		["serdar_tug", Vector2(-62, 812)], ["serdar_tug", Vector2(62, 812)], ["serdar_tug", Vector2(-190, 806)], ["serdar_tug", Vector2(202, 806)],
+		["fetih_flama", Vector2(-250, 806)], ["fetih_flama", Vector2(262, 806)], ["fetih_flama", Vector2(-318, 802)], ["fetih_flama", Vector2(326, 802)],
+		["serdar_tug", Vector2(-236, -122)], ["serdar_tug", Vector2(-196, -54)], ["serdar_tug", Vector2(-124, -84)], ["serdar_tug", Vector2(-96, -14)],
+	],
 }
 ## The strings of lanterns, from post to post (numbers in the list above).
 const STRINGS := [[8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [14, 15], [15, 16], [14, 16], [16, 17], [17, 18], [16, 18]]
@@ -36,7 +43,8 @@ const MAN := 0.40
 const STEP := 21.0
 
 ## Who walks behind the pavilion is not seen (scripts/city_life.gd).
-const BEHIND := {"fetih": [Vector2(0, 636), Vector2(88, 728), Vector2(88, 768), Vector2(-88, 768), Vector2(-88, 728)]}
+const BEHIND := {"fetih": [Vector2(0, 636), Vector2(88, 728), Vector2(88, 768), Vector2(-88, 768), Vector2(-88, 728)],
+	"serdar": [Vector2(0, 726), Vector2(40, 752), Vector2(40, 780), Vector2(-40, 780), Vector2(-40, 752)]}
 
 var kind := ""
 ## [x, y, size] of every light, for the lamps of the night (scripts/city_night.gd).
@@ -106,6 +114,8 @@ func _stand(key: String, at: Vector2) -> void:
 		lamps.append(Vector3(at.x + 8.0, at.y - 16.0, 40.0))
 	elif key == "kis_mangal":
 		lamps.append(Vector3(at.x, at.y - 10.0, 46.0))
+	elif key == "serdar_anit":
+		lamps.append(Vector3(at.x, at.y - 14.0, 56.0))
 	elif key.begins_with("ordu_"):
 		lamps.append(Vector3(at.x, at.y - 10.0, 60.0 if key == "ordu_ota_altin" else 28.0))
 

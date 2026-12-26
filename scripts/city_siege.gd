@@ -9,6 +9,7 @@ const Town := preload("res://scripts/town_view.gd")
 const Siege := preload("res://scripts/core/siege.gd")
 const Sancak := preload("res://scripts/sancak.gd")
 const CityAir := preload("res://scripts/city_air.gd")
+const Growth := preload("res://scripts/city_growth.gd")
 const Life := preload("res://scripts/city_life.gd")
 const MEN := preload("res://assets/map/kusatma/asker.webp")
 const WARSHIP := preload("res://assets/map/dunya/gemi_savas.webp")
@@ -143,12 +144,14 @@ func _camp(men: int) -> void:
 	_bearers.append(_man(BEARER, first + along * 20.0 - back * 6.0))
 	_bearers.append(_man(BEARER, first + along * 66.0 - back * 6.0))
 	# Squads in the streets, a sancak at the head of each.
+	Growth.behind_cloth.set_shader_parameter("cloth", GameState.banner_of(_town)["color"])
 	var count := mini(_streets.size(), clampi(4 + men / 25, 4, 9))
 	for k in count:
 		var line: PackedVector2Array = _streets[k * _streets.size() / count]
 		var squad := {"line": line, "length": Life._length(line), "d": 60.0 + k * 53.0, "dir": 1.0 if k % 2 else -1.0, "men": []}
 		for i in 7:
 			squad["men"].append(_man(BEARER if i == 0 else MARCH, line[0]))
+			squad["men"][-1].material = Growth.behind_cloth
 		_squads.append(squad)
 
 func _blockade(ships: int) -> void:

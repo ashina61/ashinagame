@@ -42,6 +42,7 @@ var _cloth: Control
 var _chips: HFlowContainer
 var _grid: GridContainer
 var _more: Button
+var _call_in: Button
 var _tween: Tween
 var _measure := 0
 var _rising := false
@@ -110,6 +111,14 @@ func _ready() -> void:
 	for o in ORDERS:
 		tiles[o[0]] = _tile(o)
 		_grid.add_child(tiles[o[0]])
+	_call_in = Button.new()
+	_call_in.name = "Invite"
+	_call_in.text = "İttifakıma davet et"
+	_call_in.focus_mode = Control.FOCUS_NONE
+	_call_in.custom_minimum_size.y = 50
+	_dress(_call_in, PEACE)
+	_call_in.pressed.connect(_invite)
+	v.add_child(_call_in)
 	_more = Button.new()
 	_more.name = "More"
 	_more.text = "Diplomasi: anlaşma, hafiye, sefer"
@@ -234,6 +243,16 @@ func _refresh() -> void:
 	if not _held("blockade").is_empty():
 		_chip("Senin ablukanda", WAR)
 	_more.visible = not _is_player()
+	var al: Node = get_node("/root/Alliance")
+	var band: Dictionary = al.of_owner(info["owner"])
+	if not band.is_empty():
+		_chip("[%s] %s" % [band["tag"], band["name"]], PEACE if band["ours"] else Paper.NAVY)
+	if _is_player() and band.get("ours", false):
+		_chip("Müttefik", PEACE)
+	_call_in.visible = not band.get("ours", false) and al.can("decide")
+	var asked: bool = _call_in.visible and al.invites.waiting(info["owner"])
+	_call_in.text = "Davet edildi, cevabı bekleniyor" if asked else "İttifakıma davet et"
+	_call_in.disabled = asked
 	for o in ORDERS:
 		tiles[o[0]].visible = _shown(o[0])
 		var why := _why_not(o[0])
@@ -333,6 +352,12 @@ func _units(kind: String) -> int:
 		if GameData.unit(unit_id)["kind"] == kind:
 			n += GameState.unit_count(unit_id)
 	return n
+
+func _invite() -> void:
+	var who: String = info["owner"]
+	var err: String = await get_node("/root/Alliance").invites.invite(who)
+	notice.emit("%s ittifaka davet edildi. Cevabı mektupla gelir." % who if err == "" else err, err != "")
+	_refresh()
 
 func _press(kind: String) -> void:
 	var why := _why_not(kind)

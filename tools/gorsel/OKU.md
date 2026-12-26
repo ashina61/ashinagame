@@ -41,11 +41,13 @@ Bu yüzden zeminle bina aynı resmin parçası gibi durur. Kurulum: `python3 -m 
    (0 kazıklı çukur, 1 alçak, 2 kuleli, 3 toplu sur, 4 kuru, 5 sulu hendek), `data/city_wall.json`. `zincir.py` limanın zinciri, `kol.py` sokaktaki asker kolu.
 7. `santiye.py` inşaatın üç hâli, `santiyeler.py` oyuna yazar (`assets/map/santiye/`, `assets/map/halk/isci.webp`).
 8. `arazi.py` ada arazisi, `ada.py` / `ada_son.sh` adalar, `maket.py` ada ve deniz haritasındaki küçük şehirler, ocaklar,
-   abideler ve gemiler, `deniz_doku.py` deniz dokusu; `haritaya.py <oyun klasörü> ada|dunya|maket` oyuna yazar.
+   abideler ve gemiler, `kale.py` kale adalarının topları, yeniçerileri ve çadırları (`ozel_ada.sh`), `deniz_doku.py` deniz dokusu; `haritaya.py <oyun klasörü> ada|dunya|maket` oyuna yazar.
 9. `kapak_yap.py` şehir manzarası (`assets/ui/kapak/sehir.webp`), `kapak_boya.py` göğü ve pusu, `yazi.py` + `yazi_son.py` logo (Cinzel Black, SIL OFL 1.1).
 
 10. `savas.py <çıktı> <örnek> <sayfa adları>` savaş figürlerini (asker, top, gemi; kırmızı biz, mavi düşman; `agir_*_yon` topun öbür yönleri), `alan.py` savaş yerlerini çizer;
    `savas_oyuna.py <çıktı> assets/map/savas 325,320,235,262` oyuna yazar. Son dört sayı gediğin yeridir (`battle_film.gd` içindeki `GEDIK`).
+
+`kit.py` içindeki `civil`: kubbe ve hilal yalnız cami, hamam, medrese, Divanhane ve bedestende çizilir (`binalar.py` DOMED); ötekiler kiremit damlıdır.
 
 `sur.py` surları (moloz, tuğla sırası, kuleler), `liman.py` rıhtımın süslerini (ağ, kayık, çapa, balıkçı, iskele, fener) kurar.
 `beden.py` bütün insanların ve atların bedenidir (yuvarlak hatlar, dökümlü kumaş, adım atan bacaklar); `insan.py` halkı, kaçanları, işçileri, eylemcileri

@@ -4,9 +4,16 @@ extends Control
 
 ## The player leads an army that waits before a camp / watches a raid of his again.
 signal akin_wanted(mission_id: String)
+## Lead the ships in an exercise / against the fleet that shuts the harbour.
+signal sea_practice_wanted
+signal sea_strike_wanted
+## A stronghold of the campaign, the army that goes there and its paşa.
+signal conquest_wanted(stop: int, army: Dictionary, pasha: String)
 ## An exercise on the walls against an enemy so many times as strong as the garrison.
 signal drill_wanted(times: float)
 signal practice_wanted
+## The work ordered would end the Sultan's protection: go() starts it once the player agrees.
+signal shield_risked(go: Callable)
 signal ornament_tried(id: String)
 signal akin_film(fight: Dictionary)
 signal closed
@@ -16,9 +23,13 @@ signal view_wanted(view: String)
 signal map_target(island_id: String)
 ## Look at an occupied town as if it were ours.
 signal visit_wanted(island_id: String, spot: String)
+signal town_target(island_id: String, spot: String)
 ## Show this plot on the map; pick a new plot for the building on this one.
 signal plot_wanted(plot_id: String)
 signal move_wanted(plot_id: String)
+signal tower_wanted(kind: String, from: int)   # a site for a new tower, or a new one for the tower at from
+signal tower_shown(site: int)
+signal talk_wanted
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
@@ -357,13 +368,13 @@ func _fill_building() -> void:
 		var up := _button("Yükselt", true)
 		up.name = "Upgrade"
 		up.custom_minimum_size = Vector2(230, 66)
-		up.pressed.connect(func():
+		up.pressed.connect(risk.bind(_plot_id, func():
 			var result := GameState.start_upgrade(_plot_id)
 			if result == GameState.Result.OK:
 				notice.emit("%s inşaatı başladı" % GameData.building_name(id), false)
 				close()
 			else:
-				notice.emit({GameState.Result.NOT_ENOUGH: "Kaynak yetmiyor", GameState.Result.BUSY: "Önce süren inşaat bitmeli"}.get(result, "Şimdi yükseltilemez"), true))
+				notice.emit({GameState.Result.NOT_ENOUGH: "Kaynak yetmiyor", GameState.Result.BUSY: "Önce süren inşaat bitmeli"}.get(result, "Şimdi yükseltilemez"), true)))
 		actions.add_child(up)
 		_live_labels["upgrade"] = up
 	right.add_child(actions)
@@ -372,6 +383,13 @@ func _fill_building() -> void:
 	more.pressed.connect(func(): open_help("buildings", id))
 	actions.add_child(more)
 	_fill_works(id)
+
+## Does it, or lets the Vezir ask first when it would end the Sultan's protection.
+func risk(plot_id: String, go: Callable) -> void:
+	if GameState.ends_shield(plot_id):
+		shield_risked.emit(go)
+	else:
+		go.call()
 
 var _works_armed := ""
 
@@ -389,9 +407,9 @@ func _fill_works(id: String) -> void:
 	var offered: bool = _tall() and GameState.check_upgrade(_plot_id) in [GameState.Result.BUSY, GameState.Result.NOT_ENOUGH]
 	var line_up := _button("Sıraya ekle", false)
 	line_up.name = "Plan"
-	line_up.pressed.connect(func():
+	line_up.pressed.connect(risk.bind(_plot_id, func():
 		var why: String = realm.add_plan(_plot_id)
-		notice.emit(why if why != "" else "Yükseltme sıraya eklendi", why != ""))
+		notice.emit(why if why != "" else "Yükseltme sıraya eklendi", why != "")))
 	line_up.visible = not offered
 	row.add_child(line_up)
 	var move := _button("Taşı", false)
@@ -404,7 +422,13 @@ func _fill_works(id: String) -> void:
 		var from := _plot_id
 		close()
 		move_wanted.emit(from))
+	move.visible = id != "surlar"   # the wall stands where it stands
 	row.add_child(move)
+	if id == "surlar":
+		var towers := _button("Kuleler %d/%d" % [GameState.towers.count(), GameState.towers.room()], GameState.towers.check("karakol") == "")
+		towers.name = "Towers"
+		towers.pressed.connect(open_towers)
+		row.add_child(towers)
 	if id == "palace":
 		var fresh := _button("Yeni sancak kur", false)
 		fresh.name = "NewCity"
@@ -721,14 +745,31 @@ func _research_picture(r: Dictionary) -> Texture2D:
 			return _art(10, "bombard")
 	return UiTheme.icon(r.branch)
 
+var _known_open := false
+
 ## Upright: one list to scroll with the thumb; what can be studied now on top,
 ## each with its own button, then what waits, then what is done.
 func _research_list(rows: Array) -> void:
 	var heads := ["Şimdi araştırılabilir", "Sırada bekleyen", "Tamamlanan"]
 	var at := -1
+	if GameState.realm.branch_done(_branch):
+		body.add_child(UiTheme.label("Sonu olmayan ilim", 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+		state.mastery_row(body, _branch)
 	for r in rows:
 		var rank := _research_rank(r)
-		if rank != at:
+		if rank == 2 and at != 2:
+			# What is known stands behind one line.
+			at = rank
+			var known := rows.filter(func(x): return _research_rank(x) == 2).size()
+			var show := _button("Tamamlanan %d ilim  %s" % [known, "▲" if _known_open else "▼"], false)
+			show.name = "Known"
+			show.pressed.connect(func():
+				_known_open = not _known_open
+				_rebuild())
+			body.add_child(show)
+			if not _known_open:
+				return
+		elif rank != at:
 			at = rank
 			body.add_child(UiTheme.label(heads[rank], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
 		var id: String = r.id
@@ -1103,6 +1144,12 @@ func _fill_missions() -> void:
 	standing.custom_minimum_size = Vector2(300, 52)
 	standing.pressed.connect(func(): state.open("routes"))
 	body.add_child(standing)
+	if GameState.campaign.open():
+		var war := _button("Fetih seferi", true)
+		war.name = "Conquest"
+		war.custom_minimum_size = Vector2(300, 60)
+		war.pressed.connect(open_conquest)
+		body.add_child(war)
 	if GameState.missions.is_empty():
 		_empty_state("res://assets/ui/iznik_08/rota.webp", "Denizde gemin yok",
 			"Boştaki şayka: %d · Hamle: %d / %d. Adada bir komşuya dokun: yağma, hafiye, diplomasi ya da sancak kurmak için sefer buradan izlenir." % [
@@ -1114,19 +1161,19 @@ func _fill_missions() -> void:
 		row.add_theme_constant_override("separation", 12)
 		body.add_child(row)
 		var isl := GameData.island_data(m["island"])
-		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "occupy": "İşgal", "blockade": "Abluka", "spy": "Hafiye", "recall": "Hafiye dönüşü", "deploy": "Konuşlandırma", "gift": "Hediye", "support": "Destek", "swap": "Takas"}.get(m["kind"], "Sefer")
+		var what: String = {"transport": "Kaynak taşıma", "colonize": "Sancak kurma", "raid": "Yağma", "occupy": "İşgal", "blockade": "Abluka", "spy": "Hafiye", "recall": "Hafiye dönüşü", "deploy": "Konuşlandırma", "gift": "Hediye", "support": "Destek", "fort": "Hisar seferi", "swap": "Takas"}.get(m["kind"], "Sefer")
 		var text := "%s · %s · %d şayka" % [what, isl.get("name", ""), m["ships"]]
 		var color := C_TEXT
 		var target_name: String = GameState.neighbor_at(m["island"], m["spot"]).get("city", isl.get("name", ""))
 		row.add_child(_thumb(UiTheme.icon({"transport": "git", "colonize": "sancak", "raid": "saldir", "occupy": "saldir", "blockade": "gemi",
-			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "gift": "odul", "support": "destek", "swap": "anlasma", "attack_in": "saldir"}.get(m["kind"], "seferler")), 44))
+			"spy": "hafiye", "recall": "hafiye", "deploy": "piyade", "gift": "odul", "support": "destek", "swap": "anlasma", "attack_in": "saldir", "fort": "saldir"}.get(m["kind"], "seferler")), 44))
 		var action: Button = null
 		if m["phase"] == "siege":
 			var b: Dictionary = m["battle"]
 			var morale: Array = b["morale"]
 			text = "Kuşatma · %s · tur %d / %d · moral %d–%d" % [target_name, b["rounds"].size(), int(GameData.battle_rule("max_rounds", 12)), roundi(morale[0]), roundi(morale[1])]
 			if m.get("akin", false):
-				text = "Akın · %s · ordun seni bekliyor" % target_name
+				text = "Akın · %s · %s" % [target_name, "ordun seni bekliyor" if GameState.akin_waits(m["id"]) else "savaş saatini bekliyor"]
 			color = UiTheme.C_ACCENT
 			action = _button("Geri çekil", false)
 			action.name = "Retreat"
@@ -1134,6 +1181,9 @@ func _fill_missions() -> void:
 			action.pressed.connect(func():
 				if GameState.retreat_battle(id):
 					notice.emit("Ordu geri çekiliyor", false))
+		elif m["phase"] == "sea" and m["kind"] != "attack_in":
+			text = "Deniz cengi · %s · donanman seni bekliyor" % target_name
+			color = UiTheme.C_ACCENT
 		elif m["phase"] == "station":
 			text = "%s · %s · %s" % [what, target_name, GameState.Battle.count(m["units"] if m["kind"] != "blockade" else m["fleet"])]
 			text += " asker" if m["kind"] != "blockade" else " gemi"
@@ -1160,6 +1210,8 @@ func _fill_missions() -> void:
 			var sea: bool = m.get("goal", "") == "blockade"
 			text = "%s · %s → %s · %d %s" % [{"occupy": "İşgale geliyorlar", "blockade": "Ablukaya geliyorlar"}.get(m.get("goal", ""), "Düşman saldırısı"), m.get("owner", ""),
 				GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["fleet"] if sea else m["units"]), "gemi" if sea else "asker"]
+			if m["phase"] == "sea":
+				text = "Düşman donanması liman ağzında · %s → %s · %d gemi" % [m.get("owner", ""), GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["fleet"])]
 			if m["phase"] == "gate":
 				text = "Düşman kapıda · %s → %s · %d asker" % [m.get("owner", ""), GameState.cities[c]["name"] if c >= 0 else "", GameState.Battle.count(m["units"])]
 			color = C_WARN
@@ -1180,7 +1232,7 @@ func _fill_missions() -> void:
 			else:
 				row.add_child(action)
 		if GameState.akin_waits(m["id"]):
-			var lead := _button("Akını yönet" if m["phase"] != "gate" else "Savunmayı yönet", true)
+			var lead := _button({"gate": "Savunmayı yönet", "sea": "Donanmayı yönet"}.get(m["phase"], "Akını yönet"), true)
 			lead.name = "Lead"
 			lead.custom_minimum_size.y = 62
 			lead.pressed.connect(func(): akin_wanted.emit(m["id"]))
@@ -1307,8 +1359,8 @@ func _refresh_sea() -> void:
 					if GameState.market_limit() > 0 else "Bedesten kurulunca alım satım açılır · Akçe: %s" % GameState.format_amount(GameState.amount("akce"))
 				for res in ["kereste", "mermer", "kahve", "cini", "guherchile"]:
 					_live_labels["price_" + res].text = "100 adet · Al %d / Sat %d akçe · Stok %s" % [
-						100 * GameState.buy_price(res), floori(100 * GameState.sell_price(res)), GameState.format_amount(GameState.amount(res))]
-					_live_labels["Buy_" + res].disabled = GameState.market_limit() < 100 or GameState.amount("akce") < 100 * GameState.buy_price(res)
+						GameState.trade_price(res, 100), GameState.trade_price(res, -100), GameState.format_amount(GameState.amount(res))]
+					_live_labels["Buy_" + res].disabled = GameState.market_limit() < 100 or GameState.amount("akce") < GameState.trade_price(res, 100)
 					_live_labels["Sell_" + res].disabled = GameState.market_limit() < 100 or GameState.amount(res) < 100
 		"transport":
 			if _live_labels.has("voyage"):
@@ -1331,6 +1383,8 @@ func _refresh_sea() -> void:
 					match m["phase"]:
 						"siege":
 							_live_labels[key].text = ("Bekliyor " if m.get("akin", false) else "Sonraki tur ") + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
+						"sea":
+							_live_labels[key].text = "Bekliyor " + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
 						"gate":
 							_live_labels[key].text = "Hücuma " + GameState.format_duration(maxi(0, ceili(float(m["next_round"]) - GameState.now())))
 						"station":
@@ -1348,13 +1402,16 @@ static func mission_text(result: int) -> String:
 		GameState.Mission.BAD_TARGET: "Bu hedefe gidilemez",
 		GameState.Mission.SPOT_TAKEN: "Bu yer dolu",
 		GameState.Mission.NO_PALACE: "Önce başkentte Payitaht Sarayı kur",
-		GameState.Mission.MAX_CITIES: "Daha çok şehir için Payitaht Sarayı'nı yükselt",
+		GameState.Mission.MAX_CITIES: "Başkent dışında en çok %d sancak kurulur" % GameState.settle.most_colonies() if GameState.settle.next_palace() == 0 else "Bu sancak için Payitaht Sarayı %d. seviye olmalı" % GameState.settle.next_palace(),
 		GameState.Mission.NO_POPULATION: "Yeterli işsiz halk yok (%d kişi gerekir)" % GameState.settle.people(),
 		GameState.Mission.TOO_MUCH: "Yeni şehrin ambarı bu kadar mal almaz",
 		GameState.Mission.NO_TROOPS: "Savaşacak asker seç",
 		GameState.Mission.NO_ACTIONS: "Hamle kalmadı: bir seferin dönmesini bekle ya da Divan'ı yükselt",
 		GameState.Mission.OCCUPIED: "Şehir işgal altında: asker kapılardan çıkamaz",
 		GameState.Mission.PORT_SHUT: "Liman ablukada: gemi girip çıkamaz",
+		GameState.Mission.MOVING: "Şehir göçe hazırlanıyor: kimse yola çıkamaz",
+		GameState.Mission.SETTLING: "Şehir yeni göç etti: %s savaşa çıkamaz" % GameState.format_span(GameState.goc.calm_left()),
+		GameState.Mission.RESERVED: "Bu ada başka bir ittifakın yurdu, boş yerler üyelerinin",
 	}.get(result, "Yapılamıyor")
 
 # --- Army: Kışla, Tersane, raids, reports ----------------------------------
@@ -1623,9 +1680,9 @@ func _send_raid(kind: String, lead := false) -> void:
 	if kind == "support":
 		result = GameState.allies.send_support(_raid["island"], _raid["spot"], _raid_army("land"))
 	elif kind == "blockade":
-		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"))
+		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"), lead, _raid.get("pasha", ""))
 	else:
-		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind, lead)
+		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind, lead, _raid.get("pasha", ""))
 	if result == GameState.Mission.OK:
 		notice.emit({"raid": "Ordu yola çıktı", "occupy": "İşgal ordusu yola çıktı", "blockade": "Donanma abluka için yola çıktı", "support": "Destek askerin yola çıktı"}[kind], false)
 		close()
@@ -1836,6 +1893,10 @@ static func report_title(r: Dictionary) -> String:
 		return ("Şehir kurtuldu · %s" if r["won"] else "Ayaklanma bastırıldı · %s") % r["target"]
 	if r.get("mode", "") == "harbour":
 		return ("Liman kurtarıldı · %s" if r["won"] else "Abluka yarılamadı · %s") % r["target"]
+	if r.get("mode", "") == "hisar":
+		return ("Alındı · %s" if r.get("taken", false) else "Surlar dövüldü · %s" if r["won"] else "Akın püskürtüldü · %s") % r["target"]
+	if r.get("mode", "") == "fetih":
+		return ("Fetih · %s" if r["won"] else "Fetih: %s dayandı") % r["target"]
 	if r.get("mode", "") == "blockade":
 		return ("Abluka kuruldu · %s" if r["won"] else "Abluka kırıldı · %s") % r["target"]
 	if r.get("occupied", false):
@@ -2122,24 +2183,24 @@ func open_quest() -> void:
 const EFFECT_NAMES := {
 	"storage": "Depo", "safe": "Korunan mal", "housing": "Nüfus sınırı", "happiness": "Memnuniyet",
 	"travel_cut": "Yol kısalması %", "mercenaries": "Paralı asker", "charity_hours": "Hayır süresi (saat)",
-	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "coffee_save_pct": "Kahve tasarrufu %",
+	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "powder_pct": "Barutlu vuruş +%", "coffee_save_pct": "Kahve tasarrufu %",
 	"growth_pct": "Nüfus artışı +%", "wall": "Sur gücü", "treaties": "Anlaşma yeri", "spies": "Hafiye yeri",
 	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme (dakikada mal)",
 }
 
 const DayLight := preload("res://scripts/day_light.gd")
 const GUIDE := [
-	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider."],
-	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 5. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
+	["Şehir ve kaynaklar", "Kereste koruda, mermer, kahve, çini ve güherçile adanın özel ocağında işçilerle üretilir. Akçe, işte olmayan halkın vergisidir; asker ve âlimlerin maaşı bundan ödenir. Maaş ödenemezse askerler firar eder. Ambar depo sınırını belirler; sınırdaki üretim boşa gider. Bir binayı 7. seviyeye ve üstüne çıkarırken ustalar yevmiye olarak akçe de ister."],
+	["Sultan'ın himayesi", "Yeni kurulan devlet Sultan'ın himayesindedir: kimse sana saldıramaz. Himaye, Divanhane 8. seviyeye çıkınca, ikinci şehrini kurunca ya da sen bir şehre saldırınca kalkar. Eşkıya Yatağı'na baskın himayeyi bozmaz."],
 	["Halk ve memnuniyet", "Divan nüfus sınırını yükseltir. Halk memnunsa nüfus artar; Kahvehane, Hamam, Cami ve kahve ikramı memnuniyet verir. Mutsuz şehir küçülür."],
 	["Ada", "Her adada 16 şehir yeri, ortak bir koru, özel bir ocak, bir abide ve bir Eşkıya Yatağı vardır. Ocakları ve abideyi adadaki herkes birlikte büyütür. Ada haritasındaki Meydan düğmesinden komşularla konuşur, konu açar, cevap yazarsın."],
 	["İlim", "Medrese'de âlimler ilim üretir. İlimle dört dalda araştırma yapılır: İktisat, İlim, Denizcilik ve Harp. Çiniyle tecrübe yapıp hemen ilim kazanabilirsin."],
-	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın."],
-	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Saray'ın her seviyesi bir sancak daha tutar. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Saray ve Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
+	["Deniz ve ticaret", "İskele'den alınan şaykalar mal taşır (İskele büyüdükçe yükleme hızlanır), yerleşimci ve asker götürür. Bedesten'de mal alıp satarsın: aynı maldan art arda çok alırsan fiyatı yükselir, birkaç saatte eski hâline döner."],
+	["Sancak kurma", "Medrese'de Sancak Nizamı'nı araştır, başkentte Payitaht Sarayı kur: Başkent dışında en çok 5 sancak kurulur; Saray 1, 8, 14, 19 ve 23. seviyede birer sancak daha tutar. Her yeni sancak öncekinden kat kat pahalıdır; beşincisi aylarca birikim ister. Şehirlerim sayfasından ya da adada boş bir yere dokunarak yerleşimci gönder; yanlarına mal da verebilirsin. Şehir sayın arttıkça Sancakbeyi Konakları yükselmeli, yoksa yolsuzluk çıkar. Konağı yeterince büyük bir sancak başkent yapılabilir; başkent dışındaki şehir terk edilebilir."],
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Eşkıyalarla çarpışma birkaç dakikada biter. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
 	["Akın", "Yağmaya iki türlü gidilir: Serasker yönetir ya da sen. Sen yönetirsen ordun obanın ya da şehrin önünde 10 dakika seni bekler. Önce otağını uzakça bir yere kur: çadırlar dikilir, mehter çalmaya başlar. Sonra askerini diz (“Orduyu diz” hepsini saf tutturur), siper için metris, toplar için tabya yerleştir. Düzenini de seç: düz saf her işe yarar, kama surun tek noktasına yüklenir, hilal iki yandan sarar, üç kol burçların ateşini böler. “Hücum!” deyince süren başlar: obada 2,5, şehirde 3 dakika. Otağ kurmadan asker bırakırsan savaş hemen başlar. Ordugâhın varken askerin mehterle biraz daha hızlı ve güçlüdür, yaralılar yavaş yavaş toparlanır. Sağlam surların önünde hendek vardır: içinden geçen yavaşlar, merdiven geç dayanır, su doluysa lağımcının barutu da zayıflar; kapıların önündeki köprüler düz yoldur. Limanı deniz burçları ve zincir kapatır, oradan girilmez. Lağımcı çiti ve suru patlatır, yeniçeri ile azap sura merdiven dayar, surun üstünde vuruşup burçları ele geçirir ve kapıyı içeriden açar, taş merdivenlerden şehre iner, topçu kuleleri yıkar, kemankeş adam vurur, sipahi ambara, deli reisin otağına ya da Divanhane'ye koşar. Şehirde parmağınla kaydır, iki parmakla yaklaştır; burçlardan ok ve gülle yağar. Top yağmuru, hücum borusu ve cerrahlar emrindedir; “Sancak dik” dersen herkes o noktada toplanır. Gece baskınında okçular ve burçlar yakını görür, yağmurda tüfek ve top yavaşlar. Hedefin %40, %70 ve tamamı yıkılınca birer hilal kazanırsın; ne kadar yıkarsan o kadar ganimet alırsın. Sahaya sürmediğin asker zarar görmez; işler kötüyse Bitir de, kalanlar eve dönsün. İşgal ordusunu hep Serasker yönetir."],
-	["Savunma", "Üstüne gelen düşman surlarının önünde 10 dakika bekler. “Savunmayı yönet” dersen garnizonunu şehrin içine kendin dizersin (ya da “Garnizonu diz” dersin, düşmanın karşısına kendileri geçer), hazır olunca başlatırsın. Okçular burçlara kendiliğinden çıkar; sur ikinci hâline gelince yayaları surun üstüne de dizebilirsin: merdivenden çıkanı orada karşılarlar. Sur 2. seviyeden başlayarak sokaklara karakollar, 7. seviyeden sonra top tabyaları kurulur: içeri gireni vururlar, ayakta kaldıkça çevrelerindeki binalar yarı zarar görür. Sur 10. seviyede önüne kazıklı kuru hendek kazılır, 16. seviyede hendeğe su verilir: düşman orada ağırlaşır, okçularına hedef olur. “Halkı çağır” eli sopalı ahaliyi toplar; onlar kayıp sayılmaz. Şehrin ne kadar az yıkılırsa o kadar çok hilal kazanırsın, düşmanın bıraktığı silahlardan akçe toplanır. Gelmezsen savunmayı Serasker yönetir. Abluka denizde karşılanır, beklemez. Kuşatma sayfasındaki tatbikatla kayıpsız deneyebilirsin."],
+	["Savunma", "Üstüne gelen düşman surlarının önünde 10 dakika bekler. “Savunmayı yönet” dersen garnizonunu şehrin içine kendin dizersin (ya da “Garnizonu diz” dersin, düşmanın karşısına kendileri geçer), hazır olunca başlatırsın. Okçular burçlara kendiliğinden çıkar; sur ikinci hâline gelince yayaları surun üstüne de dizebilirsin: merdivenden çıkanı orada karşılarlar. Savunma kulelerini Surlar sayfasındaki “Kuleler”den sen kurarsın: sur 2. seviyeden başlayarak karakol, 7. seviyeden sonra top tabyası. Yerini boş yerlerden sen seçersin; her yeni kule öncekinden çok daha pahalıdır. Kuleler içeri gireni vurur, ayakta kaldıkça çevrelerindeki binalar yarı zarar görür. Sur 10. seviyede önüne kazıklı kuru hendek kazılır, 16. seviyede hendeğe su verilir: düşman orada ağırlaşır, okçularına hedef olur. “Halkı çağır” eli sopalı ahaliyi toplar; onlar kayıp sayılmaz. Şehrin ne kadar az yıkılırsa o kadar çok hilal kazanırsın, düşmanın bıraktığı silahlardan akçe toplanır. Gelmezsen savunmayı Serasker yönetir. Abluka denizde karşılanır, beklemez. Kuşatma sayfasındaki tatbikatla kayıpsız deneyebilirsin."],
 	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır ve gümrük toplar. Aynı şehrin hem limanını hem kendisini tutabilirsin. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
 	["Vali atama", "İşgal ettiğin şehre vali gönderebilirsin: Defterdar haracı artırır, Muhafız asileri zayıflatır, Kadı halkı yatıştırır. Vali sayfasından vergiyi ve yönetim biçimini değiştirir, şehri sokak sokak gezersin. Halkın huzursuzluğu yüze varırsa isyan çıkar; ağır vergi bunu hızlandırır."],
 	["Ağır yağma", "İki gün içinde üç kez yağmalanan şehir halkıyla birlikte uzak, sakin bir adaya göç edebilir. Göç zorunlu değildir; Kuşatma sayfasında sana sorulur."],
@@ -2707,6 +2768,8 @@ func _advisor_go(item: Dictionary) -> void:
 			open_treaties()
 		"siege":
 			open_siege()
+		"towers":
+			open_towers()
 		"guilds":
 			state.open("guilds")
 		"island":
@@ -2740,6 +2803,54 @@ func open_siege() -> void:
 func open_governor(mission_id: String) -> void:
 	_upright.vali.show_town(mission_id)
 	_open("governor")
+
+## The commanders in our service; one of them, or all.
+func open_pashas(id := "") -> void:
+	_upright.pasha.show_one(id)
+	_open("pashas")
+
+## The great works outside the walls.
+func open_works() -> void:
+	_open("works")
+
+## The towers inside the wall.
+func open_towers() -> void:
+	_upright.towers.fresh()
+	_open("towers")
+
+## Moving the town on the screen to where its alliance lives.
+func open_goc(island := "") -> void:
+	_upright.goc.fresh(island)
+	_open("goc")
+
+## The home of our alliance: its külliye and the common purse.
+func open_yurt(tab := "kulliye") -> void:
+	_upright.yurt.fresh(tab)
+	_open("yurt")
+
+## The strongholds of the sea, or one of them.
+func open_forts(id := "", job := "") -> void:
+	_raid = {}
+	_raid_counts.clear()
+	_upright.forts.fresh(id, job)
+	_open("forts")
+
+## Another alliance as a visitor sees it.
+func visit_alliance(id: String) -> void:
+	open_alliance()
+	_alliance.visiting = id
+	_rebuild()
+
+## The campaign of conquest: the land under way.
+func open_conquest() -> void:
+	_raid = {}
+	_raid_counts.clear()
+	_upright.conquest.show_land()
+	_open("conquest")
+
+## What happened in one of the towns and waits for a word.
+func open_tale() -> void:
+	_open("tale")
 
 ## The square of an island and its topics.
 func open_square(island_id: String) -> void:
@@ -2927,6 +3038,21 @@ func _fill_tasks() -> void:
 		_feast_shop.fill_rest(body)
 		return
 	if _tasks_tab == "basari":
+		var ready := GameState.achievement_list().filter(func(a): return a["done"] and not a["claimed"])
+		if ready.size() > 1:
+			var all := _button("Hepsini al · %d ödül" % ready.size(), true)
+			all.name = "ClaimAll"
+			all.custom_minimum_size.y = 64
+			all.pressed.connect(func():
+				var sum := {}
+				for a in ready:
+					var got := GameState.claim_achievement(a["id"])
+					for res in got:
+						sum[res] = int(sum.get(res, 0)) + int(got[res])
+				Audio.play("reward")
+				notice.emit("Başarı ödülleri: " + cost_text(sum), false)
+				_rebuild())
+			body.add_child(all)
 		for a in GameState.achievement_list():
 			body.add_child(_goal_row("Ach_" + a["id"], _medal(a["id"]), a["text"], a["have"], a["need"], a["reward"],
 				"claimed" if a["claimed"] else ("ready" if a["done"] else "open"), func():
@@ -3283,6 +3409,7 @@ func _fill_settings() -> void:
 				Audio.set_music(not Audio.music_on))
 	_toggle_row("Buzz", "Titreşim", Audio.buzz_on, func(): Audio.set_buzz(not Audio.buzz_on))
 	_toggle_row("Saver", "Pil tasarrufu (daha az kare)", DayLight.saver, func(): DayLight.set_saver(not DayLight.saver))
+	_toggle_row("ChatStrip", "Ekranda sohbet şeridi", GameState.talk.data["strip"], func(): GameState.talk.show_strip(not GameState.talk.data["strip"]))
 	_toggle_row("DayLight", "Gece, gündüz ve yağmur", DayLight.on, func(): DayLight.set_on(not DayLight.on))
 	# Notifications.
 	body.add_child(UiTheme.label("Bildirimler", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
@@ -4270,7 +4397,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "goc", "yurt", "forts", "towers"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4675,7 +4802,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "towers": "harp", "goc": "gemi", "yurt": "anlasma", "forts": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4819,6 +4946,11 @@ func _settle_sheet() -> void:
 	tw.tween_property(card, "modulate:a", 1.0, 0.12)
 	tw.tween_method(func(v: float): card.position.y = v, 90.0, 0.0, 0.2)
 
+## The page hides everything under it.
+func covers_all() -> bool:
+	return visible and is_page() and _tall() and card.modulate.a >= 1.0 and _sheet_h > 0.0 \
+		and card.custom_minimum_size.y + _top_inset() >= get_viewport_rect().size.y - 2.0
+
 func _top_inset() -> float:
 	var screen := Vector2(DisplayServer.screen_get_size())
 	if OS.has_feature("mobile") and screen.y > 0:
@@ -4854,7 +4986,7 @@ func _hero_id() -> String:
 				"spy":
 					return "hafiye"
 			return "serasker"
-		"raid", "deploy", "tophane", "drill":
+		"raid", "deploy", "tophane", "drill", "pashas", "conquest", "forts", "towers":
 			return "serasker"
 		"pirate":
 			return "kaptan"
@@ -4862,7 +4994,7 @@ func _hero_id() -> String:
 			return "tuccar"
 		"blackmarket":
 			return "hafiye"
-		"plan":
+		"plan", "works", "tale", "goc", "yurt":
 			return "kethuda"
 		"diplomacy", "treaties", "alliance", "letter", "ally", "square":
 			return "reisulkuttap"
@@ -4897,6 +5029,14 @@ const HERO_LINES := {
 	"letter": "Kâğıt hazır, kalem sizde paşam.",
 	"siege": "Emret paşam, düşmanı söküp atalım!",
 	"governor": "Vali emrini bekler paşam.",
+	"pashas": "Paşasız ordu, dümensiz gemidir.",
+	"conquest": "Beş diyar, tek sancak paşam!",
+	"forts": "Boğazı tutan, denizi tutar.",
+	"works": "Taş üstüne taş, ad üstüne ad paşam.",
+	"towers": "Suru aşan, kuleden kurtulamaz paşam!",
+	"goc": "Yurt, dostun yanıdır paşam.",
+	"yurt": "Birlikten kuvvet, kuvvetten külliye doğar.",
+	"tale": "Kapıda haber var paşam, söz senin.",
 	"shield": "Sultanımızın gölgesi üstümüzde.",
 	"diplomacy": "Dostluk kılıçtan ucuzdur paşam.",
 	"treaties": "Anlaşmalar ticaretin yoludur.",

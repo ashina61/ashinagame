@@ -169,8 +169,8 @@ func _city_name(id: String) -> String:
 
 ## The Divanhane level that opens each entry of the menu; those not named are open
 ## from the first day. A new ruler is not met by twenty doors at once.
-const OPENS := {"Sıralama": 2, "Raporlar": 2, "Savaş provası": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Ada meydanı": 3, "Şehirlerim": 3, "Unvanlar": 3,
-	"Nizam": 4, "Anlaşmalar": 4, "Abide": 5, "Loncalar": 5, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Kemal": 8}
+const OPENS := {"Sıralama": 2, "Savaş provası": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Sohbet": 2, "Şehirlerim": 3, "Unvanlar": 3,
+	"Fetih seferi": 4, "Nizam": 4, "Anlaşmalar": 4, "Paşalar": 5, "Abide": 5, "Loncalar": 5, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Ulu eserler": 8}
 
 ## What the menu gains when the Divanhane reaches this level.
 static func opened_at(level: int) -> Array:
@@ -179,23 +179,25 @@ static func opened_at(level: int) -> Array:
 func _menu(body: VBoxContainer) -> void:
 	var g := gs()
 	var divan: int = maxi(g.building_level("divan", 0), 5 if g.cities.size() > 1 else 0)
+	# What has its own button on the town screen (reports, daily gift, the people's page)
+	# is not repeated here; Kemal stands beside Nizam and in the Medrese.
 	var groups := [
-		["Devlet işleri", [
-			["Nizam", "divan", func(): open("state", "nizam")], ["Sıralama", "kupa", func(): open("state", "sira")],
-			["Ada meydanı", "mektup", func(): d.open_square(gs().city["island"])], ["Kemal", "ilim", func(): open("state", "kemal")], ["Şehirlerim", "sehir", d.open_cities],
-			["Genel bakış", "kaynaklar", func(): d.open_empire()], ["Anlaşmalar", "anlasma", d.open_treaties],
-		]],
-		["Şehir ve ticaret", [
+		["Şehirlerin", [
+			["Şehirlerim", "sehir", d.open_cities], ["Genel bakış", "kaynaklar", func(): d.open_empire()],
 			["İnşaat sırası", "insa", func(): open("plan")], ["Düzenli sefer", "gemi", func(): open("routes")],
-			["Halk", "memnuniyet", func(): d.open_divan()], ["Abide", "destek", d.open_abide],
 			["Loncalar", "artis", func(): open("guilds")], ["Sarraf", "iktisat", func(): open("swap")],
-			["Unvanlar", "kupa", func(): open("titles")],
-			["Berat", "odul", func(): d.open_vip()], ["Günlük ödül", "takvim", d.open_daily],
+			["Ulu eserler", "eser", func(): d.open_works()],
 		]],
-		["Ordu ve bilgi", [
-			["Savaş provası", "harp", func(): open("drill")], ["Raporlar", "raporlar", d.open_reports],
-			["Notlarım", "kalem", func(): open("state", "not")], ["Ansiklopedi", "bilgi", func(): d.open_help()],
-			["Ayarlar", "ayarlar", func(): d.open_settings("options")], ["İnziva", "sure", func(): open("state", "inziva")],
+		["Devlet ve komşular", [
+			["Fetih seferi", "harp", func(): d.open_conquest()], ["Paşalar", "piyade", func(): d.open_pashas()],
+			["Nizam", "divan", func(): open("state", "nizam")], ["Anlaşmalar", "anlasma", d.open_treaties],
+			["Sohbet", "mektup", func(): d.talk_wanted.emit()], ["Abide", "destek", d.open_abide],
+			["Sıralama", "kupa", func(): open("state", "sira")], ["Unvanlar", "sancak", func(): open("titles")],
+		]],
+		["Yardım ve ayarlar", [
+			["Savaş provası", "harp", func(): open("drill")], ["Berat", "odul", func(): d.open_vip()],
+			["Ansiklopedi", "bilgi", func(): d.open_help()], ["Notlarım", "kalem", func(): open("state", "not")],
+			["İnziva", "sure", func(): open("state", "inziva")], ["Ayarlar", "ayarlar", func(): d.open_settings("options")],
 		]],
 	]
 	var coming := {}
@@ -217,7 +219,7 @@ func _menu(body: VBoxContainer) -> void:
 			var b := Button.new()
 			b.name = "Menu_" + String(item[0]).replace(" ", "_")
 			b.focus_mode = Control.FOCUS_NONE
-			b.custom_minimum_size = Vector2(0, 124)
+			b.custom_minimum_size = Vector2(0, 114)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_stylebox_override("normal", UiTheme.box(Color("17405a"), Color("d8ab55"), 2, 18))
 			b.add_theme_stylebox_override("hover", UiTheme.box(Color("1d4d6b"), Color("d8ab55"), 2, 18))
@@ -227,7 +229,7 @@ func _menu(body: VBoxContainer) -> void:
 			v.alignment = BoxContainer.ALIGNMENT_CENTER
 			v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(v)
-			var p := _pic(UiTheme.icon(item[1]), 68)
+			var p := _pic(UiTheme.icon(item[1]), 64)
 			p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			v.add_child(p)
 			var l := UiTheme.label(item[0], 21, C_TEXT, UiTheme.bold_font())
@@ -288,14 +290,19 @@ func _mastery(body: VBoxContainer) -> void:
 	var r := realm()
 	body.add_child(_note("Bir daldaki bütün ilimleri bitirince o dalda kemale ermeye devam edersin; sonu yoktur. İlmin: %s" % gs().format_amount(int(gs().ilim))))
 	for branch in r.rules["mastery"]["branches"]:
-		var def: Dictionary = r.rules["mastery"]["branches"][branch]
-		var list := GameData.research_in_branch(branch)
-		var done := list.filter(func(x): return gs().has_research(x["id"])).size()
-		var level: int = r.mastery_level(branch)
-		var b := _press("Master_" + branch, gs().format_amount(r.mastery_cost(branch)) + " ilim", true, func(): _done(r.master(branch), "%s yükseldi" % def["name"]))
-		b.disabled = r.check_mastery(branch) != ""
-		var text := "Seviye %d · her seviyede:" % level if r.branch_done(branch) else "Önce dalı bitir: %d / %d ilim. Her seviyede:" % [done, list.size()]
-		_row(body, "Card_" + branch, UiTheme.icon(branch), def["name"], text, b, _effects(def["effects"]), level > 0)
+		mastery_row(body, branch)
+
+## Kemal of one branch: also shown in the Medrese once the branch is done.
+func mastery_row(body: VBoxContainer, branch: String) -> void:
+	var r := realm()
+	var def: Dictionary = r.rules["mastery"]["branches"][branch]
+	var list := GameData.research_in_branch(branch)
+	var done := list.filter(func(x): return gs().has_research(x["id"])).size()
+	var level: int = r.mastery_level(branch)
+	var b := _press("Master_" + branch, gs().format_amount(r.mastery_cost(branch)) + " ilim", true, func(): _done(r.master(branch), "%s yükseldi" % def["name"]))
+	b.disabled = r.check_mastery(branch) != ""
+	var text := "Seviye %d · her seviyede:" % level if r.branch_done(branch) else "Önce dalı bitir: %d / %d ilim. Her seviyede:" % [done, list.size()]
+	_row(body, "Card_" + branch, UiTheme.icon(branch), def["name"], text, b, _effects(def["effects"]), level > 0)
 
 func _ranking(body: VBoxContainer) -> void:
 	var list: Array = realm().ranking()
@@ -658,6 +665,7 @@ func _drill(body: VBoxContainer) -> void:
 	var wall := floori(_foe_level * float(GameData.army.get("ai", {}).get("wall_per_level", 0.5)))
 	body.add_child(_note("Ordunu göndermeden dene: kimse ölmez, bir şey harcanmaz. Tophane ve ilim artıların hesaba katılır. Yalnız kara savaşı denenir."))
 	_row(body, "Practice", UiTheme.icon("harp"), "Talim akını", "Serasker'in askerleriyle bir eşkıya obası. Her adımı o söyler.", _press("PracticeGo", "Başla", true, func(): d.practice_wanted.emit()))
+	_row(body, "SeaPractice", UiTheme.icon("gemi"), "Deniz talimi", "Ödünç gemilerle deniz cengi: rüzgâr, borda ateşi, ateş kayığı. Kimse batmaz.", _press("SeaPracticeGo", "Başla", true, func(): d.sea_practice_wanted.emit()))
 	_row(body, "Defend", UiTheme.icon("sancak"), "Şehrini savun", "Kendi şehrinde, kendi garnizonunla canlı savunma tatbikatı.", _press("DrillEven", "Başla", true, func(): d.drill_wanted.emit(1.2)))
 	body.add_child(_head("Düşman: %d. seviye vali" % _foe_level))
 	body.add_child(_stepper("FoeLevel", "Sv. %d · Sur %d" % [_foe_level, wall], [-5, -1, 1, 5], func(step: int):

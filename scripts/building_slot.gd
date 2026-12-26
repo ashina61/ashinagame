@@ -21,6 +21,11 @@ func set_mark_scale(v: float) -> void:
 		dress.mark = v
 	queue_redraw()
 
+## The name rolls in or out (building_dress.gd, names).
+func redraw_name() -> void:
+	if dress:
+		dress.get_node("Plate").queue_redraw()
+
 func footprint() -> Vector2:
 	return FOOTPRINT * size_scale
 

@@ -130,6 +130,51 @@ end $$;
 -- The new leader removes an officer; a leaves.
 select pg_temp.as_user('c1');
 select public.alliance_kick('00000000-0000-0000-0000-0000000000b1');
+
+-- Invitations: officers call, the called decides; every member's capital is known.
+select pg_temp.as_user('d1');
+select pg_temp.fails($$select public.alliance_invite('Ayaz')$$, 'not in an alliance');
+select pg_temp.fails($$select public.alliance_answer_invite((select a from ids), true)$$, 'no such invitation');
+select pg_temp.as_user('c1');
+select public.alliance_invite('deniz');
+select pg_temp.fails($$select public.alliance_invite('Deniz')$$, 'already invited');
+select pg_temp.fails($$select public.alliance_invite('Kimse Yok')$$, 'no such player');
+select pg_temp.fails($$select public.alliance_invite('Cemre')$$, 'not yourself');
+select pg_temp.fails($$select public.alliance_invite('Ayaz')$$, 'member already');
+do $$ begin
+	if jsonb_array_length(public.alliance_invites_state()->'sent') <> 1 then raise exception 'the sent invitation is not listed'; end if;
+end $$;
+-- Posts: one holder each, with the work of the post whatever the officers' rights are.
+select public.alliance_set_rights(array[]::text[]);
+select pg_temp.as_user('a1');
+select pg_temp.fails($$select public.alliance_uninvite('Deniz')$$, 'not allowed');
+select pg_temp.fails($$select public.alliance_set_office('00000000-0000-0000-0000-0000000000c1', 'reis')$$, 'not allowed');
+select pg_temp.as_user('c1');
+select public.alliance_set_office('00000000-0000-0000-0000-0000000000a1', 'kethuda');
+select pg_temp.as_user('a1');
+select pg_temp.fails($$select public.alliance_update(null, 'Merhaba', null)$$, 'not allowed');
+select public.alliance_uninvite('Deniz');
+select pg_temp.as_user('c1');
+select public.alliance_set_rank('00000000-0000-0000-0000-0000000000a1', 'uye');
+do $$ begin
+	if exists (select 1 from public.alliance_members where office <> '') then raise exception 'a plain member keeps his post'; end if;
+end $$;
+select public.alliance_set_rights(array['decide', 'kick', 'announce']);
+select public.alliance_invite('Deniz');
+select pg_temp.as_user('d1');
+do $$ begin
+	if public.alliance_invites_state()->'got'->0->>'by' <> 'Cemre' then raise exception 'the invitation did not arrive: %', public.alliance_invites_state(); end if;
+end $$;
+select public.alliance_answer_invite((select a from ids), true);
+do $$ begin
+	if public.my_alliance() <> (select a from ids) then raise exception 'the invited is not in'; end if;
+	if jsonb_array_length(public.alliance_invites_state()->'got') <> 0 then raise exception 'the invitation stays'; end if;
+	if exists (select 1 from public.alliance_members_of((select a from ids)) where island_id is null or spot is null or city is null) then raise exception 'a member without a home'; end if;
+	if not exists (select 1 from public.alliance_members_of((select a from ids)) m, lateral public.island_alliances(m.island_id) i
+		where m.name = 'Deniz' and i.player = 'Deniz' and i.tag = (select tag from public.alliances where id = (select a from ids))) then raise exception 'the island does not tell the alliance'; end if;
+end $$;
+select public.alliance_leave();
+
 select pg_temp.as_user('a1');
 select public.alliance_leave();
 -- Alone, the leader can close the alliance by leaving.

@@ -63,6 +63,7 @@ def one(name,f,quay):
     f(K); K.build(); m=bpy.data.meshes.new('g'); q=75; m.from_pydata([(-q,-q,0),(q,-q,0),(q,q,0),(-q,q,0)],[],[(0,1,2,3)]); g=bpy.data.objects.new('g',m); g.is_shadow_catcher=True; S.collection.objects.link(g)
     sahne(S,.35); S.render.film_transparent=True; w=375.; e=math.asin(C.K); view=Vector((1,-1,0)).normalized(); d=view*math.cos(e)+Vector((0,0,math.sin(e))); cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera=cam; cam.data.type='ORTHO'; cam.data.ortho_scale=w*SC; up=Vector((0,0,1))-d*d.z; up.normalize(); cam.location=d*300+up*w*SC*(116/512); cam.rotation_euler=d.to_track_quat('Z','Y').to_euler(); cam.data.clip_end=2000
     S.render.resolution_x=S.render.resolution_y=512; S.render.engine='CYCLES'; S.cycles.samples=spp; S.cycles.use_denoising=True; S.cycles.max_bounces=4; S.render.threads_mode='FIXED'; S.render.threads=2; S.render.image_settings.file_format='PNG'; S.render.image_settings.color_mode='RGBA'; S.render.filepath=os.path.abspath(f'{out}/{name}.png'); bpy.ops.render.render(write_still=True)
-for n,f in dict(temel=temel,duvar=duvar,iskele=iskele).items():
-    for q in(0,1):
-        if not os.path.exists(f'{out}/{n}{"_l"*q}.png'): one(n+'_l'*q,f,q)
+if __name__=='__main__':
+  for n,f in dict(temel=temel,duvar=duvar,iskele=iskele).items():
+      for q in(0,1):
+          if not os.path.exists(f'{out}/{n}{"_l"*q}.png'): one(n+'_l'*q,f,q)

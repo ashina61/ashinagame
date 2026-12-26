@@ -1,5 +1,5 @@
 # Puts the 3D town into the game: city_layout.json, the pictures of the ground and the buildings.
-# v/bin/python v40/oyuna.py plan|zemin|bina <game folder>
+# v/bin/python v40/oyuna.py plan|zemin|siper|bina <game folder>
 import sys,os,json,math,numpy as np
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from PIL import Image; from scipy import ndimage as nd; from scipy.optimize import linear_sum_assignment
@@ -32,7 +32,7 @@ def plan():
             run=[]
             for t in np.arange(-2600,2600,41.):
                 u,v=(x,t) if q else (t,x); s=S(u,v); inD=D[0]-30<u<D[2]+30 and D[1]-30<v<D[3]+30
-                if C.depth(*s)>70 and not inD: run.append(r(s))
+                if C.depth(*s)>70 and not inD: run.append(r((s[0],s[1]-5)))
                 else:
                     if len(run)>7: st.append(run)
                     run=[]
@@ -104,6 +104,22 @@ def ground():
         res=np.where(own>0,own,sm); w=nd.gaussian_filter((res>0).astype(np.float32),1.2*z)[...,None]; new=old*(1-w)+new*w
         for q,s in zip(HALVES,'lr'): Image.fromarray(cut(res,q)[::2,::2].astype('uint8')).save(f'{G}/assets/map/city_reveal_{n}{s}.png',optimize=True)
         save(new,n); print(n,'levels',{int(l):int((res[::4,::4]==l).sum()) for l in np.unique(res)},flush=True); old=new
+def covers():
+    """Who walks behind a house is hidden by it: assets/map/city_cover_<1..6>.png, one texel for two game units: red how high the town
+    of the moment before stands over each spot (in units on the screen), green the town of this moment, blue the level at which
+    the one passes to the other (as city_reveal). From r/boy/b<n><k>.png: sehir.py <n> .. boy (see boya.sh)."""
+    W_,H_=(X1-X0)//2,(Y1-Y0)//2
+    def tall(n):
+        o=np.zeros((H_,W_),np.uint8)
+        for k,a,b in((1,-1170,-420),(2,-440,330),(3,310,1070)):
+            im=Image.open(f'r/boy/b{n}{k}.png').convert('L').resize((W_,(b-a)//2),Image.NEAREST); o[(a-Y0)//2:(b-Y0)//2]=np.asarray(im)
+        return o
+    old=tall(0)
+    for n in range(1,7):
+        new=tall(n); lv=np.zeros((H_,W_),np.uint8)
+        for q,s in zip(HALVES,'lr'):
+            im=Image.open(f'{G}/assets/map/city_reveal_{n}{s}.png').resize(((q[2]-q[0])//2,H_),Image.NEAREST); lv[:,(q[0]-X0)//2:(q[2]-X0)//2]=np.asarray(im)
+        Image.fromarray(np.stack([old,new,lv],-1)).save(f'{G}/assets/map/city_cover_{n}.png',optimize=True); old=new
 def building(job):
     src,dst=job; a=np.asarray(Image.open(src).convert('RGBA')).astype(np.float32); h,w=a.shape[:2]; y,x=np.mgrid[0:h,0:w]; e=np.minimum(np.minimum(x,w-1-x),np.minimum(y,h-1-y))/(w*.07)
     sh=a[...,3]<200; a[...,3]=np.where(sh,a[...,3]*np.clip(e,0,1),a[...,3]); a[...,3]=np.where(a[...,3]<6,0,a[...,3]); a[a[...,3]==0]=0        # a long shadow fades before the edge of its picture
@@ -117,4 +133,4 @@ def buildings():
     with Pool(4) as p: tops=p.map(building,jobs)
     json.dump({d.split('assets/buildings/')[1][:-4]:t for (_,d),t in zip(jobs,tops)},open(G+'/data/roofs.json','w'),separators=(',',':'))      # where each roof begins, from the top of its picture
     print(len(jobs),'pictures')
-dict(plan=plan,zemin=ground,bina=buildings)[what]()
+dict(plan=plan,zemin=ground,bina=buildings,siper=covers)[what]()

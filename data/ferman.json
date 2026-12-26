@@ -1,0 +1,21 @@
+{
+ "_note": "Cihan Serdarı'nın fermanları. Rütbe (kind honour) alan güçlenir, ceza (kind blow) yiyen zayıflar. Sayılar supabase/migrations/0023_fermans.sql ile aynıdır.",
+ "honour_days": 7,
+ "blow_days": 2,
+ "spared_days": 5,
+ "again_hours": 24,
+ "honour_points": 0.03,
+ "blow_points": 0.1,
+ "grudge_tiles": 8,
+ "orders": {
+  "mimar": {"kind": "honour", "name": "Mimarbaşı", "icon": "insa", "effects": {"build_time_pct": -10}},
+  "aga": {"kind": "honour", "name": "Yeniçeri Ağası", "icon": "piyade", "effects": {"train_time_pct": -15}},
+  "derya": {"kind": "honour", "name": "Kaptanıderya", "icon": "gemi", "effects": {"travel_pct": -10}},
+  "defter": {"kind": "honour", "name": "Baş Defterdar", "icon": "iktisat", "effects": {"tax_pct": 10}},
+  "molla": {"kind": "honour", "name": "Başmüderris", "icon": "ilim", "effects": {"science_pct": 10}},
+  "emin": {"kind": "honour", "name": "Ambar Emini", "icon": "kaynaklar", "effects": {"site_pct": 10}},
+  "harac": {"kind": "blow", "name": "Ağır Haraç", "icon": "iktisat", "effects": {"tax_pct": -12}},
+  "usta": {"kind": "blow", "name": "Usta Yasağı", "icon": "insa", "effects": {"build_time_pct": 15}},
+  "yol": {"kind": "blow", "name": "Yol Kesme", "icon": "gemi", "effects": {"travel_pct": 15}}
+ }
+}

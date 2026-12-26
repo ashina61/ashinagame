@@ -1,6 +1,7 @@
 extends Node2D
 
 const Sancak := preload("res://scripts/sancak.gd")
+const Sight := preload("res://scripts/sight.gd")
 const CloudVeil := preload("res://scripts/ui/cloud_veil.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Town := preload("res://scripts/town_view.gd")
@@ -92,6 +93,9 @@ func _ready() -> void:
 	sky.relit.connect(func(): get_tree().call_group("signs", "queue_redraw"))
 	if city_map.night:
 		city_map.night.sky = sky
+	Sight.cover(get_viewport(), false)
+	for map in [city_map, island_map, world_map]:
+		map.visibility_layer = 2   # Sight.MAPS: not drawn while a page covers the screen
 	add_child(preload("res://scripts/ui/writing_strip.gd").new())
 	add_child(preload("res://scripts/ui/touch_scroll.gd").new())
 	_use_cutout_area()
@@ -128,7 +132,7 @@ func _ready() -> void:
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
 		ui_hud.build_sheet.sheet, ui_hud.city_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.siege_strip, ui_hud.world_btn, ui_hud.square_btn, ui_hud.header,
-		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel, ui_hud.celebration.town_card])
+		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel, ui_hud.place_bar, ui_hud.chat, ui_hud.chat_strip, ui_hud.celebration.town_card])
 	camera.soft_controls.assign([ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.advisor_bar, ui_hud.online_btn,
 		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.world_btn, ui_hud.square_btn])
 	for command in ui_hud.picks.get_children():
@@ -138,6 +142,7 @@ func _ready() -> void:
 	ui_hud.selection_closed.connect(_release_card_room)
 	ui_hud.view_requested.connect(show_view)
 	ui_hud.island_requested.connect(show_island)
+	ui_hud.town_requested.connect(show_town)
 	ui_hud.visit_requested.connect(visit)
 	ui_hud.dialog.visit_wanted.connect(visit)
 	ui_hud.get_parent().add_child(visit_bar)
@@ -158,6 +163,9 @@ func _ready() -> void:
 	ui_hud.sea_chart.cell_wanted.connect(go_to_cell)
 	world_map.centre_changed.connect(ui_hud.sea_chart.show_centre)
 	ui_hud.focus_plot_requested.connect(focus_plot)
+	ui_hud.town_wanted.connect(func():
+		show_view("city")
+		camera._apply_zoom(MIN_ZOOM["city"] * 1.12))
 	ui_hud.look_requested.connect(func(at: Vector2): _glide(at))
 	GameState.city_changed.connect(_on_city_changed)
 	Sancak.arma()
@@ -266,6 +274,16 @@ func show_island(island_id: String) -> void:
 	if current_view() != "island":
 		show_view("island", true)
 
+## Goes to one town on an island and opens its card.
+func show_town(island_id: String, spot: String) -> void:
+	ui_hud.dialog.close()
+	show_island(island_id)
+	camera.stop()
+	camera.position = Vector2(island_map.element(spot).get("pos", Vector2.ZERO))
+	camera._clamp_position()
+	camera.force_update_scroll()
+	island_map.select(spot)
+
 ## Looks at a coordinate of the sea; an island there is chosen too.
 func go_to_cell(cell: Vector2i) -> void:
 	if current_view() != "world":
@@ -346,6 +364,9 @@ func _on_map_tapped(p: Vector2) -> void:
 		"island":
 			island_map.select_at(p)
 		_:
+			if ui_hud.placing():
+				ui_hud.place_tower(city_map.works.site_at(p))
+				return
 			var gift_plot: String = city_map.gift_at(p)
 			if gift_plot != "":
 				ui_hud.show_gift(city_map.collect_gift(gift_plot), p)
@@ -353,6 +374,13 @@ func _on_map_tapped(p: Vector2) -> void:
 			if city_map.fire and city_map.fire.tap(p):
 				Audio.play("suya", -6.0)
 				ui_hud.show_toast("Tulumbacılar yetişti, yangın sönüyor.")
+				return
+			var great: String = city_map.great.hit(p) if city_map.great else ""
+			if great != "" and city_map.plot_at(p) == "":
+				ui_hud.dialog.open_works()
+				return
+			if city_map.works and city_map.works.hit(p) and city_map.plot_at(p) == "":
+				ui_hud.dialog.open_towers()
 				return
 			city_map.select_at(p)
 

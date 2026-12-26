@@ -96,6 +96,9 @@ static func end_builds() -> int:
 		for job in c["queue"]:
 			job["finish"] = GameState.now()
 			n += 1
+		if not c["towers"]["job"].is_empty():
+			c["towers"]["job"]["finish"] = GameState.now()
+			n += 1
 	GameState.advance()
 	tell()
 	return n
@@ -117,8 +120,8 @@ static func end_training() -> int:
 static func end_trips() -> int:
 	var n := 0
 	for m in GameState.missions:
-		var key: String = {"out": "arrive", "back": "back", "siege": "next_round", "gate": "next_round"}.get(m["phase"], "")
-		if key != "" and (m["phase"] == "gate" or not GameState.akin_waits(m["id"])):
+		var key: String = {"out": "arrive", "back": "back", "siege": "next_round", "gate": "next_round", "sea": "next_round"}.get(m["phase"], "")
+		if key != "" and (m["phase"] in ["gate", "sea"] or not GameState.akin_waits(m["id"])):
 			m[key] = minf(float(m[key]), GameState.now())
 			if m["kind"] == "attack_in":
 				m["back"] = m[key]
@@ -126,6 +129,67 @@ static func end_trips() -> int:
 	GameState.advance()
 	tell()
 	return n
+
+## The war horns at once, for two hours; goods for the purse; the nearest hisar or karakol for us.
+static func horns() -> String:
+	GameState.forts.drill()
+	tell()
+	return "Bütün hisarlarda savaş iki saat sürecek. İttifak › Hisarlar'dan ordu gönder."
+
+static func purse() -> String:
+	if GameState.forts.mine() == "":
+		return "Önce bir ittifaka katıl."
+	for res in GameState.yurt.GOODS:
+		GameState.yurt._put(GameState.yurt.ours(), "Yönetici", "koydu", res, 200000, GameState.now())
+	GameState.yurt._changed()
+	tell()
+	return "Ortak kasaya her maldan 200.000 kondu."
+
+static func fort(of: String) -> String:
+	var f: RefCounted = GameState.forts
+	if f.mine() == "":
+		return "Önce bir ittifaka katıl."
+	if f.held(f.mine(), of).size() >= int(f.rules["kinds"][of]["most"]):
+		return "İttifakınız bundan fazlasını tutamaz."
+	var ids: Array = GameData.strongholds(of).filter(func(id): return not f.ours(id))
+	ids.sort_custom(func(a, b): return GameData.island_distance(GameState.city["island"], a) < GameData.island_distance(GameState.city["island"], b))
+	f._take(ids[0], f.mine(), GameState.now())
+	tell()
+	return "%s artık sizin." % GameData.island_brief(ids[0])["name"]
+
+## Another alliance takes the Taht, and its Serdar has an honour and a blow for us.
+static func rival_lord() -> String:
+	var f: RefCounted = GameState.forts
+	var others: Array = GameState.alliance.get("alliances", []).filter(func(a): return a["id"] != f.mine())
+	if others.is_empty() or Alliance.remote():
+		return "Başka ittifak yok."
+	var now := GameState.now()
+	f._take("taht", others[0]["id"], now)
+	GameState.advance()
+	var me := {"id": "me", "name": GameState.profile["name"], "tag": f.alliance(f.mine()).get("tag", ""), "of": f.mine()}
+	GameState.fermans._write("harac", me, now)
+	GameState.fermans._write("mimar", me, now)
+	tell()
+	return "Taht %s ittifakında. Serdar sana bir rütbe, bir ceza verdi: İttifak › Hisarlar." % others[0]["name"]
+
+## The season ends now, whoever is ahead.
+static func season_over() -> String:
+	var f: RefCounted = GameState.forts
+	if f.table().is_empty() and f.mine() != "":
+		f.fame_for(f.mine(), 10)
+	f.drill_end()
+	tell()
+	return "Sezon bitti, yenisi başladı. İttifak › Hisarlar › Sezon'a bak."
+
+static func lead() -> String:
+	var a: Dictionary = GameState.yurt._record()
+	if a.is_empty() or Alliance.remote():
+		return "Önce bir ittifaka katıl."
+	for m in a["members"]:
+		m["rank"] = "lider" if m["id"] == "me" else "uye" if m["rank"] == "lider" else m["rank"]
+	GameState.yurt._changed()
+	tell()
+	return "Artık ittifakının liderisin."
 
 static func new_day() -> void:
 	GameState.daily["last"] = GameState.day_key(GameState.now() - 86400.0)

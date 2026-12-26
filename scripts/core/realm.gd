@@ -398,6 +398,8 @@ func swap(from: String, to: String, n: int) -> String:
 # --- Unvan: a title earned with an achievement ----------------------------------------------------
 
 func title() -> String:
+	if gs.forts.title() != "":
+		return gs.forts.title()      # nothing stands above it
 	return String(gs._achievement_def(data["title"]).get("title", "")) if data["title"] in gs.achievements else ""
 
 func titles() -> Array:
@@ -674,6 +676,7 @@ func _run_plans(t: float) -> void:
 func demolish_refund(plot_id: String) -> Dictionary:
 	var out := {}
 	var cost := GameData.build_cost(gs.building_of(plot_id), gs.level_of(plot_id))
+	cost.erase("akce") # the builders have had their wages
 	for res in cost:
 		out[res] = floori(int(cost[res]) * float(rules["demolish_refund"]))
 	return out
@@ -688,7 +691,7 @@ func check_demolish(plot_id: String) -> String:
 		return "Önce süren inşaat bitmeli."
 	if not gs.training_in(id).is_empty():
 		return "Önce süren talim bitmeli."
-	if id == "palace" and gs.cities.size() + gs.missions.filter(func(m): return m["kind"] == "colonize").size() >= gs.max_cities():
+	if id == "palace" and gs.settle.colonies() > gs.settle.held_by(gs.level_of(plot_id) - 1):
 		return "Saray küçülürse sancakların sahipsiz kalır."
 	return ""
 

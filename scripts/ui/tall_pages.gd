@@ -20,8 +20,17 @@ var orderly: RefCounted = preload("res://scripts/ui/orderly_pages.gd").new(self)
 var vali: RefCounted = preload("res://scripts/ui/vali_page.gd").new(self)
 var settle: RefCounted = preload("res://scripts/ui/settle_page.gd").new(self)
 var meydan: RefCounted = preload("res://scripts/ui/meydan_page.gd").new(self)
+var bazaar: RefCounted = preload("res://scripts/ui/bazaar_page.gd").new(self)
 var ally: RefCounted = preload("res://scripts/ui/ally_page.gd").new(self)
+var pasha: RefCounted = preload("res://scripts/ui/pasa_page.gd").new(self)
+var great: RefCounted = preload("res://scripts/ui/eser_page.gd").new(self)
+var conquest: RefCounted = preload("res://scripts/ui/fetih_page.gd").new(self)
+var towers: RefCounted = preload("res://scripts/ui/kule_page.gd").new(self)
+var goc: RefCounted = preload("res://scripts/ui/goc_page.gd").new(self)
+var yurt: RefCounted = preload("res://scripts/ui/yurt_page.gd").new(self)
+var forts: RefCounted = preload("res://scripts/ui/hisar_page.gd").new(self)
 var _ticks: Array[Callable] = []
+var market_tab := "tuccar"
 var _amount := 0          # which step of the market amounts
 var _cost_shown := {}
 
@@ -75,6 +84,14 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"governor": vali.fill(body)
 		"ally": ally.fill(body)
 		"square": meydan.fill(body)
+		"pashas": pasha.fill(body)
+		"works": great.works(body)
+		"tale": great.tale(body)
+		"conquest": conquest.fill(body)
+		"goc": goc.fill(body)
+		"towers": towers.fill(body)
+		"yurt": yurt.fill(body)
+		"forts": forts.fill(body)
 		"report": return orderly.report(body)
 		"shield": siege.shield(body)
 		_: return false
@@ -281,8 +298,9 @@ func _level_card(body: Control, id: String, plot: String) -> void:
 	h.add_child(_framed(_building_pic(id, level), Vector2(136, 112)))
 	var c := _column(h, 5)
 	_head(c, "Seviye %d" % level, 28)
-	_gains(_flow(c, 6), id, level, 2)
-	if c.get_child(1).get_child_count() == 0:
+	if level >= GameData.max_level(id):
+		_gains(_flow(c, 6), id, level, 2)
+	if c.get_child_count() < 2 or c.get_child(1).get_child_count() == 0:
 		c.add_child(_text(str(GameData.building(id).get("summary", "")).get_slice(". ", 0).trim_suffix(".") + ".", 20, Paper.MUTED))
 	_next(v, id, level)
 	_work(v, id, plot, level)
@@ -334,7 +352,7 @@ func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 	var row := _line(v)
 	var price := _flow(row)
 	price.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var up := _btn("LevelUp", "Yükselt", true, func(): _raise(id, plot))
+	var up := _btn("LevelUp", "Yükselt", true, func(): d.risk(plot, _raise.bind(id, plot)))
 	up.custom_minimum_size.x = 210
 	up.size_flags_horizontal = Control.SIZE_SHRINK_END
 	up.icon = UiTheme.icon("yukselt")
@@ -373,13 +391,19 @@ func _building(body: Control) -> void:
 	v.add_child(about)
 	var gains := _flow(v, 8)
 	gains.alignment = FlowContainer.ALIGNMENT_CENTER
-	_gains(gains, id, level)
+	# The box of the next level says it all; the chips are for a finished building.
+	if level >= GameData.max_level(id):
+		_gains(gains, id, level)
+	else:
+		gains.hide()
 	_next(v, id, level)
 	_work(v, id, plot, level)
 	_looks(body, id, level)
 	d._fill_works(id)
 
-## All the looks of a building, five to a row, and when the next one comes. The coming ones stand in shadow.
+var _looks_open := false
+
+## When the next look of a building comes; a tap shows all of them, five to a row, the coming ones in shadow.
 func _looks(body: Control, id: String, level: int) -> void:
 	var steps: Array = GameData.tier_levels
 	if steps.size() < 2:
@@ -392,6 +416,22 @@ func _looks(body: Control, id: String, level: int) -> void:
 	v.add_child(news)
 	var row: HBoxContainer
 	var now := GameData.tier_for_level(level)
+	news.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not _looks_open:
+		news.reparent(_line(v, 10))
+		var small := _pic(GameData.look_picture(id, mini(now + 1, steps.size() - 1)), 64)
+		if now + 1 < steps.size():
+			small.modulate = Color(0.16, 0.11, 0.07, 0.6)
+		news.get_parent().add_child(small)
+		news.get_parent().move_child(small, 0)
+		news.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var more := _btn("AllLooks", "Hepsi", false, func():
+			_looks_open = true
+			d._rebuild(), 52)
+		more.size_flags_horizontal = Control.SIZE_SHRINK_END
+		more.custom_minimum_size.x = 120
+		news.get_parent().add_child(more)
+		return
 	for i in steps.size():
 		if i % 5 == 0:
 			row = _line(v, 6)
@@ -483,6 +523,8 @@ func _army(body: Control) -> void:
 		return
 	if not d._recruit in ids:
 		d._recruit = ids[0]
+	if ids.size() > 1:
+		_roster(body, ids)
 	_unit(body, d._recruit)
 	_stats(body, "Summary", [
 		[UiTheme.resource_icon("nufus"), "Boşta halk", func(): return str(gs.citizens())],
@@ -493,19 +535,43 @@ func _army(body: Control) -> void:
 			return str(n)],
 		[UiTheme.resource_icon("akce"), "Bakım / saat", func(): return gs.format_amount(roundi(gs.upkeep()))],
 	])
-	if ids.size() > 1:
-		_section(body, {"tersane": "Gemiler", "hafiyehane": "Hafiyeler"}.get(b, "Birlikler"))
-		var grid := GridContainer.new()
-		grid.name = "Roster"
-		grid.columns = 4
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
-		_add(body, grid)
-		for id in ids:
-			_pick(grid, id)
 	if gs.unit_count(d._recruit) > 0:
 		body.add_child(UiTheme.label("Terhis", 27, Paper.HEAD, UiTheme.title_font()))
 		d.state.discharge(body, false, d._recruit)
+
+var _roster_at := 0
+
+## Every unit of the house on one strip that slides sideways, right above the training card:
+## choosing and training need no trip down the page.
+func _roster(body: Control, ids: Array) -> void:
+	var slide := ScrollContainer.new()
+	slide.name = "Roster"
+	slide.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	slide.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	slide.custom_minimum_size.y = 136
+	_add(body, slide)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	slide.add_child(row)
+	for id in ids:
+		_pick(row, id)
+	for b in row.get_children():
+		# Four and a half fit: the cut one says that the strip goes on.
+		b.custom_minimum_size = Vector2(108, 132)
+		var name_of: Label = b.get_node("Face").get_child(1)
+		var size := 20
+		while size > 12 and UiTheme.bold_font().get_string_size(name_of.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > 94:
+			size -= 1
+		name_of.add_theme_font_size_override("font_size", size)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+	slide.get_h_scroll_bar().value_changed.connect(func(x: float): _roster_at = int(x))
+	var chosen: Control = row.get_node("Pick_" + d._recruit)
+	var kept := _roster_at
+	(func():
+		if is_instance_valid(slide):
+			# Where the finger left it, unless the chosen one would be out of sight.
+			var x := chosen.position.x
+			slide.scroll_horizontal = int(clampf(kept, x + chosen.size.x - slide.size.x, x))).call_deferred()
 
 ## Who drills next: the batches that wait, each with its own way out.
 func _line_up(body: Control, b: String) -> void:
@@ -567,7 +633,6 @@ func _pick(grid: Control, id: String) -> void:
 	var b := _tile("Pick_" + id, d.unit_picture(id), GameData.unit_name(id), id == d._recruit)
 	b.pressed.connect(func():
 		d._recruit = id
-		d.scroll.scroll_vertical = 0
 		d._rebuild())
 	grid.add_child(b)
 	if not open:
@@ -675,6 +740,15 @@ func _market(body: Control) -> void:
 	if limit < 1:
 		d._empty_state(d._art(8, "terazi").resource_path, "Şehrinde Bedesten yok", "Tüccarla alım satım Bedesten'le açılır. Boş bir arsaya Bedesten kur.", [["Şehre dön", func(): d.close()]])
 		return
+	_tabs(body, [["tuccar", "Tüccar"], ["pazar", "Oyuncu pazarı"], ["benim", "Tekliflerim" + (" (%d)" % gs.pazar["mine"].size() if not gs.pazar["mine"].is_empty() else "")]], market_tab, func(id: String):
+		market_tab = id
+		d._rebuild())
+	if market_tab == "pazar":
+		bazaar.stalls(body)
+		return
+	if market_tab == "benim":
+		bazaar.mine(body)
+		return
 	var sizes := [100, maxi(100, limit / 2), limit]
 	_amount = clampi(_amount, 0, 2)
 	var n: int = mini(sizes[_amount], limit)
@@ -699,13 +773,19 @@ func _market(body: Control) -> void:
 			b.add_theme_font_size_override("font_size", 22)
 			h.add_child(b)
 		_live(func():
-			stock.text = "Depoda %s" % gs.format_amount(gs.amount(good))
-			var pay: int = n * gs.buy_price(good)
+			var dear: float = gs.market_mood(good)
+			var cheap: float = gs.market_mood(good, false)
+			var moved := dear > 1.02 or cheap < 0.98
+			stock.text = "Depoda %s" % gs.format_amount(gs.amount(good)) if not moved else \
+				("Alış %%%d pahalı" % roundi(dear * 100.0 - 100.0) if dear > 1.02 else "Satış %%%d ucuz" % roundi(100.0 - cheap * 100.0)) \
+				+ "\n%s sonra düzelir" % gs.format_duration(gs.market_calm_seconds(good))
+			stock.add_theme_color_override("font_color", Paper.RED if moved else Paper.MUTED)
+			var pay: int = gs.trade_price(good, n)
 			buy.text = "Al\n%s akçe" % gs.format_amount(pay)
-			sell.text = "Sat\n%s akçe" % gs.format_amount(floori(n * gs.sell_price(good)))
+			sell.text = "Sat\n%s akçe" % gs.format_amount(gs.trade_price(good, -n))
 			buy.disabled = gs.amount("akce") < pay
 			sell.disabled = gs.amount(good) < n)
-	_add(body, _text("Bedesten büyüdükçe tek alışverişte daha çok mal alıp satarsın.", 20, Paper.MUTED))
+	_add(body, _text("Aynı maldan art arda çok alırsan tüccar fiyatı yükseltir, çok satarsan düşürür; birkaç saatte eski fiyatına döner. Bedesten büyüdükçe daha çok mal döner.", 20, Paper.MUTED))
 
 func _trade(res: String, units: int) -> void:
 	if gs.trade(res, units):

@@ -1,0 +1,40 @@
+{
+	"_note": "Karakollar, Büyük Hisarlar, Taht ve boğaz vergisi (scripts/core/hisar.gd). Günler: 0 Pazartesi .. 6 Pazar, saatler Türkiye saati.",
+	"season_weeks": 12,
+	"kinds": {
+		"karakol": {"name": "Karakol", "most": 2, "week": 2, "day": 2, "hours": [18, 23], "level": 10, "wall": 5, "strength": 400, "upkeep": 4000, "effects": {"site_pct": 4}},
+		"hisar": {"name": "Büyük Hisar", "most": 1, "week": 4, "day": 5, "hours": [18, 23], "level": 18, "wall": 10, "strength": 1200, "upkeep": 15000, "effects": {}},
+		"taht": {"name": "Taht", "most": 1, "week": 8, "weeks": [8, 12], "day": 6, "hours": [18, 23], "level": 26, "wall": 15, "strength": 2400, "upkeep": 40000, "effects": {"happiness": 50, "tax_pct": 5}}
+	},
+	"powers": {
+		"hisar_1": {"travel_pct": -8},
+		"hisar_2": {"unit_cost_pct": -8},
+		"hisar_3": {"site_pct": 8},
+		"hisar_4": {"science_pct": 8},
+		"hisar_5": {"attack_pct": 5},
+		"hisar_6": {"wall_damage_pct": 15},
+		"hisar_7": {"growth_pct": 15},
+		"hisar_8": {"tax_pct": 8}
+	},
+	"upkeep_more": 0.5,
+	"worn_strength": 0.25,
+	"worn_power": 0.5,
+	"heal_per_day": 0.07,
+	"new_strength": 0.5,
+	"calm_days": 3,
+	"early_hours": 12,
+	"led_points": 2.0,
+	"auto_points": 1.2,
+	"ai": {"points": 12, "per_week": 0.12, "mates": 5, "taht": 3.2},
+	"season": {
+		"_note": "Şan: tutulan her hisar gece yarısı, alınan her hisar o anda ittifaka şan yazar. Sezonu Taht'ı tutan kazanır; Taht boşsa en çok şanı olan. Ödül ittifak kasasına akçedir.",
+		"night": {"karakol": 1, "hisar": 4, "taht": 15}, "take": {"karakol": 5, "hisar": 20, "taht": 80},
+		"prizes": [120000, 60000, 30000], "ornament": "serdar", "title": "Cihan Serdarı", "book": 12
+	},
+	"guard": {"dies_pct": 3},
+	"toll": {
+		"radius": 3, "start": 5, "most": 10, "round": 1.25, "pass": 1.2, "own": 0.85, "caught": 0.35, "fine": 15, "warned_pct": 15,
+		"traffic": {"akce": 1200, "good": 2400}
+	},
+	"night_log": 12
+}

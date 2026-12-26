@@ -19,6 +19,7 @@ func _test() -> void:
 	check(gs.building_of("slot_01") == "divan" and gs.level_of("slot_01") == 1, "city starts with the Divan")
 	check(gs.building_of("slot_02") == "", "other plots start empty")
 	check(data.build_seconds("palace", 3) > data.build_seconds("palace", 2), "later levels take longer")
+	check(data.build_seconds("palace", 20) > 18 * 3600 and data.build_seconds("palace", 12) < 3600, "the last levels are the work of days")
 	check(data.build_cost("divan", 2)["kereste"] > data.build_cost("divan", 1)["kereste"], "later levels cost more")
 	check(data.build_cost("divan", 3)["mermer"] == 0 and data.build_cost("divan", 4)["mermer"] > 0, "marble from level 4")
 	check(data.build_cost("ambar", 1)["kereste"] % 5 == 0, "prices are multiples of 5")
@@ -194,6 +195,22 @@ func _test() -> void:
 	check(gs.trade("kahve", 100) and gs.amount("kahve") == 100 and absi(gs.amount("akce") - (gold - 600)) <= 1, "buy coffee")
 	check(gs.trade("kahve", -100) and gs.amount("kahve") == 0 and absi(gs.amount("akce") - (gold - 600 + 300)) <= 1, "sell coffee")
 	check(not gs.trade("kahve", 300), "trade limited by Bedesten level")
+	# Load after load of the same good grows dear, and calms down again; it never pays to trade in circles.
+	gs.resources["akce"] = 50000.0
+	check(gs.trade_price("mermer", 250) == 1000 and gs.trade("mermer", 250), "the first load at the listed price")
+	check(gs.trade_price("mermer", 250) > 1200 and gs.trade("mermer", 250) and gs.market_mood("mermer") > 1.4, "the second is dearer: %d" % gs.trade_price("mermer", 250))
+	check(gs.trade_price("mermer", -250) <= 500, "selling back brings no more than half")
+	check(gs.market_mood("kahve") == 1.0, "other goods keep their price")
+	gs.save_game()
+	check(gs.load_game() and absf(gs.market_heat("mermer") - 500.0) < 1.0, "the merchant remembers")
+	gs.advance(gs.now() + gs.market_calm_seconds("mermer") + 1.0)
+	check(gs.market_mood("mermer") == 1.0, "calm after some hours")
+	for i in 4:
+		gs.resources["mermer"] = 1000.0
+		gs.trade("mermer", -250)
+	check(gs.trade_price("mermer", -250) < 450, "a flood of goods sells for less")
+	# The builders' wage.
+	check(not data.build_cost("kisla", 6).has("akce") and data.build_cost("kisla", 7)["akce"] == 580 and data.build_cost("kisla", 20)["akce"] > 10000, "akçe from level 7")
 	# The whole empire survives a save.
 	gs.save_game()
 	gs.new_game()

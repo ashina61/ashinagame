@@ -18,6 +18,8 @@ var wall: Node2D
 var air: Node2D
 ## The guard posts and batteries in the streets.
 var works: Node2D
+## The great works outside the walls.
+var great: Node2D
 ## Lamps after sunset and the rain.
 var night: Node2D
 var fire: Node2D
@@ -40,6 +42,7 @@ func _ready() -> void:
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
 		_layer("CityTroop", preload("res://scripts/city_troop.gd"))
 		works = _layer("CityWorks", preload("res://scripts/city_works.gd"))
+		great = _layer("CityGreat", preload("res://scripts/city_great.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
 		_layer("CityOrnament", preload("res://scripts/city_ornament.gd"))
 		fire = _layer("CityFire", preload("res://scripts/city_fire.gd"))
@@ -70,22 +73,48 @@ func _layer(id: String, script: Script) -> Node2D:
 ## Level seals and free-plot signs keep a readable size when the town is far away.
 func _scale_marks() -> void:
 	var z := get_global_transform_with_canvas().get_scale().x
-	if is_equal_approx(z, _marks_at) or z <= 0.0:
+	if z <= 0.0 or absf(z - _marks_at) <= _marks_at * 0.03:
 		return
 	_marks_at = z
 	for plot_id in _slots:
 		_slots[plot_id].set_mark_scale(clampf(0.95 / z, 0.7, 2.1))
 
-func _process(_delta: float) -> void:
+const NAMES_FOR := 6.0
+const Dress := preload("res://scripts/building_dress.gd")
+var _names_left := NAMES_FOR
+
+## A finger on the town rolls the names of the buildings out again.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton:
+		_names_left = NAMES_FOR
+
+func _roll_names(delta: float) -> void:
+	if not is_visible_in_tree():
+		_names_left = NAMES_FOR
+	_names_left -= delta
+	var to := 1.0 if _names_left > 0.0 else 0.0
+	if Dress.names != to:
+		Dress.names = move_toward(Dress.names, to, delta * 5.0)
+		for plot_id in _slots:
+			_slots[plot_id].redraw_name()
+
+func _process(delta: float) -> void:
+	_roll_names(delta)
+	if not is_visible_in_tree():
+		return
 	_scale_marks()
 	_refresh_progress()
-	if Engine.get_process_frames() % 30 == 0:
-		_refresh_ready()
+	# One plot in a picture: all at once were a blink every half second.
+	var ids := _slots.keys()
+	_show_ready(ids[Engine.get_process_frames() % ids.size()])
 
 ## Green levels: these can go up right now.
 func _refresh_ready() -> void:
 	for plot_id in _slots:
-		_slots[plot_id].set_ready_up(not Town.visiting() and GameState.check_upgrade(plot_id) == GameState.Result.OK)
+		_show_ready(plot_id)
+
+func _show_ready(plot_id: String) -> void:
+	_slots[plot_id].set_ready_up(not Town.visiting() and GameState.check_upgrade(plot_id) == GameState.Result.OK)
 
 ## Plot positions come from data/city_layout.json; contents from GameState.
 func _spawn_slots() -> void:
@@ -145,7 +174,7 @@ func visit(town: Dictionary) -> void:
 		slot.visible = not Town.visiting() or slot.building_level > 0
 	_refresh_ground()
 	wall.show_now()
-	for layer in [life, works, siege, night, fire]:
+	for layer in [life, works, great, siege, night, fire]:
 		layer.refresh()
 	preload("res://scripts/sancak.gd").dye()
 	_refresh_progress()
