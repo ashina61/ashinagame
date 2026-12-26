@@ -8,6 +8,7 @@ signal akin_wanted(mission_id: String)
 signal sea_practice_wanted
 signal sea_strike_wanted
 ## A stronghold of the campaign, the army that goes there and its paşa.
+signal patrol_wanted(foe: int, army: Dictionary, pasha: String)
 signal conquest_wanted(stop: int, army: Dictionary, pasha: String)
 ## An exercise on the walls against an enemy so many times as strong as the garrison.
 signal drill_wanted(times: float)
@@ -1828,7 +1829,7 @@ func _fill_report() -> void:
 		body.add_child(_label("Abluka kırıldı; gemilerin geri dönüyor.", 20, C_WARN))
 	if not r["sea"].is_empty():
 		body.add_child(UiTheme.label("Deniz savaşı · %d tur" % r["sea"]["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
-		_add_replay(r["sea"], true, false, r.get("owner", ""))
+		_add_replay(r["sea"], true, false, r.get("owner", ""), harbour_of(r))
 		body.add_child(_battle_table(r["sea"]))
 		if not r["landed"]:
 			body.add_child(_label("Düşman donanması geçit vermedi; askerler karaya çıkamadan döndü.", 20, C_WARN))
@@ -1889,6 +1890,8 @@ static func report_title(r: Dictionary) -> String:
 		return ("Liman kurtarıldı · %s" if r["won"] else "Abluka yarılamadı · %s") % r["target"]
 	if r.get("mode", "") == "hisar":
 		return ("Alındı · %s" if r.get("taken", false) else "Surlar dövüldü · %s" if r["won"] else "Akın püskürtüldü · %s") % r["target"]
+	if r.get("mode", "") == "devriye":
+		return ("Devriye · %s" if r["won"] else "Devriye: %s kaçtı") % r["target"]
 	if r.get("mode", "") == "fetih":
 		return ("Fetih · %s" if r["won"] else "Fetih: %s dayandı") % r["target"]
 	if r.get("mode", "") == "blockade":
@@ -1965,7 +1968,7 @@ func _fill_defense_report(r: Dictionary) -> void:
 			body.add_child(_label("Limanda savaş gemisi yoktu; düşman denizden rahatça yanaştı.", 20, C_MUTED))
 		else:
 			body.add_child(UiTheme.label("Liman ağzında deniz savaşı · %d tur" % r["sea"]["rounds"].size(), 23, UiTheme.C_ACCENT, UiTheme.title_font()))
-			_add_replay(r["sea"], true, true, r.get("owner", ""))
+			_add_replay(r["sea"], true, true, r.get("owner", ""), harbour_of(r))
 			body.add_child(_battle_table(r["sea"], ["Düşman", "Senin"]))
 		body.add_child(_label("Gemilerin limanı korudu." if r["won"] else "Liman kapandı: gemi girip çıkamıyor. Donanmanla ablukayı yar ya da fidye öde.", 20, UiTheme.C_ACCENT if r["won"] else C_WARN))
 		return
@@ -1991,22 +1994,34 @@ func _clear_replay() -> void:
 		_replay.queue_free()
 	_replay = null
 
-func _add_replay(fight: Dictionary, sea := false, defense := false, owner := "") -> void:
+func _add_replay(fight: Dictionary, sea := false, defense := false, owner := "", town := {}) -> void:
 	if fight.get("rounds", []).is_empty():
 		return
 	var button := _button("Deniz savaşını izle" if sea else "Kara savaşını izle", true)
 	button.name = "SeaReplay" if sea else "LandReplay"
-	button.pressed.connect(func(): watch(fight, sea, defense, owner))
+	button.pressed.connect(func(): watch(fight, sea, defense, owner, Callable(), town))
 	body.add_child(button)
 
 ## Shows the film of a battle over everything. owner: the enemy, for his sancak
 ## ("" is a bandit chief). follow: gives the newest state of a siege that still goes on.
-func watch(fight: Dictionary, sea := false, defense := false, owner := "", follow := Callable()) -> void:
+## town: the harbour of a sea battle.
+func watch(fight: Dictionary, sea := false, defense := false, owner := "", follow := Callable(), town := {}) -> void:
 	_clear_replay()
 	var foe: Dictionary = GameState.banner_of(owner) if owner != "" else {"color": Color("3b3430"), "emblem": "pala"}
 	_replay = preload("res://scripts/ui/battle_replay.gd").new()
 	add_child(_replay)
-	_replay.show_rounds(fight, sea, defense, foe, follow)
+	_replay.show_rounds(fight, sea, defense, foe, follow, town)
+
+## The town before whose harbour the ships of a report fought: one of the player's, or another's.
+func harbour_of(r: Dictionary) -> Dictionary:
+	var spot := String(r.get("spot", ""))
+	if spot == "":
+		return {}
+	const Towns := preload("res://scripts/town_view.gd")
+	for i in GameState.cities.size():
+		if GameState.cities[i]["island"] == r.get("island", "") and GameState.cities[i]["spot"] == spot:
+			return Towns.for_home(i)
+	return Towns.for_akin(r.get("island", ""), spot)
 
 ## A siege under way, or its end once the army has fought it out.
 func siege_now(mission_id: String) -> Dictionary:
@@ -2847,6 +2862,13 @@ func open_conquest() -> void:
 	_raid_counts.clear()
 	_upright.conquest.show_land()
 	_open("conquest")
+
+## The horizon with the harami fleets.
+func open_patrol() -> void:
+	_raid = {}
+	_raid_counts.clear()
+	_upright.patrol.show_sea()
+	_open("patrol")
 
 ## What happened in one of the towns and waits for a word.
 func open_tale() -> void:
@@ -3997,7 +4019,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "goc", "yurt", "forts", "towers", "settings"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "patrol", "goc", "yurt", "forts", "towers", "settings"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4391,7 +4413,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "towers": "harp", "goc": "gemi", "yurt": "anlasma", "forts": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "patrol": "gemi", "towers": "harp", "goc": "gemi", "yurt": "anlasma", "forts": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4575,7 +4597,7 @@ func _hero_id() -> String:
 				"spy":
 					return "hafiye"
 			return "serasker"
-		"raid", "deploy", "tophane", "drill", "pashas", "conquest", "forts", "towers":
+		"raid", "deploy", "tophane", "drill", "pashas", "conquest", "patrol", "forts", "towers":
 			return "serasker"
 		"pirate":
 			return "kaptan"
@@ -4620,6 +4642,7 @@ const HERO_LINES := {
 	"governor": "Vali emrini bekler paşam.",
 	"pashas": "Paşasız ordu, dümensiz gemidir.",
 	"conquest": "Beş diyar, tek sancak paşam!",
+	"patrol": "Ufukta yelken var paşam!",
 	"forts": "Boğazı tutan, denizi tutar.",
 	"works": "Taş üstüne taş, ad üstüne ad paşam.",
 	"towers": "Suru aşan, kuleden kurtulamaz paşam!",

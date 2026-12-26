@@ -5,7 +5,7 @@
 #   as of old (0-3 walk, 4-11 the rest); the six steps are pose 0 with beden.POSE['gait'].
 # agir_*: guns (0 ready, 1 firing, 2 wrecked, 3 loading); agir_*_yon: the same guns laid other ways, a row for each of LAID
 #   (ready, firing, loading), the ways to the left are their mirror pictures; gemi_*: ships (two strokes of the oars, 2 shot to pieces);
-#   gemi_*_yon: every ship laid seven ways (WAYS), whole and wrecked
+#   gemi_*_yon: every ship laid thirteen ways (WAYS), whole and wrecked
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from insan import *
 from mathutils import Matrix
@@ -164,7 +164,9 @@ def ship(id_,T,i):
             flagat(K,x,24+h,st)
         if ms: pipe(K,'ahsap',(L/2-6,0,H*.9),(L/2+20,0,H*1.4),1.4,(1.2,.9,.62),.9)
         a=-L/2
-        if id_ not in('ates_kayigi','cektiri'): q=W_*.62; K.box('ahsap',a+3,-q,a+L*.17,q,H*.6,H*1.4,(1.1,.8,.55),30); K.hip('kumas' if id_=='bastarda' else 'ahsap',a+3,-q,a+L*.17,q,H*1.4,6,1.5,(1.,.7,.5)); [K.window((x-2.6,q),(x+2.6,q),H*.8,H*1.2,.5,'cam',(1.2,.9,.5)) for x in(a+9,a+L*.17-6)]; K.lathe('altin',a+2,0,[(1.4,H*1.4),(2.6,H*1.4+3),(1.4,H*1.4+6),(0,H*1.4+9)],8)
+        if id_ in('kalyon','mavna','levazim'): q=W_*.62; K.box('ahsap',a+3,-q,a+L*.17,q,H*.6,H*1.4,(1.1,.8,.55),30); K.hip('kumas' if id_=='bastarda' else 'ahsap',a+3,-q,a+L*.17,q,H*1.4,6,1.5,(1.,.7,.5)); [K.window((x-2.6,q),(x+2.6,q),H*.8,H*1.2,.5,'cam',(1.2,.9,.5)) for x in(a+9,a+L*.17-6)]; K.lathe('altin',a+2,0,[(1.4,H*1.4),(2.6,H*1.4+3),(1.4,H*1.4+6),(0,H*1.4+9)],8)
+        if id_ in('cektiri','kadirga','bastarda'): MK.awning(K,a+3,a+L*(.15 if id_=='cektiri' else .2),W_*.66,H*1.32,H*.42,cl if hurt else (1.15,1.1,.98),st)
+        if id_!='ates_kayigi': MK.stern(K,P,H,T[0] if id_!='levazim' else (1.2,1.,.7),dict(kalyon=4,mavna=3,bastarda=3,kadirga=2,levazim=2).get(id_,1),1.25 if id_=='kalyon' else 1.)
         s_=oar
         for k in range(oars): x=-L*.3+k*L*.62/max(1,oars-1); [pipe(K,'ahsap',(x,s*W_*.8,H*.6),(x+s_,s*(W_+21),-7+(2 if i else 0)),.8,(1.6,1.25,.9),None,5) for s in(-1,1)]
         for k in range(guns): x=-L*.24+k*L*.5/max(1,guns-1); [pipe(K,'bakir',(x,s*W_*.86,H*.52),(x,s*(W_+7),H*.55),2.1,(1.2,1,.7),1.8,8) for s in(-1,1)]
@@ -207,9 +209,10 @@ for tn,T in(('al',RED),('mavi',BLUE)):
     SETS['agir_'+tn]=lambda n,T=T:sheet2(n,[heavy(r,T,i) for r in HEAVY for i in range(4)],288,176,4,77,20,px=PX)
     SETS['agir_'+tn+'_yon']=lambda n,T=T:sheet2(n,[heavy(r,T,i) for r in HEAVY for _ in LAID for i in(0,1,3)],256,216,3,77,60,[t for _ in HEAVY for t in LAID for _ in range(3)],px=PX)
     SETS['gemi_'+tn]=lambda n,T=T:sheet2(n,[ship(r,T,i) for r in FLEET for i in range(3)],448,352,3,180,56,14.,px=PX)
-    SETS['gemi_'+tn+'_yon']=lambda n,T=T:sheet2(n,[ship(r,T,i) for r in FLEET for i in(0,2) for _ in WAYS],448,392,7,159,134,list(WAYS)*14,px=PX*4/7)
+    SETS['gemi_'+tn+'_yon']=lambda n,T=T:sheet2(n,[ship(r,T,i) for r in FLEET for i in(0,2) for _ in WAYS],448,392,len(WAYS),159,134,list(WAYS)*14,px=PX*4/7)
+SETS['deneme']=lambda n:sheet2(n,[ship(r,RED,0) for r in FLEET[:5] for _ in range(3)],448,392,3,159,134,[-60,-15,-150]*5,px=.7)      # a look at the sterns
 LAID=[55,90,-40,-88]      # degrees: 0 right, 90 towards us
-WAYS=[0,30,60,90,-30,-60,-90]      # the live sea battle: a row for the whole ship and one for the wreck, the ways to the left are mirrored
+WAYS=list(range(-90,91,15))      # the live sea battle: a row for the whole ship and one for the wreck, the ways to the left are mirrored
 PX=float(os.environ.get('PX','1'))
 if __name__=='__main__':
     for n in sys.argv[3:] or SETS: SETS[n](n)

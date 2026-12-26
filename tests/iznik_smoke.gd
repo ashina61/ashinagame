@@ -43,7 +43,10 @@ func _test() -> void:
 		d.body.get_node("SeaReplay" if sea else "LandReplay").pressed.emit()
 		await process_frame
 		var replay: Control = d._replay
-		check(replay.scene.resource_path.ends_with(("deniz" if sea else ("kusatma" if kind == "siege" else "meydan")) + ".webp"), "backdrop")
+		if sea:
+			check(replay.scene == null and replay.film.find_child("Place", true, false) != null, "the sea behind the ships")
+		else:
+			check(replay.scene.resource_path.ends_with(("kusatma" if kind == "siege" else "meydan") + ".webp"), "backdrop")
 		for i in range(report.rounds.size()):
 			check(replay.turn == i, "turn")
 			replay.forward.pressed.emit()

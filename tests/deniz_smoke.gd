@@ -57,13 +57,13 @@ func _rules() -> void:
 		d.step()
 	check(d.ticks == 0 and not d.command("borda"), "nothing moves before the word")
 	var s: Object = d.fleet(0)[0]
-	check(d.order([s], Vector2(450, 300)) == "" and d.order([s], Vector2(450, d.field.y - 100.0)) == "place", "ships are set on our own water")
+	check(d.order([s], Vector2(800, 400)) == "" and d.order([s], Vector2(800, d.field.y - 200.0)) == "place", "ships are set on our own water")
 	for kind in ["saf", "kama", "hilal"]:
 		d.line_up(kind)
 		check(d.fleet(0).all(func(x): return d.can_place(x.pos)), "the line %s lies on our water" % kind)
 	d.start()
 	d.step()
-	check(d.order(d.fleet(0), Vector2(450, 940)) == "sail", "the fleet sails where it is told")
+	check(d.order(d.fleet(0), Vector2(800, 1000)) == "sail", "the fleet sails where it is told")
 	check(d.order([s], d.fleet(1)[0].pos) == "attack" and s.target == d.fleet(1)[0], "and against whom")
 	check(d.command("duman") and d.on("duman", 0), "smoke")
 	var left: int = d.uses["duman"]
@@ -86,9 +86,39 @@ func _rules() -> void:
 	off.give_up()
 	check(off.over and not off.victory() and gs.Battle.count(off.result()["attacker"]["lost"]) < 6, "who turns back saves most of the fleet")
 	var home := new_battle(theirs, ours, 5, {"mine": 1})
-	check(home.mine == 1 and home.top == 1 and home.fleet(1).all(func(x): return x.pos.y < 830.0), "at home our ships lie before the quay")
+	check(home.mine == 1 and home.top == 1 and home.fleet(1).all(func(x): return x.pos.y < home.field.y / 2.0), "at home our ships lie before the quay")
 	play(home)
 	check(home.victory() and not home.result()["won"], "the defender's victory")
+	# Who holds the sea tows some of the shattered hulls home, the beaten do not.
+	var even := new_battle({"kadirga": 60}, {"kadirga": 44}, 4)
+	play(even)
+	check(even.victory() and even.towed(0, "kadirga", 20) == 7 and even.towed(1, "kadirga", 20) == 0 and even.towed(0, "ates_kayigi", 20) == 0, "the winner's damaged ships are towed home")
+	# Hulls do not stand in each other: only who boards lies alongside.
+	var run := new_battle({"kadirga": 60, "kalyon": 40}, {"kadirga": 60, "kalyon": 40}, 8)
+	run.start()
+	var crossed := 0
+	var looks := 0
+	while not run.over and run.ticks < 1200:
+		run.step()
+		for s1 in run.ships:
+			for s2 in run.ships:
+				if s1.n < s2.n and s1.out < 0.0 and s2.out < 0.0 and s1.aside != s2 and s2.aside != s1:
+					looks += 1
+					if run.far(s1.pos, s2.pos) < minf(s1.hull.y, s2.hull.y):
+						crossed += 1
+	check(crossed * 200 < looks, "ships keep clear of each other (%d of %d)" % [crossed, looks])
+	# The guns of a town with a sea wall reach out to who comes near; a town without has none.
+	var town := {"level": 8, "look": 3, "plots": {}, "owner": ""}
+	var shore := new_battle({"kadirga": 40}, {"kalyon": 30}, 4, {"town": town})
+	check(not shore.forts.is_empty() and shore.rocks.size() == 1, "guns on the sea wall")
+	check(new_battle({"kadirga": 4}, {"kadirga": 4}, 4).forts.is_empty(), "none on the open sea")
+	var boom := false
+	shore.start()
+	while not shore.over and not boom:
+		shore.events.clear()
+		shore.step()
+		boom = shore.events.any(func(e): return e["k"] == "fort")
+	check(boom, "and they fire")
 	# Prizes come on top of what is left.
 	var found := false
 	for k in 12:
@@ -135,6 +165,7 @@ func _abroad() -> void:
 	check(m["phase"] == "sea" and gs.akin_waits(m["id"]), "still there after a restart")
 	var d: RefCounted = gs.open_akin(m["id"])
 	check(d != null and "ships" in d and d.mine == 0, "the sea battle is laid out")
+	check(not d.town.is_empty() and not d.town["plots"].is_empty(), "before the town it is about")
 	gs.begin_akin(m["id"])
 	check(gs.akin_waiting().is_empty() and gs.open_akin(m["id"]) == null, "no second try once begun")
 	play(d)
@@ -190,6 +221,7 @@ func _at_home() -> void:
 		if led:
 			var d: RefCounted = gs.open_akin(m["id"])
 			check(d.mine == 1 and d.afloat(1) == 22, "our warships meet him")
+			check(d.town["plots"]["slot_01"] == ["divan", 12] or d.town["plots"]["slot_01"][1] == 12, "with our own town behind them")
 			gs.begin_akin(m["id"])
 			play(d)
 			gs.city["units"]["kadirga"] = 13   # three were finished meanwhile
@@ -240,11 +272,35 @@ func _screen() -> void:
 	hud.dialog.sea_practice_wanted.emit()
 	await frames(4)
 	page = hud.raid_page
+	var tap := func(at: Vector2, on: bool):
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = at
+		e.pressed = on
+		page._on_touch(e)
+	page._look(page._eye, 0.8)
+	var eye: Vector2 = page._eye
+	page._look(Vector2(-300, -300), 0.8)
+	eye = page._eye
+	tap.call(Vector2(600, 500), true)
+	var pull := InputEventMouseMotion.new()
+	pull.button_mask = MOUSE_BUTTON_MASK_LEFT
+	pull.position = Vector2(500, 440)
+	pull.relative = Vector2(-100, -60)
+	page._held = null
+	page._on_touch(pull)
+	tap.call(Vector2(500, 440), false)
+	check(page._eye.x < eye.x and page._eye.y < eye.y and not page._follow, "a finger on the water moves the picture")
+	page._zoom_at(Vector2(300, 400), 100.0)
+	check(is_equal_approx(page._zoom, page.NEAREST), "it comes near")
+	page._zoom_at(Vector2(300, 400), 0.001)
+	check(is_equal_approx(page._zoom, page._least_zoom()), "and goes far, not past the edge")
 	page._on_start()
 	check(page.sim.begun, "the battle begins")
-	page.pick([page.sim.fleet(0)[0]])
-	page._order(page.sim.fleet(1)[0].pos)
-	check(page.sim.fleet(0)[0].target == page.sim.fleet(1)[0], "a tap on the enemy is an order")
+	check(page.sim.mine == 1 and not page.sim.town.is_empty(), "before our own quay")
+	page.pick([page.sim.fleet(1)[0]])
+	page._order(page.sim.fleet(0)[0].pos)
+	check(page.sim.fleet(1)[0].target == page.sim.fleet(0)[0], "a tap on the enemy is an order")
 	page._on_command("borda")
 	for i in 2600:
 		if page.sim.over:

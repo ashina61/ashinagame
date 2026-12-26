@@ -75,6 +75,7 @@ const Hisar := preload("res://scripts/core/hisar.gd")
 const Ferman := preload("res://scripts/core/ferman.gd")
 const Olay := preload("res://scripts/core/olay.gd")
 const Fetih := preload("res://scripts/core/fetih.gd")
+const Devriye := preload("res://scripts/core/devriye.gd")
 const Naval := preload("res://scripts/core/naval.gd")
 const Settle := preload("res://scripts/core/settle.gd")
 const MAX_REPORTS := 30
@@ -178,6 +179,7 @@ var works: Eser = Eser.new(self)
 var towers: Kule = Kule.new(self)
 var tales: Olay = Olay.new(self)
 var campaign: Fetih = Fetih.new(self)
+var patrol: Devriye = Devriye.new(self)
 ## A town on its way to live beside its alliance.
 var goc: Goc = Goc.new(self)
 ## The island of our alliance, its külliye and its purse.
@@ -291,6 +293,7 @@ func new_game() -> void:
 	works.read({})
 	tales.read({})
 	campaign.read({})
+	patrol.read({})
 	forts.begin(now())
 	fermans.read({})
 	goc.read({})
@@ -929,7 +932,7 @@ func _next_event_after(t: float) -> float:
 		if float(until) > t:
 			next = minf(next, float(until))
 	next = minf(next, Season.edge(t))
-	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(minf(works.next_event(t), towers.next_event(t)), minf(tales.next_event(t), minf(campaign.next_event(t), minf(goc.next_event(t), minf(yurt.next_event(t), minf(forts.next_event(t), fermans.next_event(t))))))))))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(minf(works.next_event(t), towers.next_event(t)), minf(tales.next_event(t), minf(minf(campaign.next_event(t), patrol.next_event(t)), minf(goc.next_event(t), minf(yurt.next_event(t), minf(forts.next_event(t), fermans.next_event(t))))))))))
 
 func _handle_events(t: float) -> void:
 	var before := _catching
@@ -978,6 +981,7 @@ func _events(t: float) -> void:
 	towers.tick(t)
 	tales.tick(t)
 	campaign.tick(t)
+	patrol.tick(t)
 	goc.tick(t)
 	yurt.tick(t)
 	forts.tick(t)
@@ -1222,7 +1226,7 @@ func to_dict() -> Dictionary:
 		"time_debt": time_debt.duplicate(), "game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "talk": talk.data.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "forts": forts.to_dict(), "fermans": fermans.to_dict(), "campaign": campaign.to_dict(), "goc": goc.data.duplicate(true), "sea": SEA_VERSION,
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "talk": talk.data.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "forts": forts.to_dict(), "fermans": fermans.to_dict(), "campaign": campaign.to_dict(), "patrol": patrol.to_dict(), "goc": goc.data.duplicate(true), "sea": SEA_VERSION,
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
@@ -1375,6 +1379,7 @@ func _load_empire(data: Dictionary) -> void:
 	works.read(data.get("works"))
 	tales.read(data.get("tales"))
 	campaign.read(data.get("campaign"))
+	patrol.read(data.get("patrol"))
 	goc.read(data.get("goc"))
 	forts.read(data.get("forts"), last_tick)
 	fermans.read(data.get("fermans"))
@@ -4363,6 +4368,8 @@ func _report_news(r: Dictionary) -> String:
 		return ("%s limanı kurtarıldı!" if r["won"] else "%s: donanma ablukayı yaramadı.") % r.get("target", "")
 	if r.get("mode", "") == "hisar":
 		return ("%s alındı!" if r.get("taken", false) else "%s: akının surları dövdü." if r["won"] else "%s: akın geri püskürtüldü.") % r.get("target", "")
+	if r.get("mode", "") == "devriye":
+		return ("Devriye: %s yenildi!" if r["won"] else "Devriye: %s kaçtı.") % r.get("target", "")
 	if r.get("mode", "") == "fetih":
 		return ("Fetih seferi: %s düştü!" if r["won"] else "Fetih seferi: %s dayandı.") % r.get("target", "")
 	if r.get("mode", "") == "blockade":

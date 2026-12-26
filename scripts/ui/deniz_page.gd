@@ -1,7 +1,9 @@
 extends Control
 ## Deniz cengi: the sea battle the player leads (core/deniz.gd). A tap picks one of his ships, the
 ## next one sends her: on open water she sails there, on an enemy she fires at him. The four
-## commands help the whole fleet. Draws what the simulation tells and changes nothing of it.
+## commands help the whole fleet. One finger on open water pushes the sea about, two bring it nearer;
+## left alone the picture follows the battle by itself. Draws what the simulation tells and changes
+## nothing of it. The water, the islets and the town behind: deniz_yer.gd.
 
 signal closed
 signal waited_out
@@ -12,6 +14,10 @@ const Battle := preload("res://scripts/core/battle.gd")
 const Film := preload("res://scripts/ui/battle_film.gd")
 const Akin := preload("res://scripts/ui/akin_page.gd")
 const CityAir := preload("res://scripts/city_air.gd")
+const Place := preload("res://scripts/ui/deniz_yer.gd")
+const Bunting := preload("res://scripts/bunting.gd")
+const Sancak := preload("res://scripts/sancak.gd")
+const DayLight := preload("res://scripts/day_light.gd")
 const WIDE := 600.0
 const LOW := 226.0
 const GOLD := Color("ffda8a")
@@ -19,13 +25,20 @@ const PALE := Color("fff4dc")
 const OURS := Color("7fd08a")
 const THEIRS := Color("e8705a")
 ## The pictures: tools/gorsel/sehir3d/savas.py WAYS; ways to the left are the mirror pictures.
-const WAYS := [0.0, 30.0, 60.0, 90.0, -30.0, -60.0, -90.0]
+const WAYS := [-90.0, -75.0, -60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0, 75.0, 90.0]
 const CELL := Vector2(256, 224)
 const FOOT := 76.6
 const BIG := 1.0
 const ROWS := ["cektiri", "kadirga", "bastarda", "kalyon", "mavna", "ates_kayigi", "levazim"]
 ## Half the length of the hull and the guns along it, in the field's units.
 const HULL := {"cektiri": [46.0, 1], "kadirga": [62.0, 2], "bastarda": [72.0, 3], "mavna": [60.0, 5], "kalyon": [70.0, 7], "ates_kayigi": [35.0, 0], "levazim": [55.0, 0]}
+## How near the picture can be brought, and how far the town above and the open sea below may show.
+const NEAREST := 1.5
+const ABOVE := 430.0
+const BELOW := 220.0
+const OPENING := 5.6
+## Before a harbour the sea towers at both ends of its chain can be seen too.
+const ASIDE := 130.0
 const SHAPE_NAMES := {"saf": "Düz saf", "kama": "Kama", "hilal": "Hilal"}
 const SHAPE_WORDS := {"saf": "Düz saf: her gemi önündekiyle karşılaşır.",
 	"kama": "Kama: ortadaki gemi önden girer, düşman hattını ikiye böler.",
@@ -39,7 +52,11 @@ var settle := Callable()       # what comes of a battle that is no mission: (sim
 var picked: Array = []         # the ships that hear the next order; none: all of them
 
 var _world := Control.new()
+var _place: Place
 var _stage := Control.new()
+var _glow := Control.new()        # smoke, fire and signs: the dark of the evening does not dim them
+var _colours: Array = [{}, {}]
+var _night := 0.0
 var _touch := Control.new()
 var _top := Control.new()
 var _panel := Control.new()
@@ -63,6 +80,13 @@ var _words: Array = []
 var _time := 0.0
 var _lag := 0.0
 var _shake := 0.0
+var _zoom := 0.55                  # units of 600 to the field's
+var _eye := Vector2.ZERO           # the field's corner on the page, in units of 600
+var _follow := true
+var _touched := 99.0
+var _fingers := {}
+var _slid := false
+var _opening := 0.0                # the picture goes from the town to the fleets
 var _word := ""
 var _word_t := 9.0
 var _heard := {}
@@ -75,7 +99,7 @@ var _raked := -9.0
 var _taught := 0
 
 static func art(_battle: RefCounted) -> PackedStringArray:
-	return [Film.DIR + "gemi_al_yon.webp", Film.DIR + "gemi_mavi_yon.webp", Film.DIR + "deniz.webp"]
+	return PackedStringArray([Film.DIR + "gemi_al_yon.webp", Film.DIR + "gemi_mavi_yon.webp"]) + Place.art(_battle)
 
 func setup(battle: Deniz, mission_id := "", _orders := []) -> void:
 	name = "DenizPage"
@@ -84,45 +108,45 @@ func setup(battle: Deniz, mission_id := "", _orders := []) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	clip_contents = true
-	_air.most = 300
+	_air.most = 420
+	_colours[sim.mine] = GameState.my_banner()
+	_colours[1 - sim.mine] = GameState.banner_of(sim.foe_name) if sim.foe_name != "" else {"color": Color("2c5d9b"), "emblem": "hilal"}
+	_night = DayLight.dusk()
 	_sheets = [null, null]
 	_sheets[sim.mine] = load(Film.DIR + "gemi_al_yon.webp")
 	_sheets[1 - sim.mine] = load(Film.DIR + "gemi_mavi_yon.webp")
 	var back := ColorRect.new()
-	back.color = Color("226377")
+	back.color = Color("1b5a6c")
 	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	back.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(back)
 	# With a size of their own: an empty layer that the shaking pushes off the edge is not drawn at all.
-	_world.size = Vector2(900, 2100)
+	_world.size = sim.field
 	_stage.size = _world.size
+	_glow.size = _world.size
 	_world.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_world)
-	var water := ShaderMaterial.new()
-	water.shader = preload("res://scripts/ui/battle_sea.gdshader")
-	for i in 2:
-		# The painting, and its lower half once more upside down for tall phones.
-		var sea := TextureRect.new()
-		var tex: Texture2D = load(Film.DIR + "deniz.webp")
-		if i == 1:
-			var part := AtlasTexture.new()
-			part.atlas = tex
-			part.region = Rect2(0, tex.get_height() * 0.6, tex.get_width(), tex.get_height() * 0.4)
-			tex = part
-			sea.flip_v = true
-			sea.position.y = 1503.0
-			sea.size = Vector2(900, 601)
-		else:
-			sea.size = Vector2(900, 1503)
-			sea.material = water
-		sea.texture = tex
-		sea.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		sea.mouse_filter = MOUSE_FILTER_IGNORE
-		_world.add_child(sea)
+	_place = Place.new()
+	_place.setup(sim)
+	_world.add_child(_place)
 	_stage.mouse_filter = MOUSE_FILTER_IGNORE
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.draw.connect(_draw_stage)
 	_world.add_child(_stage)
+	# The hour of the day lies on sea, town and ships alike.
+	var hour := ColorRect.new()
+	hour.color = DayLight.light_at(DayLight.hour())
+	hour.position = Vector2(-Place.SPARE, -ABOVE * 2.0)
+	hour.size = sim.field + Vector2(Place.SPARE * 2.0, ABOVE * 3.0 + BELOW)
+	hour.mouse_filter = MOUSE_FILTER_IGNORE
+	var shade := CanvasItemMaterial.new()
+	shade.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	hour.material = shade
+	hour.visible = hour.color != Color.WHITE
+	_world.add_child(hour)
+	_glow.mouse_filter = MOUSE_FILTER_IGNORE
+	_glow.draw.connect(_draw_glow)
+	_world.add_child(_glow)
 	_touch.name = "Field"
 	_touch.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_touch.gui_input.connect(_on_touch)
@@ -133,6 +157,7 @@ func setup(battle: Deniz, mission_id := "", _orders := []) -> void:
 	_build_panel()
 	resized.connect(_layout)
 	_layout()
+	_open_view()
 	_say("Gemine dokun, sonra duracağı yere dokun. Hazırsan savaşı başlat.")
 	Audio.play("muster", -4.0)
 	Audio.battle(true)
@@ -268,6 +293,7 @@ func _on_start() -> void:
 		GameState.begin_akin(mission)
 	elif settle.is_valid():
 		GameState.campaign.begin()
+		GameState.patrol.begin()
 	sim.start()
 	_shout("Cenk başladı!")
 	Audio.play("nara", -3.0)
@@ -313,30 +339,69 @@ func _on_field(at: Vector2) -> Vector2:
 	return (at - _world.position) / _world.scale
 
 func _on_touch(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.index == 0:
+				_fingers.clear()
+			_fingers[event.index] = event.position
+			if _fingers.size() > 1:
+				_let_go()
+		else:
+			_fingers.erase(event.index)
+	elif event is InputEventScreenDrag and _fingers.has(event.index):
+		var before: Array = _fingers.values()
+		_fingers[event.index] = event.position
+		if before.size() == 2:
+			var after: Array = _fingers.values()
+			var mid: Vector2 = (after[0] + after[1]) / 2.0
+			_take_over()
+			_look(_eye + (mid - (before[0] + before[1]) / 2.0) / (size.x / WIDE), _zoom)
+			_zoom_at(mid, (after[0] as Vector2).distance_to(after[1]) / maxf(20.0, (before[0] as Vector2).distance_to(before[1])))
+	elif event is InputEventMouseButton:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				_zoom_at(event.position, 1.1)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				_zoom_at(event.position, 1.0 / 1.1)
+			MOUSE_BUTTON_LEFT:
+				if event.pressed and _fingers.size() < 2:
+					_press = event.position
+					_slid = false
+					_held = sim.at(_on_field(event.position), sim.mine, _near()) if not sim.over else null
+				elif not event.pressed:
+					if _press != Vector2.INF:
+						_tap(event.position)
+					_let_go()
+	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT and _press != Vector2.INF and _fingers.size() < 2:
+		if not _slid and event.position.distance_to(_press) > 16.0 * size.x / WIDE:
+			_slid = true
+		if _held:
+			_drag = _on_field(event.position)
+		elif _slid:
+			_take_over()
+			_look(_eye + event.relative / (size.x / WIDE), _zoom)
+
+## As far as this from a ship a finger still means her.
+func _near() -> float:
+	return clampf(44.0 / _zoom, 60.0, 110.0)
+
+func _let_go() -> void:
+	_press = Vector2.INF
+	_drag = Vector2.INF
+	_held = null
+
+func _tap(where: Vector2) -> void:
 	if sim.over:
 		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		var at := _on_field(event.position)
-		if event.pressed:
-			_press = at
-			_held = sim.at(at, sim.mine)
-			return
-		if _press == Vector2.INF:
-			return
-		var far_ := _press.distance_to(at)
-		if _held and far_ > 46.0:
-			# Pulled from the ship to where she shall go.
-			picked = [_held]
-			_order(at)
-		elif _held:
-			pick([_held])
-		else:
-			_order(at)
-		_press = Vector2.INF
-		_drag = Vector2.INF
-		_held = null
-	elif event is InputEventMouseMotion and _held:
-		_drag = _on_field(event.position)
+	var at := _on_field(where)
+	if _held and _slid:
+		# Pulled from the ship to where she shall go.
+		picked = [_held]
+		_order(at)
+	elif _held:
+		pick([_held])
+	elif not _slid:
+		_order(at)
 
 ## One tap on the water or on an enemy, in the field's own units.
 func _order(at: Vector2) -> void:
@@ -369,6 +434,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_word_t += delta
 	_shake = maxf(0.0, _shake - delta * 2.4)
+	_guide(delta)
 	_watch_wait()
 	if sim.begun and not sim.over:
 		_lag += delta
@@ -401,6 +467,7 @@ func _process(delta: float) -> void:
 		_little_things(s, delta)
 	_world.position = _home + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 9.0 * _shake * _shake
 	_stage.queue_redraw()
+	_glow.queue_redraw()
 	_top.queue_redraw()
 
 func _refresh_cards() -> void:
@@ -451,9 +518,10 @@ func _little_things(s: Object, delta: float) -> void:
 		_air.puff(_seen(s) + Vector2(randf_range(-50, 50), randf_range(-8, 8)), sim.wind * 14.0 + Vector2(0, -6), 24, 74, Color(0.9, 0.9, 0.88, 0.6), 2.4)
 	if s.moving:
 		var trail: Array = _wakes.get_or_add(s, [])
-		if trail.is_empty() or (trail[-1][0] as Vector2).distance_to(s.pos) > 11.0:
-			trail.append([s.pos, _time])
-			if trail.size() > 16:
+		var stern: Vector2 = _seen(s) - Vector2(cos(s.way), sin(s.way) / Deniz.DEEP) * s.hull.x * 0.72
+		if trail.is_empty() or (trail[-1][0] as Vector2).distance_to(stern) > 12.0:
+			trail.append([stern, _time])
+			if trail.size() > 22:
 				trail.pop_front()
 
 ## Where a ship is seen between two steps.
@@ -470,6 +538,11 @@ func _hear() -> void:
 					_shout("Düşman borda ateşi açıyor!")
 			"fire":
 				_broadside(e["s"], e["to"], e["shot"])
+			"fort":
+				_fort_fires(e["at"], e["to"], e["shot"])
+			"flag":
+				_shout("Düşman amiral gemisi battı!" if e["side"] != sim.mine else "Amiral gemimiz battı!")
+				_shake = 1.0
 			"blow":
 				var at: Vector2 = (e["s"].pos + e["to"].pos) / 2.0
 				_sound("kilic", -13.0, 0.25)
@@ -485,9 +558,9 @@ func _hear() -> void:
 				for i in 6:
 					_air.puff((e["at"] as Vector2) + Vector2(randf_range(-14, 14), 0), Vector2(randf_range(-30, 30), randf_range(-80, -30)), 8, 18, Color(0.92, 0.97, 1.0, 0.8), 0.7)
 			"hit":
-				if e["rake"] and e["s"].side == sim.mine and _time - _raked > 2.5:
+				if e["rake"] and e["s"] and e["s"].side == sim.mine and _time - _raked > 2.5:
 					_raked = _time
-					_words.append({"at": e["to"].pos - Vector2(0, 60), "text": "Boydan vurdu!", "t": 0.0, "color": GOLD})
+					_say_there(e["to"].pos - Vector2(0, 60), "Boydan vurdu!", GOLD)
 			"mend":
 				for i in 3:
 					_air.puff((e["at"] as Vector2) + Vector2(randf_range(-26, 26), -14), Vector2(0, -26), 5, 2, Color(0.6, 1.0, 0.65, 0.9), 0.8)
@@ -517,7 +590,7 @@ func _sink(s: Object) -> void:
 	_wood(s.pos, 8)
 	_shake = maxf(_shake, 0.55)
 	_sound("yikim", -7.0, 0.2)
-	_words.append({"at": s.pos - Vector2(0, 46), "text": "Battı!", "t": 0.0, "color": GOLD if s.side != sim.mine else THEIRS})
+	_say_there(s.pos - Vector2(0, 46), "Battı!", GOLD if s.side != sim.mine else THEIRS)
 
 func _wood(at: Vector2, n: int) -> void:
 	for i in n:
@@ -538,6 +611,25 @@ func _broadside(s: Object, to: Object, shot: Dictionary) -> void:
 		_balls.append({"kind": "ball", "from": from, "to": to.pos + off, "t": -late, "life": maxf(0.2, float(shot["life"])), "arc": 22.0, "wet": shot["miss"] or absf(off.x) > 30.0})
 	_shake = maxf(_shake, 0.06 * guns)
 	_sound("top", -15.0 + guns, 0.09)
+
+## A gun of the sea wall.
+func _fort_fires(at: Vector2, to: Object, shot: Dictionary) -> void:
+	var from := at - Vector2(0, 34)
+	var out := (Vector2(to.pos) - from).normalized()
+	for i in 2:
+		_air.flash(from + Vector2(i * 16.0 - 8.0, 0), 0.8, out, i * 0.12)
+		_balls.append({"kind": "ball", "from": from, "to": to.pos + Vector2(randf_range(-30, 30), randf_range(-14, 14)), "t": -i * 0.12, "life": maxf(0.3, float(shot["life"])), "arc": 46.0, "wet": shot["miss"] or i == 1})
+	_shake = maxf(_shake, 0.2)
+	_sound("top", -9.0, 0.12)
+
+## A word over the water; one that would stand on another stands above it.
+func _say_there(at: Vector2, text: String, color: Color) -> void:
+	var line := 30.0 / _zoom
+	for w in _words:
+		var off: Vector2 = at - w["at"]
+		if absf(off.x) < line * 5.0 and absf(off.y) < line:
+			at.y = w["at"].y - line
+	_words.append({"at": at, "text": text, "t": 0.0, "color": color})
 
 func _splash(b: Dictionary) -> void:
 	var at: Vector2 = b["to"]
@@ -560,6 +652,7 @@ func _ended() -> void:
 		return
 	_finish.hide()
 	_over_at = _time
+	_follow = true
 	_shout("Deniz bizim!" if sim.victory() else "Çekiliyoruz!")
 	if mission != "":
 		report = GameState.finish_akin(mission, sim)
@@ -596,6 +689,8 @@ func _show_end() -> void:
 	var prize: Dictionary = fight.get("captured", {})
 	if not prize.is_empty() and not practice:
 		line.call("Ele geçirilen gemiler donanmana katıldı: " + ", ".join(prize.keys().map(func(id): return "%d %s" % [prize[id], GameData.unit_name(id)])), 20, GOLD)
+	if fight.has("towed") and not practice:
+		line.call("Yara alan %d gemi yedekte çekilip kurtarıldı." % fight["towed"], 20, OURS)
 	line.call(_what_next(), 20, Color("d8c8a8"))
 	var go := UI.button("Devam", true)
 	go.name = "Home"
@@ -625,7 +720,6 @@ func _what_next() -> String:
 # --- Layout --------------------------------------------------------------------------------------------
 
 var _home := Vector2.ZERO
-var _deep := false
 
 func _layout() -> void:
 	if _finish == null:
@@ -644,17 +738,98 @@ func _layout() -> void:
 	_finish.size = Vector2(124, 52)
 	_hint.position = Vector2(20, -92)
 	_hint.size = Vector2(WIDE - 40, 84)
-	# The whole field between the bar above and the panel below; the quay slips under the bar.
-	var z := size.x / Deniz.FIELD.x
-	_world.scale = Vector2(z, z)
-	var free := size.y - LOW * k
-	if not sim.begun and not sim.over and absf(free / z - 40.0 - sim.field.y) > 1.0 and not _deep:
-		_deep = true
-		sim.deepen(free / z - 40.0)
-	_home = Vector2(0, minf(0.0, free - (sim.field.y + 26.0) * z))
-	if _home.y > -1.0:
-		_home.y = 0.0
+	_look(_eye, _zoom)
+
+# --- The view ----------------------------------------------------------------------------------------
+
+func _room() -> float:
+	return size.y / (size.x / WIDE) - LOW
+
+func _least_zoom() -> float:
+	return maxf(WIDE / (sim.field.x + _aside() * 2.0), _room() / (sim.field.y + ABOVE + BELOW))
+
+func _aside() -> float:
+	return 0.0 if sim.town.is_empty() else ASIDE
+
+func _look(eye: Vector2, zoom: float) -> void:
+	var k := size.x / WIDE
+	_zoom = clampf(zoom, _least_zoom(), NEAREST)
+	_eye = Vector2(clampf(eye.x, WIDE - (sim.field.x + _aside()) * _zoom, _aside() * _zoom), clampf(eye.y, _room() - (sim.field.y + BELOW) * _zoom, ABOVE * _zoom))
+	_world.scale = Vector2(_zoom, _zoom) * k
+	_home = _eye * k
 	_world.position = _home
+
+func _zoom_at(at: Vector2, by: float) -> void:
+	_take_over()
+	var spot := at / (size.x / WIDE)
+	var z := clampf(_zoom * by, _least_zoom(), NEAREST)
+	_look(spot - (spot - _eye) * z / _zoom, z)
+
+## The player moves the picture himself: it stays as he puts it for a while.
+func _take_over() -> void:
+	_follow = false
+	_touched = 0.0
+	_opening = 0.0
+
+## Which corner and nearness show this piece of the field between the bar above and the panel.
+func _frame(r: Rect2) -> Array:
+	var room := _room()
+	var zoom := clampf(minf(WIDE / r.size.x, (room - 130.0) / r.size.y), _least_zoom(), 0.92)
+	return [Vector2(WIDE / 2.0, 130.0 + (room - 130.0) / 2.0) - r.get_center() * zoom, zoom]
+
+## All that still fights, with some water round it.
+func _battle() -> Rect2:
+	var r := Rect2()
+	for s in sim.ships:
+		if s.out < 0.0 and not s.fled:
+			r = r.expand(s.pos) if r.has_area() else Rect2(s.pos, Vector2.ONE)
+	if not r.has_area():
+		return Rect2(sim.field * 0.25, sim.field * 0.5)
+	r = r.grow_individual(150, 170, 150, 110)
+	# Never so near that the sea is lost sight of.
+	var more := (Vector2(760, 640) - r.size).max(Vector2.ZERO) / 2.0
+	return r.grow_individual(more.x, more.y, more.x, more.y)
+
+## The town and its harbour first, then out to the ships.
+func _open_view() -> void:
+	if size.x < 1.0:
+		return
+	_opening = OPENING if not sim.town.is_empty() else 2.6
+	if sim.town.is_empty():
+		var all := _frame(Rect2(Vector2.ZERO, sim.field))
+		_look(all[0], all[1])
+	else:
+		_along(0.0)
+
+## Along the harbour, from the one sea tower to the other.
+func _along(t: float) -> void:
+	var wide := WIDE / 0.62
+	var x := lerpf(-ASIDE, sim.field.x + ASIDE - wide, ease(t, -1.7))
+	_look(Vector2(-x * 0.62, _room() * 0.52 - 190.0 * 0.62), 0.62)
+
+func _guide(delta: float) -> void:
+	_touched += delta
+	if _touched > 7.0 and _held == null and sim.begun:
+		_follow = true
+	if not _follow:
+		return
+	# A picture that came late is no reason to jump.
+	delta = minf(delta, 0.07)
+	var quick := 1.1
+	if _opening > 0.0:
+		_opening -= delta
+		if _opening > 2.0:
+			if not sim.town.is_empty():
+				_along(1.0 - (_opening - 2.0) / (OPENING - 2.0))
+			return   # a look at the town
+		quick = 2.4
+	var to := _frame(_battle())
+	var u := 1.0 - exp(-delta * quick)
+	# The middle of the picture goes there, not its corner: nearing does not swing about.
+	var mid := Vector2(WIDE / 2.0, _room() / 2.0)
+	var on: Vector2 = ((mid - _eye) / _zoom).lerp((mid - to[0]) / to[1], u)
+	var zoom := lerpf(_zoom, to[1], u)
+	_look(mid - on * zoom, zoom)
 
 # --- Drawing ---------------------------------------------------------------------------------------------
 
@@ -750,24 +925,56 @@ func _draw_stage() -> void:
 		var way: Vector2 = Vector2.from_angle(p["way"] + sin(_time + p["at"].x) * 0.1) * Vector2(9, 5)
 		var on: Vector2 = p["at"] + Vector2(0, sin(_time * 1.6 + p["at"].x) * 1.5)
 		_stage.draw_line(on - way, on + way, Color(0.36, 0.24, 0.14, fade), 3.4, true)
-	_draw_orders()
+	for s in _shown():
+		_draw_ship(s)
+
+## The ships on the picture, the far ones first; one that sinks is seen until the sea has closed over her.
+func _shown() -> Array:
 	var seen := sim.ships.filter(func(s): return s.out < 0.0 or not s.fled and sim.ticks * Deniz.STEP + (_time - _over_at if sim.over else 0.0) - s.out < 4.4)
 	seen.sort_custom(func(a, b): return a.pos.y < b.pos.y)
-	for s in seen:
-		_draw_ship(s)
+	return seen
+
+func _draw_glow() -> void:
+	_draw_orders()
+	var seen := _shown()
+	if _night > 0.3:
+		# Lanterns at stern and bow.
+		for s in seen:
+			if s.out < 0.0:
+				var along: Vector2 = Vector2(cos(s.way), sin(s.way) / Deniz.DEEP) * s.hull.x * 0.8
+				for u in [-1.0, 0.9]:
+					var at: Vector2 = _seen(s) + along * u - Vector2(0, 24)
+					_glow.draw_texture_rect(_blot, Rect2(at - Vector2(22, 22), Vector2(44, 44)), false, Color(1.0, 0.72, 0.32, 0.55 * _night))
+					_glow.draw_texture_rect(_blot, Rect2(at - Vector2(4, 4), Vector2(8, 8)), false, Color(1.0, 0.95, 0.75, _night))
 	for b in _balls:
 		if b["t"] >= 0.0:
 			_draw_ball(b)
-	_air.draw(_stage)
+	_air.draw(_glow)
 	for r in _rings:
 		var u: float = r["t"] / 0.7
 		var c: Color = r["color"]
 		_ring(r["at"], lerpf(8.0, r["to"], 1.0 - (1.0 - u) * (1.0 - u)), Color(c, (1.0 - u) * c.a), 3.5)
+	_draw_flags(seen)
 	for s in seen:
 		if s.out < 0.0 and not s.fled:
 			_draw_state(s)
 	for w in _words:
-		_text(_stage, (w["at"] as Vector2) - Vector2(0, 30.0 * ease(minf(w["t"], 1.0), 0.4)), w["text"], 30, Color(w["color"], clampf((1.5 - w["t"]) * 2.5, 0.0, 1.0)), true)
+		_text(_glow, (w["at"] as Vector2) - Vector2(0, 30.0 * ease(minf(w["t"], 1.0), 0.4)), w["text"], int(22.0 / _zoom), Color(w["color"], clampf((1.5 - w["t"]) * 2.5, 0.0, 1.0)), true)
+
+## The admirals fly the sancak of their lords.
+func _draw_flags(seen: Array) -> void:
+	var cloth := Bunting.new()
+	var any := false
+	for s in seen:
+		if s.flag and s.out < 0.0:
+			any = true
+			var k := clampf(0.62 / _zoom, 0.9, 1.5)
+			var foot := _seen(s) - Vector2(0, 58)
+			var head := cloth.pole(foot, 74.0 + 14.0 * k, 3.0)
+			var look: Dictionary = _colours[s.side]
+			cloth.fly(head, 54.0 * k, 32.0 * k, _time * 3.0 + s.n, look["color"], Sancak.arma(look["emblem"]))
+	if any:
+		cloth.hang(_glow)
 
 var _over_at := 0.0
 
@@ -775,17 +982,33 @@ func _ring(at: Vector2, r: float, color: Color, wide := 2.5) -> void:
 	var line := PackedVector2Array()
 	for i in 41:
 		line.append(at + Vector2.from_angle(i * TAU / 40.0) * Vector2(r, r / Deniz.DEEP))
-	_stage.draw_polyline(line, color, wide, true)
+	_glow.draw_polyline(line, color, wide / minf(1.0, _zoom * 1.3), true)
 
-## Foam behind who sails, spreading and fading.
+## Foam behind who sails: two lines that part, with the churned water between them.
 func _draw_wakes() -> void:
 	for s in _wakes:
 		var trail: Array = _wakes[s]
-		for p in trail:
-			var age: float = _time - p[1]
-			if age < 3.6:
-				var r := 13.0 + age * 9.0
-				_stage.draw_texture_rect(_blot, Rect2((p[0] as Vector2) - Vector2(r, r * 0.45) + Vector2(0, 2), Vector2(r, r * 0.45) * 2.0), false, Color(0.88, 0.96, 1.0, 0.30 * (1.0 - age / 3.6)))
+		var left := PackedVector2Array()
+		var right := PackedVector2Array()
+		var tones := PackedColorArray()
+		for i in trail.size():
+			var age: float = _time - trail[i][1]
+			if age >= 4.5:
+				continue
+			var at: Vector2 = trail[i][0]
+			var before: Vector2 = trail[maxi(0, i - 1)][0]
+			var after: Vector2 = trail[mini(trail.size() - 1, i + 1)][0]
+			var out := (after - before).normalized().orthogonal() * (5.0 + age * 11.0)
+			out.y /= Deniz.DEEP
+			var fade := 1.0 - age / 4.5
+			left.append(at + out)
+			right.append(at - out)
+			tones.append(Color(0.90, 0.97, 1.0, 0.20 * fade * minf(1.0, age * 3.0)))
+			var r := 9.0 + age * 8.0
+			_stage.draw_texture_rect(_blot, Rect2(at - Vector2(r, r * 0.5), Vector2(r, r * 0.5) * 2.0), false, Color(0.86, 0.95, 1.0, 0.34 * fade * fade))
+		if left.size() > 1:
+			_stage.draw_polyline_colors(left, tones, 5.0, true)
+			_stage.draw_polyline_colors(right, tones, 5.0, true)
 
 ## The way each ship of ours is ordered, and the pull of the finger.
 func _draw_orders() -> void:
@@ -810,7 +1033,7 @@ func _dashes(a: Vector2, b: Vector2, color: Color) -> void:
 	var way := (b - a) / maxf(long, 1.0)
 	var x := 34.0 + fmod(_time * 30.0, 22.0)
 	while x < long - 16.0:
-		_stage.draw_line(a + way * x, a + way * minf(x + 11.0, long - 12.0), color, 3.0, true)
+		_glow.draw_line(a + way * x, a + way * minf(x + 11.0, long - 12.0), color, 3.0 / minf(1.0, _zoom * 1.3), true)
 		x += 22.0
 
 ## Which picture shows a heading: [column, mirrored]. She keeps the one she has until another fits
@@ -822,7 +1045,7 @@ func _face(s: Object) -> Array:
 	var now: Array = _drawn.get(s, [])
 	if not now.is_empty():
 		var old: float = WAYS[now[0]] if not now[1] else 180.0 - float(WAYS[now[0]])
-		if absf(angle_difference(deg_to_rad(old), s.way)) < deg_to_rad(20.0):
+		if absf(angle_difference(deg_to_rad(old), s.way)) < deg_to_rad(10.0):
 			return now
 	var best := 0
 	for i in WAYS.size():
@@ -863,6 +1086,12 @@ func _draw_ship(s: Object) -> void:
 	var side_on: float = absf(cos(s.way))
 	var shade := Vector2(lerpf(26.0, long, side_on), lerpf(long * 0.62, 15.0, side_on)) * 1.35
 	_stage.draw_texture_rect(_blot, Rect2(at - shade + Vector2(7, 5), shade * 2.0), false, Color(0.01, 0.08, 0.12, 0.62 * fade))
+	if s.aside and s.rammed and s.out < 0.0 and not s.fled:
+		# Made fast with grapnels.
+		var mate := _seen(s.aside)
+		var side := Vector2(cos(s.way), sin(s.way) / Deniz.DEEP) * long * 0.5
+		for u in [-1.0, -0.3, 0.4, 1.0]:
+			_stage.draw_line(at + side * u - Vector2(0, 14), mate + side * u - Vector2(0, 14), Color(0.42, 0.32, 0.2, 0.9), 1.6, true)
 	if s.moving and s.out < 0.0:
 		var bow := at + Vector2(cos(s.way), sin(s.way) / Deniz.DEEP) * long * 0.8
 		_stage.draw_texture_rect(_blot, Rect2(bow - Vector2(18, 8), Vector2(36, 16)), false, Color(0.95, 0.99, 1.0, 0.55 + 0.2 * sin(_time * 6.0 + beat)))
@@ -875,13 +1104,14 @@ func _draw_ship(s: Object) -> void:
 
 ## The hull left, and how many ships sail together under one flag.
 func _draw_state(s: Object) -> void:
-	var at := _seen(s) + Vector2(0, 26)
+	var k := clampf(0.68 / _zoom, 0.8, 1.7)
+	var at := _seen(s) + Vector2(0, 30)
 	var own: bool = s.side == sim.mine
-	var bar := Rect2(at - Vector2(29, 0), Vector2(58, 7))
-	_stage.draw_rect(bar.grow(1.5), Color(0.02, 0.05, 0.08, 0.8))
-	_stage.draw_rect(Rect2(bar.position, Vector2(bar.size.x * s.hp / s.full, 7)), OURS if own else THEIRS)
+	var bar := Rect2(at - Vector2(27, 0) * k, Vector2(54, 6.5) * k)
+	_glow.draw_rect(bar.grow(1.5 * k), Color(0.02, 0.05, 0.08, 0.8))
+	_glow.draw_rect(Rect2(bar.position, Vector2(bar.size.x * s.hp / s.full, bar.size.y)), OURS if own else THEIRS)
 	if s.many > 1:
-		_text(_stage, at + Vector2(33, 11), "×%d" % s.left(), 19, Color.WHITE)
+		_text(_glow, at + Vector2(31, 10) * k, "×%d" % s.left(), int(17.0 * k), Color.WHITE)
 
 func _draw_ball(b: Dictionary) -> void:
 	var u: float = b["t"] / b["life"]
@@ -890,7 +1120,7 @@ func _draw_ball(b: Dictionary) -> void:
 	var past: Vector2 = lift.call(maxf(0.0, u - 0.08))
 	if b["kind"] == "arrow":
 		var way := (at - past).normalized() * 12.0 if at != past else Vector2(12, 0)
-		_stage.draw_line(at - way, at, Color("e8dcc0"), 1.8, true)
+		_glow.draw_line(at - way, at, Color("e8dcc0"), 1.8, true)
 		return
-	_stage.draw_line(past, at, Color(0.2, 0.18, 0.17, 0.35), 6.0, true)
-	_stage.draw_circle(at, 4.2, Color("1f1d1c"), true, -1.0, true)
+	_glow.draw_line(past, at, Color(0.2, 0.18, 0.17, 0.35), 6.0, true)
+	_glow.draw_circle(at, 4.2, Color("1f1d1c"), true, -1.0, true)

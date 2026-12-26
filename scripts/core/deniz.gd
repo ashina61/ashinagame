@@ -1,18 +1,31 @@
 extends RefCounted
-## Deniz cengi: a sea battle the player leads himself. Two lines of ships before a quay; the player
-## tells his ships where to sail and whom to fire on, four commands help them, and the wind, the
-## side a ship shows and the end she is hit from decide how hard a broadside tells. Runs in fixed
-## steps with its own dice. Draws nothing, touches no game state: the screen (scripts/ui/deniz_page.gd)
-## reads `ships`, `shots` and `events`. Rules: data/deniz.json; strength: units.json, research, Tophane.
+## Deniz cengi: a sea battle the player leads himself, before a harbour (the town's own sea wall
+## with its guns, the islet in the bay) or out on the open water among islets. He tells his ships
+## where to sail and whom to fire on; four commands help them. Guns want range and the side of the
+## ship, oars want to lie alongside: every enemy has room for one boarder on each side, the others
+## look for another or keep their distance. Ships steer round each other, round rocks and shores
+## (_steer). Runs in fixed steps with its own dice. Draws nothing, touches no game state: the screen
+## (scripts/ui/deniz_page.gd) reads `ships`, `shots` and `events`. Rules: data/deniz.json; strength:
+## units.json, research, Tophane.
 
 const Battle := preload("res://scripts/core/battle.gd")
 const STEP := 0.1
-const FIELD := Vector2(900, 1230)
+const FIELD := Vector2(1600, 1760)
 ## The sea lies slanted: a yard into the picture is longer than it looks.
 const DEEP := 1.4
-## Two hulls stand at least this far from each other.
-const APART := 86.0
+## A town before the field: its units on the field, and which of its lines is the field's upper edge.
+const TOWN := 0.8
+const TOWN_TOP := 700.0
+## The islet in the bay of every town (in the units of the town), and how far its shallows reach.
+const ISLET := Vector2(652, 1306)
+const SHALLOW := Vector2(176, 100)
+## The guns of the two sea towers that hold the chain (in the units of the town).
+const GUNS := [Vector2(-1070, 985), Vector2(1070, 985)]
 const SHAPES := ["saf", "kama", "hilal"]
+## Half the length and half the breadth of a hull on the water.
+const HULL := {"cektiri": Vector2(46, 12), "kadirga": Vector2(62, 15), "bastarda": Vector2(72, 18), "mavna": Vector2(60, 19), "kalyon": Vector2(70, 20), "ates_kayigi": Vector2(35, 9), "levazim": Vector2(55, 17)}
+## Headings a helmsman weighs against each other, off the way he wants to go.
+const HELM := [0.0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.35, -1.35, 1.8, -1.8, 2.4, -2.4]
 
 class Ship:
 	var n: int
@@ -41,10 +54,19 @@ class Ship:
 	var fled := false
 	var burning := 0.0
 	var moving := false
+	var hull := Vector2(60, 15)
+	var pace := 0.0          # how fast she runs now
+	var round := 0.0         # which way she sails about her enemy: 1 or -1
+	var aside: Ship          # whom she lies alongside
+	var hand := 0            # on which side of her: 1 or -1
+	var flag := false        # the admiral is aboard
 	func left() -> int:
 		return ceili(hp / each - 0.0001) if hp > 0.0 else 0
 
-var field := FIELD          # deeper on a tall screen, before the first shot
+var field := FIELD
+var town := {}              # the town before whose harbour they fight (scripts/town_view.gd for_akin, for_home); {}: open sea
+var rocks: Array = []       # [{"at", "r"}]: islets with their shallows
+var forts: Array = []       # [{"at", "cool"}]: the guns of the sea towers
 var ships: Array = []
 var shots: Array = []
 var events: Array = []
@@ -67,6 +89,7 @@ var _last := [{}, {}]
 var _dice := RandomNumberGenerator.new()
 var _bonus := [{}, {}]
 var _prize := 0.0
+var _shaken := [-9.0, -9.0] # until when a side misses its admiral
 
 static func rules() -> Dictionary:
 	return Battle._gd().deniz
@@ -81,18 +104,26 @@ static func far(a: Vector2, b: Vector2) -> float:
 static func heading(a: Vector2, b: Vector2) -> float:
 	return Vector2(b.x - a.x, (b.y - a.y) * DEEP).angle()
 
-## The water begins below the quay and the lighthouse mole.
-static func shore(x: float) -> float:
-	var u := x / 1.5
-	return 1.5 * (318.0 + maxf(0.0, (u - 300.0) * 0.58) + maxf(0.0, (210.0 - u) * 0.5))
+## Where the water begins: below the quay, or outside the chain where one closes the harbour.
+func shore(x: float) -> float:
+	if town.is_empty():
+		return 70.0
+	var u := absf(x - field.x / 2.0) / (field.x / 2.0)
+	return (396.0 - 34.0 * u * u) if int(town.get("look", 0)) >= 2 else 290.0 + 34.0 * smoothstep(0.86, 1.0, u)
+
+## A spot of the town on the field.
+static func on_field(p: Vector2) -> Vector2:
+	return Vector2(FIELD.x / 2.0 + p.x * TOWN, (p.y - TOWN_TOP) * TOWN)
 
 func setup(attacker: Dictionary, defender: Dictionary, up := {}, seed_ := 1, extra := {}) -> void:
 	_dice.seed = seed_
 	mine = int(extra.get("mine", 0))
 	top = int(extra.get("top", 1))
 	foe_name = String(extra.get("foe", ""))
+	town = extra.get("town", {})
 	_bonus[mine] = up
 	wind = Vector2.from_angle(_dice.randf() * TAU)
+	_lay_out()
 	for id in rules()["commands"]:
 		uses[id] = 1
 		until[id] = [0.0, 0.0]
@@ -102,6 +133,25 @@ func setup(attacker: Dictionary, defender: Dictionary, up := {}, seed_ := 1, ext
 		_might[side] = maxf(1.0, might(side))
 	line_up("saf", 1 - mine)
 	line_up("saf", mine)
+
+## Rocks and guns.
+func _lay_out() -> void:
+	if not town.is_empty():
+		rocks = [{"at": on_field(ISLET), "r": SHALLOW * TOWN, "size": 1.0, "turned": false}]
+		if int(town.get("look", 0)) >= 1:
+			for g in GUNS:
+				forts.append({"at": on_field(g), "cool": 2.0 + _dice.randf() * float(rules()["fort"]["tempo"])})
+		return
+	# The open sea: two or three islets off the middle of the line, never one upon the other.
+	var spots := [Vector2(250, 820), Vector2(1330, 960), Vector2(800, 330), Vector2(1240, 420), Vector2(330, 1240)]
+	for i in range(spots.size() - 1, 0, -1):
+		var j := _dice.randi_range(0, i)
+		var swap: Vector2 = spots[i]
+		spots[i] = spots[j]
+		spots[j] = swap
+	for i in _dice.randi_range(2, 3):
+		var k := _dice.randf_range(0.7, 1.15)
+		rocks.append({"at": spots[i] + Vector2(_dice.randf_range(-50, 50), _dice.randf_range(-40, 40)), "r": SHALLOW * TOWN * k, "size": k, "turned": _dice.randf() < 0.5})
 
 ## Ships of one kind sail in so many hulls on the screen; big fleets stand closer to the flag.
 func _launch(side: int) -> void:
@@ -135,7 +185,13 @@ func _launch(side: int) -> void:
 			s.hit = Battle.attack_of(id, _bonus[side]) * float(s.rule["power"]) * (1.0 if s.rule.has("splash") else rule("pace"))
 			s.armor = Battle.armor_of(id, _bonus[side])
 			s.cool = _dice.randf() * float(s.rule["tempo"])
+			s.hull = HULL.get(id, Vector2(60, 15))
+			s.round = 1.0 if _dice.randf() < 0.5 else -1.0
 			ships.append(s)
+	var strong := ships.filter(func(x): return x.side == side and x.hit > 0.0 and not x.rule.has("splash"))
+	if strong.size() > 1:
+		strong.sort_custom(func(a, b): return a.full * a.hit > b.full * b.hit)
+		strong[0].flag = true
 
 ## Fighting strength still afloat on one side.
 func might(side: int) -> float:
@@ -156,6 +212,10 @@ func _fights(side: int) -> bool:
 
 # --- Before the first shot ----------------------------------------------------------------------
 
+## Where the two lines lie before the first shot.
+const TOP_LINE := 640.0
+const LOW_LINE := 420.0
+
 func _forward(side: int) -> float:
 	return 1.0 if side == top else -1.0
 
@@ -175,35 +235,46 @@ func line_up(kind := "saf", side := -1) -> void:
 		var in_row := row.size() - front if second else front
 		# 0, -1, 1, -2, 2: from the middle outwards.
 		var place := ceilf(k / 2.0) * (-1.0 if k % 2 else 1.0) + (0.5 if in_row % 2 == 0 else 0.0)
-		var back := 104.0 if second else 0.0
+		var back := 118.0 if second else 0.0
 		if kind == "kama":
-			back += absf(place) * 40.0 - 40.0
+			back += absf(place) * 44.0 - 44.0
 		elif kind == "hilal":
-			back -= absf(place) * 38.0 - 30.0
-		var x := 450.0 + place * 156.0
-		var y := 0.0
-		if side == top:
-			y = maxf(shore(x) + 60.0, 640.0) - back * 0.55 + (absf(place) * 0.0)
-		else:
-			y = field.y - 168.0 + back * 0.95
-		s.pos = _in_water(Vector2(x, y))
+			back -= absf(place) * 42.0 - 34.0
+		var x := field.x / 2.0 + place * 176.0
+		var y := TOP_LINE - back if side == top else field.y - LOW_LINE + back
+		s.pos = _clear(Vector2(x, y), s)
 		s.from = s.pos
-		s.way = PI / 2.0 * _forward(side)
+		# Under way at a slant: a line of hulls seen from the bow is a line of sticks.
+		s.way = PI / 2.0 * _forward(side) + deg_to_rad(28.0)
 		s.way_from = s.way
 		s.goal = Vector2.INF
 
-## A tall screen shows more of the open sea: the fleet below stands farther off.
-func deepen(to: float) -> void:
-	if not begun:
-		field.y = clampf(to, FIELD.y, FIELD.y + 150.0)
-		line_up(shape, 1 - top)
-
 func can_place(at: Vector2) -> bool:
-	return at.y > field.y * 0.76 if mine != top else at.y < 830.0 and at.y > shore(at.x) + 20.0
+	return (at.y > field.y - LOW_LINE - 110.0 if mine != top else at.y < TOP_LINE + 90.0 and at.y > shore(at.x) + 20.0) and not _aground(at, 6.0)
 
 func _in_water(at: Vector2) -> Vector2:
-	at.x = clampf(at.x, 56.0, field.x - 56.0)
-	at.y = clampf(at.y, shore(at.x) + 34.0, field.y - 34.0)
+	at.x = clampf(at.x, 60.0, field.x - 60.0)
+	at.y = clampf(at.y, shore(at.x) + 34.0, field.y - 40.0)
+	return at
+
+## In the shallows of an islet, or within so many units of them.
+func _aground(at: Vector2, off := 0.0) -> bool:
+	for r in rocks:
+		var d: Vector2 = (at - r["at"]) / (r["r"] + Vector2(off, off / DEEP))
+		if d.length_squared() < 1.0:
+			return true
+	return false
+
+## The nearest place to this one where a ship can lie: in deep water and clear of the others.
+func _clear(at: Vector2, s: Ship = null) -> Vector2:
+	at = _in_water(at)
+	for ring in 12:
+		for k in (1 if ring == 0 else 12):
+			var to := at + Vector2.from_angle(k * TAU / 12.0) * ring * 30.0
+			if to != _in_water(to) or _aground(to, 24.0):
+				continue
+			if s == null or not ships.any(func(o): return o != s and o.side == s.side and o.out < 0.0 and o.pos != Vector2.ZERO and far(o.pos, to) < 92.0):
+				return to
 	return at
 
 func start() -> void:
@@ -230,12 +301,14 @@ func order(who: Array, spot: Vector2) -> String:
 	if not begun:
 		if who.size() > 1 or not can_place(spot):
 			return ""
-		who[0].pos = _in_water(spot)
+		who[0].pos = _clear(spot, who[0])
 		who[0].from = who[0].pos
 		return "place"
 	var foe := at(spot, 1 - mine)
 	if foe:
 		for s in who:
+			if s.target != foe:
+				s.aside = null
 			s.target = foe
 			s.chosen = true
 			s.goal = Vector2.INF
@@ -245,7 +318,8 @@ func order(who: Array, spot: Vector2) -> String:
 		heart += s.pos / who.size()
 	for s in who:
 		var off: Vector2 = (s.pos - heart).limit_length(170.0)
-		s.goal = _in_water(spot + off)
+		s.goal = _clear(spot + off)
+		s.aside = null
 		s.chosen = false
 	return "sail"
 
@@ -288,11 +362,14 @@ func step() -> void:
 		var s: Ship = ships[i if ticks % 2 else ships.size() - 1 - i]
 		if s.out < 0.0:
 			_live(s)
+	_guns()
 	_fly()
 	_make_room()
 	# The enemy admiral has his moments too.
 	if ticks == 260:
 		command("borda", 1 - mine)
+	elif ticks > 300 and ticks % 50 == 0 and until["duman"][1 - mine] == 0.0 and might(1 - mine) < _might[1 - mine] * 0.55:
+		command("duman", 1 - mine)
 	if ticks % 150 == 0:
 		_write_round()
 	_check_end()
@@ -302,30 +379,30 @@ func finish() -> void:
 		step()
 
 func _live(s: Ship) -> void:
-	s.cool -= STEP
+	s.cool -= STEP * (0.75 if ticks * STEP < _shaken[s.side] else 1.0)
 	if s.burning > 0.0:
 		s.burning -= STEP
 		_hurt(s, s.full * 0.006, null)
 		if s.out >= 0.0:
 			return
 	if s.fled:
-		_sail(s, s.pos + Vector2(0, -_forward(s.side) * 300.0), 1.25)
-		if s.side != top and s.pos.y > field.y - 40.0 or s.side == top and s.pos.y < shore(s.pos.x) + 44.0:
+		_steer(s, -PI / 2.0 * _forward(s.side), 1.25)
+		if s.side != top and s.pos.y > field.y - 46.0 or s.side == top and s.pos.y < shore(s.pos.x) + 50.0:
 			s.out = ticks * STEP
 		return
 	if s.target and (s.target.out >= 0.0 or s.target.fled):
 		s.target = null
+		s.aside = null
 		s.chosen = false
 	if s.hit <= 0.0:
 		_tend(s)
 		return
-	if s.target == null or not s.chosen and (ticks + s.n) % 8 == 0:
+	if s.target == null or not s.chosen and s.aside == null and (ticks + s.n) % 8 == 0:
 		s.target = _choose(s)
 	if s.target == null:
 		return
-	var reach := float(s.rule["range"])
 	if s.goal != Vector2.INF:
-		if far(s.pos, s.goal) < 26.0:
+		if far(s.pos, s.goal) < 40.0:
 			s.goal = Vector2.INF
 		else:
 			_sail(s, s.goal)
@@ -335,56 +412,126 @@ func _live(s: Ship) -> void:
 			_fire(s)
 			return
 	var d := far(s.pos, s.target.pos)
+	if s.side == top and s.side != mine and not town.is_empty() and ticks < 220 and d > 560.0 and s.hurt_at < 0.0:
+		# Under the guns of their own harbour they let him come.
+		_turn(s, PI / 2.0 - 0.9 * s.round)
+		_slow(s, 0.0)
+		return
+	var reach := float(s.rule["range"])
 	if s.rule.has("splash"):
-		_sail(s, s.target.pos)
+		_steer(s, heading(s.pos, s.target.pos), 1.0, s.target)
 		if d < rule("grapple"):
 			_blow_up(s)
 		return
 	if reach < 100.0:
-		# Oars: straight at her, then board to board.
-		if d > rule("grapple") + 8.0:
-			_sail(s, s.target.pos, 1.0)
-		else:
-			_turn(s, s.target.way if absf(angle_difference(s.way, s.target.way)) < PI / 2.0 else s.target.way + PI)
-			s.moving = false
-			if not s.rammed:
-				s.rammed = true
-				shots.append({"s": s, "to": s.target, "from": s.pos, "much": s.hit * s.left() * float(s.rule["ram"]), "t": 0.0, "life": 0.1, "near": true, "rake": false, "miss": false})
-				events.append({"k": "ram", "at": (s.pos + s.target.pos) / 2.0, "s": s, "to": s.target})
-	elif d > reach * 0.86:
-		_sail(s, s.target.pos)
+		if not _board(s):
+			_keep_off(s, d, float(s.rule.get("far", 200.0)))
+	elif d > reach * 0.95:
+		_steer(s, heading(s.pos, s.target.pos), _in_line(s, d))
 	elif s.rule.get("bow", false):
 		# Her guns look forward.
-		if d < reach * 0.5:
-			_sail(s, s.pos + (s.pos - s.target.pos), 0.6)
+		if d < reach * 0.45:
+			_steer(s, heading(s.pos, s.target.pos) + PI * 0.72 * s.round, 0.9)
 		else:
-			_turn(s, heading(s.pos, s.target.pos))
-			s.moving = false
+			_steer(s, heading(s.pos, s.target.pos), 0.14 if d < reach * 0.8 else 0.6)
 	else:
-		# Side on, sailing slowly past.
-		var to := heading(s.pos, s.target.pos)
-		var a := to + PI / 2.0
-		if absf(angle_difference(s.way, a)) > PI / 2.0:
-			a = to - PI / 2.0
-		var on_ := s.pos + Vector2(cos(a), sin(a) / DEEP) * 90.0
-		if _in_water(on_) != on_:
-			_turn(s, a)
-			s.moving = false
-		else:
-			_sail(s, on_, 0.4)
+		_keep_off(s, d, reach)
 	_fire(s)
+
+## The fleet comes on together until the first ones are in range of each other.
+func _in_line(s: Ship, d: float) -> float:
+	if d < 480.0 or s.chosen:
+		return 1.0
+	var least := INF
+	for o in ships:
+		if o.side == s.side and o.out < 0.0 and o.hit > 0.0:
+			least = minf(least, float(o.rule["speed"]))
+	return clampf(least * 1.25 / float(s.rule["speed"]), 0.4, 1.0)
+
+## Side on, round the enemy at her best range: guns bear and nobody runs into anybody.
+func _keep_off(s: Ship, d: float, reach: float) -> void:
+	var off := clampf((d - reach * 0.66) / (reach * 0.30), -1.0, 1.0)
+	var danger := _steer(s, heading(s.pos, s.target.pos) + s.round * (PI / 2.0 - off * 0.95), 0.75)
+	if danger > 0.75 and (ticks + s.n) % 24 == 0:
+		s.round = -s.round
+
+## Oars: up to her side, never bow against bow, then board to board. False when both her sides are taken.
+func _board(s: Ship) -> bool:
+	var o := s.target
+	if o.aside == s and (o.n < s.n) == ((o.n + s.n) % 2 == 0) and far(s.pos, o.pos) < 110.0:
+		# He comes alongside us: wait for him.
+		_turn(s, o.way if absf(angle_difference(s.way, o.way)) < PI / 2.0 else o.way + PI)
+		_slow(s, 0.0)
+		return true
+	if s.aside != o:
+		var hand := _free_side(s, o)
+		if hand == 0:
+			return false
+		s.aside = o
+		s.hand = hand
+		s.rammed = false
+	var berth := _berth(s, o, s.hand)
+	var d := far(s.pos, berth)
+	if d > 84.0:
+		# First to a place off her side, so that she is not run down on the way.
+		var wide := _berth(s, o, s.hand, 52.0) if d < 260.0 and far(s.pos, o.pos) < d + 6.0 else berth
+		_steer(s, heading(s.pos, wide), _in_line(s, d), o if d < 150.0 else null)
+		return true
+	if berth != _in_water(berth) or _aground(berth):
+		s.aside = null
+		return false
+	_turn(s, o.way if absf(angle_difference(s.way, o.way)) < PI / 2.0 else o.way + PI)
+	s.pace = move_toward(s.pace, maxf(26.0, speed(s) * 0.7) if d > 5.0 else 0.0, 8.0)
+	s.pos = s.pos.move_toward(berth, maxf(s.pace, 26.0) * STEP)
+	s.moving = d > 5.0
+	if not s.rammed and d < 26.0:
+		s.rammed = true
+		shots.append({"s": s, "to": o, "from": s.pos, "much": s.hit * s.left() * float(s.rule["ram"]), "t": 0.0, "life": 0.1, "near": true, "rake": false, "miss": false})
+		events.append({"k": "ram", "at": (s.pos + o.pos) / 2.0, "s": s, "to": o})
+		if o.target == s and float(o.rule["range"]) < 100.0 and not o.rule.has("splash") and not o.rammed:
+			# Two who seek each other strike each other.
+			o.rammed = true
+			shots.append({"s": o, "to": s, "from": o.pos, "much": o.hit * o.left() * float(o.rule["ram"]), "t": 0.0, "life": 0.1, "near": true, "rake": false, "miss": false})
+	return true
+
+## Where she lies when she is made fast to that side of the enemy.
+func _berth(s: Ship, o: Ship, hand: int, off := 0.0) -> Vector2:
+	var n := Vector2.from_angle(o.way + PI / 2.0 * hand) * (o.hull.y + s.hull.y + 7.0 + off)
+	return o.pos + Vector2(n.x, n.y / DEEP)
+
+func _free_side(s: Ship, o: Ship) -> int:
+	var best := 0
+	var least := INF
+	for hand in [1, -1]:
+		var berth := _berth(s, o, hand)
+		if berth != _in_water(berth) or _aground(berth):
+			continue
+		var taken := ships.any(func(x): return x != s and x != o and x.out < 0.0 and (x.aside == o and x.hand == hand or o.aside == x or far(x.pos, berth) < 40.0))
+		var d := far(s.pos, berth)
+		if not taken and d < least:
+			least = d
+			best = hand
+	return best
 
 func _choose(s: Ship) -> Ship:
 	var best: Ship = null
 	var least := INF
+	var oars := float(s.rule["range"]) < 100.0 and not s.rule.has("splash")
 	for o in ships:
 		if o.side == s.side or o.out >= 0.0 or o.fled:
 			continue
-		var d: float = far(s.pos, o.pos) + 60.0 * o.hp / o.full
+		var d: float = far(s.pos, o.pos) + 60.0 * o.hp / o.full - (50.0 if o == s.target else 0.0)
 		if o.hit <= 0.0:
 			d += 220.0
 		if s.rule.has("splash"):
 			d -= minf(o.hp, 900.0) * 0.12
+		elif d < least:
+			# Not all of them upon one.
+			for x in ships:
+				if x != s and x.side == s.side and x.out < 0.0 and x.target == o:
+					d += 34.0
+			if oars and s.aside != o and _free_side(s, o) == 0:
+				d += 190.0
 		if d < least:
 			least = d
 			best = o
@@ -392,21 +539,83 @@ func _choose(s: Ship) -> Ship:
 
 func _turn(s: Ship, to: float) -> float:
 	var off := angle_difference(s.way, to)
-	var most := float(s.rule["turn"]) * STEP * _times("kurek", s.side)
+	var most := float(s.rule["turn"]) * STEP * _times("kurek", s.side) * (0.8 if s.hp < s.full * 0.35 else 1.0)
 	s.way = wrapf(s.way + clampf(off, -most, most), -PI, PI)
 	return absf(off)
 
 func speed(s: Ship) -> float:
-	return float(s.rule["speed"]) * (1.0 + rule("wind") * float(s.rule["sail"]) * Vector2.from_angle(s.way).dot(wind)) * _times("kurek", s.side)
+	return float(s.rule["speed"]) * (1.0 + rule("wind") * float(s.rule["sail"]) * Vector2.from_angle(s.way).dot(wind)) * _times("kurek", s.side) * (0.65 if s.hp < s.full * 0.35 else 1.0)
+
+## Held by those who lie alongside her.
+func _held(s: Ship) -> bool:
+	return ships.any(func(x): return x.aside == s and x.rammed and x.out < 0.0 and not x.fled)
+
+func _slow(s: Ship, to: float) -> void:
+	s.pace = move_toward(s.pace, to, 34.0 * STEP)
+	s.pos += Vector2(cos(s.way), sin(s.way) / DEEP) * s.pace * STEP
+	s.moving = s.pace > 4.0
 
 func _sail(s: Ship, to: Vector2, share := 1.0) -> void:
-	var off := _turn(s, heading(s.pos, to))
-	var v := speed(s) * share * (1.0 if off < 0.9 else 0.45)
-	s.pos += Vector2(cos(s.way), sin(s.way) / DEEP) * v * STEP
+	_steer(s, heading(s.pos, to), share)
+
+## Turns towards the wished heading as far as other ships, rocks and shores allow, and sails on.
+## Gives back how much was in the way (0: nothing).
+func _steer(s: Ship, want: float, share: float, meets: Ship = null) -> float:
+	var v := maxf(speed(s) * share, 18.0)
+	var ahead := s.hull.x * 0.7 + v * 1.5
+	var best := want
+	var least := INF
+	var trouble := 0.0
+	for h in HELM:
+		var way: float = want + h
+		var danger := _danger(s, way, ahead, meets)
+		# Better a little off her course than about at once.
+		var price := absf(h) * 0.55 + danger + absf(angle_difference(s.way, way)) * 0.10
+		if price < least:
+			least = price
+			best = way
+			trouble = danger
+		if h == 0.0 and danger <= 0.0:
+			break
+	var off := _turn(s, best)
+	var go := speed(s) * share * (1.0 if off < 0.9 else 0.5) * (0.3 if trouble > 1.2 else 1.0)
+	if _held(s):
+		go *= 0.2
+	s.pace = move_toward(s.pace, go, (34.0 if go > s.pace else 60.0) * STEP)
+	s.pos += Vector2(cos(s.way), sin(s.way) / DEEP) * s.pace * STEP
 	if not s.fled:
 		s.pos = _in_water(s.pos)
-	s.moving = true
+	s.moving = s.pace > 4.0
+	return absf(angle_difference(best, want)) + trouble
 
+## What lies on this heading within a stretch: 0 nothing.
+func _danger(s: Ship, way: float, ahead: float, meets: Ship) -> float:
+	var out := 0.0
+	var dir := Vector2(cos(way), sin(way) / DEEP)
+	for part in [0.5, 1.0]:
+		var p: Vector2 = s.pos + dir * ahead * part
+		if not s.fled and p != _in_water(p):
+			out += 1.6 * (1.5 - part)
+		if _aground(p, 30.0):
+			out += 2.4 * (1.5 - part)
+		for o in ships:
+			if o == s or o == meets or o.out >= 0.0:
+				continue
+			var on: Vector2 = o.pos + Vector2(cos(o.way), sin(o.way) / DEEP) * o.pace * 1.3 * part
+			var d := far(p, on)
+			if d > 190.0:
+				continue
+			var need := _girth(o, heading(on, p)) + _girth(s, way) * 0.6 + 26.0
+			if d < need:
+				out += (need - d) / need * 2.2 * (1.5 - part)
+	return out
+
+## How far a hull reaches from her middle towards that side.
+static func _girth(s: Ship, to: float) -> float:
+	var c := cos(angle_difference(s.way, to))
+	return lerpf(s.hull.y, s.hull.x, c * c)
+
+## Hulls never lie in one another.
 func _make_room() -> void:
 	for i in ships.size():
 		var a: Ship = ships[i]
@@ -414,15 +623,24 @@ func _make_room() -> void:
 			continue
 		for j in range(i + 1, ships.size()):
 			var b: Ship = ships[j]
-			if b.out >= 0.0:
+			if b.out >= 0.0 or a.aside == b or b.aside == a:
 				continue
 			var d := far(a.pos, b.pos)
-			var room := APART if a.side == b.side else rule("grapple") - 6.0
+			if d > 160.0:
+				continue
+			var to := heading(a.pos, b.pos) if d > 0.5 else a.n * 2.4
+			var room := _girth(a, to) + _girth(b, to) + 8.0
 			if d < room:
-				var push := (a.pos - b.pos).normalized() if d > 0.5 else Vector2.from_angle(a.n * 2.4)
-				push *= (room - d) * 0.22
-				a.pos = _in_water(a.pos + push)
-				b.pos = _in_water(b.pos - push)
+				var push := Vector2(cos(to), sin(to) / DEEP) * (room - d) * 0.3
+				# Who is made fast to another stays where he lies.
+				a.pos -= push * (0.3 if a.aside and a.rammed else 1.0)
+				b.pos += push * (0.3 if b.aside and b.rammed else 1.0)
+		for r in rocks:
+			var off: Vector2 = (a.pos - r["at"]) / r["r"]
+			if off.length() < 1.0:
+				a.pos = r["at"] + (off.normalized() if off.length() > 0.01 else Vector2.DOWN) * r["r"] * 1.0
+		if not a.fled:
+			a.pos = _in_water(a.pos)
 
 ## A levazım ship keeps behind the line and mends who is hurt beside her.
 func _tend(s: Ship) -> void:
@@ -435,10 +653,10 @@ func _tend(s: Ship) -> void:
 		to = worst.pos - Vector2(0, _forward(s.side) * 80.0)
 	elif to != Vector2.INF and far(s.pos, to) < 26.0:
 		s.goal = Vector2.INF
-	if to != Vector2.INF and far(s.pos, _in_water(to)) > 26.0:
+	if to != Vector2.INF and far(s.pos, _in_water(to)) > 60.0:
 		_sail(s, _in_water(to))
 	else:
-		s.moving = false
+		_slow(s, 0.0)
 	if worst and far(s.pos, worst.pos) < float(s.rule["range"]):
 		# Only what still floats is mended: a sunken ship does not come back here.
 		worst.hp = minf(worst.each * worst.left(), worst.hp + s.each * s.left() * 5.0 * float(s.rule["mend"]) * STEP * 10.0)
@@ -458,14 +676,20 @@ func _fire(s: Ship) -> void:
 	if s.cool > 0.0 or s.target == null:
 		return
 	var d := far(s.pos, s.target.pos)
-	if d > float(s.rule["range"]):
-		return
+	var near := float(s.rule["range"]) < 100.0
 	var to := heading(s.pos, s.target.pos)
 	var bear := bearing(s, to)
-	var near := float(s.rule["range"]) < 100.0
-	if not near and bear < 0.6 and s.cool > -1.4:
+	if near and d > float(s.rule["range"]):
+		# Not yet alongside: the gun in her bow and the bows of the leventler.
+		if not s.rule.has("far") or d > float(s.rule["far"]):
+			return
+		near = false
+		bear = rule("far_share")
+	elif d > float(s.rule["range"]):
+		return
+	elif not near and bear < 0.6 and s.cool > -1.4:
 		return   # wait until she has come round
-	s.cool = float(s.rule["tempo"]) * _dice.randf_range(0.92, 1.08)
+	s.cool = float(s.rule["tempo"]) * _dice.randf_range(0.92, 1.08) * (1.0 if near or float(s.rule["range"]) > 100.0 else 1.6)
 	s.shot = ticks * STEP
 	var much := s.hit * s.left() * bear * s.loaded * _dice.randf_range(0.8, 1.2) * (_times("rampa", s.side) if near else 1.0)
 	s.loaded = 1.0
@@ -478,6 +702,28 @@ func _fire(s: Ship) -> void:
 	shots.append({"s": s, "to": s.target, "from": s.pos, "much": much, "t": 0.0, "life": 0.25 if near else 0.25 + d / 520.0, "near": near, "rake": raked, "miss": not near and on("duman", 1 - s.side)})
 	events.append({"k": "blow" if near else "fire", "s": s, "to": s.target, "shot": shots[-1]})
 
+## The guns of the sea towers fire at whoever comes too near the harbour.
+func _guns() -> void:
+	var f := rules()["fort"] as Dictionary
+	for g in forts:
+		g["cool"] -= STEP
+		if g["cool"] > 0.0:
+			continue
+		var best: Ship = null
+		var least := float(f["reach"])
+		for o in ships:
+			if o.side != top and o.out < 0.0 and not o.fled:
+				var d := far(g["at"], o.pos)
+				if d < least:
+					least = d
+					best = o
+		if best == null:
+			continue
+		g["cool"] = float(f["tempo"]) * _dice.randf_range(0.9, 1.1)
+		var much := float(f["share"]) * int(town.get("look", 0)) * Battle.count(_start[1 - top]) * 200.0
+		shots.append({"s": null, "to": best, "from": g["at"], "much": much * _times("duman", 1 - top), "t": 0.0, "life": 0.3 + least / 480.0, "near": false, "rake": false, "miss": on("duman", 1 - top)})
+		events.append({"k": "fort", "at": g["at"], "to": best, "shot": shots[-1]})
+
 func _fly() -> void:
 	for f in shots:
 		f["t"] += STEP
@@ -489,7 +735,7 @@ func _fly() -> void:
 func _strike(s: Ship, o: Ship, much: float, near: bool) -> void:
 	var before := o.left()
 	_hurt(o, much * 10.0 / (10.0 + o.armor), s)
-	if near and s.side == mine and o.side != mine and o.hit > 0.0 and not o.rule.has("splash"):
+	if near and s and s.side == mine and o.side != mine and o.hit > 0.0 and not o.rule.has("splash"):
 		# Taken sword in hand: some of them are not sunk but brought home.
 		var share := rule("capture_share") * (2.0 if on("rampa", s.side) else 1.0)
 		var room := floori(Battle.count(_start[1 - mine]) * rule("capture_most"))
@@ -508,6 +754,9 @@ func _hurt(o: Ship, much: float, by: Ship) -> void:
 		o.hp = 0.0
 		o.out = ticks * STEP
 		events.append({"k": "sink", "s": o, "by": by})
+		if o.flag:
+			_shaken[o.side] = ticks * STEP + rule("shaken")
+			events.append({"k": "flag", "side": o.side})
 
 ## A fire ship is gone with what she takes along.
 func _blow_up(s: Ship) -> void:
@@ -532,9 +781,14 @@ func _lost(side: int) -> Dictionary:
 			if s.side == side and s.unit == id:
 				# Of a beaten fleet the shattered hulls founder on the way home.
 				left += s.left() if not over or side != (1 if won else 0) else floori(s.hp / s.each + 0.35)
-		if int(_start[side][id]) > left:
-			out[id] = int(_start[side][id]) - left
+		var gone := int(_start[side][id]) - left
+		if gone > 0:
+			out[id] = gone - towed(side, id, gone)
 	return out
+
+## Who holds the sea when it is over takes part of his shattered ships in tow and saves them.
+func towed(side: int, id: String, gone: int) -> int:
+	return floori(gone * rule("salvage")) if over and won == (side == 0) and not rules()["ships"].get(id, {}).has("splash") else 0
 
 func _write_round() -> void:
 	var now := [_lost(0), _lost(1)]
@@ -597,6 +851,16 @@ func result() -> Dictionary:
 			ends[side][id] = int(_start[side][id]) - int(lost.get(id, 0))
 	var out := {"won": won, "rounds": _rounds, "fled": "" if not over else "defender" if won else "attacker", "width": 0,
 		"attacker": Battle.ledger(_start[0], ends[0], _bonus[0]), "defender": Battle.ledger(_start[1], ends[1], _bonus[1]), "wall_start": 0, "wall_end": 0, "led": true}
+	if victory():
+		var saved := 0
+		for id in _start[mine]:
+			var left := 0
+			for s in ships:
+				if s.side == mine and s.unit == id:
+					left += s.left()
+			saved += towed(mine, id, maxi(0, int(_start[mine][id]) - left))
+		if saved > 0:
+			out["towed"] = saved
 	if victory() and not captured.is_empty():
 		var own: Dictionary = out["attacker" if mine == 0 else "defender"]
 		for id in captured:

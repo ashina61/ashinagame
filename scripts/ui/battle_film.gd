@@ -60,9 +60,10 @@ const WALL_SLOTS := [
 const GUN_TOWERS := [40.0, 182.0, -150.0]
 const LADDERS := [-222.0, -18.0, 246.0]
 const BREACH := 111.0
-## The harbour behind the sea battle: the edge of its quay, and the towers of the sea wall.
-const QUAY := Vector2(300, 207)
-const SEA_TOWERS := [-210.0, -70.0, 70.0, 196.0]
+## The water of a sea battle (deniz_yer.gd) behind the film: how large, and where its upper edge lies.
+const Place := preload("res://scripts/ui/deniz_yer.gd")
+const PLACE := 0.6
+const PLACE_AT := Vector2(378, 52)
 ## Guns on each side of a ship, and half its length.
 const BROADSIDE := {"cektiri": [1, 40.0], "kadirga": [3, 56.0], "bastarda": [4, 64.0], "mavna": [5, 54.0], "kalyon": [7, 64.0]}
 
@@ -126,7 +127,8 @@ var _wall_falls := 99     # the round that brings the wall down
 var _down := false
 
 ## fight: a report of Battle.fight or Battle.result; foe: {"color", "emblem"} of the enemy.
-func setup(fight: Dictionary, at_sea: bool, defense: bool, foe: Dictionary, running := false) -> void:
+## town: whose harbour a sea battle is about (town_view.gd for_home, for_akin); {}: the open sea.
+func setup(fight: Dictionary, at_sea: bool, defense: bool, foe: Dictionary, running := false, town := {}) -> void:
 	_report = fight
 	sea = at_sea
 	defending = defense
@@ -143,10 +145,9 @@ func setup(fight: Dictionary, at_sea: bool, defense: bool, foe: Dictionary, runn
 	_ground.size = FIELD
 	_ground.mouse_filter = MOUSE_FILTER_IGNORE
 	if sea:
-		var m := ShaderMaterial.new()
-		m.shader = preload("res://scripts/ui/battle_sea.gdshader")
-		_ground.material = m
-	_world.add_child(_ground)
+		_world.add_child(_water(town))
+	else:
+		_world.add_child(_ground)
 	if siege:
 		_breach = Sprite2D.new()
 		_breach.centered = false
@@ -174,7 +175,18 @@ func setup(fight: Dictionary, at_sea: bool, defense: bool, foe: Dictionary, runn
 const GEDIK := Rect2(270, 277, 337, 360)
 
 func scene() -> Texture2D:
-	return load(DIR + ("deniz.webp" if sea else ("kusatma.webp" if siege else "meydan.webp")))
+	return null if sea else load(DIR + ("kusatma.webp" if siege else "meydan.webp"))
+
+func _water(town: Dictionary) -> Control:
+	var sim := Place.Deniz.new()
+	sim.town = town
+	sim.wind = Vector2(0.94, 0.34)
+	var place := Place.new()
+	place.name = "Place"
+	place.setup(sim)
+	place.scale = Vector2.ONE * PLACE
+	place.position = Vector2(PLACE_AT.x - sim.field.x / 2.0 * PLACE, PLACE_AT.y)
+	return place
 
 ## The same battle some rounds later.
 func renew(fight: Dictionary, running: bool) -> void:
@@ -962,8 +974,6 @@ func _draw_stage() -> void:
 		if not _down and _men.any(func(a): return a.ladder >= 0 and not a.gone):
 			for u in LADDERS:
 				_draw_ladder(_foot(u) + Vector2(-22, 28), _foot(u) + Vector2(5, -146))
-	elif sea:
-		_draw_towers()
 	_draw_marks()
 	for a in seen:
 		if a.falling >= 0.22 and a.sheet == "er":
@@ -1160,6 +1170,6 @@ func _draw_towers() -> void:
 		return
 	var lost: bool = phase in ["end", "over"] and _report["won"] and not live
 	var flag: Dictionary = _flags[0] if lost else _flags[1]
-	for u: float in (SEA_TOWERS if sea else TOWERS):
-		var top: Vector2 = QUAY + WALL_STEP * u + WALL_IN * 44.0 + WALL_UP * 120.0 if sea else _on_wall(Vector3(u, 10, 196))
+	for u: float in TOWERS:
+		var top: Vector2 = _on_wall(Vector3(u, 10, 196))
 		Sancak.fly(_stage, top + Vector2(0, 3), 40.0, 24.0, _time * 5.0 + u, flag["color"], Sancak.arma(flag.get("emblem", "hilal")))

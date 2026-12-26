@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dl324d7n8gfbb"
-path="res://.godot/imported/deniz.webp-439683a63819be5dec252679edeb4aaf.ctex"
+uid="uid://kywwps51kk7r"
+path="res://.godot/imported/adacik.webp-3133e6f7ed0b6f3a096cf03b1d62e518.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map/savas/deniz.webp"
-dest_files=["res://.godot/imported/deniz.webp-439683a63819be5dec252679edeb4aaf.ctex"]
+source_file="res://assets/map/savas/adacik.webp"
+dest_files=["res://.godot/imported/adacik.webp-3133e6f7ed0b6f3a096cf03b1d62e518.ctex"]
 
 [params]
 

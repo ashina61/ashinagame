@@ -225,7 +225,25 @@ def hull(K,L,W_,H,t,band,z=-7,castle=1.):
                 q=[(xa,sg*wa*a0,z0),(xb,sg*wb*b0,y0),(xb,sg*wb*b1,y1),(xa,sg*wa*a1,z1)]; K.f('kumas' if k==2 and band else 'ahsap',q if sg>0 else q[::-1],[(xa/40,z0/40),(xb/40,z0/40),(xb/40,z1/40),(xa/40,z1/40)],band if k==2 and band else t)
             q=[(xa,sg*wa*1.03,ha),(xb,sg*wb*1.03,hb),(xb,sg*wb*.9,hb),(xa,sg*wa*.9,ha)]; K.f('ahsap',q if sg>0 else q[::-1],None,(1.7,1.35,.95)); q=[(xa,sg*wa*.9,ha*.6),(xb,sg*wb*.9,hb*.6),(xb,sg*wb*.9,hb),(xa,sg*wa*.9,ha)]; K.f('ahsap',q[::-1] if sg>0 else q,None,(1.2,.95,.7))
         K.f('ahsap',[(xa,wa*.9,ha*.62),(xb,wb*.9,hb*.62),(xb,-wb*.9,hb*.62),(xa,-wa*.9,ha*.62)],[(xa/30,0),(xb/30,0),(xb/30,.5),(xa/30,.5)],(1.7,1.4,1.))
-    a=P[0]; K.f('ahsap',[(a[0],-a[1],z),(a[0],a[1],z),(a[0],a[1],a[2]),(a[0],-a[1],a[2])],[(0,0),(.4,0),(.4,.4),(0,.4)],t); return P
+    x,w,h=P[0]; q=[(.55,z),(.94,z+(h-z)*.45),(1.,h*.72),(1.03,h)]                      # the flat of the stern, in the shape of the ribs
+    for k,((a0,z0),(a1,z1)) in enumerate(zip(q,q[1:])): r=[(x,-w*a0,z0),(x,w*a0,z0),(x,w*a1,z1),(x,-w*a1,z1)]; m=k==2 and band; K.f('kumas' if m else 'ahsap',r,[(0,z0/40),(w/20,z0/40),(w/20,z1/40),(0,z1/40)],band if m else t)
+    return P
+def stern(K,P,H,trim,n,arch=1.):
+    """What dresses a great ship's stern: a carved and gilded crest, a row of cabin windows, mouldings."""
+    x,w,h=P[0]; x-=.5; w*=1.03; m=9; top=lambda s:h+H*.30*arch*math.cos((s)*pi/2)**.8
+    for i in range(m):
+        a,b=-1+2*i/m,-1+2*(i+1)/m; q=[(x,w*a,h*.98),(x,w*b,h*.98),(x,w*b,top(b)),(x,w*a,top(a))]; K.f('kumas',q,None,trim); K.f('ahsap',[(o[0]+1.4,*o[1:]) for o in q[::-1]],None,(1.2,.85,.55)); pipe(K,'altin',(x,w*a,top(a)),(x,w*b,top(b)),.9,(1.2,1.,.6),None,6)
+    for z0,r in((h*.98,1.),(h*.70,.98),(h*.42,.93)): pipe(K,'altin' if r==1. else 'ahsap',(x,-w*r,z0),(x,w*r,z0),.8,(1.2,1.,.6) if r==1. else (2.4,1.7,1.),None,6)
+    for i in range(n):
+        c=w*.86*(-1+2*(i+.5)/n); e=w*.86/n*.62; z0,z1=h*.46,h*.67; K.f('cam',[(x-.4,c-e,z0),(x-.4,c+e,z0),(x-.4,c+e,z1),(x-.4,c-e,z1)],None,(1.5,1.1,.6)); [pipe(K,'altin',(x-.6,c+k*e,z0),(x-.6,c+k*e,z1),.5,(1.1,.9,.5),None,5) for k in(-1,1)]
+def awning(K,x0,x1,w,z,h,t,stripe):
+    """The striped cloth a galley's captain sits under, on hoops."""
+    n,m=6,10; A=lambda j:(w*math.cos(pi*j/m),z+h*math.sin(pi*j/m)**.8)
+    for i in range(n):
+        a,b=x0+(x1-x0)*i/n,x0+(x1-x0)*(i+1)/n
+        for j in range(m): (ya,za),(yb,zb)=A(j),A(j+1); q=[(a,ya,za),(b,ya,za),(b,yb,zb),(a,yb,zb)]; c=stripe if i%2 else t; K.f('kumas',q,None,c); K.f('kumas',q[::-1],None,tuple(o*.6 for o in c))
+    for x in(x0,x1): [pipe(K,'altin',(x,*A(j)),(x,*A(j+1)),.8,(1.2,1.,.6),None,5) for j in range(m)]
+    for x in(x0,x1): [pipe(K,'ahsap',(x,s*w,z-h*.9),(x,s*w,z),.8,(1.3,.95,.6),None,5) for s in(-1,1)]
 def lateen(K,x,z,L,H,t,stripe=None,b=9.):
     """A three-cornered sail on a slanted yard, full of wind."""
     a,c,e=Vector((x-L*.42,0,z+H*.98)),Vector((x+L*.58,0,z+H*.18)),Vector((x-L*.44,0,z+H*.10)); n=9; tip=Vector((x+L*.62,0,z+H*.14)); pipe(K,'ahsap',tuple(Vector((x-L*.48,0,z+H*1.04))),tuple(tip),1.0,(1.3,.95,.6),.7)

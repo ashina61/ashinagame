@@ -171,3 +171,10 @@ Sorun: 25. seviye Ambar 300 bin mal alıyordu, üretim de geç oyunda neredeyse 
 
 60 günlük benzetim (ordulu oyuncu): 20. gün Divan 13, depo 172 bin, saatte +2.927 kereste; 30. gün Divan 15, 221 bin,
 +3.573; 45. gün Divan 16, 281 bin, +4.399. İlerleme hızı eskisiyle aynı, eldeki mal ve üretim yaklaşık iki katı.
+
+## Deniz (0.72.0)
+
+- **Deniz devriyesi**: 8 saatte bir üç filo, biri seçilir. Seviye = 3 + kök(puan) × 1,5 + (−2 / +1 / +5). Ganimet o seviyedeki
+  şehrin ambarının %18 / %34 / %62'si; puan 1 / 2 / 4. Rütbeler 6, 25, 70, 160, 320, 600 puanda ve bir kez gemi armağan eder.
+- Deniz savaşında kazanan, kaybettiği gemilerin %35'ini yedekte çekip kurtarır (`salvage`); ateş kayıkları hariç.
+- Deniz kulelerinin topları: iki top, 4,5 saniyede bir, sur aşaması başına gelen donanmanın %0,36'sı.

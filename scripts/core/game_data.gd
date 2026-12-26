@@ -63,6 +63,7 @@ var forts: Dictionary = {}    # karakol, hisar, taht, boğaz vergisi
 var fermans: Dictionary = {}  # Cihan Serdarı'nın rütbeleri ve cezaları
 var tales: Dictionary = {}
 var conquest: Dictionary = {}
+var patrol: Dictionary = {}
 var ornaments: Dictionary = {}  # what the feasts sell for the town (data/ornaments.json)
 var akin: Dictionary = {}       # the raid led by the player, scripts/core/akin.gd
 var deniz: Dictionary = {}      # the sea battle led by the player, scripts/core/deniz.gd
@@ -119,6 +120,7 @@ func _init() -> void:
 	works = _read_json("res://data/eserler.json")
 	tales = _read_json("res://data/olaylar.json")
 	conquest = _read_json("res://data/fetih.json")
+	patrol = _read_json("res://data/devriye.json")
 	akin = _read_json("res://data/akin.json")
 	deniz = _read_json("res://data/deniz.json")
 	ornaments = _read_json("res://data/ornaments.json")

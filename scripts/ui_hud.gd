@@ -138,6 +138,7 @@ func _ready() -> void:
 	dialog.sea_practice_wanted.connect(func(): show_akin(GameState.naval.practice(), "", [], true))
 	dialog.sea_strike_wanted.connect(func(): show_akin(GameState.naval.open_strike(), "", [], false, func(d: RefCounted) -> Dictionary: return GameState.siege.strike("port", d.result())))
 	dialog.conquest_wanted.connect(_go_conquer)
+	dialog.patrol_wanted.connect(_go_patrol)
 	dialog.ornament_tried.connect(_try_ornament)
 	dialog.closed.connect(func(): _offer_practice.call_deferred())
 	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))
@@ -2023,6 +2024,17 @@ func _go_conquer(stop: int, army: Dictionary, pasha: String) -> void:
 			if is_inside_tree():
 				dialog.open_conquest())
 
+## Out against a harami fleet; the horizon opens again when the battle is over.
+func _go_patrol(foe: int, army: Dictionary, pasha: String) -> void:
+	var battle: RefCounted = GameState.patrol.start(foe, army, pasha)
+	if battle == null:
+		return
+	await show_akin(battle, "", [], false, func(sim: RefCounted) -> Dictionary: return GameState.patrol.finish(sim))
+	if is_instance_valid(raid_page):
+		raid_page.closed.connect(func():
+			if is_inside_tree():
+				dialog.open_patrol())
+
 func show_akin(battle: RefCounted, mission_id := "", orders := [], practice := false, settle_ := Callable()) -> void:
 	if battle == null or is_instance_valid(raid_page):
 		return
@@ -2064,7 +2076,7 @@ func _behind_curtain(paths: PackedStringArray) -> Array:
 		curtain.draw_rect(Rect2(Vector2.ZERO, s), Color("101c26"))
 		preload("res://scripts/ui/akin_page.gd").hilal(curtain, s * Vector2(0.5, 0.43), 46.0, Color("e0b04a"))
 		var font: Font = UiTheme.bold_font()
-		var word := "Donanma demir alıyor…" if paths.has("res://assets/map/savas/deniz.webp") else "Ordu yola çıkıyor…"
+		var word := "Donanma demir alıyor…" if paths.has("res://assets/map/savas/gemi_al_yon.webp") else "Ordu yola çıkıyor…"
 		var wide := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 		curtain.draw_string(font, Vector2((s.x - wide) / 2.0, s.y * 0.43 + 112.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("f4e3bd"))
 		var bar := Rect2(s.x * 0.5 - 130.0, s.y * 0.43 + 136.0, 260.0, 8.0)

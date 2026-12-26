@@ -36,8 +36,8 @@ var _next := 0.0             # when the next round of the siege is fought
 var _low := 0.0              # height of the panel below the film
 
 ## foe: {"color", "emblem"} of the enemy's sancak. follow: asks for the newest state
-## of a siege that is not over yet, {"fight", "running"}; new rounds play as they are fought.
-func show_rounds(data: Dictionary, sea: bool, defense: bool, foe := {}, follow := Callable()) -> void:
+## (town: see battle_film.gd) of a siege that is not over yet, {"fight", "running"}; new rounds play as they are fought.
+func show_rounds(data: Dictionary, sea: bool, defense: bool, foe := {}, follow := Callable(), town := {}) -> void:
 	name = "BattleReplay"
 	report = data
 	defending = defense
@@ -53,7 +53,7 @@ func show_rounds(data: Dictionary, sea: bool, defense: bool, foe := {}, follow :
 			_faces[id] = load("res://scripts/ui/city_dialog.gd").unit_picture(id)
 	film = Film.new()
 	add_child(film)
-	film.setup(data, sea, defense, foe, running)
+	film.setup(data, sea, defense, foe, running, town)
 	scene = film.scene()
 	film.round_begun.connect(func(i: int):
 		turn = i

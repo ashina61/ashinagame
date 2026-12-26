@@ -170,7 +170,7 @@ func _city_name(id: String) -> String:
 ## The Divanhane level that opens each entry of the menu; those not named are open
 ## from the first day. A new ruler is not met by twenty doors at once.
 const OPENS := {"Sıralama": 2, "Savaş provası": 2, "İnşaat sırası": 2, "Berat": 2, "Notlarım": 3, "Sohbet": 2, "Şehirlerim": 3, "Unvanlar": 3,
-	"Fetih seferi": 4, "Nizam": 4, "Anlaşmalar": 4, "Paşalar": 5, "Abide": 5, "Loncalar": 5, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Ulu eserler": 8}
+	"Fetih seferi": 4, "Nizam": 4, "Anlaşmalar": 4, "Deniz devriyesi": 5, "Paşalar": 5, "Abide": 5, "Loncalar": 5, "Sarraf": 6, "Düzenli sefer": 6, "İnziva": 7, "Ulu eserler": 8}
 
 ## What the menu gains when the Divanhane reaches this level.
 static func opened_at(level: int) -> Array:
@@ -179,7 +179,7 @@ static func opened_at(level: int) -> Array:
 ## Pages that belong together, with a row of picture tabs over them: what goes out, the bazaar
 ## and the state. [page, tab, picture, name in OPENS].
 const DOORS := {
-	"sefer": [["missions", "Yolda", "seferler", ""], ["conquest", "Fetih", "sancak", "Fetih seferi"], ["pashas", "Paşalar", "harp", "Paşalar"],
+	"sefer": [["missions", "Yolda", "seferler", ""], ["conquest", "Fetih", "sancak", "Fetih seferi"], ["patrol", "Devriye", "denizcilik", "Deniz devriyesi"], ["pashas", "Paşalar", "harp", "Paşalar"],
 		["routes", "Düzenli", "gemi", "Düzenli sefer"], ["drill", "Talim", "kupa", "Savaş provası"]],
 	"carsi": [["market", "Bedesten", "iktisat", ""], ["guilds", "Loncalar", "artis", "Loncalar"], ["swap", "Sarraf", "kaynaklar", "Sarraf"]],
 	"devlet": [["divan", "Halk", "piyade", ""], ["plan", "İnşaat", "insa", "İnşaat sırası"], ["state", "Nizam", "divan", "Nizam"],
@@ -198,6 +198,7 @@ func enter(page: String) -> void:
 	match page:
 		"missions": d.open_missions()
 		"conquest": d.open_conquest()
+		"patrol": d.open_patrol()
 		"pashas": d.open_pashas()
 		"market": d.open_market()
 		"divan": d.open_divan()
@@ -208,7 +209,7 @@ func enter(page: String) -> void:
 
 ## The tabs of the door this page stands behind.
 func doors(body: Control, mode: String) -> void:
-	if (mode == "state" and not tab in ["nizam", "kemal"]) or (mode == "conquest" and d._upright.conquest._stop >= 0) or (mode == "pashas" and d._upright.pasha._who != ""):
+	if (mode == "state" and not tab in ["nizam", "kemal"]) or (mode == "conquest" and d._upright.conquest._stop >= 0) or (mode == "patrol" and d._upright.patrol._foe >= 0) or (mode == "pashas" and d._upright.pasha._who != ""):
 		return
 	for door in DOORS:
 		if DOORS[door].any(func(x): return x[0] == mode):
@@ -223,6 +224,7 @@ func _count(page: String) -> String:
 	var n := 0
 	match page:
 		"missions": n = gs().missions.filter(func(m): return m["kind"] == "attack_in").size()
+		"patrol": n = gs().patrol.foes().size() if gs().patrol.open() and gs().patrol.wait_left() == 0 else 0
 		"plan": n = realm().plan().size()
 	return str(n) if n > 0 else ""
 

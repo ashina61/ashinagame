@@ -53,5 +53,5 @@ void fragment() {
 		COLOR.rgb = snowed(COLOR.rgb, p, 0.62, w.sea, 0.95);
 	}
 	COLOR.rgb = watered(COLOR.rgb, w, p, TIME, 1.0);
-	COLOR.a = melting(UV);
+	COLOR.a = c.a * melting(UV);
 }
