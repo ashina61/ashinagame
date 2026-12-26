@@ -28,7 +28,12 @@ class FakeSupabase:
 				if not taken.has(s["id"]):
 					spots.append([island["id"], s["id"]])
 
+	## Everything goes through JSON, as on the real way: numbers come out as 1.0.
 	func handle(method: String, path: String, body: Variant, headers: PackedStringArray) -> Dictionary:
+		var r := _answer(method, path, JSON.parse_string(JSON.stringify(body)) if body != null else null, headers)
+		return {"code": r["code"], "data": JSON.parse_string(JSON.stringify(r["data"])) if r["data"] != null else null}
+
+	func _answer(method: String, path: String, body: Variant, headers: PackedStringArray) -> Dictionary:
 		calls += 1
 		var uid := ""
 		for h in headers:

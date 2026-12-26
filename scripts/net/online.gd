@@ -88,6 +88,9 @@ func configure(new_url: String, key: String) -> void:
 
 func _load_config() -> void:
 	for path in [LOCAL_CONFIG_PATH, CONFIG_PATH]:
+		# Only an exported game meets the real players; tests and the editor stay out of their world.
+		if path == CONFIG_PATH and not OS.has_feature("template"):
+			continue
 		if FileAccess.file_exists(path):
 			var cfg: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if typeof(cfg) == TYPE_DICTIONARY and String(cfg.get("url", "")) != "":
@@ -402,7 +405,26 @@ func _request(method: String, path: String, body: Variant, auth := true, extra: 
 		if r["code"] < 300:
 			_take_session(r["data"])
 			_save_session()
-	return await transport.call(method, path, body, _headers(auth, extra))
+	# The save goes and comes as it is: the game reads it as it reads its own file.
+	if path.begins_with("/rest/v1/saves"):
+		return await transport.call(method, path, body, _headers(auth, extra))
+	var answer: Dictionary = await transport.call(method, path, whole(body), _headers(auth, extra))
+	return {"code": answer["code"], "data": whole(answer["data"])}
+
+## JSON knows no whole numbers in Godot: an id comes as 1.0, and the server refuses "1.0" for an id.
+## So whole numbers are made whole again, both ways.
+static func whole(x: Variant) -> Variant:
+	match typeof(x):
+		TYPE_FLOAT:
+			return int(x) if is_finite(x) and x == floorf(x) and absf(x) < 9.0e15 else x
+		TYPE_ARRAY:
+			return x.map(func(v): return whole(v))
+		TYPE_DICTIONARY:
+			var out := {}
+			for k in x:
+				out[k] = whole(x[k])
+			return out
+	return x
 
 func _headers(auth: bool, extra: Array) -> PackedStringArray:
 	var h := PackedStringArray(["apikey: " + anon_key, "Content-Type: application/json"])

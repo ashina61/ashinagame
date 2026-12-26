@@ -17,6 +17,17 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
    dosyasına yaz. Bu anahtar herkese açık olacak şekilde tasarlanmıştır; güvenliği satır
    düzeyi kuralları (RLS) sağlar. **service_role / secret anahtarı asla depoya ya da oyuna girmez.**
 
+Şu anki proje: `payitaht`, ref `rtbabwowmfvejtqcmwsi`, Frankfurt; 0001–0029 ve dünya yüklü. Yeni bir değişiklik yeni
+numaralı bir dosyadır: önce `tests/sql`, sonra canlıya, ardından canlı deneme.
+
+- `data/online.json` yalnız paketlenmiş oyunda okunur; testler ve düzenleyici gerçek oyuncuların dünyasına girmez.
+  Kaynaktan bağlanmak için aynı içerik `user://online_config.json` dosyasına yazılır.
+- Canlı deneme: `godot --headless --path . -s tools/canli_deneme.gd` iki uydurma oyuncuyla girer, haritayı, adları,
+  kaydı, ittifakı ve o an açık olan sosyal özellikleri dener, sonunda iki hesabı da siler.
+- Godot JSON'daki her sayıyı kesirli okur (`1.0`); sunucu kimlik olarak bunu geri çevirir. `online.gd whole()` gelen ve
+  giden tam sayıları düzeltir. Sahte sunucular da bu yüzden gerçek JSON'dan geçer.
+- Bir özelliği açmak: `update public.features set enabled = true where id = 'mail';` yeni sürüm gerekmez.
+
 ## Ne yapıyor
 
 - Anonim giriş; yenileme belirteci `user://payitaht_online.json` içinde.

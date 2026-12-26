@@ -15,6 +15,11 @@ do $$ declare t text; begin
 	select string_agg(proname, ' ' order by proname) into t from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', oid, 'execute')
 		and (proname like '\_%' or proname in ('grant_purchase', 'grant_feast_chest', 'make_muhtesip', 'check_save'));
 	if t is not null then raise exception 'inner functions open: %', t; end if;
+	create function public.later() returns int language sql as 'select 1';
+	create table public.later_table (n int);
+	if has_function_privilege('anon', 'public.later()', 'execute') or has_table_privilege('authenticated', 'public.later_table', 'select') then raise exception 'new things are open by themselves'; end if;
+	drop function public.later();
+	drop table public.later_table;
 	select string_agg(oid::regclass::text, ' ') into t from pg_class where relnamespace = 'public'::regnamespace and relkind = 'S'
 		and (has_sequence_privilege('authenticated', oid, 'usage') or has_sequence_privilege('anon', oid, 'usage'));
 	if t is not null then raise exception 'sequences: %', t; end if;

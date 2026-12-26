@@ -1,17 +1,17 @@
 {
-	"_note": "Topluluk özellikleri. Hepsi kilitli: açmak için burada true yap VE sunucuda public.features tablosunda enabled = true yap (docs/TOPLUM.md).",
+	"_note": "Topluluk özellikleri. true olanlar oyunda hazır: ne zaman açılacağına sunucudaki public.features tablosu karar verir, yeni sürüm gerekmez. false olanlar bu sürümde kapalı (docs/TOPLUM.md).",
 	"features": {
-		"mail": {"enabled": false, "name": "Mektuplar", "about": "Oyunculara mektup yaz, engelle, şikâyet et."},
-		"chat": {"enabled": false, "name": "Sohbet", "about": "Bütün dünyanın genel sohbeti ve adadaki komşularla ada sohbeti."},
-		"square": {"enabled": false, "name": "Ada meydanı", "about": "Adadaki oyuncularla konu aç, cevap yaz. Şimdilik adanın valileri konuşuyor."},
-		"rankings": {"enabled": false, "name": "Sıralamalar", "about": "Toplam puan, binalar, ilim, ordu ve şehir sıralamaları."},
-		"market": {"enabled": false, "name": "Oyuncu pazarı", "about": "Bedesten'de başka oyunculara mal sat, tekliflerini al."},
-		"island": {"enabled": false, "name": "Ortak ada ocakları", "about": "Adadaki bütün oyuncular koruya ve ocağa birlikte bağış yapar."},
-		"pacts": {"enabled": false, "name": "İttifak anlaşmaları", "about": "İttifaklar arası dostluk, saldırmazlık ve ticaret anlaşmaları."},
+		"mail": {"enabled": true, "name": "Mektuplar", "about": "Oyunculara mektup yaz, engelle, şikâyet et."},
+		"chat": {"enabled": true, "name": "Sohbet", "about": "Bütün dünyanın genel sohbeti ve adadaki komşularla ada sohbeti."},
+		"square": {"enabled": true, "name": "Ada meydanı", "about": "Adadaki oyuncularla konu aç, cevap yaz. Şimdilik adanın valileri konuşuyor."},
+		"rankings": {"enabled": true, "name": "Sıralamalar", "about": "Toplam puan, binalar, ilim, ordu ve şehir sıralamaları."},
+		"market": {"enabled": true, "name": "Oyuncu pazarı", "about": "Bedesten'de başka oyunculara mal sat, tekliflerini al."},
+		"island": {"enabled": true, "name": "Ortak ada ocakları", "about": "Adadaki bütün oyuncular koruya ve ocağa birlikte bağış yapar."},
+		"pacts": {"enabled": true, "name": "İttifak anlaşmaları", "about": "İttifaklar arası dostluk, saldırmazlık ve ticaret anlaşmaları."},
 		"push": {"enabled": false, "name": "Bildirimler", "about": "İnşaat bitti, saldırı geliyor, mektup geldi bildirimleri."},
 		"billing": {"enabled": false, "name": "Tuğra mağazası", "about": "Google Play'den Tuğra kesesi satın alma."},
 		"accounts": {"enabled": false, "name": "Hesap bağlama", "about": "Oyununu e-postana bağla, başka telefonda devam et."},
-		"pvp": {"enabled": false, "name": "Oyunculara sefer", "about": "Gerçek oyuncuları yağmala, kuşat, limanlarını abluka et."},
+		"pvp": {"enabled": true, "name": "Oyunculara sefer", "about": "Gerçek oyuncuları yağmala, kuşat, limanlarını abluka et."},
 		"own_arma": {"enabled": false, "name": "Kendi sancağın", "about": "Berat sahibinin yüklediği resmi, onaydan sonra diğer oyuncular da görür."}
 	}
 }

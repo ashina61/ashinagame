@@ -26,8 +26,15 @@ func _test() -> void:
 	var social: Node = root.get_node("Social")
 	online.transport = fake
 
-	# 1. Locked by the build: every feature, nothing is sent.
+	# 0. The build has the ready ones; the server decides when they open.
 	check(social.features.size() == 12, "twelve features listed")
+	var ready: Array = social.features.keys().filter(func(id): return social.built(id))
+	check(ready == ["mail", "chat", "square", "rankings", "market", "island", "pacts", "pvp"], "ready in this build: %s" % [ready])
+	check(ready.all(func(id): return social.why_closed(id) == social.OFFLINE_TEXT), "but shut without the server")
+
+	# 1. Locked by the build: every feature, nothing is sent.
+	for id in social.features:
+		social.features[id]["enabled"] = false
 	for id in social.features:
 		check(not social.built(id) and not social.is_open(id), "%s locked in the build" % id)
 	check(social.coming_soon().size() == 12, "all twelve coming soon")

@@ -78,6 +78,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Yükselen şehir (0.75): her binanın kendi yarım hâli, damlara binmeyen kule meydanları, sahne gibi ittifak ve menü sayfaları, Muhtesip (şikâyet, uyarı, susturma, yasak), denk deniz cengi, 0.73 dış incelemesinin düzeltmeleri
 - [x] Oyuncunun keşfi (0.76): Divanhane'nin yolu (hangi seviye ne açar, veriden okunur), görev beklerken tek öneri, kese yeri ve süresi, danışman haberinden sayfaya "Göster"
 - [x] 0.76 incelemesi (0.77): kayıt parmak izi ve katı okuma, onayların kapsamı (Tuğra, yıkma, Ulak), yola çıkabilen filoya göre öneri, kısa Medrese ve Tophane, rıhtım binalarının resmi, deniz cenginde geç kalma uyarısı
+- [x] Sunucu açıldı (0.78): Supabase projesi (Frankfurt), misafir girişi, ortak harita, bulut kaydı, oyuncu adı ve ittifak canlı; sosyal özellikler oyunda hazır, sunucudan kilitli
 - [x] Denizler (0.72): deniz savaşı oyuncunun kendi limanının ve surlarının önünde (ya da adacıklı açık denizde), dolanan ve rampa eden gemiler, deniz kulelerinin topları, amiral sancağı, kaydırılan/yaklaşan kamera; Deniz Devriyesi: harami filoları, ganimet, kaptanlık rütbesi
 - [ ] Gerçek oyuncular arası mektup ve sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
 - [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, şehir (altyapı hazır, kilitli)

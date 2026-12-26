@@ -1,3 +1,5 @@
+-- The helpers of this test are for every role (0029_quiet_defaults.sql shuts new functions).
+alter default privileges grant execute on functions to public;
 -- Wider than in the game (0028_gates.sql): the test looks into every table, and the row rules must hold by themselves.
 grant all on all tables in schema public to authenticated, anon;
 grant execute on function public.vip_rank(int) to authenticated;

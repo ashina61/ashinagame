@@ -1,3 +1,5 @@
+-- The helpers of this test are for every role (0029_quiet_defaults.sql shuts new functions).
+alter default privileges grant execute on functions to public;
 -- The home of an alliance and its purse (0020).
 revoke all on public.alliance_hearths, public.alliance_purse_log, public.alliance_shares from anon, authenticated;
 insert into auth.users select ('00000000-0000-0000-0000-0000000002' || lpad(n::text, 2, '0'))::uuid from generate_series(1, 6) n;
