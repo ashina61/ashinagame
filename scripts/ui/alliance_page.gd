@@ -371,12 +371,15 @@ func _field(to: Control, node_name: String, caption: String, hint: String, max_l
 
 func _manage(body: VBoxContainer, m: Dictionary) -> void:
 	var boss: bool = m["rank"] in ["lider", "vekil"]
+	if boss and al().can("announce"):   # the text being written lies open above all else
+		for t in TEXTS:
+			if writing == t[0]:
+				_sheet(body, m, t[0], t[1], t[2])
+	_powers(body, m)
 	if boss and al().can("decide"):
 		_knocks(body, m)
 	if boss and al().can("announce"):
-		_sheet(body, m, "announcement", "Duyuru", "Bütün üyeler otağda okur.")
-		_sheet(body, m, "about", "Tanıtım", "İttifak arayanlar bunu okur.")
-	_powers(body, m)
+		_words_of(body, m)
 	var alone: bool = m["members"].size() == 1
 	var bottom: HBoxContainer = art.p._line(body, 12)
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -389,35 +392,73 @@ func _manage(body: VBoxContainer, m: Dictionary) -> void:
 	for b in bottom.get_children():
 		Paper.paint(b, Paper.RED)
 
-## Governors at the door: each brings a letter.
-func _knocks(body: Control, m: Dictionary) -> void:
-	if m["applications"].is_empty():
-		return
-	for x in m["applications"]:
-		var uid: String = x["id"]
-		var said := String(x.get("message", ""))
-		var v: VBoxContainer = art._scroll(body, "Application_" + uid.replace(":", "_").replace(" ", "_"), "%s kapıda" % x["name"], "“%s”" % said if said != "" else "", "İttifakına girmek istiyor.")
-		var bird: TextureRect = art._figure(art.PIGEON)
-		bird.custom_minimum_size = Vector2(0, 74)
-		v.add_child(bird)
-		v.move_child(bird, 0)
-		var acts: HBoxContainer = art.p._line(v, 10)
-		for b in [_action("Accept", "Kabul et", func(): return await al().decide(uid, true), "%s aramıza katıldı." % x["name"], false, true), _action("Reject", "Geri çevir", func(): return await al().decide(uid, false), "Başvuru geri çevrildi.")]:
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			acts.add_child(b)
+const KNOCKS := 4      # so many at the door are shown at once
+var _all_knocks := false
 
-## A scroll of the alliance; the pen opens it for writing, the seal closes it.
-func _sheet(body: Control, m: Dictionary, key: String, title_: String, hint: String) -> void:
-	if writing != key:
-		var v: VBoxContainer = art._scroll(body, "Sheet_" + key, title_, m[key], hint)
-		var pen: Button = art.press("Write_" + key, "Kaleme al", false, func():
+## Governors at the door, one line each on a single scroll.
+func _knocks(body: Control, m: Dictionary) -> void:
+	var list: Array = m["applications"]
+	if list.is_empty():
+		return
+	var v: VBoxContainer = art._paper(body, "Knocks", "Kapıda bekleyenler · %d" % list.size())
+	for x in list if _all_knocks else list.slice(0, KNOCKS):
+		var uid: String = x["id"]
+		var h := _paper_row(v, "Application_" + uid.replace(":", "_").replace(" ", "_"), x["name"], String(x.get("message", "")), true)
+		h.add_child(_sign(_action("Accept", "", func(): return await al().decide(uid, true), "%s aramıza katıldı." % x["name"], false, true), "onay", "Kabul et"))
+		h.add_child(_sign(_action("Reject", "", func(): return await al().decide(uid, false), "%s geri çevrildi." % x["name"]), "iptal", "Geri çevir"))
+	if list.size() > KNOCKS:
+		var more: Button = art.press("AllKnocks", "Daha az göster" if _all_knocks else "%d kişi daha" % (list.size() - KNOCKS), false, func():
+			_all_knocks = not _all_knocks
+			d._rebuild(), 46)
+		more.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(more)
+
+## A line on a scroll: who or what, a few words under it; the keys come after it.
+func _paper_row(v: VBoxContainer, node_name: String, title_: String, text: String, short: bool) -> HBoxContainer:
+	if v.get_child_count() > 1:
+		var rule := ColorRect.new()
+		rule.color = Color(0.55, 0.38, 0.16, 0.25)
+		rule.custom_minimum_size.y = 1
+		v.add_child(rule)
+	var h: HBoxContainer = art.p._line(v, 8)
+	h.name = node_name
+	var c: VBoxContainer = art.p._column(h, 0)
+	c.add_child(art.p._text(title_, 21, Color("3b2412"), true))
+	if text != "":
+		var l: Label = art.p._text(text, 18, Color("7a6240"))
+		if short:
+			l.autowrap_mode = TextServer.AUTOWRAP_OFF
+			l.clip_text = true
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		c.add_child(l)
+	return h
+
+## A small key with a picture in place of words.
+func _sign(b: Button, icon: String, word: String) -> Button:
+	b.tooltip_text = word
+	b.icon = UiTheme.icon(icon)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 32)
+	b.custom_minimum_size = Vector2(66, 54)
+	return b
+
+const TEXTS := [["announcement", "Duyuru", "Bütün üyeler otağda okur."], ["about", "Tanıtım", "İttifak arayanlar bunu okur."]]
+
+## The two texts of the alliance on one scroll.
+func _words_of(body: Control, m: Dictionary) -> void:
+	var v: VBoxContainer = art._paper(body, "Texts", "Duyuru ve tanıtım")
+	for t in TEXTS:
+		var key: String = t[0]
+		var h := _paper_row(v, "Sheet_" + key, t[1], m[key] if m[key] != "" else t[2], false)
+		h.add_child(_sign(art.press("Write_" + key, "", false, func():
 			writing = key
 			_words = m[key]
-			d._rebuild(), 46)
-		pen.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		v.add_child(pen)
-		return
-	var v: VBoxContainer = art._board(body, "Sheet_" + key, title_)
+			d.scroll.scroll_vertical = 0
+			d._rebuild()), "kalem", "Kaleme al"))
+
+## The pen has opened it for writing, the seal closes it.
+func _sheet(body: Control, m: Dictionary, key: String, title_: String, hint: String) -> void:
+	var v: VBoxContainer = art._board(body, "Writing_" + key, title_)
 	var edit := TextEdit.new()
 	edit.name = "AnnouncementEdit" if key == "announcement" else "AboutEdit"
 	edit.text = _words

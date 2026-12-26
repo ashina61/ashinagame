@@ -394,7 +394,7 @@ func _throne(body: Control) -> void:
 			go.disabled = no.visible)
 	var v := _board(body, "Throne", "Taht'ı alan ne kazanır?")
 	var two := _grid(v, "Gains", 2)
-	_tile(two, "Orders", _figure(preload("res://assets/ui/iznik_07/muhur.webp")), "Fermanlar", "6 rütbe, 3 ceza", 150, false, func(): _go("ferman"))
+	_tile(two, "Orders", _figure(UiTheme.icon("gorev")), "Fermanlar", "6 rütbe, 3 ceza", 150, false, func(): _go("ferman"))
 	_tile(two, "Season", _figure(UiTheme.icon("kupa")), "Sezon", "Taht kimdeyse onun", 150, false, func(): _go("sezon"))
 	_say_on(v, "Lideri %s olur." % f().rules["season"]["title"], 20, GILT, true)
 	var may: Array = GameData.strongholds("hisar").filter(func(id): return f().by(id) != "")

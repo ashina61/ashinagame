@@ -6,6 +6,7 @@ extends RefCounted
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const NextLevel := preload("res://scripts/ui/next_level.gd")
+const Kesif := preload("res://scripts/core/kesif.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
 const HOME := {"divan": "divan", "medrese": "medrese", "market": "bedesten", "iskele": "iskele", "kahvehane": "kahvehane",
 	"tophane": "tophane", "pirate": "korsan_kalesi", "abide": "cami", "blackmarket": "karaborsa", "charity": "vakif_dairesi",
@@ -29,6 +30,7 @@ const Scaffold := preload("res://scripts/scaffold.gd")
 const DepoBar := preload("res://scripts/ui/depo_bar.gd")
 var great: RefCounted = preload("res://scripts/ui/eser_page.gd").new(self)
 var conquest: RefCounted = preload("res://scripts/ui/fetih_page.gd").new(self)
+var road: RefCounted = preload("res://scripts/ui/kesif_page.gd").new(self)
 var patrol: RefCounted = preload("res://scripts/ui/devriye_page.gd").new(self)
 var towers: RefCounted = preload("res://scripts/ui/kule_page.gd").new(self)
 var goc: RefCounted = preload("res://scripts/ui/goc_page.gd").new(self)
@@ -95,6 +97,7 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"tale": great.tale(body)
 		"conquest": conquest.fill(body)
 		"patrol": patrol.fill(body)
+		"road": road.road(body)
 		"goc": goc.fill(body)
 		"towers": towers.fill(body)
 		"yurt": yurt.fill(body)
@@ -347,6 +350,8 @@ func _next(v: VBoxContainer, id: String, level: int) -> void:
 		var h := _line(list, 8)
 		h.add_child(_pic(d.unit_picture(l["unit"]) if l.has("unit") else UiTheme.icon(l.get("icon", "yukselt")), 40 if l.has("unit") else 28))
 		h.add_child(_text(l["text"], 20, Paper.GREEN if l.get("fresh", false) else Paper.INK, l.get("fresh", false)))
+	if id == "divan" and gs.current == 0:
+		road.after(v, level + 1)
 
 func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 	var job: Dictionary = gs.job_for(plot)
@@ -546,7 +551,6 @@ func _people(body: Control) -> void:
 			var why: String = gs.send_audit()
 			d.notice.emit(why if why != "" else "Müfettiş defterleri inceledi, rüşvet azaldı", why != "")
 			d._rebuild()))
-	_add(body, _text("Divan'ın her 4 seviyesi bir hamle daha açar: aynı anda daha çok sefer.", 20, Paper.MUTED))
 
 # --- Kışla, Tersane, Hafiyehane ------------------------------------------------------------
 
@@ -1184,6 +1188,7 @@ func _quest(body: Control) -> void:
 	d.title_label.text = "Vezir'in tavsiyesi"
 	if q.is_empty():
 		_add(body, _text("Bütün tavsiyeleri yerine getirdin. Devlet artık senin ellerinde!", 23))
+		road.idle(body)
 		return
 	var h := _line(_card(body, "Advice"), 14)
 	h.add_child(_framed(load(UiTheme.art_path("res://assets/ui/vezir.svg")), Vector2(128, 140)))
@@ -1200,6 +1205,15 @@ func _quest(body: Control) -> void:
 	var hint := _text("", 21, Paper.GREEN, true)
 	hint.name = "Hint"
 	v.add_child(hint)
+	var show_bag := _btn("ShowBag", "Keseyi göster", true, func(): d.bag_wanted.emit(Kesif.gift_plot(gs)), 60)
+	show_bag.visible = false
+	v.add_child(show_bag)
+	if q["goal"].get("type", "") == "building" and q["goal"]["building"] == "divan" and gs.building_level("divan", 0) < int(q["goal"]["level"]):
+		for o in Kesif.at_level(gs, int(q["goal"]["level"])).slice(0, 1):
+			var opens := _line(v, 8)
+			opens.name = "Opens"
+			opens.add_child(_pic(UiTheme.icon(o["icon"]), 34))
+			opens.add_child(_text("%s açılır. %s" % [o["name"], o["text"]], 20))
 	var gift := _line(v, 14)
 	gift.add_child(UiTheme.label("Ödül", 23, Paper.HEAD, UiTheme.title_font()))
 	gift.add_child(UiTheme.cost_row(q.get("reward", {}), 25, -1, false, true))
@@ -1209,6 +1223,8 @@ func _quest(body: Control) -> void:
 			d.notice.emit("Ödül alındı: " + reward, false)
 			d._rebuild(), 70)
 	_add(body, claim)
+	if Kesif.waits(gs):
+		road.idle(body)
 	_live(func():
 		var p: Array = gs.quest_progress(q)
 		bar.max_value = maxi(1, p[1])
@@ -1216,6 +1232,7 @@ func _quest(body: Control) -> void:
 		count.text = "%d / %d" % [mini(p[0], p[1]), p[1]]
 		hint.text = gs.quest_hint(q)
 		hint.visible = hint.text != ""
+		show_bag.visible = p[0] < p[1] and q["goal"].get("type", "") == "gifts" and Kesif.gift_plot(gs) != ""
 		claim.disabled = p[0] < p[1]
 		claim.text = "Ödülü al" if p[0] >= p[1] else "Henüz bitmedi")
 	var step := _text("%d. tavsiye / %d" % [gs.quest_step + 1, GameData.quests.size()], 20, Paper.MUTED)
@@ -1318,6 +1335,7 @@ func _advisor(body: Control) -> void:
 		go.custom_minimum_size.x = 124
 		go.size_flags_horizontal = Control.SIZE_SHRINK_END
 		h.add_child(go)
+	road.idle(body, who)
 	if who in ["kethuda", "serasker"]:
 		_link(body, "Overview", UiTheme.icon("divan" if who == "kethuda" else "harp"), "Genel bakış", "Bütün şehirlerin %s" % ("binaları" if who == "kethuda" else "ordusu"), func(): d.open_empire("buildings" if who == "kethuda" else "army"))
 	var news: Array = gs.news_of(who)
@@ -1328,7 +1346,13 @@ func _advisor(body: Control) -> void:
 		var n: Dictionary = news[i]
 		var v := _card(body, "News_%d" % i, not n.get("read", false), 0)
 		v.add_child(_text(n["text"], 21))
-		v.add_child(_text(gs.format_ago(int(gs.now() - float(n["time"]))), 20, Paper.MUTED))
+		var foot := _line(v, 10)
+		foot.add_child(_text(gs.format_ago(int(gs.now() - float(n["time"]))), 20, Paper.MUTED))
+		if n.get("go", "") != "":
+			var see := _btn("See", "Göster", true, func(): d._advisor_go({"go": n["go"]}), 54)
+			see.custom_minimum_size.x = 124
+			see.size_flags_horizontal = Control.SIZE_SHRINK_END
+			foot.add_child(see)
 
 # --- Ocak, Genel bakış ----------------------------------------------------------------------------
 

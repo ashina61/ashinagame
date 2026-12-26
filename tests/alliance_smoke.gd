@@ -161,6 +161,24 @@ func _test() -> void:
 		back.pressed.emit()
 		await process_frame
 		check(ui.dialog.find_child("GoTasks", true, false) != null, "and leads back to the camp")
+	# The seat of the leader: the sancak above, the governors at the door in one line each.
+	al._local()["applicants"] = []
+	for i in 6:
+		al._local()["applicants"].append({"id": "ai:Kapı %d" % i, "name": "Kapı %d" % i, "message": "Paşam, ittifakınıza katılmak isterim.", "at": gs.now()})
+	ui.dialog.open_alliance("yonet")
+	for i in 3:
+		await process_frame
+	var knocks: Control = ui.dialog.find_child("Knocks", true, false)
+	check(ui.dialog.find_child("Powers", true, false).global_position.y < knocks.global_position.y, "the sancak stands above the letters")
+	check(knocks.find_children("Application_*", "", true, false).size() == 4 and knocks.size.y < 420.0, "four short lines (%d)" % knocks.size.y)
+	knocks.find_child("AllKnocks", true, false).pressed.emit()
+	await process_frame
+	check(ui.dialog.find_children("Application_*", "", true, false).size() == 6, "the rest on demand")
+	ui.dialog.find_child("Application_ai_Kapı_0", true, false).find_child("Reject", true, false).pressed.emit()
+	for i in 3:
+		await process_frame
+	check(al.mine()["applications"].size() == 5, "a letter is turned down")
+	al._local()["applicants"] = []
 	gs.talk.agree()
 	ui.dialog.open_alliance("sohbet")
 	await process_frame

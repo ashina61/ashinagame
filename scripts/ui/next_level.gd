@@ -4,6 +4,7 @@ extends RefCounted
 
 const Akin := preload("res://scripts/core/akin.gd")
 const Wall := preload("res://scripts/city_wall.gd")
+const Kesif := preload("res://scripts/core/kesif.gd")
 const Chain := preload("res://scripts/city_chain.gd")
 const MOAT := ["Surun önüne kazıklı bir hendek kazılır: içinden geçen yavaşlar, merdiven daha geç dayanır",
 	"Hendeğe su verilir: düşman suda ağır yürür, lağımcının barutu ıslanır"]
@@ -71,12 +72,8 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 		"divan":
 			if up == gs.shield_divan() and gs.shielded():
 				out.append({"icon": "destek", "fresh": true, "text": "Dikkat: Sultan'ın himayesi kalkar"})
-			for r in gs.realm.rules.get("guilds", {}).get("list", []):
-				if int(r.get("divan", 0)) == up:
-					out.append({"icon": "iktisat", "fresh": true, "text": "%s loncası açılır" % r["name"]})
-			var per_point := int(GameData.econ("actions", {}).get("divan_levels_per_point", 4))
-			if up / per_point > level / per_point:
-				out.append({"icon": "saldir", "fresh": true, "text": "Aynı anda bir sefer daha gönderirsin"})
+			for o in Kesif.at_level(gs, up):
+				out.append({"icon": o["icon"], "fresh": true, "text": "%s: %s" % [o["name"], o["text"]]})
 		"hafiyehane":
 			out.append({"icon": "hafiye", "text": "Hafiyelerin %4 daha usta olur"})
 		"korsan_kalesi":

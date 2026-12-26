@@ -14,6 +14,8 @@ signal conquest_wanted(stop: int, army: Dictionary, pasha: String)
 ## An exercise on the walls against an enemy so many times as strong as the garrison.
 signal drill_wanted(times: float)
 signal practice_wanted
+signal bag_wanted(plot_id: String)      # show this bag of the people in the town
+signal tip_wanted(tip: Dictionary)      # a suggestion of core/kesif.gd is followed
 ## The work ordered would end the Sultan's protection: go() starts it once the player agrees.
 signal shield_risked(go: Callable)
 signal ornament_tried(id: String)
@@ -2546,6 +2548,19 @@ func _advisor_go(item: Dictionary) -> void:
 			open_towers()
 		"guilds":
 			state.open("guilds")
+		"conquest":
+			open_conquest()
+		"pashas":
+			open_pashas()
+		"patrol":
+			open_patrol()
+		"places":
+			open_places()
+		"deeds":
+			open_alliance("gorev")
+		"tersane":
+			_plot_id = GameState.plot_with("tersane")
+			open_army("tersane")
 		"island":
 			close()
 			view_wanted.emit("island")
@@ -2632,6 +2647,10 @@ func open_conquest() -> void:
 	_raid_counts.clear()
 	_upright.conquest.show_land()
 	_open("conquest")
+
+## All that the Divanhane opens, level by level.
+func open_road() -> void:
+	_open("road")
 
 ## The horizon with the harami fleets.
 func open_patrol() -> void:
@@ -3772,7 +3791,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["reports", "report", "letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "patrol", "goc", "yurt", "forts", "towers", "muhtesip", "settings"]:
+	elif _mode in ["reports", "report", "letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "patrol", "road", "goc", "yurt", "forts", "towers", "muhtesip", "settings"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4166,7 +4185,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "patrol": "gemi", "towers": "harp", "goc": "gemi", "yurt": "anlasma", "forts": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "patrol": "gemi", "road": "divan", "towers": "harp", "goc": "gemi", "yurt": "anlasma", "forts": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4404,6 +4423,7 @@ const HERO_LINES := {
 	"governor": "Vali emrini bekler paşam.",
 	"pashas": "Paşasız ordu, dümensiz gemidir.",
 	"conquest": "Beş diyar, tek sancak paşam!",
+	"road": "Divanhane yükseldikçe yeni kapılar açılır paşam.",
 	"patrol": "Ufukta yelken var paşam!",
 	"forts": "Boğazı tutan, denizi tutar.",
 	"works": "Taş üstüne taş, ad üstüne ad paşam.",

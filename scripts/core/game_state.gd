@@ -79,6 +79,7 @@ const Fetih := preload("res://scripts/core/fetih.gd")
 const Devriye := preload("res://scripts/core/devriye.gd")
 const Naval := preload("res://scripts/core/naval.gd")
 const Settle := preload("res://scripts/core/settle.gd")
+const Kesif := preload("res://scripts/core/kesif.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
 ## The four advisors, as in the top right corner of the screen.
@@ -1113,8 +1114,18 @@ func _finish_jobs(t: float) -> Array[Dictionary]:
 		if safe and not shielded():
 			stats["shield_off"] = 1
 			stats["shield_word"] = 1   # the Vezir still has to say so
+		if job["building"] == "divan" and current == 0:
+			_tell_opening(int(job["target_level"]), float(job["finish"]))
 		_dirty = true
 	return finished
+
+## The Serasker tells once what the grown Divanhane opened, with the way to it.
+func _tell_opening(level: int, t: float) -> void:
+	for o in Kesif.at_level(self, level):
+		if o["go"] == "conquest":
+			add_news("serasker", "%s yolunda kervanlar yağmalanıyor. Artık fetih seferine çıkabilirsin." % campaign.land(0)["name"], t, -1, o["go"])
+		elif o["go"] == "pashas":
+			add_news("serasker", "Divanında bir paşaya %syer açıldı. Yer boş durur; gönlünü kazandığın paşa gelip oturur." % ("" if pashas.list.is_empty() else "daha "), t, -1, o["go"])
 
 # --- Construction ----------------------------------------------------------
 
@@ -2953,6 +2964,11 @@ func quest_hint(q: Dictionary, brief := false) -> String:
 	if p[0] >= p[1]:
 		return ""
 	match goal.get("type", ""):
+		"gifts":
+			if not gifts().is_empty():
+				return "%d kese bekliyor" % gifts().size() if brief else "%d kese binaların üstünde bekliyor." % gifts().size()
+			var next := format_duration(Kesif.next_gift(self))
+			return "yeni kese · %s" % next if brief else "Şimdi bekleyen kese yok; yenisi %s sonra belirir." % next
 		"building":
 			for c in cities:
 				for job in c["queue"]:
@@ -5026,8 +5042,11 @@ func score() -> Dictionary:
 # --- Advisors --------------------------------------------------------------
 
 ## A line in an advisor's news, newest first. city: the city it is about, or -1.
-func add_news(advisor: String, text: String, t := -1.0, city_i := -1) -> void:
+## go = the page it is about (city_dialog.gd _advisor_go), or "".
+func add_news(advisor: String, text: String, t := -1.0, city_i := -1, go := "") -> void:
 	news.push_front({"advisor": advisor, "text": text, "time": now() if t < 0.0 else t, "read": false, "city": city_i})
+	if go != "":
+		news[0]["go"] = go
 	while news.size() > MAX_NEWS:
 		news.pop_back()
 	_dirty = true

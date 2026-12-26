@@ -10,7 +10,8 @@ const MEDALS := [Color("d9a01f"), Color("8f9aa8"), Color("b0713a")]
 const CHEST := preload("res://assets/ui/iznik_07/sandik.webp")
 const PIGEON := preload("res://assets/ui/iznik_07/guvercin.webp")
 const PURSE := preload("res://assets/ui/iznik_07/hazine.webp")
-const SEAL := preload("res://assets/ui/iznik_07/muhur.webp")
+const SEAL := preload("res://assets/ui/bar/muhur.webp")      # wax; the golden stamp is the Tuğra, a currency
+const LEDGER := preload("res://assets/ui/iznik_09/defter.webp")
 const GLOBE := preload("res://assets/ui/iznik_09/kure.webp")
 const SHIP := preload("res://assets/map/dunya/gemi.webp")
 ## Who stands in the hall for a post.
@@ -204,7 +205,7 @@ func camp(body: Control, m: Dictionary) -> void:
 	_tile(small, "GoPurse", _figure(PURSE), "Ortak kasa", "%s akçe" % GameState.format_amount(GameState.yurt.stock("akce")), 134, false, func(): d.open_yurt("kasa"))
 	_tile(small, "GoSearch", _figure(GLOBE), "Öteki ittifaklar", "", 134, false, func(): a.show_tab("liste"))
 	var knocks: int = m["applications"].size()
-	_tile(small, "GoManage", _figure(SEAL), "Yönetim", "", 134, false, func(): a.show_tab("yonet"), DIM, str(knocks) if knocks > 0 else "")
+	_tile(small, "GoManage", _figure(LEDGER), "Yönetim", "", 134, false, func(): a.show_tab("yonet"), DIM, str(knocks) if knocks > 0 else "")
 	if news == "" and a.al().can("announce"):
 		_news(body, m)
 	sample_note(body)

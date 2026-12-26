@@ -22,6 +22,7 @@ const ShieldCard := preload("res://scripts/ui/shield_card.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const TouchButton := preload("res://scripts/ui/touch_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
+const Kesif := preload("res://scripts/core/kesif.gd")
 const StatePage := preload("res://scripts/ui/state_page.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Bars := preload("res://scripts/ui/bars.gd")
@@ -100,6 +101,9 @@ var _advisor_pulse := 0.0
 var online_btn: Button
 var queue_chip: PanelContainer
 var quest_chip: PanelContainer
+var tip_chip: Button          # "Beklerken": one thing to do while the advice is on its way
+var _tip := {}
+var _tip_at := -INF
 var _sure := preload("res://scripts/ui/sure.gd").new()   # Tuğra is asked twice
 var _quest_title: Label
 var _quest_state: Label
@@ -136,6 +140,8 @@ func _ready() -> void:
 	dialog.akin_wanted.connect(open_akin)
 	dialog.drill_wanted.connect(func(times: float): show_akin(GameState.drill_defense(times)))
 	dialog.practice_wanted.connect(open_practice)
+	dialog.bag_wanted.connect(_show_bag)
+	dialog.tip_wanted.connect(_follow_tip)
 	dialog.shield_risked.connect(ask_shield)
 	dialog.sea_practice_wanted.connect(func(): show_akin(GameState.naval.practice(), "", [], true))
 	dialog.sea_strike_wanted.connect(func(): show_akin(GameState.naval.open_strike(), "", [], false, func(d: RefCounted) -> Dictionary: return GameState.siege.strike("port", d.result())))
@@ -507,6 +513,25 @@ func _build_vezir() -> void:
 		if e is InputEventMouseButton and not e.pressed:
 			dialog.open_quest())
 	add_child(quest_chip)
+	tip_chip = Button.new()
+	tip_chip.name = "TipChip"
+	tip_chip.focus_mode = Control.FOCUS_NONE
+	tip_chip.set_meta("plain", true)
+	for state in ["normal", "hover", "pressed"]:
+		var strip: StyleBoxFlat = Bars.tile_box("teal", 12).duplicate()
+		strip.content_margin_left = 14
+		strip.content_margin_right = 12
+		strip.content_margin_top = 4
+		strip.content_margin_bottom = 6
+		tip_chip.add_theme_stylebox_override(state, strip)
+	tip_chip.add_theme_font_override("font", UiTheme.bold_font())
+	tip_chip.add_theme_font_size_override("font_size", 18)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		tip_chip.add_theme_color_override(state, C_VALUE)
+	tip_chip.custom_minimum_size.y = 48
+	tip_chip.visible = false
+	tip_chip.pressed.connect(func(): _follow_tip(_tip))
+	add_child(tip_chip)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", -10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1533,6 +1558,7 @@ func _dress_action(b: IconButton) -> void:
 func _refresh_quest() -> void:
 	var q := GameState.current_quest()
 	quest_chip.visible = not picks.visible and not q.is_empty() and not dialog.visible and not build_sheet.visible and not city_sheet.visible and not (_upright and bottom_panel.visible)
+	_refresh_tip()
 	if q.is_empty():
 		return
 	var p := GameState.quest_progress(q)
@@ -1550,6 +1576,15 @@ func _refresh_quest() -> void:
 	quest_chip.self_modulate = Color(1.0, 1.0, 1.0) if not ready else Color(1.0, 0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.006), 0.75)
 	_place_quest()
 
+## Over the Vezir, only while his advice is on its way.
+func _refresh_tip() -> void:
+	if _time - _tip_at > 1.0:
+		_tip_at = _time
+		_tip = Kesif.tip(GameState) if Kesif.waits(GameState) else {}
+		if not _tip.is_empty():
+			tip_chip.text = "Beklerken: %s ›" % _tip["name"]
+	tip_chip.visible = _upright and quest_chip.visible and not _tip.is_empty() and _view == "city" and not chat.visible
+
 ## The Vezir sits in the bottom-left corner; while a building is selected he
 ## stays clear of its buttons.
 func _place_quest() -> void:
@@ -1565,6 +1600,8 @@ func _place_quest() -> void:
 	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
 	if bottom_panel.visible and quest_chip.get_global_rect().intersects(bottom_panel.get_global_rect().grow(4)):
 		quest_chip.position.y = minf(quest_chip.position.y, bottom_panel.position.y - quest_chip.size.y - 6.0)
+	tip_chip.reset_size()
+	tip_chip.position = quest_chip.position + Vector2(50.0, -tip_chip.size.y + 2.0)
 
 ## The plot or button that carries out the Vezir's advice: a building goal
 ## points at that building (or a free plot for it), workers at the Divan.
@@ -1598,6 +1635,13 @@ func _hand_target() -> Rect2:
 					plot = plot_id
 					press = manage_btn
 					break
+		"gifts":
+			plot = Kesif.gift_plot(GameState)
+			if plot != "":
+				var bag: Node2D = city_map.slot_by_id(plot).gift if city_map and city_map.slot_by_id(plot) else null
+				if bag and bag.is_visible_in_tree() and not bottom_panel.visible:
+					return Rect2(bag.get_global_transform_with_canvas().origin - Vector2(30, 40), Vector2(60, 40))
+			return Rect2()
 	if plot == "":
 		return Rect2()
 	if not GameState.job_for(plot).is_empty():
@@ -2012,6 +2056,9 @@ func _offer_practice() -> void:
 	if not GameState.practice_due() or not _calm():
 		return
 	GameState.practice_asked()
+	_ask_practice()
+
+func _ask_practice() -> void:
 	var card: Control = preload("res://scripts/ui/practice_card.gd").new()
 	add_child(card)
 	card.chosen.connect(func(go: bool):
@@ -2019,6 +2066,25 @@ func _offer_practice() -> void:
 			open_practice()
 		else:
 			show_toast("Talim akını Seferler › Talim'de bekliyor"))
+
+## The bag of the people over this house; the player picks it up himself.
+func _show_bag(plot: String) -> void:
+	dialog.close()
+	var slot: Node2D = city_map.slot_by_id(plot) if plot != "" else null
+	if slot:
+		view_requested.emit("city")
+		look_requested.emit(slot.position)
+
+## Opens what a suggestion speaks of; it is not made a second time.
+func _follow_tip(t: Dictionary) -> void:
+	Kesif.put_by(GameState, t)
+	_tip_at = -INF
+	if t["go"] == "practice":
+		dialog.close()
+		if _calm():
+			_ask_practice()
+	else:
+		dialog._advisor_go(t)
 
 ## A stronghold of the campaign; the map opens again when the battle is over.
 func _go_conquer(stop: int, army: Dictionary, pasha: String) -> void:

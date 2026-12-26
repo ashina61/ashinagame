@@ -369,17 +369,23 @@ func _ribbon(body: Control, title: String, back: String, does: Callable, node_na
 	h.add_child(end)
 	return end
 
-## A piece of paper with words of somebody on it, pinned to the page with a seal.
-func _scroll(body: Control, node_name: String, title: String, text: String, empty: String) -> VBoxContainer:
+## An old scroll with a title; what stands on it is up to the caller.
+func _paper(body: Control, node_name: String, title: String) -> VBoxContainer:
 	var sheet := Sheet.new()
 	sheet.name = node_name
 	p._add(body, sheet)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
+	v.add_theme_constant_override("separation", 6)
 	sheet.add_child(v)
 	var head := UiTheme.label(title, 22, Color("7a2e17"), UiTheme.title_font())
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
+	return v
+
+## A piece of paper with words of somebody on it, pinned to the page with a seal.
+func _scroll(body: Control, node_name: String, title: String, text: String, empty: String) -> VBoxContainer:
+	var v := _paper(body, node_name, title)
+	v.add_theme_constant_override("separation", 2)
 	var l := _say_on(v, text if text != "" else empty, 21, Color("3b2412") if text != "" else Color("8b7350"))
 	l.name = "Words"
 	return v
