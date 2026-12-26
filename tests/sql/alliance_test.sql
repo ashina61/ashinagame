@@ -1,7 +1,8 @@
+-- Wider than in the game (0028_gates.sql): the test looks into every table, and the row rules must hold by themselves.
+grant all on all tables in schema public to authenticated, anon;
 -- Run with: psql -v ON_ERROR_STOP=1 -f tests/sql/alliance_test.sql
 -- (after supabase_stub.sql, both migrations and seed_world.sql).
 -- Four players: a founds an alliance, b joins it, c applies, d is an outsider.
-grant all on all tables in schema public to authenticated, anon;
 insert into auth.users values
 	('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000b1'),
 	('00000000-0000-0000-0000-0000000000c1'), ('00000000-0000-0000-0000-0000000000d1');

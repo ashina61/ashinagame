@@ -1,3 +1,5 @@
+-- Wider than in the game (0028_gates.sql): the test looks into every table, and the row rules must hold by themselves.
+grant all on all tables in schema public to authenticated, anon;
 begin;
 insert into auth.users(id) select ('20000000-0000-0000-0000-00000000000'||i)::uuid from generate_series(1,4)i;
 insert into public.profiles(id,name) select id,'Kaptan'||right(id::text,1) from auth.users where id::text like '20000000-0000-0000-0000-00000000000%';

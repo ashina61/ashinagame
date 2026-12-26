@@ -1,5 +1,6 @@
--- The wheel of the sea and the göç (0019).
+-- Wider than in the game (0028_gates.sql): the test looks into every table, and the row rules must hold by themselves.
 grant all on all tables in schema public to authenticated, anon;
+-- The wheel of the sea and the göç (0019).
 insert into auth.users select ('00000000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid from generate_series(1, 20) n;
 do $$
 declare n int; r record; firsts text[] := '{}';

@@ -1,5 +1,4 @@
 -- Names that cannot be seen or look like another's (0026_names.sql).
-grant all on all tables in schema public to authenticated, anon;
 insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
 do $$ begin
 	if not (_good_name('Gülşehir') and _good_name('ÇĞİÖŞÜ çğıöşü') and _good_name('Lâle Hâtun') and _good_name('Ali''nin 2. Yurdu') and _good_name('Kara-Murat')) then raise exception 'good name refused'; end if;

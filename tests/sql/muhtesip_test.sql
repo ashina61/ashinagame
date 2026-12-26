@@ -1,5 +1,6 @@
--- Complaints, the desk of the Muhtesip and what his word does.
+-- Wider than in the game (0028_gates.sql): the test looks into every table, and the row rules must hold by themselves.
 grant all on all tables in schema public to authenticated, anon;
+-- Complaints, the desk of the Muhtesip and what his word does.
 insert into auth.users values ('00000000-0000-0000-0000-0000000000a7'), ('00000000-0000-0000-0000-0000000000b7'), ('00000000-0000-0000-0000-0000000000c7'), ('00000000-0000-0000-0000-0000000000d7');
 create or replace function pg_temp.as_user(who text) returns void language sql as
 	$$ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000' || who, false) $$;

@@ -1,5 +1,4 @@
 -- The orders of Cihan Serdarı (0023).
-grant all on all tables in schema public to authenticated, anon;
 revoke all on public.fort_season, public.forts, public.fort_men, public.fort_goals, public.fort_akins, public.fort_fame, public.fort_seasons, public.fort_season_men, public.alliance_hearths, public.fort_fermans, public.fort_spared from anon, authenticated;
 insert into auth.users select ('00000000-0000-0000-0000-0000000005' || lpad(n::text, 2, '0'))::uuid from generate_series(1, 5) n;
 do $$ declare n int; begin

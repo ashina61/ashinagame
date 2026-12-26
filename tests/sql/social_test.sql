@@ -1,7 +1,8 @@
+-- Wider than in the game (0028_gates.sql): the test looks into every table, and the row rules must hold by themselves.
+grant all on all tables in schema public to authenticated, anon;
 -- Run with: psql -v ON_ERROR_STOP=1 -f tests/sql/social_test.sql
 -- (after supabase_stub.sql, every migration and seed_world.sql).
 -- Everything is locked at first; then each feature is opened and its rules checked.
-grant all on all tables in schema public to authenticated, anon;
 insert into auth.users values
 	('00000000-0000-0000-0000-0000000000a2'), ('00000000-0000-0000-0000-0000000000b2'),
 	('00000000-0000-0000-0000-0000000000c2');

@@ -89,6 +89,12 @@ class FakeSupabase:
 						cities[key]["name"] = c["name"]
 						cities[key]["level"] = int(c["level"])
 			return {"code": 204, "data": null}
+		if path == "/rest/v1/rpc/set_player_name":
+			for id in profiles:
+				if id != uid and profiles[id].to_lower() == body["p_name"].to_lower():
+					return {"code": 200, "data": "taken"}
+			profiles[uid] = body["p_name"]
+			return {"code": 200, "data": "ok"}
 		if path == "/rest/v1/rpc/set_banner":
 			banners[uid] = [body["p_flag"], body["p_emblem"]]
 			return {"code": 204, "data": null}
@@ -204,6 +210,23 @@ func _test() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Asama7-Oyuncular.png")
 	check(gs.check_colony("zeytinli", gs_b.cities[0]["spot"]) == gs.Mission.SPOT_TAKEN, "cannot settle on a player")
+
+	# The name each chose for himself; the second one with the same name is told so.
+	gs.profile["intro"] = true
+	gs_b.profile["intro"] = true
+	gs.set_player_name("Kara Murat")
+	await process_frame
+	check(server.profiles["user-1"] == "Kara Murat" and online.player_name == "Kara Murat", "the chosen name reaches the server")
+	var was: String = online_b.player_name
+	var letters: int = gs_b.reports.size()
+	gs_b.set_player_name("kara murat")
+	await process_frame
+	await online_b.push_state()
+	check(server.profiles[online_b.user_id] == was and online_b.player_name == was, "a name in use is not taken twice")
+	check(gs_b.reports.size() == letters + 1, "and he is told once")
+	gs_b.set_player_name("Bora Bey")
+	await process_frame
+	check(online_b.player_name == "Bora Bey", "the next choice goes through")
 
 	# Names and sizes reach the map.
 	gs_b.cities[0]["name"] = "Bora Kalesi"

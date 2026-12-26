@@ -52,6 +52,9 @@ var _mark := ""
 
 func _ready() -> void:
 	_load_config()
+	_gs().profile_changed.connect(func():
+		if status == Status.ONLINE:
+			send_name())
 	if enabled():
 		connect_and_sync.call_deferred()
 
@@ -216,11 +219,37 @@ func push_state() -> bool:
 		report.append({"city_id": c["id"], "name": c["name"], "level": maxi(1, gs.building_level("divan", i))})
 	await _keep_cities()
 	await call_rpc("report_cities", {"p_cities": report})
+	await send_name()
 	var mine := [int(gs.profile.get("flag", 0)), String(gs.profile.get("emblem", "hilal"))]
 	if mine != _banner_sent and (await call_rpc("set_banner", {"p_flag": mine[0], "p_emblem": mine[1]}))["code"] < 300:
 		_banner_sent = mine
 	await _send_arma(gs)
 	return true
+
+var _name_refused := ""
+var _naming := false
+
+## The name the player chose, for all to see. When another one bears it already, the server keeps the old
+## one and he is told once, by letter; a new choice is sent again.
+func send_name() -> void:
+	var gs := _gs()
+	var mine := String(gs.profile.get("name", ""))
+	if _naming or access_token == "" or mine == "" or mine == player_name or mine == _name_refused or not gs.profile.get("intro", false):
+		return
+	_naming = true
+	var r := await call_rpc("set_player_name", {"p_name": mine})
+	_naming = false
+	if r["code"] >= 300 or r["code"] == 0 or typeof(r["data"]) != TYPE_STRING:
+		return
+	match r["data"]:
+		"ok":
+			player_name = mine
+			_save_session()
+		"taken", "bad":
+			_name_refused = mine
+			gs._letter("Nişancı", "Adın başkasında" if r["data"] == "taken" else "Bu ad olmaz",
+				("%s adını başka bir paşa taşıyor." if r["data"] == "taken" else "%s adı kullanılamıyor.") % mine
+				+ " Öteki oyuncular seni şimdilik %s diye görüyor. Profilinden başka bir ad seç, hemen değiştirelim." % player_name)
 
 ## Deletes the account and everything of it on the server. True when nothing is left there.
 func delete_account() -> bool:

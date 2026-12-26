@@ -8,29 +8,14 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
 1. supabase.com'da bir proje aç (bölge: Frankfurt).
 2. Authentication → Sign In / Providers → **Allow anonymous sign-ins** açık olsun.
    Oyuncu e-postasız başlar; hesap bağlama ileride eklenecek.
-3. SQL Editor'de sırayla çalıştır:
-   - `supabase/migrations/0001_payitaht_online.sql`
-   - `supabase/migrations/0002_alliances.sql` (ittifaklar)
-   - `supabase/migrations/0003_wallet.sql` (Tuğra cüzdanı ve VIP; ayrıntı `docs/VIP.md`)
-   - `supabase/migrations/0004_social.sql` (mektup, sohbet, sıralama, pazar, ada, anlaşma, bildirim,
-     oyunculara sefer; **hepsi kilitli**, ayrıntı `docs/TOPLUM.md`)
-   - `supabase/migrations/0005_diplomacy.sql`, `0006_alliance_tasks.sql` (diplomasi puanı, ittifak görevleri)
-   - `supabase/migrations/0007_banners.sql` (oyuncuların sancağı; işgal edilen şehirde işgalcinin sancağı)
-   - `supabase/migrations/0008_blockades.sql` (kazanılan abluka limanı 8 saat kapatır)
-   - `supabase/migrations/0009_shield_and_armas.sql` (Sultan'ın himayesi, yeni armalar ve renkler, Berat sahibinin kendi sancak resmi)
-   - `supabase/migrations/0010_lighthouse_and_swap.sql` (Deniz feneri ve sarraf takasının Tuğra fiyatı)
-   - `supabase/migrations/0011_delete_account.sql` (oyuncu hesabını ve sunucudaki her şeyini oyundan siler; mağaza şartı)
-   - `supabase/migrations/0012_sancaks.sql` (terk edilen, bağlantısız kurulan sancaklar ve taşınan başkent haritaya işlenir)
-   - `supabase/migrations/0013_alliance_banner.sql` (ittifak sancağı ve vekillerin yetkileri)
-   - `supabase/migrations/0014_island_square.sql` (ada meydanı; kilitli gelir)
-   - `supabase/migrations/0015_ornaments.sql` (etkinlik süsleri, Bayram Sandığı, etkinlik ödülü; seviye başına 2 Tuğra, Berat sandığı katlamaz)
-   - `supabase/migrations/0016_alliance_invites.sql` (ittifaka davet, makamlar)
-   - `supabase/migrations/0017_market_prices.sql` (oyuncu pazarında fiyat sınırları)
-   - `supabase/migrations/0018_shield_level.sql` (Sultan'ın himayesi Divan 8'e kadar)
-   - `supabase/seed_world.sql` (dünya değişirse `python3 tools/make_world_seed.py` ile yeniden üret)
-4. Project Settings → API'den **Project URL** ve **anon public** anahtarını `data/online.json`
-   dosyasına yaz. Anon anahtar herkese açık olacak şekilde tasarlanmıştır; güvenliği satır
-   düzeyi kuralları (RLS) sağlar. **service_role anahtarı asla depoya ya da oyuna girmez.**
+3. `supabase/migrations/` içindeki dosyaları **numara sırasıyla, hepsini** çalıştır, sonra `supabase/seed_world.sql`
+   (dünya değişirse `python3 tools/make_world_seed.py` ile yeniden üret). Her dosya bir kez çalışır.
+   `0028_gates.sql` kapıları kurar: Supabase'in yeni projeleri tabloları oyuna kendiliğinden açmaz, eskileri hepsini
+   açar; bu dosya önce her şeyi kapatır, sonra yalnız oyunun kullandıklarını açar. Sonradan eklenen her fonksiyon ve
+   tablo kendi `grant` satırını taşımalı (`tests/sql/gates_test.sql` yoklar).
+4. Project Settings → API Keys'ten **Project URL** ve **publishable** (eski adıyla anon public) anahtarını `data/online.json`
+   dosyasına yaz. Bu anahtar herkese açık olacak şekilde tasarlanmıştır; güvenliği satır
+   düzeyi kuralları (RLS) sağlar. **service_role / secret anahtarı asla depoya ya da oyuna girmez.**
 
 ## Ne yapıyor
 
@@ -42,6 +27,9 @@ Supabase'e aynalar. `data/online.json` içinde adres yoksa oyun tamamen çevrimd
 - Buluttaki kayıt okunamadıysa (hata, kopan bağlantı, tanınmayan içerik) hiçbir şey yüklenmez; oyun 20 saniyeden
   başlayıp en çok 5 dakikada bir kendiliğinden yeniden dener. Her yükleme kayda bir `mark` yazar: buluttaki işaret bu
   telefonunki değilse başka telefonda oynanmıştır, daha çok ilerlemiş oyun sürer, öbürü telefonda `.eski` olarak kalır.
+- Oyuncunun seçtiği ad `set_player_name` ile gider. Aynı görünen ad başkasındaysa sunucudaki eski ad kalır, oyuncuya bir
+  kez mektup gelir. On dakikada bir ad değişir; Muhtesip'in aldığı ad geri verilmez.
+- Oyuncu başına en çok altı şehir (başkent ve beş sancak); fazlası haritaya yazılmaz.
 - Şehirlerin adı ve Divan seviyesi `report_cities` ile haritaya yazılır; ada görünümü diğer
   oyuncuların şehirlerini 30 saniyede bir çeker ve yeşil bayrakla gösterir.
 - Sancak kurmadan önce yer `claim_spot` ile sunucuda ayrılır; başkası aldıysa sefer çıkmaz.
@@ -83,10 +71,7 @@ yalnız başvuran ve vekiller görür (RLS). Sohbet iki saniyede bir mesajla sı
 
 ```sh
 godot --headless --path . -s tests/online_smoke.gd   # sahte sunucuyla iki oyuncu
-# SQL kuralları, yerel Postgres ile:
-psql -d test -f tests/sql/supabase_stub.sql -f supabase/migrations/0001_payitaht_online.sql \
-     -f supabase/migrations/0002_alliances.sql -f supabase/seed_world.sql -f tests/sql/online_test.sql
-# İttifak yetkileri (boş bir veritabanında, aynı dosyalardan sonra):
-#   ... -f tests/sql/alliance_test.sql
+# SQL kuralları: her tests/sql/*_test.sql boş bir veritabanında, sırayla supabase_stub.sql, bütün
+# migrations, seed_world.sql ve testin kendisi (.github/workflows/android.yml, "sql" işi).
 godot --headless --path . -s tests/alliance_smoke.gd # çevrimdışı ittifak ve sayfası
 ```

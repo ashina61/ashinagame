@@ -1,6 +1,4 @@
 -- Run with: psql -v ON_ERROR_STOP=1 -f tests/sql/online_test.sql (after stub, migration, seed).
--- Supabase grants every public table to these roles; row level security does the guarding.
-grant all on all tables in schema public to authenticated, anon;
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b'), ('00000000-0000-0000-0000-00000000000c');
 
 set role authenticated;

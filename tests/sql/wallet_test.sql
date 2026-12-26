@@ -1,6 +1,8 @@
+-- Wider than in the game (0028_gates.sql): the test looks into every table, and the row rules must hold by themselves.
+grant all on all tables in schema public to authenticated, anon;
+grant execute on function public.vip_rank(int) to authenticated;
 -- Run with: psql -v ON_ERROR_STOP=1 -f tests/sql/wallet_test.sql
 -- (after supabase_stub.sql, the migrations and seed_world.sql).
-grant all on all tables in schema public to authenticated, anon;
 insert into auth.users values ('00000000-0000-0000-0000-0000000000e1'), ('00000000-0000-0000-0000-0000000000f1');
 
 create or replace function pg_temp.fails(stmt text, msg text) returns void language plpgsql as $$
