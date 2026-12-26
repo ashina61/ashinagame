@@ -1,6 +1,7 @@
 extends Node2D
 
 const Sancak := preload("res://scripts/sancak.gd")
+const Sight := preload("res://scripts/sight.gd")
 const CloudVeil := preload("res://scripts/ui/cloud_veil.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Town := preload("res://scripts/town_view.gd")
@@ -92,6 +93,9 @@ func _ready() -> void:
 	sky.relit.connect(func(): get_tree().call_group("signs", "queue_redraw"))
 	if city_map.night:
 		city_map.night.sky = sky
+	Sight.cover(get_viewport(), false)
+	for map in [city_map, island_map, world_map]:
+		map.visibility_layer = 2   # Sight.MAPS: not drawn while a page covers the screen
 	add_child(preload("res://scripts/ui/writing_strip.gd").new())
 	add_child(preload("res://scripts/ui/touch_scroll.gd").new())
 	_use_cutout_area()

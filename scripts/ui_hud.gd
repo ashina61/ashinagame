@@ -13,6 +13,7 @@ signal island_requested(island_id: String)
 signal town_requested(island_id: String, spot: String)
 signal visit_requested(island_id: String, spot: String)
 
+const Sight := preload("res://scripts/sight.gd")
 const CityDialog := preload("res://scripts/ui/city_dialog.gd")
 const BuildSheet := preload("res://scripts/ui/build_sheet.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
@@ -724,12 +725,11 @@ func _refresh_advisors() -> void:
 		advisor_bar.reset_size()
 
 func _tick_advisors(delta: float) -> void:
-	# The advisors are read once a second; urgent rings pulse every frame.
+	# Each is read once a second, one after the other; urgent rings pulse every frame.
+	var third := int(_advisor_pulse * 3.0)
 	_advisor_pulse += delta
-	if fmod(_advisor_pulse, 1.0) < delta:
-		_refresh_advisors()
-		_refresh_profile()
-		_refresh_quick()
+	if int(_advisor_pulse * 3.0) != third:
+		[_refresh_advisors, _refresh_profile, _refresh_quick][int(_advisor_pulse * 3.0) % 3].call()
 	for id in advisors:
 		var entry: Dictionary = advisors[id]
 		entry["glow"].modulate.a = 0.55 + 0.45 * sin(_advisor_pulse * 5.0) if entry["level"] == 2 else 1.0
@@ -1438,6 +1438,7 @@ func _on_job_finished(job: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	Sight.cover(get_viewport(), dialog.covers_all() or (is_instance_valid(raid_page) and raid_page.is_inside_tree()))
 	_tick_advisors(delta)
 	if picks.visible:
 		_position_picks()
@@ -1918,15 +1919,24 @@ func show_akin(battle: RefCounted, mission_id := "", orders := [], practice := f
 	if DisplayServer.get_name() != "headless":
 		hold = await _behind_curtain(Page.art(battle))
 	add_child(raid_page)
+	_under_page(true)
 	raid_page.practice = practice
 	raid_page.setup(battle, mission_id, orders)
 	if settle_.is_valid():
 		raid_page.settle = settle_
 	hold.clear()
-	raid_page.closed.connect(func(): raid_page = null)
+	raid_page.closed.connect(func():
+		raid_page = null
+		_under_page(false))
 	raid_page.waited_out.connect(func(): show_toast("Bekleme süresi doldu: savaşı Serasker yönetti. Sonuç raporlarda.", true))
 	if mission_id != "":
 		close_panel()
+
+## The bars lie under a battle: they need not be drawn there.
+func _under_page(yes: bool) -> void:
+	for c in get_children():
+		if c is CanvasItem and c != raid_page and (not yes or (c.z_index == 0 and c.get_index() < raid_page.get_index())):
+			c.visibility_layer = Sight.MAPS if yes else 1
 
 ## Loads these pictures while a dark curtain with a filling bar is down; returns them.
 func _behind_curtain(paths: PackedStringArray) -> Array:

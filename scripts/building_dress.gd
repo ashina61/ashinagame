@@ -26,7 +26,7 @@ var half := Vector2(84.5, 42.25)
 var mark := 1.0:
 	set(v):
 		mark = v
-		_place_plate()
+		_plate.scale = Vector2.ONE * mark
 
 ## How far the names of the buildings are rolled out, 0..1: city_map.gd rolls them in
 ## when nobody has touched the town for a while, so that the view stays clear.

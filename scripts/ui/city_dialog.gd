@@ -4929,6 +4929,11 @@ func _settle_sheet() -> void:
 	tw.tween_property(card, "modulate:a", 1.0, 0.12)
 	tw.tween_method(func(v: float): card.position.y = v, 90.0, 0.0, 0.2)
 
+## The page hides everything under it.
+func covers_all() -> bool:
+	return visible and is_page() and _tall() and card.modulate.a >= 1.0 and _sheet_h > 0.0 \
+		and card.custom_minimum_size.y + _top_inset() >= get_viewport_rect().size.y - 2.0
+
 func _top_inset() -> float:
 	var screen := Vector2(DisplayServer.screen_get_size())
 	if OS.has_feature("mobile") and screen.y > 0:

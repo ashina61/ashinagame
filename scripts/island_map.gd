@@ -121,7 +121,7 @@ func _process(_delta: float) -> void:
 		_second = second
 		queue_redraw()
 	var z := get_global_transform_with_canvas().get_scale().x
-	if not is_equal_approx(z, _zoom):
+	if absf(z - _zoom) > _zoom * 0.04:
 		_zoom = z
 		queue_redraw()
 

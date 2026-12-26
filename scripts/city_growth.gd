@@ -16,6 +16,8 @@ static var behind_flat := _behind(true)
 static var behind_cloth := _behind_cloth()   # an occupier's men, in his colour
 var _country := ShaderMaterial.new()
 var _looks: Array[ShaderMaterial] = []
+var _masks: Array[SubViewport] = []
+const MASK := Vector2i(552, 984)
 var _snow := 0.0
 var _tween: Tween
 
@@ -24,12 +26,14 @@ func lay(art: Sprite2D) -> void:
 	_country.shader = preload("res://scripts/city_growth.gdshader")
 	_country.set_shader_parameter("grows", false)
 	Ground.place(_country, -1)
+	_country.set_shader_parameter("covered", Ground.covered())
 	art.material = _country
 	for i in 2:
 		var look := ShaderMaterial.new()
 		look.shader = _country.shader
 		Ground.place(look, i)
 		_looks.append(look)
+		look.set_shader_parameter("mask", _mask(i))
 		var s := Sprite2D.new()
 		s.name = "Ground" + Ground.SIDES[i].to_upper()
 		s.centered = false
@@ -39,6 +43,22 @@ func lay(art: Sprite2D) -> void:
 		halves.append(s)
 		art.add_child(s)   # the things of the town are sorted by depth: these stay with the ground
 	set_snow(_snow)
+
+## A little picture, painted again when the Divan rises: which spots of this half have changed.
+func _mask(half: int) -> ViewportTexture:
+	var room := SubViewport.new()
+	room.name = "Mask%d" % half
+	room.disable_3d = true
+	room.size = MASK
+	room.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var sheet := ColorRect.new()
+	sheet.size = MASK
+	sheet.material = ShaderMaterial.new()
+	sheet.material.shader = preload("res://scripts/city_mask.gdshader")
+	room.add_child(sheet)
+	add_child(room)
+	_masks.append(room)
+	return room.get_texture()
 
 static func _behind(shadows: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -62,9 +82,10 @@ func set_snow(much: float) -> void:
 static func count(divan: int) -> int:
 	return GameData.growth.filter(func(g: Array): return int(g[3]) <= divan).size()
 
-func _show(at: float) -> void:
+## 0 the town of the level before, 1 of this one.
+func _show(grown: float) -> void:
 	for look in _looks:
-		look.set_shader_parameter("level", at)
+		look.set_shader_parameter("grown", grown)
 
 func set_level(divan: int) -> void:
 	if divan == level:
@@ -82,12 +103,14 @@ func set_level(divan: int) -> void:
 			halves[i].texture = now_
 			halves[i].scale = GameData.ground_halves[i].size / now_.get_size() / halves[i].get_parent().scale
 			_looks[i].set_shader_parameter("bare", Ground.half(stage - 1, side))
-			_looks[i].set_shader_parameter("reveal", Ground.reveal(stage, side))
+			_masks[i].get_child(0).material.set_shader_parameter("reveal", Ground.reveal(stage, side))
+		_masks[i].get_child(0).material.set_shader_parameter("level", float(divan))
+		_masks[i].render_target_update_mode = SubViewport.UPDATE_ONCE
 	if _tween:
 		_tween.kill()
 	if first:
-		_show(float(divan))
+		_show(1.0)
 		return
-	_show(divan - 1.0)
+	_show(0.0)
 	_tween = create_tween()
-	_tween.tween_method(_show, divan - 1.0, float(divan), 1.6)
+	_tween.tween_method(_show, 0.0, 1.0, 1.6)

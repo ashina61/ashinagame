@@ -235,15 +235,21 @@ func _ready() -> void:
 		new_game()
 		save_game()
 
+var _tell := false
+
 func _process(delta: float) -> void:
 	if absf(now() - last_tick) >= PULSE:
 		if time_debt["skew"] > 0.0 and now() - last_tick > CLOCK_SLACK:
 			from_dict(to_dict())   # back from an absence: the debt is paid first
 		advance()
+		_tell = true
+	elif _tell:
+		# The pages are told in the next picture: both at once cost phones a frame every second.
+		_tell = false
 		resources_changed.emit()
 	_save_timer += delta
-	# Resources change every frame; write at most every 10 s unless something happened.
-	if _dirty or _save_timer >= 10.0:
+	# What the hours bring is reckoned from the last saving; unless something happened it can wait.
+	if _dirty or _save_timer >= 45.0:
 		save_game()
 
 func _notification(what: int) -> void:

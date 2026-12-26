@@ -6,6 +6,8 @@ extends Node2D
 const SHIP := preload("res://assets/map/dunya/gemi.webp")
 const WARSHIP := preload("res://assets/map/dunya/gemi_savas.webp")
 const CityAir := preload("res://scripts/city_air.gd")
+const Sight := preload("res://scripts/sight.gd")
+const Bunting := preload("res://scripts/bunting.gd")
 const Sancak := preload("res://scripts/sancak.gd")
 const INK := Color("4a3a26")
 
@@ -20,6 +22,7 @@ var _men: Array[Sprite2D] = []
 var _hearths: Array[Vector2] = []
 var _fires: Array[Vector2] = []
 var _time := 0.0
+var _part := 0.0
 ## The burning lighthouse beside the wonder, if there is one.
 var _tower := Vector2.INF
 var _blot: Texture2D
@@ -58,8 +61,10 @@ func show_over(elements: Array, island: String) -> void:
 	_pitch()
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
-		_time += delta
+	_part += delta
+	if _part >= Sight.STEP and is_visible_in_tree() and not Sight.covered:
+		_time += _part
+		_part = 0.0
 		queue_redraw()
 
 func _puff(at: Vector2, r: float, tint: Color) -> void:
@@ -81,17 +86,18 @@ func _draw() -> void:
 		_puff(_fires[s], 24.0 + 4.0 * sin(_time * 7.0 + s) + 2.0 * sin(_time * 17.0), Color(1.0, 0.56, 0.18, 0.42))
 		for i in 5:
 			var t := fposmod(_time * 0.6 + i * 0.2, 1.0)
-			draw_circle(_fires[s] + Vector2(sin(_time * 2.0 + i * 2.6) * 5.0, -36.0 * t), 1.8 * (1.0 - t) + 0.3, Color(1.0, 0.75 - 0.3 * t, 0.3, 1.0 - t), true, -1.0, true)
+			_puff(_fires[s] + Vector2(sin(_time * 2.0 + i * 2.6) * 5.0, -36.0 * t), (1.8 * (1.0 - t) + 0.3) * 1.7, Color(1.0, 0.75 - 0.3 * t, 0.3, 1.0 - t))
 	_smoke()
 	_lamps()
 	if _tower != Vector2.INF:
 		_beam()
 	_blockades()
+	var all := Bunting.new()
 	for i in flags.size():
 		var top: Vector2 = flags[i][0]
-		draw_line(top + Vector2(0, 44), top, INK, 3.6, true)
-		Sancak.fly(self, top, 44.0, 25.0, _time * 4.0 + i * 1.7, flags[i][1], flags[i][2])
-		draw_circle(top, 3.6, Color("f0c060"), true, -1.0, true)
+		all.pole(top + Vector2(0, 44), 44.0, 3.6)
+		all.fly(top, 44.0, 25.0, _time * 4.0 + i * 1.7, flags[i][1], flags[i][2])
+	all.hang(self)
 	for t in _taken:
 		_badge(t[0] + Vector2(66, -118), SWORDS)
 	for b in _shut:

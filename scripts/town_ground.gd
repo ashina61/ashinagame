@@ -32,3 +32,9 @@ static func place(paint: ShaderMaterial, side: int) -> void:
 	var r := GameData.ground_halves[side]
 	paint.set_shader_parameter("part", Vector4((r.position.x + all.x / 2.0) / all.x, (r.position.y + all.y / 2.0) / all.y, r.size.x / all.x, r.size.y / all.y))
 	paint.set_shader_parameter("melt", Vector4((SOFT if side == 0 else SEAM) / r.size.x, SOFT / r.size.y, SOFT / r.size.x if side == 1 else 0.0, SOFT / r.size.y))
+
+## Left, top, right and bottom, in shares of the whole ground, of what the two halves hide of the country.
+static func covered() -> Vector4:
+	var all: Vector2 = GameData.town_size
+	var r := GameData.ground_halves[0].merge(GameData.ground_halves[1]).grow(-SOFT - 2.0)
+	return Vector4(r.position.x / all.x + 0.5, r.position.y / all.y + 0.5, r.end.x / all.x + 0.5, r.end.y / all.y + 0.5)

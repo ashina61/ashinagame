@@ -4,9 +4,9 @@ extends Node2D
 ## player holds the city these are the occupier's (GameState.city_banner). The static parts serve every other flag of the game.
 
 const Town := preload("res://scripts/town_view.gd")
+const Bunting := preload("res://scripts/bunting.gd")
+const Sight := preload("res://scripts/sight.gd")
 const SHADER := preload("res://scripts/sancak.gdshader")
-const POLE := Color("4a3a2a")
-const GILT := Color("f0c060")
 ## These carry their flags on the roof (scripts/city_air.gd).
 const NO_POLE := ["divan", "surlar"]
 
@@ -17,6 +17,7 @@ static var _armas: Dictionary = {}
 
 var _time := 0.0
 var _foot := Vector2.INF
+var _part := randf() * Sight.STEP
 var _cloths: Array = []
 
 ## One material for all painted cloth, so that a new colour shows everywhere at once.
@@ -52,34 +53,15 @@ static func arma(id := "") -> Texture2D:
 
 ## A flag in the wind, swallow-tailed; the ripple runs from the pole to the tip.
 static func fly(on: CanvasItem, top: Vector2, length: float, height: float, phase: float, color: Color, emblem: Texture2D = null) -> void:
-	var upper := PackedVector2Array()
-	var lower := PackedVector2Array()
-	var light := PackedColorArray()
-	for i in 10:
-		var t := i / 9.0
-		var sway := sin(phase - t * 5.2) * height * 0.17 * t
-		upper.append(top + Vector2(t * length, height * 0.06 * t + sway))
-		lower.append(top + Vector2(t * length, height * (1.0 - 0.06 * t) + sway))
-		var fold := cos(phase - t * 5.2) * 0.22 * minf(1.0, t * 3.0)
-		light.append(color.lightened(fold) if fold > 0.0 else color.darkened(-fold * 1.4))
-	lower.reverse()
-	var shades := light.duplicate()
-	light.reverse()
-	upper.append(top + Vector2(length * 0.84, height * 0.5 + sin(phase - 4.4) * height * 0.14))
-	shades.append(color)
-	upper.append_array(lower)
-	shades.append_array(light)
-	on.draw_polygon(upper, shades)
-	if emblem:
-		var side := height * 0.98
-		var at := top + Vector2(length * 0.40, height * 0.5 + sin(phase - 2.1) * height * 0.07)
-		on.draw_texture_rect(emblem, Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), false, Color(1.25, 1.25, 1.25))
+	var one := Bunting.new()
+	one.fly(top, length, height, phase, color, emblem)
+	one.hang(on)
 
 ## A pole with its gilt knob; foot is where it stands.
 static func pole(on: CanvasItem, foot: Vector2, height: float, thick := 2.4) -> Vector2:
-	var top := foot - Vector2(0, height)
-	on.draw_line(foot, top, POLE, thick, true)
-	on.draw_circle(top - Vector2(0, 1.5), thick * 0.95, GILT, true, -1.0, true)
+	var one := Bunting.new()
+	var top := one.pole(foot, height, thick)
+	one.hang(on)
 	return top
 
 ## Cloths on the walls of a building: [top at the pole, top at the free end, foot].
@@ -113,8 +95,10 @@ func show_on(building: String, level: int, footprint: Vector2, straight: bool) -
 	queue_redraw()
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
-		_time += delta
+	_time += delta
+	_part += delta
+	if _part >= Sight.STEP and is_visible_in_tree() and Sight.sees(self, global_position):
+		_part = 0.0
 		queue_redraw()
 
 func _draw() -> void:
@@ -130,4 +114,6 @@ func _draw() -> void:
 		draw_texture_rect(emblem, Rect2(-side * 0.5, -side * 0.5, side, side), false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if _foot != Vector2.INF:
-		fly(self, pole(self, _foot, 58.0), 34.0, 19.0, _time * 3.8 + global_position.x * 0.01, banner["color"], emblem)
+		var flag := Bunting.new()
+		flag.fly(flag.pole(_foot, 58.0, 2.4), 34.0, 19.0, _time * 3.8 + global_position.x * 0.01, banner["color"], emblem)
+		flag.hang(self)

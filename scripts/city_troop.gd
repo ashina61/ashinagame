@@ -5,6 +5,8 @@ extends Node2D
 ## (tools/gorsel/sehir3d/kol.py), the streets those of data/city_layout.json.
 
 const Town := preload("res://scripts/town_view.gd")
+const Sight := preload("res://scripts/sight.gd")
+const Life := preload("res://scripts/city_life.gd")
 const Growth := preload("res://scripts/city_growth.gd")
 const SHEET := preload("res://assets/map/halk/kol.webp")
 const CELL := Vector2(176, 168)
@@ -23,6 +25,7 @@ const LONG := 420.0
 var files: Array = []      # {"kind", "line", "length", "d", "men": [Sprite2D], "wait"}
 var _streets: Array = []
 var _time := 0.0
+var _part := 0.0
 var _state := ""
 var _shade: Node2D
 var _rng := RandomNumberGenerator.new()
@@ -92,8 +95,12 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_time += delta
+	_part += delta
+	if _part < Sight.STEP or Sight.covered:
+		return
 	for f in files:
-		_march(f, delta)
+		_march(f, _part)
+	_part = 0.0
 	_shade.queue_redraw()
 
 func _march(file: Dictionary, delta: float) -> void:
@@ -126,12 +133,12 @@ func _march(file: Dictionary, delta: float) -> void:
 		s.region_rect.position.x = (step + (STEPS if way.y < -absf(way.x) * 0.25 else 0)) * CELL.x
 
 func _draw_shadows() -> void:
+	var view := Sight.view(self).grow(40.0)
 	for f in files:
+		var r := 5.0 if int(f["kind"]["row"]) == 0 else 11.0
 		for m in f["men"]:
-			if m.visible:
-				_shade.draw_set_transform(m.position, 0.0, Vector2(1.0, 0.45))
-				_shade.draw_circle(Vector2(2, 0), 5.0 if int(f["kind"]["row"]) == 0 else 11.0, Color(0.05, 0.08, 0.03, 0.26 * m.modulate.a))
-	_shade.draw_set_transform(Vector2.ZERO)
+			if m.visible and view.has_point(m.position):
+				Life.shade(_shade, m.position, r, m.modulate.a)
 
 static func _length(line: PackedVector2Array) -> float:
 	var total := 0.0
