@@ -1226,7 +1226,7 @@ func to_dict() -> Dictionary:
 		"time_debt": time_debt.duplicate(), "game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "talk": talk.data.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "forts": forts.to_dict(), "fermans": fermans.to_dict(), "campaign": campaign.to_dict(), "patrol": patrol.to_dict(), "goc": goc.data.duplicate(true), "sea": SEA_VERSION,
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "talk": talk.data.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_data(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "forts": forts.to_dict(), "fermans": fermans.to_dict(), "campaign": campaign.to_dict(), "patrol": patrol.to_dict(), "goc": goc.data.duplicate(true), "sea": SEA_VERSION,
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
@@ -3198,6 +3198,7 @@ func _count(key: String, n := 1) -> void:
 			stats.festival_score += n * int(event.weight)
 		_dirty = true
 	stats[key] = int(stats.get(key, 0)) + n
+	pashas.did(key, n)
 	counted.emit(key, n)
 	tasks_changed.emit()
 
@@ -4337,6 +4338,7 @@ func _new_report(kind: String, t: float, fields: Dictionary) -> Dictionary:
 	return r
 
 func _add_report(report: Dictionary) -> void:
+	pashas.saw(report)
 	var advisor := "reisulkuttap" if report.get("kind", "") in ["letter", "spy"] else "serasker"
 	add_news(advisor, _report_news(report), float(report.get("time", now())))
 	reports.push_front(report)

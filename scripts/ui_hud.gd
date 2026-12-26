@@ -139,6 +139,8 @@ func _ready() -> void:
 	dialog.sea_strike_wanted.connect(func(): show_akin(GameState.naval.open_strike(), "", [], false, func(d: RefCounted) -> Dictionary: return GameState.siege.strike("port", d.result())))
 	dialog.conquest_wanted.connect(_go_conquer)
 	dialog.patrol_wanted.connect(_go_patrol)
+	dialog.pasha_joined.connect(func(id):
+		celebration.banner(GameData.pashas["who"][id]["name"], GameState.pashas.face(id), "Divanına katıldı!"))
 	dialog.ornament_tried.connect(_try_ornament)
 	dialog.closed.connect(func(): _offer_practice.call_deferred())
 	dialog.akin_film.connect(func(fight: Dictionary): show_akin(GameState.akin_again(fight), "", fight["akin"]["orders"].duplicate()))

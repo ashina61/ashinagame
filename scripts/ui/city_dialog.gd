@@ -8,6 +8,7 @@ signal akin_wanted(mission_id: String)
 signal sea_practice_wanted
 signal sea_strike_wanted
 ## A stronghold of the campaign, the army that goes there and its paşa.
+signal pasha_joined(id: String)
 signal patrol_wanted(foe: int, army: Dictionary, pasha: String)
 signal conquest_wanted(stop: int, army: Dictionary, pasha: String)
 ## An exercise on the walls against an enemy so many times as strong as the garrison.

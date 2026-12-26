@@ -1,5 +1,5 @@
 extends SceneTree
-## Paşalar: places at court, the week's candidates, hiring, skills, sitting in a town, leading an
+## Paşalar: places at court, deeds that win a heart, loyalty, prisoners, skills, sitting in a town, leading an
 ## army (shorter way, harder blows, the shout in an akın), learning, wounds, the save, the pages.
 
 var errors := 0
@@ -26,6 +26,7 @@ func _test() -> void:
 	_town()
 	_war()
 	_akin()
+	_heart()
 	_save()
 	await _screen()
 	print("PASA_SMOKE_OK" if errors == 0 else "PASA_SMOKE_FAILED: %d" % errors)
@@ -40,20 +41,129 @@ func _hire() -> void:
 	check(gd.pashas["who"].size() == 12, "twelve faces")
 	for id in gd.pashas["who"]:
 		check(ResourceLoader.exists("res://assets/ui/pasalar/%s.webp" % id), "a portrait for " + id)
+		check(court.deeds(id).size() == 2 and court.def(id)["say"] != "", "he says what he wants: " + id)
 	divan(4)
+	gs.resources["akce"] = 40000.0
 	check(court.slots() == 0 and court.next_slot() == 5, "no place before the fifth level")
-	var all: Array = court.candidates()
-	check(all.size() == 3 and all == court.candidates(), "the same three all week")
-	gs.resources["akce"] = 1.0e6
-	check(court.hire(all[0]) != "", "no place, no paşa")
+	check(court.seek("barut") != "", "nobody listens to a small town")
 	divan(10)
 	check(court.slots() == 2, "two places at the tenth")
+	check(court.hire("barut") != "" and court.list.is_empty(), "money alone brings nobody")
+	check(court.seek("kartal") != "", "the great ones look for a greater Divan")
+	check(court.seek("kimse") != "" and court.hire("kimse") != "", "a stranger is not found")
+	# What was done before he was asked does not count, nor what he did not ask for.
+	court.did("towns", 3)
+	check(court.seek("barut") == "" and court.done("barut") == [0, 0], "word is sent")
+	gs._count("trades", 5)
+	check(court.done("barut") == [0, 0], "he does not care for trade")
+	gs._add_report(_report(true, 60, {}))
+	check(court.done("barut")[0] == 1 and court.done("barut")[1] == 60, "a town and sixty men")
+	gs._add_report(_report(false, 40, {}))
+	check(court.done("barut")[0] == 1 and court.done("barut")[1] == 100, "a lost battle still felled men")
+	# Turning to another keeps what was done.
+	check(court.seek("defter") == "" and court.done("defter") == [0, 40000], "his gold is seen at once")
+	gs._count("trades", 50)
+	gs.resources["akce"] = 60000.0
+	court.tick(gs.now())
+	check(court.ready("defter") and court.done("defter") == [12, 50000], "never more than he asked")
+	gs.resources["akce"] = 55000.0
+	check(court.ready("defter") and court.done("barut")[1] == 100, "once seen, seen")
+	check(court.calls() == 1, "the page calls")
 	var first: int = court.hire_cost()
-	check(court.hire(all[0]) == "" and gs.resources["akce"] <= 1.0e6 - first + 1.0, "hired and paid")
+	check(court.hire("defter") == "" and gs.resources["akce"] <= 55000.0 - first + 1.0, "welcomed with a robe")
+	check(court.list[0]["loyal"] == 60.0 and court.seeking == "" and court.calls() == 1, "he has a point to spend")
 	check(court.hire_cost() > first, "the next one asks more")
-	check(court.hire(all[0]) != "", "nobody is hired twice")
-	check(court.hire("kimse") != "", "a stranger is not hired")
+	check(court.seek("defter") != "" and court.hire("defter") != "", "nobody comes twice")
 	check(court.pay() > 0.0 and gs.upkeep() >= court.pay(), "the capital pays him")
+
+func _report(won: bool, fallen: int, more: Dictionary) -> Dictionary:
+	var r: Dictionary = gs._new_report("raid", gs.now(), {"island": "x", "spot": "y", "target": "Kaleönü", "owner": "Vali", "level": 5, "mode": "raid", "camp": false, "won": won, "sea": {}, "loot": {},
+		"land": {"won": won, "rounds": [], "wall_start": 0, "wall_end": 0, "attacker": {"start": {"azap": 100}, "end": {"azap": 100}, "lost": {}}, "defender": {"start": {"azap": fallen}, "end": {}, "lost": {"azap": fallen}}}})
+	r.merge(more, true)
+	return r
+
+## Warmth and cold, the robe of honour, the one who leaves; prisoners on both sides.
+func _heart() -> void:
+	var p: Dictionary = court.list[0]
+	var id: String = p["id"]
+	p["loyal"] = 60.0
+	p["post"] = ""
+	p["mission"] = ""
+	p["mood_at"] = gs.now() - 86400.0 * 40
+	gs.resources["akce"] = 1.0e6
+	court.tick(gs.now())
+	check(is_equal_approx(p["loyal"], 45.0), "idle for weeks he cools, and no further")
+	check(court.zeal(p) < 1.0 and court.mood(p) == "Gönülsüz", "and gives less")
+	p["post"] = gs.cities[0]["id"]
+	p["mood_at"] = gs.now() - 86400.0 * 4
+	court.tick(gs.now())
+	check(is_equal_approx(p["loyal"], 51.0), "a seat warms him")
+	gs.resources["akce"] = 0.0
+	p["mood_at"] = gs.now() - 86400.0 * 60
+	court.tick(gs.now())
+	check(p["loyal"] >= 25.0 and p["loyal"] < 30.0 and not court.sulking(p), "an empty chest cools him, but he waits for his ruler")
+	gs.resources["akce"] = 1.0e6
+	check(court.kaftan(id) == "" and p["loyal"] > 37.0 and court.kaftan(id) != "", "a robe, and not two the same day")
+	p["loyal"] = 90.0
+	check(court.zeal(p) > 1.0, "the devoted give more than they have")
+	p["loyal"] = 20.0
+	court.tick(gs.now())
+	check(court.sulking(p) and court.check_lead(id) != "" and court.leaves_at(p) < INF and court.next_event(gs.now()) < INF, "he sulks and leads nobody")
+	p["gift_at"] = 0.0
+	check(court.kaftan(id) == "" and court.leaves_at(p) == INF, "won back")
+	# Routed before a town: with enough tries he is caught once.
+	p["loyal"] = 60.0
+	p["mission"] = ""
+	for i in 60:
+		if p["held"].is_empty():
+			p["hurt"] = 0.0
+			var lost := _report(false, 5, {"island": "ada_x", "spot": "spot_07"})
+			lost["land"]["attacker"]["lost"] = {"azap": 80}
+			court.fought(lost, p)
+			p["loyal"] = 60.0
+	check(not p["held"].is_empty() and court.check_lead(id) != "" and court.seated(0).is_empty(), "a prisoner leads and governs nobody")
+	check(court.dismiss(id) != "" and court.calls() >= 1, "he is not sent away from there")
+	gs.from_dict(JSON.parse_string(JSON.stringify(gs.to_dict())))
+	p = court.list[0]
+	check(p["held"].get("spot", "") == "spot_07", "still there after loading")
+	court.saw(_report(true, 5, {"island": "ada_x", "spot": "spot_08"}))
+	check(not p["held"].is_empty(), "another town does not help")
+	court.saw(_report(true, 5, {"island": "ada_x", "spot": "spot_07"}))
+	check(p["held"].is_empty() and p["loyal"] == 75.0, "his prison is taken: he will not forget it")
+	p["held"] = {"town": "Kaleönü", "island": "a", "spot": "b", "until": gs.now() + 99.0}
+	var had: float = gs.resources["akce"]
+	check(court.ransom(id) == "" and p["held"].is_empty() and gs.resources["akce"] < had, "or he is paid for")
+	p["held"] = {"town": "Kaleönü", "island": "a", "spot": "b", "until": gs.now() - 1.0}
+	court.tick(gs.now())
+	check(p["held"].is_empty() and p["loyal"] < 75.0, "or he runs, and bears a grudge")
+	# Theirs in our hands.
+	court.captive = {}
+	for i in 40:
+		if court.captive.is_empty():
+			gs._add_report(_report(true, 5, {"level": 9}))
+	var c: Dictionary = court.captive
+	check(not c.is_empty() and court.of(c["id"]).is_empty(), "sooner or later one is caught")
+	had = gs.resources["akce"]
+	check(court.sell_captive() == "" and gs.resources["akce"] == had + c["ransom"] and court.sell_captive() != "", "sold once")
+	court.captive = {"id": "kaplan", "town": "Kaleönü", "until": gs.now() + 99.0, "ransom": 5000}
+	check(court.free_captive() == "" and "kaplan" in court.friends and court.progress("kaplan") >= 0.6, "set free, he thinks well of us")
+	court.captive = {"id": "sessiz", "town": "Kaleönü", "until": gs.now() + 99.0, "ransom": 5000}
+	gs.resources["akce"] = 1.0e6
+	check(court.check_enlist() == "" and court.enlist_captive() == "" and court.of("sessiz")["loyal"] == 30.0, "taken into service with half a heart")
+	court.captive = {"id": "kalem", "town": "Kaleönü", "until": gs.now() - 1.0, "ransom": 5000}
+	check(court.enlist_captive() != "" and court.captive.is_empty(), "no place left, and his people came for him")
+	# One who leaves comes back as he was.
+	var s: Dictionary = court.of("sessiz")
+	s["level"] = 7
+	s["loyal"] = 10.0
+	s["sulk"] = gs.now() - 8.0 * 86400.0
+	court.tick(gs.now())
+	check(court.of("sessiz").is_empty() and court.gone["sessiz"] == 7, "a week of sulking and he is gone")
+	court.seek("sessiz")
+	court.did("hafiye", 99)
+	court.did("towns", 99)
+	check(court.hire("sessiz") == "" and court.of("sessiz")["level"] == 7 and court.of("sessiz")["points"] == 7 and court.of("sessiz")["loyal"] == 45.0, "won again he knows what he knew")
+	check(court.dismiss("sessiz") == "" and court.list.size() == 1, "sent home")
 
 func _skills() -> void:
 	var p: Dictionary = court.list[0]
@@ -172,10 +282,15 @@ func _save() -> void:
 	check(court.list[0]["skills"].values().reduce(func(a, b): return a + b, 0) + court.list[0]["points"] == level and not court.list[0]["skills"].is_empty(), "with what he knows")
 	data["pashas"] = [{"id": "kimse"}, {"id": "kartal", "level": 999, "skills": {"hucum": 77, "yok": 3}, "post": "nowhere"}, {"id": "kartal"}, 5]
 	gs.from_dict(data)
-	check(court.list.size() == 1 and court.list[0]["level"] == 20 and court.list[0]["skills"] == {"hucum": 5} and court.list[0]["post"] == "", "a crooked save is put right")
+	check(court.list.size() == 1 and court.list[0]["level"] == 20 and court.list[0]["loyal"] == 70.0 and court.list[0]["skills"] == {"hucum": 5} and court.list[0]["post"] == "", "a crooked save is put right")
 	data.erase("pashas")
 	gs.from_dict(data)
 	check(court.list.is_empty(), "old saves have none")
+	data["pashas"] = {"list": [{"id": "molla", "level": 3}], "seeking": "yok", "seen": {"barut": [1], "defter": [2, 3]}, "friends": ["x", "celik"], "gone": {"kalem": 99}, "captive": {"id": "yok"}, "near": -4}
+	gs.from_dict(data)
+	check(court.seeking == "" and court.seen == {"defter": [2, 3]} and court.friends == ["celik"] and court.gone == {"kalem": 20} and court.captive.is_empty() and court.near == 0, "and so is the rest")
+	data["pashas"] = []
+	gs.from_dict(data)
 
 func _screen() -> void:
 	root.size = Vector2i(720, 1280)
@@ -188,17 +303,36 @@ func _screen() -> void:
 	var d: Control = game.ui_hud.dialog
 	d.open_pashas()
 	await process_frame
-	check(d.find_children("Candidate_*", "", true, false).size() == 3, "three candidates on the page")
+	check(d.find_children("Stranger_*", "", true, false).size() == 12, "twelve who are not here yet")
+	d.find_child("Stranger_barut", true, false).pressed.emit()
+	await process_frame
+	d.find_child("Seek", true, false).pressed.emit()
+	await process_frame
+	check(court.seeking == "barut" and d.find_child("Hire", true, false) == null, "word is sent by the button")
+	court.did("towns", 99)
+	court.did("fallen", 9999)
+	d.open_pashas()
+	await process_frame
+	check(d.find_child("Sought", true, false) != null, "the sought one on the first page")
 	d.find_child("Hire", true, false).pressed.emit()
 	await process_frame
-	check(court.list.size() == 1, "hired by the button")
+	check(court.list.size() == 1, "welcomed by the button")
 	var id: String = court.list[0]["id"]
-	check(d.find_child("Pasha_" + id, true, false) != null, "his card")
+	check(d.find_child("Pasha_" + id, true, false) != null, "his niche")
+	court.captive = {"id": "kaplan", "town": "Kaleönü", "until": gs.now() + 99.0, "ransom": 5000}
+	d.open_pashas()
+	await process_frame
+	d.find_child("Captive", true, false).find_child("Free", true, false).pressed.emit()
+	await process_frame
+	check(court.captive.is_empty() and "kaplan" in court.friends, "set free by the button")
 	d.open_pashas(id)
 	await process_frame
 	d.find_child("Skill_hucum", true, false).find_child("Teach", true, false).pressed.emit()
 	await process_frame
 	check(court.list[0]["skills"].get("hucum", 0) == 1, "taught by the button")
+	d.find_child("Kaftan", true, false).pressed.emit()
+	await process_frame
+	check(court.list[0]["loyal"] > 70.0, "a robe by the button")
 	d.find_child("Seat_" + gs.cities[0]["id"], true, false).pressed.emit()
 	await process_frame
 	check(court.list[0]["post"] == gs.cities[0]["id"], "seated by the button")

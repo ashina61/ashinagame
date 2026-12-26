@@ -150,7 +150,8 @@ Oyuncunun bir ayda her şeyi bitirmemesi için:
 
 ## Paşalar, ulu eserler, olaylar ve fetih (0.61.0 – 0.63.0)
 
-- **Paşa bedeli** her yeni paşada katlanır: 2.500, 20.000, 120.000, 600.000, 2,5 milyon akçe; saatlik ulufe 6 + 4 × seviye.
+- **Paşa** (0.73) parayla gelmez: önce gönlü kazanılır (iki iş, `data/pasalar.json` `deeds`), sonra karşılama töreni ödenir: 2.500, 20.000, 120.000, 600.000, 2,5 milyon akçe; saatlik ulufe 6 + 4 × seviye. Dört paşa Divanhane 5'te, dördü 10'da, dördü 15'te görüşür. Sadakat 0-100: zafer +4, yenilgi −7, şehirde günde +1,5 (en çok 80), boşta günde −1,5 (45'e kadar), boş hazinede günde −8 (26'ya kadar), kaftan +12 (iki günde bir, 900 + 450 × seviye akçe). 50 altı hünerin %80'i, 25 altı küskün (sefere çıkmaz, 7 günde gider), 85 üstü %115. Tuğra ile hiçbiri hızlanmaz, satılmaz.
+- **Esirler** (0.73): vali şehri önünde ordusunun yarısından çoğunu yitiren paşa %35 esir düşer (fidye 2.500 + 1.100 × seviye, 5 günde kaçar). 6. seviye ve üstü şehir alındıkça karşı paşayı yakalama ihtimali artar (her zaferde +%4); fidyesi 4.000 + 900 × şehir seviyesi.
 - **Ulu eserler**: ilk eser toplam 660 bin kereste, 775 bin mermer ve 45 gün usta işi ister; sonrakiler 1,35 – 1,8 – 2,4 – 3,2 kat
   pahalı. Beş şehirli geç oyunda günlük mermer yaklaşık 120 bin; beş eserin beşi 7-10 ay sürer.
 - **Şehir olayları** iki günde bir gelir; en büyüğü bile deponun %5'i kadardır.

@@ -225,6 +225,7 @@ func _count(page: String) -> String:
 	match page:
 		"missions": n = gs().missions.filter(func(m): return m["kind"] == "attack_in").size()
 		"patrol": n = gs().patrol.foes().size() if gs().patrol.open() and gs().patrol.wait_left() == 0 else 0
+		"pashas": n = gs().pashas.calls()
 		"plan": n = realm().plan().size()
 	return str(n) if n > 0 else ""
 
