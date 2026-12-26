@@ -6,7 +6,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const SAFE := Color("2f8f56")
 const OPEN := Color("e0a03a")
 const FULL := Color("b8442c")
-const SHIELD := preload("res://assets/ui/bar/kalkan.svg")
+const SHIELD := preload("res://assets/ui/iznik_10/siper.webp")
 
 var _have := 0.0
 var _cap := 1.0

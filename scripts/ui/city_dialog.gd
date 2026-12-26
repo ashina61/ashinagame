@@ -2755,9 +2755,10 @@ func open_vip(tab := "") -> void:
 var _alliance: RefCounted = preload("res://scripts/ui/alliance_page.gd").new(self)
 
 func open_alliance(tab := "") -> void:
-	_alliance.tab = tab
-	_alliance.visiting = ""
-	_alliance.touring = false
+	if tab == "sohbet":   # the talk of the alliance is a room of the common chat
+		talk_wanted.emit("ittifak")
+		return
+	_alliance.open(tab)
 	scroll.scroll_vertical = 0
 	_open("alliance")
 	if Alliance.remote():
@@ -4197,6 +4198,9 @@ func _enlarge(node: Node) -> void:
 			c.custom_minimum_size *= PHONE_TEXT
 		_enlarge(c)
 
+## Pages that begin with a scene of their own instead of the banner of the page.
+const OWN_SCENE := ["governor", "alliance", "yurt", "forts", "goc", "ally"]
+
 func is_page() -> bool:
 	return _mode != "" and not _mode in SMALL_MODES
 
@@ -4216,7 +4220,7 @@ func _layout_page() -> void:
 	_center.offset_left = hw
 	_speaker.visible = page and not _hero.visible
 	var tall := UiTheme.tall(view)
-	_banner.visible = tall and page and _mode != "governor"   # it has a scene of its own
+	_banner.visible = tall and page and not _mode in OWN_SCENE
 	_center.offset_top = 0.0
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if tall else ScrollContainer.SCROLL_MODE_DISABLED
 	_frame(tall, page)

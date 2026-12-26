@@ -85,7 +85,7 @@ func _run() -> void:
 	d.open_goc()
 	await process_frame
 	check(d.title_label.text.begins_with("Göç") and d.body.find_child("Goal_*", true, false) != null, "the page lists the islands")
-	d.body.find_child("Choose", true, false).pressed.emit()
+	d.body.find_child("Goal_*", true, false).pressed.emit()
 	await process_frame
 	check(d.body.find_child("Choice", true, false) != null, "an island is chosen")
 	var go: Button = d.body.find_child("Go", true, false)

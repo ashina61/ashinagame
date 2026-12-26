@@ -637,7 +637,6 @@ func _build_quick() -> void:
 	quick_bar.hide()
 	add_child(quick_bar)
 	menu_btn = IconButton.make("MenuButton", "bar:menu", "Menü", Vector2(64, 84))
-	menu_btn.tone = "teal"
 	menu_btn.pressed.connect(func(): dialog.state.open("menu"))
 	daily_btn = IconButton.make("DailyButton", "bar:odul", "Ödül", Vector2(64, 84))
 	daily_btn.tone = "dark"

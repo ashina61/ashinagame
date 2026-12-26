@@ -232,20 +232,23 @@ func _count(page: String) -> String:
 func _menu(body: VBoxContainer) -> void:
 	var g := gs()
 	var divan := _divan()
+	var art: RefCounted = d._alliance.art
+	art.p = d._upright
 	# What has its own button on the town screen (reports, daily gift, the people's page)
 	# is not repeated here, and what belongs together stands behind one door.
-	for x in [["sefer", "Seferler", "seferler"], ["carsi", "Çarşı", "iktisat"], ["devlet", "Devlet", "divan"]]:
+	var doors_: Control = art._grid(art._board(body, "Gates", ""), "Grid", 3)
+	for x in [["sefer", "Seferler", "ui/bar/sefer"], ["carsi", "Çarşı", "ui/iznik_08/yuk"], ["devlet", "Devlet", "ui/icons/divan"]]:
 		var rooms := _rooms(x[0])
 		if not rooms.is_empty():
-			d._upright._link(body, "Door_" + x[0], UiTheme.icon(x[2]), x[1], ", ".join(rooms.map(func(r): return r[1])), enter.bind(rooms[0][0]))
+			art._tile(doors_, "Door_" + x[0], art._figure(load("res://assets/%s.webp" % x[2])), x[1], "%d işi var" % rooms.size() if rooms.size() > 1 else rooms[0][1], 176, false, enter.bind(rooms[0][0]))
 	var groups := [
 		["Şehirlerin ve şanın", [
-			["Şehirlerim", "sehir", d.open_cities], ["Genel bakış", "kaynaklar", func(): d.open_empire()], ["Abide", "destek", d.open_abide],
-			["Sıralama", "kupa", func(): open("state", "sira")], ["Unvanlar", "sancak", func(): open("titles")], ["Berat", "odul", func(): d.open_vip()],
+			["Şehirlerim", "icons/sehir", d.open_cities], ["Genel bakış", "iznik_09/defter", func(): d.open_empire()], ["Abide", "iznik_10/zafer", d.open_abide],
+			["Sıralama", "icons/kupa", func(): open("state", "sira")], ["Unvanlar", "emblems/kavuk", func(): open("titles")], ["Berat", "iznik_09/damga", func(): d.open_vip()],
 		]],
 		["Yardım ve ayarlar", [
-			["Sohbet", "mektup", func(): d.talk_wanted.emit("")], ["Ansiklopedi", "bilgi", func(): d.open_help()], ["Notlarım", "kalem", func(): open("state", "not")],
-			["İnziva", "sure", func(): open("state", "inziva")], ["Ayarlar", "ayarlar", func(): d.open_settings("options")],
+			["Sohbet", "bar/sohbet", func(): d.talk_wanted.emit("")], ["Ansiklopedi", "icons/medrese", func(): d.open_help()], ["Notlarım", "icons/kalem", func(): open("state", "not")],
+			["İnziva", "emblems/kandil", func(): open("state", "inziva")], ["Ayarlar", "icons/ayarlar", func(): d.open_settings("options")],
 		]],
 	]
 	var coming := {}
@@ -256,47 +259,19 @@ func _menu(body: VBoxContainer) -> void:
 		var items: Array = group[1].filter(func(item): return divan >= int(OPENS.get(item[0], 0)))
 		if items.is_empty():
 			continue
-		body.add_child(_head(group[0]))
-		# Rows of three; what is left over shares its row, so no hole stays in the page.
-		var across := 3 if d._tall() else 6
-		if items.size() == 4:
-			across = 2 if d._tall() else 4
-		var grid: HBoxContainer
+		# Rows of three; what is left over shares its row, so no hole stays on the board.
+		var board: Control = art._board(body, "Group", group[0])
+		var rows := HBoxContainer.new()
 		for k in items.size():
+			if k % 3 == 0:
+				rows = HBoxContainer.new()
+				rows.add_theme_constant_override("separation", 8)
+				board.add_child(rows)
 			var item: Array = items[k]
-			if k % across == 0:
-				grid = HBoxContainer.new()
-				grid.set_meta("fitted", true)
-				grid.add_theme_constant_override("separation", 10)
-				body.add_child(grid)
-			var b := Button.new()
-			b.name = "Menu_" + String(item[0]).replace(" ", "_")
-			b.focus_mode = Control.FOCUS_NONE
-			b.custom_minimum_size = Vector2(0, 114)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.add_theme_stylebox_override("normal", UiTheme.box(Color("17405a"), Color("d8ab55"), 2, 18))
-			b.add_theme_stylebox_override("hover", UiTheme.box(Color("1d4d6b"), Color("d8ab55"), 2, 18))
-			b.add_theme_stylebox_override("pressed", UiTheme.box(Color("0f2c40"), Color("ffe0a0"), 3, 18))
-			var v := VBoxContainer.new()
-			v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			v.alignment = BoxContainer.ALIGNMENT_CENTER
-			v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			b.add_child(v)
-			var p := _pic(UiTheme.icon(item[1]), 64)
-			p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			v.add_child(p)
-			var l := UiTheme.label(item[0], 21, C_TEXT, UiTheme.bold_font())
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			v.add_child(l)
-			b.set_meta("fitted", true)
-			b.pressed.connect(item[2])
-			grid.add_child(b)
+			art._tile(rows, "Menu_" + String(item[0]).replace(" ", "_"), art._figure(load("res://assets/ui/%s.webp" % item[1])), item[0], "", 124, false, item[2])
 	if not coming.is_empty():
 		var next: int = coming.keys().min()
-		var note := _note("Divanhane %d. seviyede açılır: %s." % [next, ", ".join(coming[next])])
-		note.name = "NextDoors"
-		body.add_child(note)
+		art._say_on(art._board(body, "NextDoors", ""), "Divanhane %d. seviyede açılır: %s." % [next, ", ".join(coming[next])], 19, art.DIM)
 	if g.incoming_attacks().size() > 0:
 		body.add_child(_note("Şehrine saldırı geliyor!", C_BAD))
 

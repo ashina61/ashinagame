@@ -170,9 +170,38 @@ def sancak():
     cyl('altinkoyu',(-.86,0,-.08),.06,2.6,v=24); sph('altin',(-.86,0,1.25),.12); sph('altin',(-.86,0,-1.38),.09)
     cloth('kirmizi',-.84,1.12,1.10,-.18,0,.13,.42,'altin')
     plate('altin',star(.36,.21,8,0,(-.06,.50)),-.16,.06,.015); sph('mum',(-.06,-.18,.50),.10,(1,.5,1))
-def menu():
-    for i,m in enumerate(('turkuaz','mum','mavi','zumrut')):
-        x,z=(-.52 if i%2==0 else .52),(.52 if i<2 else -.52); box('altin',(x,0,z),(.94,.34,.94),bevel=.14); box(m,(x,-.10,z),(.76,.30,.76),bevel=.11); plate('altin',star(.24,.14,8,0,(x,z)),-.26,.06,.015)
+def sohbet():   # coffee in a gilt holder on its tray, over it a word on parchment
+    L=lambda prof,m,x=0,y=0,z=0,n=64: turned(prof,m,x,y,z,n)
+    L([(.0,-.98),(1.10,-.98),(1.18,-.92),(1.24,-.84),(1.20,-.84),(1.10,-.90),(.0,-.90)],'altin'); tor('altin',(0,0,-.84),1.22,.04)
+    L([(.0,-.88),(.30,-.88),(.33,-.82),(.14,-.72),(.13,-.60),(.34,-.44),(.50,-.16),(.55,.06),(.50,.06),(.45,-.14),(.0,-.40)],'altin')
+    for i in range(12):
+        a=i*2*pi/12; sph('altinkoyu',(math.cos(a)*.52,math.sin(a)*.52,-.10),.055)
+    L([(.0,-.30),(.40,-.20),(.52,.06),(.58,.30),(.59,.34),(.53,.34),(.50,.26),(.0,.24)],'beyaz'); tor('altin',(0,0,.34),.56,.022); tor('mavi',(0,0,.16),.565,.022)
+    for i in range(10):
+        a=i*2*pi/10; sph('kirmizi' if i%2 else 'turkuaz',(math.cos(a)*.555,math.sin(a)*.555,.25),.045)
+    cyl('murekkep',(0,0,.27),.50,.03)
+    w,h,r=1.02,.44,.20; c=(.10,1.02)
+    P=[]
+    for cx,cz,a0 in((w-r,h-r,0),(-w+r,h-r,pi/2),(-w+r,-h+r,pi)): P+=[(c[0]+cx+r*math.cos(a0+i*pi/16),c[1]+cz+r*math.sin(a0+i*pi/16)) for i in range(9)]
+    P+=[(c[0]-.44,c[1]-h),(c[0]-.52,c[1]-h-.34),(c[0]-.10,c[1]-h)]+[(c[0]+w-r+r*math.cos(1.5*pi+i*pi/16),c[1]-h+r+r*math.sin(1.5*pi+i*pi/16)) for i in range(9)]
+    plate('altin',[(c[0]+(x-c[0])*1.07,c[1]+(z-c[1])*1.13) for x,z in P],-.02,.12,.03); plate('parsomen',P,-.08,.12,.03)
+    for i,l in enumerate((1.30,1.44,.92)): box('murekkep',(c[0]-(1.44-l)/2,-.15,c[1]+.20-i*.20),(l,.02,.055),bevel=.01)
+def turned(prof,m,x=0,y=0,z=0,n=64):
+    V=[];F=[]
+    for r,h in prof: V+=[(x+math.cos(i*2*pi/n)*r,y+math.sin(i*2*pi/n)*r,z+h) for i in range(n)]
+    for k in range(len(prof)-1): F+=[(k*n+i,k*n+(i+1)%n,(k+1)*n+(i+1)%n,(k+1)*n+i) for i in range(n)]
+    d=bpy.data.meshes.new('t'); d.from_pydata(V,[],F); o=bpy.data.objects.new('t',d); bpy.context.scene.collection.objects.link(o)
+    import bmesh; bm=bmesh.new(); bm.from_mesh(d); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(d); bm.free(); return put(o,m)
+def menu():     # the book of the state between its covers, the seal on it, the key of the Divan beside it
+    A0=set(bpy.data.objects)
+    box('zumrut',(0,.10,0),(1.70,.42,2.10),bevel=.07); box('parsomen',(.10,.10,0),(1.62,.34,1.96),bevel=.03); box('zumrut',(0,-.14,0),(1.74,.10,2.14),bevel=.05); cyl('zumrut',(-.86,.08,0),.24,2.12,bevel=.04)
+    for z in(-.66,0,.66): tor('altin',(-.86,.08,z),.25,.035)
+    F=[(-.72,-.96),(.78,-.96),(.78,.96),(-.72,.96)]
+    for i in range(4):
+        a,b=F[i],F[(i+1)%4]; box('altin',((a[0]+b[0])/2,-.205,(a[1]+b[1])/2),(abs(a[0]-b[0])+.05,.04,abs(a[1]-b[1])+.05),bevel=.01)
+        plate('altin',star(.20,.11,8,0,a),-.21,.06,.012)
+    plate('altin',star(.62,.42,8,0,(.03,.05)),-.21,.06,.02); plate('mavi',star(.52,.35,8,0,(.03,.05)),-.25,.05,.012); hilal((.0,.05),.24,-.30,th=.07); plate('altin',star(.10,.045,5,0,(.22,.05)),-.30,.06,.01)
+    for z in(-.50,.50): box('altin',(.88,-.02,z),(.16,.40,.20),bevel=.04)
 def odul():
     box('mum',(0,0,-.30),(1.70,1.30,1.10),bevel=.08); box('kirmizi',(0,0,.40),(1.90,1.50,.36),bevel=.08)
     for a in(0,1): box('altin',(0,0,-.30),(.34,1.34,1.12) if a else (1.74,.34,1.12),bevel=.03); box('altin',(0,0,.40),(.36,1.54,.38) if a else (1.94,.36,.38),bevel=.03)
@@ -187,10 +216,10 @@ def kupa():
     for s in(-1,1): ops(M.primitive_torus_add,'altin',(s*.74,0,.52),(pi/2,0,0),(.85,1,1.1),major_radius=.27,minor_radius=.065,major_segments=48,minor_segments=14)
     cyl('altin',(0,0,-.24),.12,.36,bevel=.02); tor('altin',(0,0,-.16),.15,.05); cone('altin',(0,0,-.46),.40,.14,.18); cyl('altin',(0,0,-.58),.46,.10,bevel=.03); box('mavi',(0,0,-.80),(1.10,.90,.36),bevel=.06); box('altin',(0,-.45,-.80),(.52,.04,.18),bevel=.01)
     plate('mum',star(.30,.18,8,0,(0,.52)),-.66,.10,.02); sph('altin',(0,-.72,.52),.09)
-ALL=dict(gorev=(ferman,0,1.30),ittifak=(ittifak,0,1.50),sefer=(sefer,0,1.38),rapor=(rapor,-.0,1.30),ada=(ada,1,1.42),sehir=(sehir,1,1.46),dunya=(pusula,0,1.40),sancak=(sancak,0,1.40),menu=(menu,0,1),odul=(odul,1,1),kupa=(kupa,0,1))
+ALL=dict(gorev=(ferman,0,1.30),ittifak=(ittifak,0,1.50),sefer=(sefer,0,1.38),rapor=(rapor,-.0,1.30),ada=(ada,1,1.42),sehir=(sehir,1,1.46),dunya=(pusula,0,1.40),sancak=(sancak,0,1.40),menu=(menu,0,1),sohbet=(sohbet,1,1),odul=(odul,1,1),kupa=(kupa,0,1))
 def shot(i):
     MATS.clear(); bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; f,above,half=ALL[i]; f(); bpy.context.view_layer.update()
-    el=.42 if above else .16; az={'gorev':-.30,'rapor':-.22,'ittifak':0,'sefer':0,'dunya':-.18,'sancak':-.1,'odul':.5,'menu':-.2}.get(i,.12)
+    el=.42 if above else .16; az={'gorev':-.30,'rapor':-.22,'ittifak':0,'sefer':0,'dunya':-.18,'sancak':-.1,'odul':.5,'menu':.42,'sohbet':0}.get(i,.12)
     d=Vector((math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el))); cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera=cam; cam.data.type='ORTHO'
     q=d.to_track_quat('Z','Y'); r=q.to_matrix().inverted(); dg=bpy.context.evaluated_depsgraph_get(); P=[]
     for o in S.objects:

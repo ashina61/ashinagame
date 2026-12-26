@@ -52,6 +52,12 @@ def stair_ends(c,H=54):
     for k in range(i,len(g)-1): l=math.dist(g[k],g[k+1]); L.append((k,a,l)); a+=l
     return at(13),at(26+H)
 # The town is seen at seven moments; between two of them a few blocks change with every level of the Divan.
+# Blocks with an open square on their near side, houses only along the two far ones: here stand the guard posts and batteries
+# that the ruler builds inside the wall, one place each, in the order of data/akin.json "sites".
+OPEN=[(-2,1),(4,1),(-3,-2),(3,4),(-2,-1),(-1,-2),(0,-3),(5,4),(1,6),(6,3),(3,6),(-4,1),(1,-4),(0,5),(-1,-6),(0,-5),(-1,4),(-5,-2)]; DEEP=54
+def square_of(q):
+    """The open square of such a block, on the ground, and where the foot of a tower stands in the picture."""
+    u,v=at(q[0]),at(q[1]); r=(u+DEEP,v+DEEP,u+B_,v+B_); return r,scr(*warp((r[0]+r[2])/2+4,(r[1]+r[3])/2+4))
 SPAN=[(1,1),(2,4),(5,8),(9,12),(13,16),(17,20),(21,24)]
 def make():
     """One even net of streets. The square takes four blocks; every second block both ways is a building site."""
@@ -89,6 +95,7 @@ if __name__=='__main__':
         for i,h in enumerate(hs):
             f=(i+.5)/len(hs); h['ks']=min(6,kb+(f>.34)+(f>.70)); h['ks']=0 if c['rank']<4 and i<2 else h['ks']; h['ku']=min(6,max(h['ks'],1)+2) if h['n']>1 else h['ks']
             for k in(h['ks'],h['ku']): ev(c['id'],c['m'],k)
+        if q in OPEN: H+=[h for h in hs if h['side'] in 'NW']; YARD.append(dict(r=[round(z,1) for z in square_of(q)[0]],ks=kb,b=c['id'],k=R.randrange(10**6),open=1)); ev(c['id'],c['m'],min(6,kb+1)); ev(c['id'],c['m'],c['kp']); ev(c['id'],c['m'],kb); continue
         H+=hs; u0,v0,u1,v1=c['r']; YARD.append(dict(r=[round(z,1) for z in(u0+dep,v0+dep,u1-dep,v1-dep)],ks=min(6,kb+1),b=c['id'],k=R.randrange(10**6))); ev(c['id'],c['m'],min(6,kb+1)); ev(c['id'],c['m'],c['kp']); ev(c['id'],c['m'],kb)
     # the wall, stretch by stretch: low rubble at first, then battlements, at last its full height
     for w,W_ in enumerate(E.WALL_N+E.WALL_E+E.WALL_S):
@@ -130,4 +137,4 @@ if __name__=='__main__':
     DM=scr(*warp((D[0]+D[2])/2,(D[1]+D[3])/2))
     json.dump(dict(square=D,divan=[round(DM[0]),round(DM[1])],cells=cells,lanes=LANE,parcels=PC,coast=[dict(x=round(x),y=round(y)) for x,y in E.COAST.values()],houses=H,yards=YARD,wall=WALL,harbour=HARB,lv={str(k):v for k,v in LV.items()}),open('r/kent.json','w'))
     print('cells',len(C),'houses',len(H),'mosques',len(mosq),'new houses per stage',[sum(h['ks']==k for h in H) for k in range(7)],'first upgrade',[sum(h['ku']==k!=h['ks'] for h in H) for k in range(7)])
-    print('things per level',[(k,len(g)) for k,g in sorted(LV.items())]); print([(p['x'],p['y']) for p in PC],DM)
+    print('sites of the towers',[[round(z) for z in square_of(q)[1]] for q in OPEN]); print('things per level',[(k,len(g)) for k,g in sorted(LV.items())]); print([(p['x'],p['y']) for p in PC],DM)

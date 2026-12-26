@@ -111,7 +111,7 @@ func _test() -> void:
 	check(btn != null, "the menu has an alliance button")
 	ui.dialog.open_alliance()
 	await process_frame
-	check(ui.dialog.visible and ui.dialog.title_label.text.contains("ŞAHN"), "the page shows the alliance")
+	check(ui.dialog.visible and ui.dialog.find_child("Crest", true, false) != null, "the page shows the alliance")
 	# Everyone's town is known, and the row leads to it.
 	var mate: Dictionary = {}
 	for one in al.mine()["members"]:
@@ -136,9 +136,11 @@ func _test() -> void:
 	ui.dialog.open_alliance("uyeler")
 	await process_frame
 	var row: Node = ui.dialog.find_child("Member_ai_" + String(mate["owner"]).replace(" ", "_"), true, false)
-	check(row != null, "his row is there")
+	check(row != null, "his sancak is there")
 	if row:
-		row.find_child("GoTown", true, false).pressed.emit()
+		row.pressed.emit()
+		await process_frame
+		ui.dialog.find_child("Chosen", true, false).find_child("GoTown", true, false).pressed.emit()
 		await process_frame
 		check(game.current_view() == "island" and game.island_map.island_id == mate["island"] and game.island_map.selected_id == mate["spot"], "the row leads to his town")
 		check(game.island_map.element(mate["spot"])["band"]["ours"], "his town is marked as ours")
@@ -151,17 +153,22 @@ func _test() -> void:
 	check(await al.set_office("ai:" + mate["owner"], "serasker") == "" and al.holder_of("reis").is_empty(), "he moves to another post")
 	check(await al.set_rank("ai:" + mate["owner"], "uye") == "" and al.holder_of("serasker").is_empty(), "a plain member keeps no post")
 	check(await al.kick("ai:" + mate["owner"]) == "", "and he goes")
-	for tab in ["uyeler", "sohbet", "liste", "yonet"]:
+	for tab in ["gorev", "uyeler", "yardim", "liste", "yonet"]:
 		ui.dialog.open_alliance(tab)
 		await process_frame
-		check(ui.dialog.find_child("AllianceTabs", true, false) != null, "tab %s opens" % tab)
+		var back: Node = ui.dialog.find_child("Back", true, false)
+		check(back != null, "page %s opens" % tab)
+		back.pressed.emit()
+		await process_frame
+		check(ui.dialog.find_child("GoTasks", true, false) != null, "and leads back to the camp")
+	gs.talk.agree()
 	ui.dialog.open_alliance("sohbet")
 	await process_frame
-	var edit: LineEdit = ui.dialog.find_child("ChatEdit", true, false)
+	var edit: LineEdit = ui.chat.find_child("ChatEdit", true, false)
 	check(edit != null, "the chat has a box")
 	if edit:
 		edit.text = "Kervanlar yola çıktı"
-		ui.dialog.find_child("ChatSend", true, false).emit_signal("pressed")
+		ui.chat.find_child("ChatSend", true, false).emit_signal("pressed")
 		await process_frame
 		await process_frame
 		check(al.mine()["chat"].any(func(c): return c["text"] == "Kervanlar yola çıktı"), "the chat box sends")

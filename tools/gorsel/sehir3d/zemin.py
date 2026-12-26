@@ -33,7 +33,8 @@ def build(n):
     # settled blocks wear the grass off; the rest of the walled land is still meadow
     lived=mask(lambda d:[rect(d,c['r'],H) for c in J['cells'] if c['kb']<=n]+[rect(d,J['square'],H)],16,.3,11)
     worn=np.clip((n1*.6+n2*.4+.55)*1.4,0,.92)[...,None]*town*lived; a=a*(1-worn)+earth*worn
-    fields=[c for c in J['cells'] if c['kb']>n and not c['site'] and c['id']%5 in(0,3)]      # until then: kitchen gardens and stubble
+    OPEN_=[q for q in J['yards'] if 'open' in q]; free={q['b'] for q in OPEN_}
+    fields=[c for c in J['cells'] if c['id'] not in free and c['kb']>n and not c['site'] and c['id']%5 in(0,3)]      # until then: kitchen gardens and stubble
     for q,(tx,tt,s) in enumerate((('bahce',(.95,.95,.8),90),('cimen',(1.22,1.08,.80),150),('toprak',(1.0,.95,.85),130))):
         f=mask(lambda d:[rect(d,(c['r'][0]+22,c['r'][1]+22,c['r'][2]-22,c['r'][3]-22) if c['id']%2 else (c['r'][0]+22,c['r'][1]+22,c['r'][2]-22,c['r'][3]-100)) for c in fields if c['id']%3==q],4,.10,31+q)*inner*.66; a=a*(1-f)+tex(tx,s)*np.array(tt,f32)*f
     y=mask(lambda d:[rect(d,q['r']) for q in J['yards'] if 'mosque' not in q and q['ks']<=n],5,.15,4)*np.clip(.75+n3*.4,0,1)[...,None]*.85; a=a*(1-y)+tex('cimen',150)*np.array([.85,.92,.8],f32)*y
@@ -53,6 +54,8 @@ def build(n):
     yard=earth*np.array([1.1,1.07,1.0],f32)
     s=mask(lambda d:[rect(d,sq(p['u'],p['v'])) for p in J['parcels'] if p['kp']>n],2.5,.07,7); a=a*(1-s)+yard*s
     s=mask(lambda d:[rect(d,J['square'])]+[rect(d,sq(p['u'],p['v'])) for p in J['parcels'] if p['kp']<=n],2.5,.05,7); a=a*(1-s)+flag*s
+    m=mask(lambda d:[rect(d,q['r'],-3) for q in OPEN_ if q['ks']>n],9,.2,15)*np.clip(.8+n3*.25,.4,1)[...,None]; a=a*(1-m*.9)+yard*m*.9      # where a tower may stand: trodden ground, a floor of slabs once the town is round it
+    m=mask(lambda d:[rect(d,q['r'],1) for q in OPEN_ if q['ks']<=n],2.5,.09,16); a=a*(1-m)+(flag*.45+yard*.55)*m
     m=mask(lambda d:[rect(d,q['r']) for q in J['yards'] if 'mosque' in q and q['ks']<=n],2,.05,8); a=a*(1-m)+flag*m
     # which level of the Divan brings each patch
     z=Image.new('L',(PX,PX)); d=ImageDraw.Draw(z)

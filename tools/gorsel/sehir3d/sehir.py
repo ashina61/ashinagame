@@ -56,6 +56,16 @@ def square(y):
     K.box('tas',x-10,z+15,x+10,z+22,5,10,(1.05,1.02,.96),40); K.box('su',x-8.5,z+16,x+8.5,z+20.5,10,10.3); K.box('tas',x+15,z-10,x+22,z+10,5,10,(1.05,1.02,.96),40); K.box('su',x+16,z-8.5,x+20.5,z+8.5,10,10.3)
     a,b=u1-34,v0+76; K.lathe('tas',a,b,[(15,0),(15,6),(11,6),(11,4)],14,(1.03,1,.94)); K.lathe('toprak',a,b,[(11,4.5),(0,4.5)],12); tree('cinar',a,b,1.25)
     a,b=u0+74,v1-24; K.lathe('tas',a,b,[(11,0),(11,5),(8,5),(8,3.5)],12,(1.03,1,.94)); tree('cinar',a,b,.85); tree('servi',u1-14,v1-14,.95); tree('servi',u1-14,v0+16,1.05)
+def drill(y):
+    """The open square where a tower may stand (kent.py OPEN): a low kerb towards the streets with a way in on each, a well, a trough, posts for the horses."""
+    u0,v0,u1,v1=y['r']; R=random.Random(y['k'])
+    for a,b in((0,.34),(.66,1)): gwall(u0+(u1-u0)*a,v1-3,u0+(u1-u0)*b,v1,4.5); gwall(u1-3,v0+(v1-v0)*a,u1,v0+(v1-v0)*b,4.5)
+    for a,b in((u1-5,v1-5),(u0,v1-5),(u1-5,v0)): K.box('tas',a,b,a+6,b+6,0,9,(1.04,1.01,.95),60)
+    if WRECK: return
+    a,b=u0+17,v0+17; K.lathe('tas',a,b,[(9,0),(9,7),(6.5,7),(6.5,3)],12,(1.03,1,.94)); K.lathe('su',a,b,[(6.5,3.5),(0,3.5)],10); [K.box('ahsap',a+x-1,b-1,a+x+1,b+1,0,19,(1.4,1.1,.8)) for x in(-8,8)]; K.box('ahsap',a-10,b-1,a+10,b+1,19,21,(1.4,1.1,.8))
+    a,b=(u0+u1)/2+14,v0+7; K.box('ahsap',a,b-3,a+30,b+4,2,7,(1.3,1.02,.75),30); K.box('su',a+1.5,b-1.8,a+28.5,b+2.8,7,7.2)
+    for i in range(3): x=v0+66+i*17; K.box('ahsap',u0+6,x,u0+8,x+2,0,11,(1.35,1.05,.75))
+    K.box('ahsap',u0+6.2,v0+64,u0+7.8,v0+104,10,11.6,(1.35,1.05,.75)); tree('servi',u1-11,v0+12,.8 if R.random()<.5 else .95)
 if SUR is None:
     for i,h in enumerate(J['houses']):
         K.lvl=tag(i) or new(h['b'],h['ks'],h['ku'])
@@ -63,6 +73,7 @@ if SUR is None:
     for y in J['yards']:
         K.lvl=new(y['b'],y['ks'])
         if y['ks']>n or not inside((y['r'][0]+y['r'][2])/2,(y['r'][1]+y['r'][3])/2,140): continue
+        if 'open' in y: drill(y); continue
         if 'mosque' in y: (mosque if y['mosque']==1 else square)(y); continue      # 2: a square with a fountain in the place of a mosque
         R=random.Random(y['k']); u0,v0,u1,v1=y['r']; x,yy=C.scr((u0+u1)/2,(v0+v1)/2)
         if C.depth(x,yy)<60: continue
@@ -72,9 +83,10 @@ if SUR is None:
         for _ in range(max(1,int((u1-u0)*(v1-v0)/1250))): tree(R.choice(['servi','cinar','cinar','cinar','meyve','meyve','erguvan' if R.random()<.45 else 'meyve']),R.uniform(u0+8,u1-8),R.uniform(v0+8,v1-8),R.uniform(.55,.95))
 # land nobody has built on yet: scattered trees and brush, an orchard, a flock, hay
 K.lvl=0
+FREE=[y['r'] for y in J['yards'] if 'open' in y]
 for c in J['cells'] if SUR is None else []:
     if c['kb']<=n or c['site'] or not inside((c['r'][0]+c['r'][2])/2,(c['r'][1]+c['r'][3])/2,160): continue
-    R=random.Random(c['id']*31+5); u0,v0,u1,v1=c['r']; q=c['id']%5; at=lambda e=16:(R.uniform(u0+e,u1-e),R.uniform(v0+e,v1-e)); ok=lambda u,v:C.depth(*C.scr(u,v))>24
+    R=random.Random(c['id']*31+5); u0,v0,u1,v1=c['r']; q=c['id']%5; at=lambda e=16:(R.uniform(u0+e,u1-e),R.uniform(v0+e,v1-e)); ok=lambda u,v:C.depth(*C.scr(u,v))>24 and not any(a-14<u<e+10 and b-14<v<f+10 for a,b,e,f in FREE)
     def put(k,u,v,s):
         if ok(u,v): tree(k,u,v,s)
     if q==4:                                                     # an orchard in rows

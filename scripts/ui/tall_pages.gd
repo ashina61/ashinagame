@@ -440,7 +440,7 @@ func _depot(body: Control) -> void:
 			bar.set_to(gs.amount(res), gs.storage_cap(), gs.safe_amount())
 			n.text = gs.format_amount(gs.amount(res)))
 	var key := _line(v, 8)
-	key.add_child(_pic(preload("res://assets/ui/bar/kalkan.svg"), 30))
+	key.add_child(_pic(preload("res://assets/ui/iznik_10/siper.webp"), 30))
 	var says := _text("", 20, Paper.INK)
 	says.name = "Kept"
 	key.add_child(says)

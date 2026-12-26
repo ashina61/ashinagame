@@ -113,8 +113,8 @@ func _self(body: Control) -> void:
 	var title: String = GameState.realm.title()
 	c.add_child(_gold(title if title != "" else "Seviye %d" % lv["level"]))
 	var top := int(lv["level"]) >= 99
-	art._meter(c, 100 if top else int(float(lv["progress"]) * 100.0), 100,
-		"En yüksek seviye" if top else "%s / %s puan" % [GameState.format_amount(int(lv["have"])), GameState.format_amount(int(lv["need"]))], Paper.GREEN, 28).name = "LevelBar"
+	art._gauge(c, 100 if top else int(float(lv["progress"]) * 100.0), 100,
+		"En yüksek seviye" if top else "%s / %s puan" % [GameState.format_amount(int(lv["have"])), GameState.format_amount(int(lv["need"]))]).name = "LevelBar"
 	var town: HBoxContainer = p._line(v, 10)
 	town.add_child(p._pic(UiTheme.icon("sehir"), 40))
 	_name(p._column(town), "CityName", "city", String(GameState.city["name"]), 23, func(t): return GameState.rename_city(GameState.current, t))
@@ -484,7 +484,7 @@ func _gate(node_name: String, icon_id: String, caption: String, does: Callable, 
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for state in ["normal", "hover", "pressed"]:
 		var face := Color("8c2f22") if danger else Color("1d3e60")
-		b.add_theme_stylebox_override(state, UiTheme.box(face.lightened(0.12) if state == "pressed" else face, Paper.GOLD, 2, 16))
+		b.add_theme_stylebox_override(state, UiTheme.box(face.lightened(0.12) if state == "pressed" else face, Paper.GOLD, 2, 8))
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	v.add_theme_constant_override("separation", 2)

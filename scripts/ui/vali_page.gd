@@ -1,25 +1,15 @@
-extends RefCounted
+extends "res://scripts/ui/scene_parts.gd"
 ## A town in our hands: what it brings, how its people bear it, the governor (vali) who
 ## rules it for us and what he can be told to do. For a blockaded port the customs alone.
 ## The rules are in scripts/core/vali.gd. The page is one scene: the governor stands in his hall beside
 ## the dial of the people's anger, the chest, the orders and the choices lie on dark boards below him.
 ## Pictures: assets/ui/vali (tools/gorsel/sehir3d/arma.py and vali_son.py).
 
-const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const Paper := preload("res://scripts/ui/tall_skin.gd")
-const Hanging := preload("res://scripts/ui/hanging_sancak.gd")
 const Town := preload("res://scripts/town_view.gd")
-const TallPage := preload("res://scripts/ui/tall_page.gd")
 const DIR := "res://assets/ui/vali/"
-const GOLD := Color("d9a441")
-const CREAM := Color("fff3d6")
-const BOARD := Color("162c45")
-const GOOD := Color("8fe0a5")
-const BAD := Color("ffa18a")
 const ORDER_SIGNS := {"eski": "anahtar", "timar": "basak", "iltizam": "terazi", "vakif": "ibrik", "ordu": "teber"}
 const ORDER_NAMES := {"eski": "Eski", "timar": "Tımar", "iltizam": "İltizam", "vakif": "Vakıf", "ordu": "Ordu"}
 
-var p: RefCounted   # tall_pages.gd
 var _mission := ""
 var _sure := ""
 var _choosing := false   # another governor is being looked for
@@ -71,116 +61,6 @@ func fill(body: Control) -> void:
 		_taxes(body, m)
 		_orders(body, m)
 	_leave(body, m, land)
-
-# --- Parts of the scene ------------------------------------------------------------------------
-
-## The hall of the town (or the sea before its port) with people standing in it.
-func _hall(body: Control, scene: String, high: float) -> Control:
-	var hall := Control.new()
-	hall.name = "Hall"
-	hall.custom_minimum_size = Vector2(0, high)
-	hall.clip_contents = true
-	p._add(body, hall)
-	var back := TextureRect.new()
-	back.texture = TallPage.scene_texture(scene)
-	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hall.add_child(back)
-	hall.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return hall
-
-## The gold rim over everything that stands in the hall, darker towards the floor.
-func _rim(hall: Control) -> void:
-	var rim := Panel.new()
-	var box := UiTheme.box(Color.TRANSPARENT, GOLD, 3, 4)
-	box.draw_center = false
-	rim.add_theme_stylebox_override("panel", box)
-	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hall.add_child(rim)
-
-func _figure(tex: Texture2D) -> TextureRect:
-	var f := TextureRect.new()
-	f.texture = tex
-	f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	f.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	f.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return f
-
-## Light words on a dark plate with a gold edge.
-static func _plate(text: String, size: int) -> Label:
-	var l := UiTheme.label(text, size, CREAM, UiTheme.title_font())
-	var box := UiTheme.box(Color(0.06, 0.12, 0.2, 0.92), GOLD, 2, 6)
-	box.content_margin_left = 14
-	box.content_margin_right = 14
-	box.content_margin_top = 3
-	box.content_margin_bottom = 5
-	l.add_theme_stylebox_override("normal", box)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
-
-## A dark board with its name on the upper edge: the things to do stand on it.
-func _board(body: Control, node_name: String, title: String) -> VBoxContainer:
-	var board := PanelContainer.new()
-	board.name = node_name
-	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var box := UiTheme.box(BOARD, GOLD, 2, 6)
-	box.set_content_margin_all(10)
-	box.content_margin_top = 6
-	board.add_theme_stylebox_override("panel", box)
-	p._add(body, board)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	board.add_child(v)
-	if title != "":
-		var l := UiTheme.label(title, 23, Color("f0cf86"), UiTheme.title_font())
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(l)
-	return v
-
-## Something that can be pressed and is drawn by itself: a face of its own on no box.
-func _face(to: Control, node_name: String, box: Vector2, does: Callable) -> Button:
-	var b := Button.new()
-	b.name = node_name
-	b.custom_minimum_size = box
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.focus_mode = Control.FOCUS_NONE
-	b.set_meta("plain", true)
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	b.pressed.connect(does)
-	to.add_child(b)
-	p.d._squish(b)
-	return b
-
-func _words_on(face: Control, node_name: String, text: String, size: int, color: Color, top: float, high: float, font: Font = null) -> Label:
-	var l := UiTheme.label(text, size, color, font if font else UiTheme.bold_font())
-	l.name = node_name
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	l.offset_top = top
-	l.offset_bottom = top + high
-	l.offset_left = 3
-	l.offset_right = -3
-	l.clip_text = true
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.add_child(l)
-	return l
-
-func _picture_on(face: Control, tex: Texture2D, top: float, high: float, side := 8.0) -> TextureRect:
-	var t := _figure(tex)
-	t.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	t.offset_top = top
-	t.offset_bottom = top + high
-	t.offset_left = side
-	t.offset_right = -side
-	face.add_child(t)
-	return t
 
 ## What a choice does to the haraç and to the people, in two short coloured words.
 static func _effects(x: Dictionary) -> Array:
@@ -284,13 +164,6 @@ func _scene(body: Control, m: Dictionary, n: Dictionary, land: bool) -> void:
 		says.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 		right.add_child(says)
 	_rim(hall)
-
-## He does not stand like a picture on a wall.
-func _breathe(man: Control) -> void:
-	man.pivot_offset = Vector2(man.size.x / 2.0, man.size.y)
-	var t := man.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-	t.tween_property(man, "scale", Vector2(1.006, 1.012), 1.9)
-	t.tween_property(man, "scale", Vector2.ONE, 1.9)
 
 ## The anger of the people as a dial: green, gold, red and a needle that trembles as it rises.
 class Dial extends Control:
@@ -463,15 +336,6 @@ func _taxes(body: Control, m: Dictionary) -> void:
 		_words_on(b, "Pct", "Haraç %s%%%d" % ["+" if pct > 0 else "−", absi(pct)] if pct != 0 else "Olağan", 18, GOOD if pct > 0 else BAD if pct < 0 else Color(CREAM, 0.8), 79, 20)
 		_words_on(b, "Mood", "Öfke azalır" if float(x["unrest"]) < 0.0 else "Öfke çok artar" if float(x["unrest"]) > 3.0 else "Öfke artar", 17, GOOD if float(x["unrest"]) < 0.0 else BAD, 98, 20)
 
-class Niche extends Control:
-	var on := false
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		draw_style_box(UiTheme.box(Color("2c5a49") if on else Color("1f3a57"), Color("ffd873") if on else Color("8a7347"), 3 if on else 1, 8), Rect2(Vector2.ZERO, size))
-
 func _orders(body: Control, m: Dictionary) -> void:
 	var v := _board(body, "Choice_order", "Yönetim biçimi")
 	var row: HBoxContainer = p._line(v, 2)
@@ -508,36 +372,6 @@ func _orders(body: Control, m: Dictionary) -> void:
 		v.add_child(p._btn("SetOrder", "Bu düzeni kur · %s akçe" % GameState.format_amount(GameState.vali.change_cost(m)), true, func():
 			_look = ""
 			_say(GameState.vali.set_order(m, look), "Vali'ye haber gitti: %s" % shown["name"]), 56))
-
-## A brass medal with the sign of an order of the town.
-class Medal extends Control:
-	var on := false
-	var picked := false
-	var sign_of: Texture2D
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-
-	func _draw() -> void:
-		var at := Vector2(size.x / 2.0, 48)
-		var r := 44.0 if picked else 39.0
-		if picked:
-			for i in 5:
-				draw_circle(at, r + 3.0 + i * 2.0, Color(1.0, 0.85, 0.45, 0.12), true, -1.0, true)
-		draw_circle(at + Vector2(0, 3), r, Color(0, 0, 0, 0.45), true, -1.0, true)
-		draw_circle(at, r, Color("8a5a1c"), true, -1.0, true)
-		draw_circle(at - Vector2(0, 1), r - 1.5, Color("e8bd5e") if picked else Color("b98f45"), true, -1.0, true)
-		draw_circle(at, r - 5.0, Color("5b3a12"), true, -1.0, true)
-		draw_circle(at, r - 6.5, Color("2c6a52") if on else Color("223f5e"), true, -1.0, true)
-		draw_circle(at - Vector2(0, r * 0.22), r * 0.55, Color(1, 1, 1, 0.05), true, -1.0, true)
-		var s := r * 1.28
-		draw_texture_rect(sign_of, Rect2(at - Vector2(s, s) / 2.0, Vector2(s, s)), false)
-		if on:
-			var c := at + Vector2(r * 0.72, r * 0.62)
-			draw_circle(c, 12.0, Color("ffe6a8"), true, -1.0, true)
-			draw_circle(c, 10.0, Color("2f8f4e"), true, -1.0, true)
-			draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1.5, 4), c + Vector2(5, -4)]), Color.WHITE, 3.0, true)
 
 # --- Who shall rule it ------------------------------------------------------------------------------------------
 
@@ -614,20 +448,6 @@ func _candidates(body: Control, m: Dictionary, ruled: bool) -> void:
 		_say(why, "%s göreve başladı" % shown["name"]))
 	post.disabled = id == now
 	keys.add_child(post)
-
-## The light in which the chosen one stands.
-class Glow extends Control:
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		for i in 9:
-			var k := 1.0 - i / 9.0
-			draw_set_transform(Vector2(size.x / 2.0, size.y * 0.46), 0.0, Vector2(1.0, 2.1))
-			draw_circle(Vector2.ZERO, 100.0 * k, Color(1.0, 0.86, 0.5, 0.045), true, -1.0, true)
-		draw_set_transform(Vector2(size.x / 2.0, size.y - 40.0), 0.0, Vector2(1.0, 0.2))
-		draw_circle(Vector2.ZERO, 82.0, Color(0, 0, 0, 0.35), true, -1.0, true)
-		draw_set_transform(Vector2.ZERO)
 
 # --- Away ---------------------------------------------------------------------------------------------------------
 

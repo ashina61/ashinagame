@@ -10,14 +10,17 @@ const LINE := Color("d9b26a")
 const TEAL := Color("1d6f73")
 const RED := Color("b23a2a")
 const GREEN := Color("2f9150")
-const ICONS := "res://assets/ui/bar/%s.svg"
+## Pictures of the bars that are painted elsewhere: no flat signs like those of a phone.
+const PAINTED := {"ses": "icons/ses", "muzik": "iznik_07/ud", "gece": "emblems/hilal", "pil": "emblems/kandil", "titresim": "emblems/davul",
+	"usta": "icons/insa", "kilic": "bar/sefer", "hediye": "bar/odul", "kitap": "icons/medrese", "muhafiz": "icons/kilit",
+	"yakinda": "icons/sure", "sifirla": "icons/iptal", "kalkan": "iznik_10/siper", "kupa": "iznik_07/fener"}
 
 static var _boxes := {}
 
-## A picture of the hand-drawn bar set ("bar:gorev"), or null.
+## A picture of the bar set ("bar:gorev").
 static func icon(id: String) -> Texture2D:
-	var painted := "res://assets/ui/bar/%s.webp" % id.trim_prefix("bar:")
-	return load(painted if ResourceLoader.exists(painted) else ICONS % id.trim_prefix("bar:")) as Texture2D
+	var one := id.trim_prefix("bar:")
+	return load("res://assets/ui/%s.webp" % PAINTED.get(one, "bar/" + one)) as Texture2D
 
 static func _box(id: String, make: Callable) -> StyleBoxFlat:
 	if not _boxes.has(id):
