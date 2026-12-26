@@ -12,7 +12,7 @@ class Mesh:
     def face(s,ps,uvs,tint,lvl=0):
         i=len(s.v); s.v+=ps; s.f.append(tuple(range(i,i+len(ps)))); s.uv+=uvs; s.t+=[tint]*len(ps); s.l+=[lvl]*len(ps)
 class Kit:
-    def __init__(s,tex): s.m={}; s.tex=tex; s.mats={}; s.warp=None; s.zs=1.; s.lvl=0; s.st=3; s.swap={}; s.zo=0.
+    def __init__(s,tex): s.m={}; s.tex=tex; s.mats={}; s.warp=None; s.zs=1.; s.lvl=0; s.st=3; s.swap={}; s.zo=0.; s.civil=False      # civil: no domes and no crescents, tiled lanterns instead
     def f(s,mat,ps,uvs=None,tint=(1,1,1)):
         if mat in s.swap: mat,q=s.swap[mat]; tint=(tint[0]*q[0],tint[1]*q[1],tint[2]*q[2])
         if s.warp: ps=[(*s.warp(p[0],p[1]),p[2]) for p in ps]
@@ -56,7 +56,15 @@ class Kit:
                 elif r0<1e-3: q,uv=[q[0]]+q[2:],[uv[0]]+uv[2:]
                 s.f(mat,q,uv,tint)
             L+=dl
+    def lantern(s,x,y,z,r,drum=0,fin=1):
+        """What a trade has where a house of God has a dome: a storey of windows under its own tiled roof."""
+        if r<11: q=r*.98; s.hip('kiremit',x-q,y-q,x+q,y+q,z+drum*.5,r*.72,1.6); return
+        q=r*.74; h=drum+r*.36; s.box('siva',x-q,y-q,x+q,y+q,z-4,z+h,(1.12,1.07,.97),52); s.box('ahsap',x-q-.7,y-q-.7,x+q+.7,y+q+.7,z+h-1.6,z+h,(1.0,.72,.48),20); s.hip('kiremit',x-q,y-q,x+q,y+q,z+h,r*.52,4.4); m=max(2,round(r/8)); w=q/m*.52
+        for i in range(m):
+            t=(i+.5)/m*2-1; c=x+t*q; s.window((c-w,y+q),(c+w,y+q),z+h*.22,z+h*.82); c=y+t*q; s.window((x+q,c+w),(x+q,c-w),z+h*.22,z+h*.82)
+        if fin and s.st>3: t=z+h+r*.52; s.lathe('altin',x,y,[(1.,t-1),(1.6,t+2.4),(.5,t+4),(0,t+8)],8)
     def dome(s,x,y,z,r,drum=0,fin=1,tint=(1,1,1),flat=.92,n=28):
+        if s.civil and s.st>2: s.lantern(x,y,z,r,drum,fin); return
         if s.st<3:                                                  # no lead yet: a lantern storey with its own small roof
             if r<17: return
             q=r*.66; h=drum+r*.42; s.box('tas',x-q,y-q,x+q,y+q,z-4,z+h); s.hip('kursun',x-q,y-q,x+q,y+q,z+h,r*.62,4); w=2.4

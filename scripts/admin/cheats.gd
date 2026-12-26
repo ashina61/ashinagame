@@ -154,6 +154,15 @@ static func fort(of: String) -> String:
 	tell()
 	return "%s artık sizin." % GameData.island_brief(ids[0])["name"]
 
+## The season ends now, whoever is ahead.
+static func season_over() -> String:
+	var f: RefCounted = GameState.forts
+	if f.table().is_empty() and f.mine() != "":
+		f.fame_for(f.mine(), 10)
+	f.drill_end()
+	tell()
+	return "Sezon bitti, yenisi başladı. İttifak › Hisarlar › Sezon'a bak."
+
 static func lead() -> String:
 	var a: Dictionary = GameState.yurt._record()
 	if a.is_empty() or Alliance.remote():

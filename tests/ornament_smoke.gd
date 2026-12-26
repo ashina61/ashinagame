@@ -28,6 +28,9 @@ func _run() -> void:
 	# Every ornament has its feast, its price, its pictures; the server sells the same.
 	var sql := FileAccess.get_file_as_string("res://supabase/migrations/0015_ornaments.sql")
 	for o in data["list"]:
+		if o.has("won"):
+			check(not gs.SHOP.has("sus_" + o["id"]) and not sql.contains("sus_" + o["id"]) and gs.buy("sus_" + o["id"]) != "", o["id"] + " is never sold")
+			continue
 		check(not season.def(o["season"]).is_empty() and gs.SHOP.has(o["item"]) and o["item"] == "sus_" + o["id"], o["id"] + " feast and price")
 		check(ResourceLoader.exists("res://assets/ui/etkinlik/%s.webp" % o["id"]), o["id"] + " picture")
 	for s in season.list():

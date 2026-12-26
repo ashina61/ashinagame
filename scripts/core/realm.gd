@@ -398,6 +398,8 @@ func swap(from: String, to: String, n: int) -> String:
 # --- Unvan: a title earned with an achievement ----------------------------------------------------
 
 func title() -> String:
+	if gs.forts.title() != "":
+		return gs.forts.title()      # nothing stands above it
 	return String(gs._achievement_def(data["title"]).get("title", "")) if data["title"] in gs.achievements else ""
 
 func titles() -> Array:

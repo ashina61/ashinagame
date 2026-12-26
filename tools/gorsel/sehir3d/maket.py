@@ -11,7 +11,7 @@ class M:
     def put(s,u=0,v=0,k=1.,a=0.,z=0): s.K.put(s.u+u,s.v+v,s.z+z,k,a); return s.K
     def tree(s,kd,u,v,k=1.): s.W.add(kd,s.u+u,s.v+v,s.z,k*.42)
     def b(s,id_,u,v,k,l=3,a=0.):
-        K=s.put(u,v,k,a); c,n=math.cos(a),math.sin(a); B.BASE[id_](K,lambda kd,x,y,q:s.W.add('servi' if kd=='servi' else 'cinar',s.u+u+(x*c-y*n)*k,s.v+v+(x*n+y*c)*k,s.z,q*k),l)
+        K=s.put(u,v,k,a); c,n=math.cos(a),math.sin(a); K.civil=id_ not in B.DOMED; B.BASE[id_](K,lambda kd,x,y,q:s.W.add('servi' if kd=='servi' else 'cinar',s.u+u+(x*c-y*n)*k,s.v+v+(x*n+y*c)*k,s.z,q*k),l); K.civil=False
     def house(s,u,v,R,k=KT,o=0,n=0): farm(s.K,s.u+u,s.v+v,s.z+2-.6,R,k,o,n)
 # ---------------------------------------------------------------- towns
 def wall(m,r,h,towers=1,n=12,t=(1.04,1.0,.92)):
@@ -255,29 +255,37 @@ class Big(M):
     def put(s,u=0,v=0,k=1.,a=0.,z=0): s.K.put(s.u+u*s.g,s.v+v*s.g,s.z+z*s.g,k*s.g,a); return s.K
     def tree(s,kd,u,v,k=1.): s.W.add(kd,s.u+u*s.g,s.v+v*s.g,s.z,k*.42*max(s.g,.7))
     def b(s,id_,u,v,k,l=3,a=0.):
-        K=s.put(u,v,k,a); c,n=math.cos(a),math.sin(a); B.BASE[id_](K,lambda kd,x,y,q:s.W.add('servi' if kd=='servi' else 'cinar',s.u+(u+(x*c-y*n)*k)*s.g,s.v+(v+(x*n+y*c)*k)*s.g,s.z,q*k*s.g),l)
+        K=s.put(u,v,k,a); c,n=math.cos(a),math.sin(a); K.civil=id_ not in B.DOMED; B.BASE[id_](K,lambda kd,x,y,q:s.W.add('servi' if kd=='servi' else 'cinar',s.u+(u+(x*c-y*n)*k)*s.g,s.v+(v+(x*n+y*c)*k)*s.g,s.z,q*k*s.g),l); K.civil=False
 def hisar(m):
-    import eserler as E; E.reef=lambda K,r:0; keep=B.banner; B.banner=lambda *a:0; E.deniz_hisari(Big(m,1.16),3); B.banner=keep
-    for i in range(7): a=1.2+i*.72; m.tree('servi' if i%2 else 'cam_',128*math.cos(a+2.2),128*math.sin(a+2.2),.8)
+    """A fort of the narrows: a ring of wall with five round towers, and a great keep with guns on its roof."""
+    import kale as F; wall(m,98,20,0,10); K=m.put(); K.lathe('arnavut',0,0,[(95,0),(95,1),(0,1)],40,(1.0,.97,.9),rep=1,sc=60)
+    for i,a in enumerate((pi/4-.62,pi/4+.62,pi/4+1.9,pi/4-1.9,pi/4+pi)): F.tower(m,96*math.cos(a),96*math.sin(a),17,40 if i<2 else 48,0,24 if i in(0,1) else 0)
+    K=m.put(-6,-6); K.lathe('moloz',0,0,[(48,0),(45,12),(47,13),(0,13)],30,F.STONE,rep=6,sc=46); F.tower(m,-6,-6,35,82,12,0,3); F.tower(m,-14,-14,14,26,94)
+    F.barrack(m,54,-34,pi/2,50); F.barrack(m,-34,56,0,50); m.tree('servi',62,18,.8); m.tree('servi',18,64,.8)
 def karakol(m):
-    wall(m,66,16,1,8); b=Big(m,1.06); K=b.put(); K.lathe('arnavut',0,0,[(64,0),(63,.6),(0,.6)],30,(1.0,.97,.9),rep=1,sc=60); sancak_kulesi(b,0); R=random.Random(5)
-    for u,v,o in((-44,10,1),(-36,-30,0),(12,-46,0),(42,-26,1)): m.house(u,v,R,.36,o,1)
+    import kale as F; wall(m,66,16,1,8); b=Big(m,1.06); K=b.put(); K.lathe('arnavut',0,0,[(64,0),(63,.6),(0,.6)],30,(1.0,.97,.9),rep=1,sc=60); F.tower(m,-6,-6,21,62,0,0,2); R=random.Random(5)
+    F.barrack(m,38,-24,pi/2,40); F.barrack(m,-26,40,0,40)
     [m.tree('servi',u,v,.8) for u,v in((-62,-44),(62,-58),(-70,30))]
 def taht(m):
-    """The seat of the seas: terraces, three rings of wall, the great mosque and the hall of the throne."""
-    wall(m,168,20,1,18); K=m.put(); K.lathe('arnavut',0,0,[(165,0),(165,1),(0,1)],48,(1.0,.97,.9),rep=1,sc=60)
-    K.lathe('moloz',0,0,[(118,0),(116,22),(118,23),(118,25),(0,25)],36,(1.06,1.02,.94),rep=8,sc=60); z0=m.z; R=random.Random(8)
-    for i in range(30):
-        a=2*pi*i/30+.1; u,v=138*math.cos(a),138*math.sin(a)
-        if math.cos(a-pi/4)<.90: m.house(u,v,R,.46,int(abs(math.cos(a))>.7),R.choice((1,2,2))) if R.random()<.72 else m.tree(R.choice(('servi','cinar')),u,v,1.1)
-    for x in(-15,15): K=m.put(82,82,1,pi/4); 
-    m.z=z0+24; wall(m,112,15,1,14); m.b('divan',34,-40,.37,5); m.b('cami',-40,34,.56,20); m.b('hamam',52,38,.30,12)
-    K=m.put(-56,-60,1.12); K.lathe('moloz',0,0,[(22,0),(19,56),(23,60),(23,66),(18,66),(18,62),(0,62)],24,(1.08,1.04,.96),rep=4,sc=46); [K.box('tas',20.5*math.cos(c)-2,20.5*math.sin(c)-2,20.5*math.cos(c)+2,20.5*math.sin(c)+2,66,72,CREAM,30) for c in [2*pi*j/12 for j in range(12)]]
-    K.lathe('tas',0,0,[(13,62),(12,82),(14,84),(14,86)],18,(1.12,1.08,1.),rep=3); K.lathe('kursun',0,0,[(16,86),(16,88),(8,108),(0,132)],22,rep=6); alem(K,0,0,132,1.3); B.banner(m.put(),86,-66,16,40,(1.2,.35,.3)); B.banner(m.put(),-86,74,16,40,(1.2,.35,.3))
-    for u,v in((84,-30),(-20,84),(20,84),(84,12),(-88,-16),(-16,-92)): m.tree('servi',u,v,1.1)
+    """The seat of the seas: a castle in three rings, with great round towers and the hall of the throne on its terrace."""
+    import kale as F; wall(m,168,22,0,18); K=m.put(); K.lathe('arnavut',0,0,[(165,0),(165,1),(0,1)],48,(1.0,.97,.9),rep=1,sc=60); z0=m.z; R=random.Random(8)
+    for i in range(9):                                              # the outer towers; the gate lies between two of them
+        a=pi/4+(i+.5)*2*pi/9; F.tower(m,167*math.cos(a),167*math.sin(a),14,34,0,20 if i%2==0 else 0)
+    K=m.put(); K.lathe('moloz',0,0,[(118,0),(116,26),(118,27),(118,29),(0,29)],40,F.STONE,rep=8,sc=60)
+    for i in range(12):                                             # quarters of the guard between the rings
+        a=2*pi*i/12+.26
+        if math.cos(a-pi/4)<.93: F.barrack(m,141*math.cos(a),141*math.sin(a),a+pi/2 if math.cos(a-pi/4)<0 else a-pi/2,44)
+    m.z=z0+28; wall(m,113,18,0,14)
+    for a in(pi/4-.95,pi/4+.95): F.tower(m,110*math.cos(a),110*math.sin(a),20,54,0,28,2)
+    for a,r,h in((pi/4+pi,31,104),(pi/4+pi-.86,24,78),(pi/4+pi+.86,24,78)): F.tower(m,92*math.cos(a),92*math.sin(a),r,h,0,40 if r>30 else 28,3)
+    n=M(m.K,m.W,m.u-8,m.v-8,m.z); F.throne(n)
+    for u,v in((78,-52),(-52,78),(84,16),(16,84),(66,-74),(-74,66)): m.tree('servi',u,v,1.1)
     m.z=z0
-def on_island(K,W,J,Z,name):
+def on_island(K,W,J,Z,name,land=None):
     good,ab=name.split('_'); n=Z.shape
+    if land:
+        import kale as F; F.garrison(K,W,land); px,pq=J['piers'][0][:2]
+        for x,q,k,a in dict(t=((-150,34,.62,.5),(178,18,.62,-.5),(-300,-80,.5,.2)),h=((-120,12,.5,.5),(112,8,.5,-.5)),k=((78,2,.4,-.4),))[ab]: gemi(Big(M(K,W,*uv(px+x,pq+q),0),k),1)
     for x,q,h,k in J['places']:
         m=M(K,W,*uv(x,q),h-.4)
         if k=='yer': globals()[good](m)

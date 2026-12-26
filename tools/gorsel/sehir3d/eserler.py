@@ -69,7 +69,7 @@ def deniz_hisari(m,s):
     for j in range(16): c=2*pi*j/16; K.box('tas',33.5*math.cos(c)-2.4,33.5*math.sin(c)-2.4,33.5*math.cos(c)+2.4,33.5*math.sin(c)+2.4,93,100,CREAM,30)
     for z in(34,60): 
         for c in(pi*.18,pi*.5,pi*.32): x,y=32.4*math.cos(c),32.4*math.sin(c); d=(-math.sin(c)*2.6,math.cos(c)*2.6); K.window((x+d[0],y+d[1]),(x-d[0],y-d[1]),z,z+11,1.,'cam',(1.12,1.08,1.))
-    K.lathe('tas',0,0,[(20,89),(19,112),(21,114),(21,116)],20,(1.12,1.08,1.),rep=3); K.lathe('kursun',0,0,[(24,116),(24,118),(12,142),(0,168)],24,rep=7); alem(K,0,0,168,1.2)
+    K.lathe('tas',0,0,[(20,89),(19,112),(21,114),(21,116)],20,(1.12,1.08,1.),rep=3); [K.box('tas',19.4*math.cos(c)-2,19.4*math.sin(c)-2,19.4*math.cos(c)+2,19.4*math.sin(c)+2,116,122,CREAM,30) for c in [2*pi*j/10 for j in range(10)]]; K.lathe('moloz',0,0,[(18,117),(0,117)],20,CREAM); B.banner(K,0,0,117,40,(1.2,.35,.3))
     K.f=raw
     if s==3:
         for c in(pi*.25,pi*.02,pi*.5): K=m.put(74*math.cos(c),74*math.sin(c),.75,c+pi/2 if 0 else 0,35); 

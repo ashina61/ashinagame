@@ -29,7 +29,7 @@ katlıyordu; Berat kendi parasını çıkarıyordu.)
 | Deniz Feneri | 40 | 14 gün | Bulunduğun adadaki bütün ocaklarının üretimi +%10 (Abide sayfası) |
 | Sarraf takası | 5 | bir takas | Bir malı başka mala bire bir çevirir, miktar sınırı ambar (Menü > Sarraf) |
 | Hızlandırma | süren her 15 dakikaya 1 | — | İnşaat hemen biter |
-| Şehir süsü (Kış Şehri, Altın Otağ) | 80 | kalıcı | Yalnız görünüş; kendi etkinliği sürerken satılır |
+| Şehir süsü (Kış Şehri, Altın Otağ) | 80 | kalıcı | Yalnız görünüş; kendi etkinliği sürerken satılır. Zafer Meydanı satılmaz, Hisar sezonunu kazananlara verilir |
 
 Süreli ürünler üst üste eklenir (süre bitmeden alınırsa kalan süreye eklenir).
 Satın almalar iki dokunuş ister: ilki "Onayla · N Tuğra" der.

@@ -9,8 +9,12 @@ extends RefCounted
 ##  - A held hisar takes a toll from cargo that sails by within three tiles. A ship may always go
 ##    round or try it by night; warships cannot pay. What is taken lies in its chest until midnight,
 ##    then goes into the purse; if the hisar falls first, the chest is the victor's.
+##  - Every night in a stronghold and every one taken writes glory (şan) for the alliance. After twelve
+##    weeks who holds the Taht has won the season: his leader is Cihan Serdarı, his people get an
+##    ornament no Tuğra buys, the first three purses a prize. Then every stronghold stands free again
+##    and the next season begins. Towns are not touched.
 ## Offline the other alliances are led by the computer; online the server keeps all of it
-## (supabase/migrations/0021_forts.sql). Numbers: data/hisar.json.
+## (supabase/migrations/0021_forts.sql, 0022_season.sql). Numbers: data/hisar.json.
 
 const Battle := preload("res://scripts/core/battle.gd")
 const Akin := preload("res://scripts/core/akin.gd")
@@ -24,7 +28,9 @@ const KINDS := ["karakol", "hisar", "taht"]
 var gs: Node
 var rules: Dictionary = {}
 ## {"week0": the week the season began in, "step": how far the evenings and days are told,
-##  "holds": {stronghold: see fresh()}, "goal": {kind: where our people go}, "drill": {"open", "close"}}
+##  "holds": {stronghold: see fresh()}, "goal": {kind: where our people go}, "drill": {"open", "close"},
+##  "number": of the season, "fame": {alliance: glory}, "past": the seasons that are over, newest first,
+##  "told": how many of them the player has been shown}
 var data: Dictionary = {}
 ## What the player chose for the straits on the page he sends from: "" the usual, "pay", "round", "sneak", "pass".
 var choice := ""
@@ -33,13 +39,16 @@ var _mark := {}
 func _init(state: Node) -> void:
 	gs = state
 	rules = GameData.forts
-	data = {"week0": 0, "step": 0.0, "holds": {}, "goal": {}, "drill": {}}
+	data = _blank(0, 0.0)
+
+static func _blank(week0: int, t: float) -> Dictionary:
+	return {"week0": week0, "step": t, "holds": {}, "goal": {}, "drill": {}, "number": 1, "fame": {}, "past": [], "told": 0}
 
 static func fresh() -> Dictionary:
 	return {"by": "", "since": 0.0, "str": 1.0, "safe": 0.0, "worn": 0, "hits": {}, "last": {}, "chest": {}, "toll": int(GameData.forts["toll"]["start"]), "friends": [], "shut": [], "men": {}, "mates": 0}
 
 func begin(t: float) -> void:
-	data = {"week0": Yurt._week(t), "step": t, "holds": {}, "goal": {}, "drill": {}}
+	data = _blank(Yurt._week(t), t)
 	_mark = {}
 
 func read(raw: Variant, t: float) -> void:
@@ -48,9 +57,13 @@ func read(raw: Variant, t: float) -> void:
 		return
 	data["week0"] = mini(int(raw["week0"]), Yurt._week(t))
 	data["step"] = minf(t, float(raw.get("step", t)))
-	for key in ["goal", "drill"]:
+	for key in ["goal", "drill", "fame"]:
 		if raw.get(key) is Dictionary:
 			data[key] = raw[key].duplicate(true)
+	data["number"] = maxi(1, int(raw.get("number", 1)))
+	if raw.get("past") is Array:
+		data["past"] = raw["past"].filter(func(one): return one is Dictionary and one.get("top") is Array and not one["top"].is_empty()).duplicate(true)
+	data["told"] = maxi(0, int(raw.get("told", 0)))
 	if raw.get("holds") is Dictionary:
 		for id in raw["holds"]:
 			if GameData.island_kind(id) == "" or not raw["holds"][id] is Dictionary:
@@ -467,6 +480,7 @@ func _take(id: String, who: String, t: float) -> void:
 	if was == mine() and was != "":
 		_send_home(id, t)
 		gs.add_news("serasker", "%s elimizden çıktı! Sağ kalan muhafızlar eve dönüyor." % name_, t)
+	fame_for(who, int(rules["season"]["take"][GameData.island_kind(id)]))
 	h.merge({"by": who, "since": t, "str": float(rules["new_strength"]), "safe": t + float(rules["calm_days"]) * DAY, "worn": 0, "last": h["hits"], "hits": {}, "men": {}, "mates": 0,
 		"toll": int(rules["toll"]["start"]), "friends": [], "shut": []}, true)
 	if data["goal"].get(GameData.island_kind(id), "") == id:
@@ -477,14 +491,17 @@ func _take(id: String, who: String, t: float) -> void:
 		_al()._notice(who, line)
 	else:
 		gs.add_news("serasker", "%s düştü: artık [%s] %s ittifakının." % [name_, alliance(who).get("tag", "?"), alliance(who).get("name", "")], t)
-	# Whoever still stood before its walls goes home.
+	_lift(id, t)
+	_changed()
+
+## Whoever still stood before its walls goes home.
+func _lift(id: String, t: float) -> void:
 	for m in gs.missions:
 		if m["kind"] == "fort" and m["island"] == id and m["phase"] == "siege" and not m.has("led"):
 			for key in ["akin", "akin_begun", "battle"]:
 				m.erase(key)
 			m["phase"] = "back"
 			m["back"] = t + gs._home_trip(m)
-	_changed()
 
 ## Where the computer's people go: near their yurt, not where they may not.
 func _aim(who: String, of: String, t: float) -> String:
@@ -511,7 +528,7 @@ func _assault(of: String, t: float) -> void:
 		var at := _aim(a["id"], of, t)
 		if men_ == 0 or at == "":
 			continue
-		var points := men_ * float(rules["ai"]["points"]) * randf_range(0.6, 1.3) * (1.0 + float(rules["ai"]["per_week"]) * week(t))
+		var points := men_ * float(rules["ai"]["points"]) * randf_range(0.6, 1.3) * (1.0 + float(rules["ai"]["per_week"]) * week(t)) * (float(rules["ai"]["taht"]) if of == "taht" else 1.0)
 		var h := hold(at)
 		if h["by"] != "":
 			# Who stands inside makes it dearer.
@@ -742,7 +759,12 @@ func tick(t: float) -> void:
 	if _online():
 		return
 	if t - float(data["step"]) > 60.0 * DAY:
-		data["step"] = t - 60.0 * DAY
+		# Away for months: the last sixty days are told, and of what lay before only that a season ended.
+		var from := t - 60.0 * DAY
+		if Yurt._week(from) - int(data["week0"]) >= int(rules["season_weeks"]):
+			end_season(week_start(int(data["week0"]) + int(rules["season_weeks"])))
+			data["week0"] = Yurt._week(from) - (week(from) - 1)
+		data["step"] = from
 		_mark = {}
 	while float(_coming()["at"]) <= t:
 		var m := _coming()
@@ -785,11 +807,15 @@ func _watch(t: float) -> void:
 				h["chest"][res] = float(h["chest"].get(res, 0.0)) + float(came[res]) / 4.0
 		if midnight:
 			if h["by"] != "":
+				fame_for(h["by"], int(rules["season"]["night"][GameData.island_kind(id)]))
 				_empty_chest(id, h, t)
 				h["mates"] = mini(int(h["mates"]) + int(rules["ai"]["mates"]) * alliance(h["by"]).get("members", []).size(), int(gs._ai_base(GameData.home_island(), level(id))["units"]["azap"]))
 			h["str"] = minf(maxf(_full(h), float(h["str"])), float(h["str"]) + float(rules["heal_per_day"]))
 	if midnight and is_zero_approx(fposmod(t - week_start(0), WEEK)):
-		_pay_keep(t)
+		if week(t) == 1 and Yurt._week(t) > int(data["week0"]):
+			end_season(t)
+		else:
+			_pay_keep(t)
 
 func _empty_chest(id: String, h: Dictionary, t: float) -> void:
 	var a := alliance(h["by"])
@@ -819,6 +845,134 @@ func _pay_keep(t: float) -> void:
 				if a["id"] == mine():
 					gs.add_news("defterdar", "%s bakımı ödenemedi! Kasada %s akçe yok; surları dökülüyor, faydası yarıya indi." % [name_, gs.format_amount(int(bill["akce"]))], t)
 
+# --- The season -------------------------------------------------------------------------------------------------------
+
+func number() -> int:
+	return int(_al()._remote.get("season_no", 1)) if _online() else int(data["number"])
+
+## When the season is over.
+func season_end(t: float) -> float:
+	return week_start(Yurt._week(t) - week(t) + 1 + int(rules["season_weeks"]))
+
+func _fame() -> Dictionary:
+	return _al()._remote.get("fame", {}) if _online() else data["fame"]
+
+func fame(who: String) -> int:
+	return int(_fame().get(who, 0))
+
+func fame_for(who: String, n: int) -> void:
+	if who != "" and n > 0:
+		data["fame"][who] = int(data["fame"].get(who, 0)) + n
+
+## The alliances with any glory, the first first. Who holds the Taht stands above all.
+func table() -> Array:
+	var out: Array = _fame().keys().filter(func(id): return int(_fame()[id]) > 0 and not alliance(id).is_empty())
+	var lord := by("taht")
+	out.sort_custom(func(a, b): return a == lord if (a == lord) != (b == lord) else fame(a) > fame(b) if fame(a) != fame(b) else a < b)
+	return out
+
+## The seasons that are over, newest first: {"no", "at", "taht": was it held, "lord": the leader's name,
+## "top": [{"id", "tag", "name", "flag", "emblem", "fame"}], "place": ours, 0 if we were not in it, "led": did we lead}.
+func past() -> Array:
+	return _al()._remote.get("seasons", []) if _online() else data["past"]
+
+## The alliance whose leader is Cihan Serdarı: it holds the Taht, or won the last season and nobody has the Taht yet.
+func crowned() -> String:
+	var lord := by("taht")
+	if lord != "" or past().is_empty() or week(gs.now()) >= int(rules["kinds"]["taht"]["week"]):
+		return lord
+	return String(past()[0]["top"][0]["id"])
+
+## The player's title, or "".
+func title() -> String:
+	return String(rules["season"]["title"]) if mine() != "" and gs.yurt._leader() and crowned() == mine() else ""
+
+func _head_of(a: Dictionary) -> String:
+	for m in a.get("members", []):
+		if m.get("rank", "") == "lider":
+			return gs.profile["name"] if m["id"] == "me" else _al()._member_name(m)
+	return a.get("name", "")
+
+## Twelve weeks are over: the Serdar is named, the purses get their prizes, everything stands free again.
+func end_season(t: float) -> void:
+	var best := table()
+	var me := mine()
+	if not best.is_empty():
+		var prizes: Array = rules["season"]["prizes"]
+		var one := {"no": int(data["number"]), "at": t, "taht": by("taht") != "", "lord": _head_of(alliance(best[0])), "top": [], "place": best.find(me) + 1, "led": best[0] == me and gs.yurt._leader()}
+		for i in mini(prizes.size(), best.size()):
+			var a := alliance(best[i])
+			one["top"].append({"id": a["id"], "tag": a["tag"], "name": a["name"], "flag": int(a.get("flag", -1)), "emblem": String(a.get("emblem", "")), "fame": fame(best[i])})
+			gs.yurt._put(gs.yurt.hearth(a), "", "%d. sezon ödülü" % one["no"], "akce", int(prizes[i]), t)
+		data["past"].push_front(one)
+		if data["past"].size() > int(rules["season"]["book"]):
+			data["past"].resize(int(rules["season"]["book"]))
+		gs.add_news("serasker", "%d. sezon bitti! %s [%s] %s ittifakının. Lideri %s artık %s." % [one["no"], "Taht" if one["taht"] else "Taht boş kaldı; zafer en şanlı", one["top"][0]["tag"], one["top"][0]["name"], one["lord"], rules["season"]["title"]], t)
+		if best[0] == me and me != "":
+			gs.give_ornament(rules["season"]["ornament"])
+	for id in data["holds"]:
+		if ours(id):
+			_empty_chest(id, hold(id), t)
+		if not hold(id)["men"].is_empty():
+			_send_home(id, t)
+		_lift(id, t)
+	data.merge({"holds": {}, "goal": {}, "fame": {}, "number": int(data["number"]) + 1}, true)
+	gs.add_news("serasker", "%d. sezon başladı: bütün hisarlar başıboş. Şehirler olduğu gibi duruyor." % int(data["number"]), t)
+	_changed()
+
+## A season ended and the player has not been shown it yet.
+func unseen() -> bool:
+	return not past().is_empty() and int(past()[0]["no"]) > int(data["told"])
+
+func seen() -> void:
+	if unseen():
+		data["told"] = int(past()[0]["no"])
+		gs._dirty = true
+
+## Our hisars from which our own soldiers can go on to the Taht: [stronghold, ...].
+func camps() -> Array:
+	return held(mine(), "hisar").filter(func(id): return men(id) > 0)
+
+func march_seconds(from: String) -> int:
+	return gs.travel_seconds(from, "taht")
+
+func check_march(from: String) -> String:
+	if not ours(from) or men(from) == 0:
+		return "%s içinde askerin yok." % GameData.island_brief(from)["name"]
+	var why := closed("taht")
+	if why != "":
+		return why
+	if not hold(from)["men"].values().any(func(army): return Battle.can_fight(army)):
+		return "Savaşacak birlik yok."
+	if gs.now() + march_seconds(from) > float(evening("taht", gs.now())["close"]):
+		return "Askerlerin bu akşama yetişmez."
+	return ""
+
+## The guards of a held hisar set out for the Taht: a short way, and no ships of the town are needed.
+func march(from: String) -> String:
+	gs.advance()
+	var why := check_march(from)
+	if why != "":
+		return why
+	if _online():
+		var r: Dictionary = await _al().get_node("/root/Online").call_rpc("fort_recall", {"p_fort": from})
+		if r["code"] >= 300 or not r["data"] is Dictionary:
+			return "Bağlantı yok."
+		_own(from)["men"] = r["data"]
+	var h := hold(from)
+	var t: float = gs.now()
+	for city in h["men"]:
+		if gs.city_index(city) < 0 or Battle.count(h["men"][city]) == 0:
+			continue
+		gs.missions.append({"id": "m_%d" % gs._next_id, "kind": "fort", "job": "raid", "from": city, "to": "", "island": "taht", "spot": SPOT, "cargo": {}, "ships": 0,
+			"units": h["men"][city], "fleet": {}, "depart": t, "load": 0, "arrive": t + march_seconds(from), "back": t + march_seconds(from) * 2, "phase": "out"})
+		gs._next_id += 1
+	h["men"] = {}
+	gs._dirty = true
+	gs.missions_changed.emit()
+	_changed()
+	return ""
+
 func _changed() -> void:
 	gs._memo.clear()
 	gs._dirty = true
@@ -831,3 +985,10 @@ func drill() -> void:
 	data["drill"] = {"open": gs.now(), "close": gs.now() + 2.0 * HOUR}
 	_mark = {}
 	_changed()
+
+## The admin panel: the season is over this very moment, and the next one begins with this week.
+func drill_end() -> void:
+	gs.advance()
+	end_season(gs.now())
+	data["week0"] = Yurt._week(gs.now())
+	_mark = {}

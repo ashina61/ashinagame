@@ -52,6 +52,7 @@ def banner(K,x,y,z,h=26,c=(1,.35,.3)):
 def alem(K,x,y,z,s=1.):
     """Gilded finial with a crescent."""
     if K.st<2: return
+    if K.civil: K.lathe('altin',x,y,[(1.*s,z-1),(1.7*s,z+3*s),(.6*s,z+5*s),(0,z+9*s)],8); return
     K.lathe('altin',x,y,[(1.2*s,z-1),(.7*s,z+2*s),(2*s,z+4.4*s),(.6*s,z+7*s),(1.3*s,z+9*s),(.4*s,z+11*s),(.4*s,z+13*s)],8)
     P=[(3*math.cos(q),3*math.sin(q)) for q in [math.pi*(-.5)+(k-6)*.40 for k in range(13)]]; c=z+16*s
     for i,((a,b),(d,e)) in enumerate(zip(P,P[1:])): w=.75*math.sin(math.pi*(i+.7)/12.4)+.12; pipe(K,'altin',(x+a*s*.7071,y-a*s*.7071,c+b*s),(x+d*s*.7071,y-d*s*.7071,c+e*s),w*s,(1,1,1),None,5)
@@ -361,10 +362,10 @@ def neccarhane(K,tree,l=1):
     logs(K,14,66,3,40,2.8); tree('cinar',62,14,.9)
 def mimar_odasi(K,tree,l=1):
     hall(K,-66,-60,0,4,36,win=4,roof='kursun'); K.dome(-33,-28,38,27,7,1); door(K,-33,4,14,22); K.box('tas',12,-52,74,24,0,10,(1.1,1.07,1),84,'kayrak')
-    x,y=43,-14; K.box('ahsap',x-22,y-22,x+22,y+22,10,16,WOOD,30); W=(1.35,1.33,1.28); K.box('siva',x-14,y-14,x+14,y+14,16,30,W); K.lathe('siva',x,y,[(12.5,30),(12.5,33)]+[(12*math.cos(k*.2),33+11.5*math.sin(k*.2)) for k in range(8)]+[(0,44.6)],20,W)
+    x,y=43,-14; K.box('ahsap',x-22,y-22,x+22,y+22,10,16,WOOD,30); W=(1.35,1.33,1.28); K.box('siva',x-14,y-14,x+14,y+14,16,26,W); merlons(K,x-14,y-14,x+14,y+14,26,'siva',2.4,5)      # the plaster model of a castle still to be built
+    K.box('siva',x-8,y-8,x+6,y+6,26,44,W); merlons(K,x-8,y-8,x+6,y+6,44,'siva',2.6,5); K.box('siva',x-4,y-4,x+2,y+2,44,54,W); K.hip('siva',x-4,y-4,x+2,y+2,54,6,1.4,W)
     for i in(-1,1):
-        K.lathe('siva',x+i*14,y,[(8*math.cos(k*.25),28+7*math.sin(k*.25)) for k in range(7)]+[(0,35)],14,W); K.lathe('siva',x,y+i*14,[(8*math.cos(k*.25),28+7*math.sin(k*.25)) for k in range(7)]+[(0,35)],14,W)
-        for j in(-1,1): K.lathe('siva',x+i*19,y+j*19,[(1.7,16),(1.4,40),(2.4,42),(2.4,43),(1.2,43.5),(1.2,52),(0,60)],8,W)
+        for j in(-1,1): K.lathe('siva',x+i*15,y+j*15,[(5,16),(4.4,34),(5.4,35),(5.4,37.5),(0,37.5)],12,W); [K.box('siva',x+i*15+4.4*math.cos(q)-.8,y+j*15+4.4*math.sin(q)-.8,x+i*15+4.4*math.cos(q)+.8,y+j*15+4.4*math.sin(q)+.8,37.5,39.6,W) for q in(0,1.26,2.51,3.77,5.03)]
     for i in(-1,1):
         for j in(-1,1): pipe(K,'ahsap',(x+i*27,y+j*27,10),(x+i*27,y+j*27,66),1,WOOD)
         for z in(30,50,66): pipe(K,'ahsap',(x+i*27,y-27,z),(x+i*27,y+27,z),.8,WOOD); pipe(K,'ahsap',(x-27,y+i*27,z),(x+27,y+i*27,z),.8,WOOD)
@@ -423,10 +424,10 @@ def nakkashane(K,tree,l=1):
     for i in range(3): x=30+i*3; K.box('ahsap',40,-60+i*22,43,-42+i*22,0,30,WOOD); K.f('siva',[(43.3,-43+i*22,2),(43.3,-59+i*22,2),(43.3,-59+i*22,28),(43.3,-43+i*22,28)],None,P[i+1])
     tree('servi',-74,30,.9); tree('cinar',66,58,.8)
 def fisekhane(K,tree,l=1):
-    hall(K,-66,-62,-4,0,38,win=4,roof='kursun'); c=(-35,-31); K.lathe('siva',*c,[(27,40),(27,47)]+[(26*math.cos(k*.157),47+25*math.sin(k*.157)) for k in range(10)]+[(0,72)],28,(.12,.16,.42)); K.lathe('altin',*c,[(1.4,71),(2,76),(0,86)],8); door(K,-35,0,14,22)
-    for i in range(22): t=i*2.4; e=.2+.055*i; K.lathe('altin',c[0]+26*math.cos(e)*math.cos(t),c[1]+26*math.cos(e)*math.sin(t),[(1.2,47+25.4*math.sin(e)-1),(0,47+25.4*math.sin(e)+1.2)],5)
-    if l>=4: [K.dome(c[0]+sx*24,c[1]+sy*24,40,7.4,3,1,n=14) for sx in(-1,1) for sy in(-1,1)]; arcade(K,(-66,14),(-4,14),0,24,4,12); K.f('kursun',[(-69,17,24),(-1,17,24),(-1,0,30),(-69,0,30)],[(0,0),(1.6,0),(1.6,.4),(0,.4)])
-    if l>=5: K.lathe('altin',*c,[(27.6,45),(27.8,47.4),(26.4,48)],28)
+    hall(K,-66,-62,-4,0,38,win=4,roof='kursun'); c=(-35,-31); door(K,-35,0,14,22)                # the powder is mixed under a high vented roof, well away from the chimney
+    K.box('siva',c[0]-20,c[1]-19,c[0]+20,c[1]+19,38,56,(.86,.90,1.0),52); K.box('ahsap',c[0]-21,c[1]-20,c[0]+21,c[1]+20,54,56.4,WOOD,20); windows(K,(c[0]-20,c[1]+19),(c[0]+20,c[1]+19),43,52,4,5); windows(K,(c[0]+20,c[1]+19),(c[0]+20,c[1]-19),43,52,4,5); K.hip('kiremit',c[0]-20,c[1]-19,c[0]+20,c[1]+19,56.4,17,5.5); chimney(K,-60,-54,38,40,5)
+    if l>=4: arcade(K,(-66,14),(-4,14),0,24,4,12); K.f('kiremit',[(-69,17,24),(-1,17,24),(-1,0,30),(-69,0,30)],[(0,0),(1.6,0),(1.6,.4),(0,.4)])
+    if l>=5: K.lathe('altin',*c,[(1.2,72),(2,76),(.7,79),(0,86)],8)
     def rocket(x,y,z,s,t): K.lathe('kumas',x,y,[(2.6*s,z),(2.6*s,z+17*s)],10,t); K.lathe('altin',x,y,[(3.1*s,z+17*s),(0,z+25*s)],10); K.lathe('altin',x,y,[(2.8*s,z+4*s),(2.8*s,z+6*s)],10); pipe(K,'ahsap',(x+2.8*s,y,z-14*s),(x+2.8*s,y,z+8*s),.5,WOOD)
     for y in(-44,-10): [pipe(K,'ahsap',(x,y,0),(x,y,46),1.3,WOOD) for x in(18,66)]; pipe(K,'ahsap',(18,y,40),(66,y,40),1.1,WOOD); pipe(K,'ahsap',(18,y,16),(66,y,16),1.1,WOOD); [rocket(24+i*9,y+3,20,1.25,(1,.4,.3) if i%2 else (.35,.8,2.4)) for i in range(5)]
     for i in range(3):
@@ -655,12 +656,17 @@ HALLS=dict(ambar=(-72,-46,40,34,56,26),cinihane=(-66,-56,14,4,34,17),kahvehane=(
 def crown(K,id_,l):
     """A tiled hall that has done well: leaded cupolas on the ridge, painted tiles under the eaves."""
     x0,y0,x1,y1,z,h=HALLS[id_]; c=((x0+x1)/2,(y0+y1)/2); w,d=x1-x0,y1-y0; r=min(w,d)*(.20 if l==4 else .25); u=(1,0) if w>=d else (0,1); m=max(0,abs(w-d)/2); t=z+h*.62
-    if id_!='hafiyehane': K.lathe('tas',*c,[(r,t),(r,t+h*.6+5),(r*1.1,t+h*.6+6)],12,CREAM,rep=2,sc=84); K.dome(*c,t+h*.6+6,r,0,1,n=22); [K.lathe('cam',c[0]+(r+.2)*math.cos(q),c[1]+(r+.2)*math.sin(q),[(1.7,t+h*.42),(1.7,t+h*.6+3)],6) for q in(.15,.8,1.45,2.1,-.5)]
-    if l==5:
+    if K.civil:                                                     # a tower room over the ridge, and at last two gilt poles beside it
+        q=r*.86; b=t+h*.6+4; id_!='hafiyehane' and (K.box('siva',c[0]-q,c[1]-q,c[0]+q,c[1]+q,t-2,b,(1.12,1.07,.97),52),K.box('ahsap',c[0]-q-.8,c[1]-q-.8,c[0]+q+.8,c[1]+q+.8,b-1.8,b,WOOD,20),K.hip('kiremit',c[0]-q,c[1]-q,c[0]+q,c[1]+q,b,r*.62,5),K.lathe('altin',*c,[(1.,b+r*.6),(1.8,b+r*.6+4),(0,b+r*.6+11)],8),windows(K,(c[0]-q,c[1]+q),(c[0]+q,c[1]+q),b-9,b-3,2,4),windows(K,(c[0]+q,c[1]+q),(c[0]+q,c[1]-q),b-9,b-3,2,4))
+        if l==5: [K.lathe('altin',c[0]+u[0]*s*m,c[1]+u[1]*s*m,[(1.,z+h-1),(1.8,z+h+4),(.6,z+h+7),(0,z+h+14)],8) for s in(-1,1)]
+    elif id_!='hafiyehane': K.lathe('tas',*c,[(r,t),(r,t+h*.6+5),(r*1.1,t+h*.6+6)],12,CREAM,rep=2,sc=84); K.dome(*c,t+h*.6+6,r,0,1,n=22); [K.lathe('cam',c[0]+(r+.2)*math.cos(q),c[1]+(r+.2)*math.sin(q),[(1.7,t+h*.42),(1.7,t+h*.6+3)],6) for q in(.15,.8,1.45,2.1,-.5)]
+    if l==5 and not K.civil:
         for s in(-1,1):
             q=(c[0]+u[0]*s*max(m,r*1.7),c[1]+u[1]*s*max(m,r*1.7)); k=r*.55; K.lathe('tas',*q,[(k,z+h*.7),(k,z+h+5),(k*1.12,z+h+6)],10,CREAM); K.dome(*q,z+h+6,k,0,1,n=16)
     K.wall('cini',(x0,y1+.7),(x1,y1+.7),z-9,z-2,(1,1,1),30); K.wall('cini',(x1+.7,y1),(x1+.7,y0),z-9,z-2,(1,1,1),30)
     if l==5: K.box('altin',x0-.6,y0-.6,x1+1.1,y1+1.1,z-10.4,z-9.2)
+# Only these wear a dome and a crescent; every other house is a house, a hall or a workshop with a tiled roof.
+DOMED=('cami','hamam','medrese','divan','bedesten')
 def swaps(id_,l):
     l=int(l)
     if id_ in('surlar','korsan_kalesi') or l>2: return {'tas':('tas',(1.07,1.06,1.03))} if l==5 and id_ not in('surlar','korsan_kalesi','kervansaray') else {}
@@ -671,7 +677,7 @@ def lamp(K,x,y,z=0,gilt=0): K.lathe('altin' if gilt else 'demir',x,y,[(2.6,z),(1
 TILED=('ambar','baltaci_ocagi','neccarhane','kahvehane','kahve_degirmeni','kisla','cinihane','sancakbeyi_konagi','hafiyehane','kilerhane','bedesten','vakif_dairesi'); BRICK=('tophane','kisla','cinihane','karaborsa'); TIMBER=('baltaci_ocagi','neccarhane','kahvehane','hafiyehane','sancakbeyi_konagi')
 def pavilion(K,x,y,l,z=0,id_=''):
     """The small houses at the corners of the court: a tiled lodge, later a tower with a spire."""
-    if id_ in TILED:
+    if id_ in TILED or K.civil:
         r=11.5 if l>4 else 13.5; h=31 if l<5 else 47; w=('moloz',(1.0,.70,.58),46) if id_ in BRICK else ('tas',CREAM,84); K.box(w[0],x-r,y-r,x+r,y+r,z,z+(14 if id_ in TIMBER else h),w[1],w[2])
         if id_ in TIMBER: K.box('ahsap',x-r-1.5,y-r-1.5,x+r+1.5,y+r+1.5,z+14,z+h,(1.0,.80,.60),30)
         o=r+(1.5 if id_ in TIMBER else 0); [windows(K,a,b,q,q+9,2,4.4) for q in((z+18,) if l<5 else (z+17,z+33)) for a,b in(((x-o,y+o),(x+o,y+o)),((x+o,y+o),(x+o,y-o)))]; K.hip('kiremit',x-o,y-o,x+o,y+o,z+h,11 if l<5 else 17,4); K.lathe('altin',x,y,[(1.2,z+h+(10 if l<5 else 16)),(1.8,z+h+(14 if l<5 else 21)),(0,z+h+(20 if l<5 else 30))],8); return
@@ -699,7 +705,7 @@ def token(K,id_,x,y,z,l):
     def watch(): [pipe(K,'ahsap',(x+a*9,y+b*9,0),(x+a*7,y+b*7,42),1.2,WOOD) for a in(-1,1) for b in(-1,1)]; K.box('ahsap',x-9,y-9,x+9,y+9,42,51,DARK,30); K.box('cam',x-6,y-6,x+6,y+6,51,58); K.hip('kursun',x-8,y-8,x+8,y+8,59,9,3)
     def rockets(): [(K.lathe('kumas',x+a,y+b,[(2.6,6),(2.6,30)],10,c),K.lathe('altin',x+a,y+b,[(3.2,30),(0,41)],10),pipe(K,'ahsap',(x+a+3,y+b,0),(x+a+3,y+b,14),.6,WOOD)) for a,b,c in((-8,0,(1,.4,.3)),(1,4,(.35,.8,2.4)),(8,-3,(1,.4,.3)))]
     def cauldron(): K.lathe('bakir',x,y,[(5,4),(11,9),(10,18),(11.6,19.5),(9.4,19),(9.2,16),(0,16)],16,(1.7,1.5,1.25)); [K.box('moloz',x+9*math.cos(q)-2.4,y+9*math.sin(q)-2.4,x+9*math.cos(q)+2.4,y+9*math.sin(q)+2.4,0,6,GREY,30) for q in range(6)]
-    def model(): K.box('ahsap',x-11,y-11,x+11,y+11,8,10,WOOD,20); [K.box('ahsap',x+a-1,y+b-1,x+a+1,y+b+1,0,8,WOOD) for a in(-9,9) for b in(-9,9)]; K.box('siva',x-7,y-7,x+7,y+7,10,18,(1.35,1.33,1.28)); K.lathe('siva',x,y,[(7*math.cos(k*.2),18+7*math.sin(k*.2)) for k in range(8)]+[(0,25.4)],16,(1.35,1.33,1.28)); [K.lathe('siva',x+a*9,y+b*9,[(1,10),(.8,28),(0,34)],6,(1.35,1.33,1.28)) for a in(-1,1) for b in(-1,1)]
+    def model(): K.box('ahsap',x-11,y-11,x+11,y+11,8,10,WOOD,20); [K.box('ahsap',x+a-1,y+b-1,x+a+1,y+b+1,0,8,WOOD) for a in(-9,9) for b in(-9,9)]; K.box('siva',x-7,y-7,x+7,y+7,10,17,(1.35,1.33,1.28)); K.box('siva',x-3.6,y-3.6,x+3.6,y+3.6,17,27,(1.35,1.33,1.28)); merlons(K,x-3.6,y-3.6,x+3.6,y+3.6,27,'siva',2,3.4); [K.lathe('siva',x+a*7,y+b*7,[(2.6,10),(2.4,20),(3,21),(3,23),(0,23)],8,(1.35,1.33,1.28)) for a in(-1,1) for b in(-1,1)]
     def planks(): [K.box('ahsap',x-12+k%2,y-8+k%2*2,x+12+k%2,y+8,k*3,k*3+2.2,(1.5,1.2,.9),24) for k in range(6)]
     R=dict(ambar=silo,cami=tomb,cinihane=kiln,baruthane=guns,tophane=guns,kisla=guns,haritahane=globe,nakkashane=pots,antrepo=goods,kilerhane=casks,baltaci_ocagi=trunks,neccarhane=planks,tascibasi=columns,hafiyehane=watch,fisekhane=rockets,vakif_dairesi=cauldron,mimar_odasi=model,kahve_degirmeni=silo,
         bedesten=lambda:stall(K,x,y,(1,.35,.3)),karaborsa=lambda:stall(K,x,y,(.5,.3,1.0)),medrese=globe)
@@ -715,10 +721,10 @@ def grown(id_):
     f=BASE[id_]
     def g(K,tree,l=1):
         """l: 1, 1.5, 2 ... 5.5 - ten looks; the whole ones change what it is built of, the halves add to it."""
-        st=int(l); n=round(l*2)-2
+        st=int(l); n=round(l*2)-2; K.civil=id_ not in DOMED
         if id_ in FIXED:
             if id_!='divan': K.st=st; K.swap=swaps(id_,st)
-            f(K,tree,l); K.st=3; K.swap={}; return
+            f(K,tree,l); K.st=3; K.swap={}; K.civil=False; return
         lone=id_ in('surlar','korsan_kalesi'); e,h=extent(id_,3); w=K.warp; a=SIDE; full=1.24 if lone else min(1.42,max(1.,(SIDE-6)/e))
         y=[(.90,.86),(.93,.90),(.97,.96)][n] if id_ in SOLO and n<3 else (1,1); s=full*(1. if lone else GROW[n][0]*y[0]); o=0 if lone else [-9,-8,-4,-6,-2,-5,-7,-7,-6,-7][n]; pod=0. if lone else [0,0,0,0,0,0,0,4.,8.,8.][n]
         T=[]; put=lambda k,x,y,q,z=0:T.append((k,x,y,q,z)); K.st=st; K.swap=swaps(id_,st); K.warp=(lambda x,y:w(x*s+o,y*s+o)) if w else (lambda x,y:(x*s+o,y*s+o))
@@ -727,7 +733,7 @@ def grown(id_):
         if no: K.f=lambda m,ps,*q,**k:None if any(all(b[0]<=v[0]<=b[2] and b[1]<=v[1]<=b[3] and v[2]>=(b[4] if len(b)>4 else -9) for v in ps) for b in no) else draw(m,ps,*q,**k)
         f(K,lambda k,x,y,q:put(k,x*s+o,y*s+o,q*s*(.8+.03*n if n<5 else .95),pod),l if lone else st); id_ in HALLS and l>=3.5 and crown(K,id_,5 if l>=4.5 else 4); K.warp=w; zs=K.zs; K.zs=1.; K.zo=0.; K.f=draw
         if not lone: SITE[n](K,id_,put,a,pod)
-        K.st=3; K.swap={}
+        K.st=3; K.swap={}; K.civil=False
         for t in T: tree(*t)
     return g
 def fence(K,x0,y0,x1,y1,h=11):
@@ -790,7 +796,7 @@ def site4(K,id_,put,a,z):                                        # a walled and 
 def colonnade(K,a,id_,z,h=8):
     """A covered walk behind the front walls of the court."""
     for x0,y0,x1,y1 in((-a+27,a-15,-25,a-5),(25,a-15,a-36,a-5),(a-15,-a+27,a-5,-25),(a-15,25,a-5,a-36)):
-        ax=x1-x0>y1-y0; L=(x1-x0) if ax else (y1-y0); m=max(2,round(L/12)); r='kiremit' if id_ in TILED else 'kursun'
+        ax=x1-x0>y1-y0; L=(x1-x0) if ax else (y1-y0); m=max(2,round(L/12)); r='kiremit' if id_ in TILED or K.civil else 'kursun'
         for i in range(m+1): p=(x0+L*i/m,y1-1.6) if ax else (x1-1.6,y0+L*i/m); K.lathe('tas',*p,[(1.8,z+h),(1.3,z+10),(1.2,z+19),(2,z+21)],8,(1.15,1.12,1.05))
         K.f(r,[(x0-1,y1+1,z+20.6),(x1+1,y1+1,z+20.6),(x1+1,y0-1,z+27),(x0-1,y0-1,z+27)] if ax else [(x1+1,y1+1,z+20.6),(x1+1,y0-1,z+20.6),(x0-1,y0-1,z+27),(x0-1,y1+1,z+27)],[(0,0),(L/46,0),(L/46,.3),(0,.3)],(1,1,1)); K.f(r,[(x0-1,y0-1,z+27),(x1+1,y0-1,z+27),(x1+1,y0-3,z+22),(x0-1,y0-3,z+22)] if ax else [(x0-1,y1+1,z+27),(x0-1,y0-1,z+27),(x0-3,y0-1,z+22),(x0-3,y1+1,z+22)],[(0,0),(L/46,0),(L/46,.1),(0,.1)])
 def tower(K,x,y,id_,z=0): pavilion(K,x,y,5,z,id_)

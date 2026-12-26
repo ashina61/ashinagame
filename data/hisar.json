@@ -25,7 +25,12 @@
 	"early_hours": 12,
 	"led_points": 2.0,
 	"auto_points": 1.2,
-	"ai": {"points": 12, "per_week": 0.12, "mates": 5},
+	"ai": {"points": 12, "per_week": 0.12, "mates": 5, "taht": 3.2},
+	"season": {
+		"_note": "Şan: tutulan her hisar gece yarısı, alınan her hisar o anda ittifaka şan yazar. Sezonu Taht'ı tutan kazanır; Taht boşsa en çok şanı olan. Ödül ittifak kasasına akçedir.",
+		"night": {"karakol": 1, "hisar": 4, "taht": 15}, "take": {"karakol": 5, "hisar": 20, "taht": 80},
+		"prizes": [120000, 60000, 30000], "ornament": "serdar", "title": "Cihan Serdarı", "book": 12
+	},
 	"guard": {"dies_pct": 3},
 	"toll": {
 		"radius": 3, "start": 5, "most": 10, "round": 1.25, "pass": 1.2, "own": 0.85, "caught": 0.35, "fine": 15, "warned_pct": 15,

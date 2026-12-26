@@ -1,6 +1,6 @@
 extends RefCounted
 ## The shelf under the feast of the day (city_dialog.gd, Görevler › Şenlik): the ornament the feast
-## sells for Tuğra, and its chest with everything in it written on the lid. An ornament can be seen
+## sells for Tuğra (the one the winners of the season get is never sold), and its chest with everything in it written on the lid. An ornament can be seen
 ## standing in the player's own town before it is bought. Outside its feast it is not sold, but what
 ## is owned can always be put up or taken down. Data: data/ornaments.json; prices: GameState.SHOP.
 
@@ -20,14 +20,14 @@ func fill(body: VBoxContainer) -> void:
 	var now_: String = GameState.season().get("id", "")
 	var shelf: Array = GameData.ornaments["list"]
 	for o in shelf:
-		if o["season"] == now_:
+		if o.get("season", "-") == now_:
 			body.add_child(_ornament(o, true))
 			body.add_child(_chest(o))
 
 ## The ornaments of the other feasts, at the foot of the page.
 func fill_rest(body: VBoxContainer) -> void:
 	var now_: String = GameState.season().get("id", "")
-	var rest: Array = GameData.ornaments["list"].filter(func(o): return o["season"] != now_)
+	var rest: Array = GameData.ornaments["list"].filter(func(o): return o.get("season", "-") != now_)
 	if rest.is_empty():
 		return
 	body.add_child(UiTheme.label("Şehir süsleri", 24, C_GOLD, UiTheme.title_font()))
@@ -62,7 +62,7 @@ func _ornament(o: Dictionary, on_sale: bool) -> Control:
 		if not owned:
 			v.add_child(_small("Bir kez alınır, hep senin kalır. Yalnız görünüştür; savaşta güç vermez. Etkinlik her yıl gelir, o zaman yine satılır."))
 	else:
-		v.add_child(_small(o["text"] + ("" if owned else " %s sürerken satılır." % GameState.Season.def(o["season"])["name"])))
+		v.add_child(_small(o["text"] + ("" if owned else " " + o["won"] if o.has("won") else " %s sürerken satılır." % GameState.Season.def(o["season"])["name"])))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	h.alignment = BoxContainer.ALIGNMENT_END

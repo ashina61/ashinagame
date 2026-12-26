@@ -1,7 +1,8 @@
 extends RefCounted
 ## The strongholds of the sea: the war calendar, what our alliance holds and what may be taken; and
 ## the page of one of them: who holds it, how much of its walls still stand, what it gives, who goes
-## there, and the orders for its strait. Rules: core/hisar.gd. Drawn with the parts of tall_pages.gd.
+## there, and the orders for its strait; the season with its table of glory and the book of the
+## Serdars. Rules: core/hisar.gd. Drawn with the parts of tall_pages.gd.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
@@ -44,7 +45,9 @@ func _done(why: String, good: String) -> void:
 	p.d._rebuild()
 
 func fill(body: Control) -> void:
-	if _one == "":
+	if _one == "sezon":
+		_season(body)
+	elif _one == "":
 		_all(body)
 	else:
 		_fort(body, _one)
@@ -68,9 +71,17 @@ func _flag(id: String, box := Vector2(54, 74)) -> Control:
 func _all(body: Control) -> void:
 	p.d.title_label.text = "Hisarlar"
 	var t: float = p.gs.now()
-	var v: VBoxContainer = p._card(body, "Calendar", true, 8)
-	p._head(v, "Savaş akşamları", 26)
-	v.add_child(p._text("Sezonun %d. haftası · toplam %d hafta" % [f().week(t), int(f().rules["season_weeks"])], 19, Paper.MUTED))
+	var s: VBoxContainer = p._card(body, "SeasonCard", true, 8)
+	var top: HBoxContainer = p._line(s, 10)
+	var words: VBoxContainer = p._column(top, 0)
+	p._head(words, "%d. Sezon · %d. hafta" % [f().number(), f().week(t)], 26)
+	var left: Label = p._text("", 19, Paper.MUTED, true)
+	words.add_child(left)
+	p._live(func(): left.text = "Bitmesine %s" % p.gs.format_span(int(f().season_end(p.gs.now()) - p.gs.now())))
+	top.add_child(p._btn("Season", "Sezon", true, func(): _go("sezon"), 58))
+	_strip(s)
+	var v: VBoxContainer = p._card(body, "Calendar", false, 8)
+	p._head(v, "Savaş akşamları", 24)
 	for of in f().KINDS:
 		var line: HBoxContainer = p._line(v, 12)
 		line.add_child(p._pic(WorldMap.picture(GameData.strongholds(of)[0]), 70))
@@ -143,6 +154,149 @@ func _walls(to: Control, id: String, high: int) -> void:
 	var bar: ProgressBar = p._bar(to, high)
 	bar.value = clampf(f().strength(id), 0.0, 1.0)
 
+# --- The season ------------------------------------------------------------------------------------------
+
+## Twelve weeks as twelve boxes: what opens in which, and where we are.
+func _strip(to: Control) -> void:
+	var c := Control.new()
+	c.name = "Weeks"
+	c.custom_minimum_size.y = 74
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	to.add_child(c)
+	var kinds: Dictionary = f().rules["kinds"]
+	var many := int(f().rules["season_weeks"])
+	var now_: int = f().week(p.gs.now())
+	var font: Font = UiTheme.bold_font()
+	var marks := {int(kinds["karakol"]["week"]): ["karakol", "Karakol"], int(kinds["hisar"]["week"]): ["hisar", "Hisar"]}
+	for w in kinds["taht"]["weeks"]:
+		marks[int(w)] = ["taht", "Taht"]
+	c.draw.connect(func():
+		var wide := c.size.x / many
+		for i in many:
+			var r := Rect2(Vector2(i * wide + 2, 0), Vector2(wide - 4, 40))
+			var face: Color = Paper.GOLD if i + 1 == now_ else Color(Paper.GREEN, 0.75) if i + 1 < now_ else Color(Paper.CARD_EDGE, 0.55)
+			c.draw_style_box(UiTheme.box(Color("f7d98a") if i + 1 == now_ else face, Paper.HEAD if marks.has(i + 1) else face, 3 if marks.has(i + 1) else 0, 8), r)
+			var word := str(i + 1)
+			var w: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+			c.draw_string(font, r.get_center() + Vector2(-w / 2.0, 7), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Paper.INK if i + 1 >= now_ else Color.WHITE)
+			if marks.has(i + 1):
+				var name_: String = marks[i + 1][1]
+				w = font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+				c.draw_string(font, Vector2(clampf(r.get_center().x - w / 2.0, 0.0, c.size.x - w), 62), name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Paper.HEAD))
+
+func _season(body: Control) -> void:
+	var gs: Node = p.gs
+	var t: float = gs.now()
+	p.d.title_label.text = "Sezon"
+	if f().unseen():
+		_ended(body, f().past()[0])
+		f().seen()
+	var v: VBoxContainer = p._card(body, "Season", true, 8)
+	p._head(v, "%d. Sezon · %d. hafta" % [f().number(), f().week(t)], 27)
+	var left: Label = p._text("", 20, Paper.INK, true)
+	v.add_child(left)
+	p._live(func(): left.text = "Bitmesine %s" % gs.format_span(int(f().season_end(gs.now()) - gs.now())))
+	_strip(v)
+	v.add_child(p._text("Sezonu Taht'ı tutan ittifak kazanır. Taht boş kalırsa en çok şanı olan kazanır.", 20, Paper.INK))
+	_table(body)
+	_prizes(body)
+	_book(body)
+	p._add(body, p._btn("Back", "Bütün hisarlar", false, func(): _go(""), 56))
+
+## One line for an alliance: its place, sancak, name and glory.
+func _place(to: Control, n: int, a: Dictionary, points: int, ours: bool, about := "") -> void:
+	var line: HBoxContainer = p._line(to, 12)
+	var num := UiTheme.label("%d" % n, 30, [Color("b8860b"), Color("7c8288"), Color("9c5a2c")][n - 1] if n <= 3 else Paper.MUTED, UiTheme.title_font())
+	num.custom_minimum_size.x = 34
+	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_child(num)
+	var flag: Control = Hanging.make(Alliance.banner_of(a), Vector2(38, 52))
+	flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(flag)
+	var c: VBoxContainer = p._column(line, 0)
+	c.add_child(p._text("[%s] %s" % [a["tag"], a["name"]], 21, Paper.GREEN if ours else Paper.INK, true))
+	if about != "":
+		c.add_child(p._text(about, 18, Paper.MUTED))
+	var score := UiTheme.label("%s şan" % p.gs.format_amount(points), 21, Paper.HEAD, UiTheme.bold_font())
+	score.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(score)
+
+func _table(body: Control) -> void:
+	var v: VBoxContainer = p._card(body, "Fame", false, 8)
+	p._head(v, "Şan tablosu", 25)
+	var all: Array = f().table()
+	if all.is_empty():
+		v.add_child(p._text("Henüz kimsenin şanı yok. İlk karakol alınınca yarış başlar.", 20, Paper.INK))
+	for i in mini(5, all.size()):
+		_line_of(v, i + 1, all[i])
+	var me: int = all.find(f().mine())
+	if me >= 5:
+		_line_of(v, me + 1, all[me])
+	elif me < 0 and f().mine() != "" and not all.is_empty():
+		v.add_child(p._text("İttifakınızın henüz şanı yok.", 20, Paper.RED, true))
+	var r: Dictionary = f().rules["season"]
+	v.add_child(p._text("Alınca: karakol %d · hisar %d · Taht %d şan\nTuttuğun her gece: %d · %d · %d şan" % [r["take"]["karakol"], r["take"]["hisar"], r["take"]["taht"], r["night"]["karakol"], r["night"]["hisar"], r["night"]["taht"]], 18, Paper.MUTED))
+
+func _line_of(to: Control, n: int, id: String) -> void:
+	var held := []
+	for of in ["taht", "hisar", "karakol"]:
+		var many: int = f().held(id, of).size()
+		if many > 0:
+			held.append("Taht" if of == "taht" else "%d %s" % [many, "hisar" if of == "hisar" else "karakol"])
+	_place(to, n, f().alliance(id), f().fame(id), id == f().mine(), " · ".join(held) if not held.is_empty() else "Elinde hisar yok")
+
+func _prizes(body: Control) -> void:
+	var r: Dictionary = f().rules["season"]
+	var v: VBoxContainer = p._card(body, "Prizes", false, 10)
+	p._head(v, "Kazanana", 25)
+	var line: HBoxContainer = p._line(v, 14)
+	line.add_child(p._framed(load("res://assets/ui/etkinlik/%s.webp" % r["ornament"]), Vector2(190, 128), 3))
+	var c: VBoxContainer = p._column(line, 4)
+	c.add_child(p._text("Lider \"%s\" unvanını taşır" % r["title"], 20, Paper.INK, true))
+	c.add_child(p._text("Her üyenin şehrine Zafer Meydanı kurulur. Satılmaz, hep kalır.", 19, Paper.INK))
+	if p.gs.owns_ornament(r["ornament"]):
+		var worn: bool = p.gs.ornament() == r["ornament"]
+		c.add_child(p._btn("WearPrize", "Süsü kaldır" if worn else "Şehre kur", not worn, func():
+			p.gs.wear_ornament("" if worn else r["ornament"])
+			Audio.play("place")
+			p.d._rebuild(), 54))
+	var flow: HFlowContainer = p._flow(v, 8)
+	for i in r["prizes"].size():
+		p._chip(flow, "%d. kasaya %s akçe" % [i + 1, p.gs.format_amount(int(r["prizes"][i]))])
+	v.add_child(p._text("Sezon bitince bütün hisarlar boşalır, muhafızlar eve döner. Şehrine kimse dokunmaz.", 18, Paper.MUTED))
+
+## The season that has just ended, shown once.
+func _ended(body: Control, one: Dictionary) -> void:
+	var v: VBoxContainer = p._card(body, "Ended", true, 10)
+	var won: bool = int(one["place"]) == 1
+	p._head(v, "%d. Sezon bitti" % int(one["no"]), 30)
+	_view(v, "taht", Alliance.banner_of(one["top"][0]))
+	v.add_child(p._text("%s: %s" % [f().rules["season"]["title"], one["lord"]], 25, Paper.GREEN if won else Paper.HEAD, true))
+	if won:
+		v.add_child(p._text("Denizler sizin! Zafer Meydanı şehrine kuruldu, ödül kasaya kondu.", 21, Paper.INK, true))
+	elif int(one["place"]) > 0:
+		v.add_child(p._text("İttifakınız %d. oldu." % int(one["place"]), 21, Paper.INK, true))
+	for i in one["top"].size():
+		var a: Dictionary = one["top"][i]
+		_place(v, i + 1, a, int(a["fame"]), a["id"] == f().mine())
+	Audio.play("reward" if won else "bell", -4.0)
+
+func _book(body: Control) -> void:
+	var past: Array = f().past()
+	if past.is_empty():
+		return
+	var v: VBoxContainer = p._card(body, "Book", false, 8)
+	p._head(v, "Serdarlar defteri", 25)
+	for one in past:
+		var a: Dictionary = one["top"][0]
+		var line: HBoxContainer = p._line(v, 12)
+		var flag: Control = Hanging.make(Alliance.banner_of(a), Vector2(34, 46))
+		flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(flag)
+		var c: VBoxContainer = p._column(line, 0)
+		c.add_child(p._text("%d. Sezon · %s" % [int(one["no"]), one["lord"]], 21, Paper.INK, true))
+		c.add_child(p._text("[%s] %s · %s" % [a["tag"], a["name"], "Taht'ı aldı" if one["taht"] else "en şanlı ittifak"], 18, Paper.MUTED))
+
 # --- One ------------------------------------------------------------------------------------------------
 
 func _fort(body: Control, id: String) -> void:
@@ -183,14 +337,47 @@ func _fort(body: Control, id: String) -> void:
 		p._add(body, go)
 		if why != "":
 			p._add(body, p._text(why, 20, Paper.RED, true))
+	if of == "taht":
+		_throne(body)
 	if not ours and f().goal(of) == id:
 		p._add(body, p._text("Bu haftanın hedefi burası: üyeler savaş akşamı buraya gelecek.", 20, Paper.NAVY, true))
 	elif not ours and f().check_goal(id) == "":
 		p._add(body, p._btn("Goal", "Üyelere hedef göster", false, func(): _done(await f().set_goal(id), "Hedef gösterildi: %s" % short_name(id)), 60))
 	p._add(body, p._btn("Back", "Bütün hisarlar", false, func(): _go(""), 56))
 
+## What the Taht is worth, who may come for it, and our men who wait in a hisar near it.
+func _throne(body: Control) -> void:
+	var gs: Node = p.gs
+	for id in f().camps() if not f().ours("taht") else []:
+		var from: String = id
+		var v: VBoxContainer = p._card(body, "Camp_" + id, true, 8)
+		var line: HBoxContainer = p._line(v, 12)
+		line.add_child(p._framed(WorldMap.picture(id), Vector2(104, 84), 2))
+		var c: VBoxContainer = p._column(line, 2)
+		p._head(c, "%s: %d asker" % [short_name(id), f().men(id)], 23)
+		c.add_child(p._text("Buradan Taht %s sürer. Şehrinden %s." % [gs.format_duration(f().march_seconds(id)), gs.format_duration(f().way_seconds("taht"))], 19, Paper.INK))
+		var go: Button = p._btn("March_" + id, "Taht'a yürü", true, func(): _done(await f().march(from), "Askerlerin Taht yolunda"), 62)
+		v.add_child(go)
+		var no: Label = p._text("", 19, Paper.RED, true)
+		v.add_child(no)
+		p._live(func():
+			no.text = f().check_march(from)
+			no.visible = no.text != ""
+			go.disabled = no.visible)
+	var v: VBoxContainer = p._card(body, "Throne", false, 8)
+	p._head(v, "Taht'ı alan ne kazanır?", 24)
+	v.add_child(p._text("Lideri %s olur. Sezon sonunda Taht kimdeyse sezonu o kazanır." % f().rules["season"]["title"], 20, Paper.INK))
+	v.add_child(p._btn("Season", "Sezon ve ödüller", false, func(): _go("sezon"), 56))
+	var may: Array = GameData.strongholds("hisar").filter(func(id): return f().by(id) != "")
+	v.add_child(p._text("Taht'a saldırabilenler (Büyük Hisar tutanlar)" if not may.is_empty() else "Şu an kimse saldıramaz: önce bir Büyük Hisar gerekir.", 19, Paper.MUTED, true))
+	var flow: HFlowContainer = p._flow(v, 8)
+	for id in may:
+		p._chip(flow, "[%s] %s" % [f().holder(id).get("tag", "?"), short_name(id)])
+	if f().camps().is_empty() and not f().ours("taht") and f().held(f().mine(), "hisar").size() > 0:
+		v.add_child(p._text("İpucu: Askerini önceden hisarınıza muhafız olarak yolla. Taht oradan çok yakın.", 19, Paper.NAVY, true))
+
 ## The stronghold as it stands in the sea.
-func _view(to: Control, id: String) -> void:
+func _view(to: Control, id: String, flag := {}) -> void:
 	var frame := PanelContainer.new()
 	frame.name = "View"
 	var look := UiTheme.box(Color("2f6f86"), Paper.GOLD, 2, 14)
@@ -206,7 +393,7 @@ func _view(to: Control, id: String) -> void:
 	var sea: Texture2D = load("res://assets/map/dunya/deniz.webp")
 	var tex: Texture2D = WorldMap.picture(id)
 	var a: Dictionary = f().holder(id)
-	var look_ := {} if a.is_empty() else Alliance.banner_of(a)
+	var look_: Dictionary = flag if a.is_empty() or not flag.is_empty() else Alliance.banner_of(a)
 	c.draw.connect(func():
 		c.draw_texture_rect_region(sea, Rect2(Vector2.ZERO, c.size), Rect2(Vector2.ZERO, c.size * 0.8))
 		var high := c.size.y * 1.12

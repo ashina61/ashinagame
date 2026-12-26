@@ -22,15 +22,15 @@ def sides(m,s):
     for a,b,c,d in((-w,-w,w,-w+8),(-w,-w,-w+8,w),(w-8,-w,w,w),(-w,w-8,-22,w),(22,w-8,w,w)): K.box(mt,a,b,c,d,0,h,t,60); B.merlons(K,a,b,c,d,h,k=6,s=7)
     H=30 if s==2 else 46                                                                   # the gate
     for x0,x1 in((-26,-12),(12,26)): K.box('tas',x0,w-14,x1,w+6,0,H,(1.14,1.09,1.),70)
-    K.box('tas',-26,w-14,26,w+6,H-10,H,(1.18,1.13,1.04),70); B.cornice(K,-26,w-14,26,w+6,H,1.6); K.hip('kursun',-27,w-15,27,w+7,H+1,8 if s==2 else 13,4); alem(K,0,w-4,H+9 if s==2 else H+14,.8)
+    K.box('tas',-26,w-14,26,w+6,H-10,H,(1.18,1.13,1.04),70); B.cornice(K,-26,w-14,26,w+6,H,1.6); K.hip('kiremit',-27,w-15,27,w+7,H+1,8 if s==2 else 13,4)
     for i,(u,v) in enumerate(((-w+4,-w+4),(w-4,-w+4),(-w+4,w-4),(w-4,w-4))):
-        r,hh=(12,28) if s==2 else (16,48); K=m.put(); K.lathe(mt,u,v,[(r+2,0),(r,6),(r,hh),(r+2,hh+2),(r+2,hh+6),(0,hh+6)],18,t,rep=3,sc=50); K.lathe('kursun',u,v,[(r+3,hh+6),(r*.6,hh+16),(0,hh+(20 if s==2 else 34))],18,rep=4); alem(K,u,v,hh+(20 if s==2 else 34),.8)
-        if s==3: B.banner(m.put(u,v),0,0,hh+34,34,(1.2,.35,.3))
+        r,hh=(12,28) if s==2 else (16,48); K=m.put(); K.lathe(mt,u,v,[(r+2,0),(r,6),(r,hh),(r+2,hh+2),(r+2,hh+6),(0,hh+6)],18,t,rep=3,sc=50); [K.box('tas',u+r*math.cos(q)-1.7,v+r*math.sin(q)-1.7,u+r*math.cos(q)+1.7,v+r*math.sin(q)+1.7,hh+6,hh+11,(1.18,1.13,1.04),30) for q in [2*pi*j/9 for j in range(9)]]
+        if s==3: B.banner(m.put(u,v),0,0,hh+6,34,(1.2,.35,.3))
 def centre(m,s):
     if s==1: O.otag(m.put(0,0,1.25)); return
     K=m.put()
     if s==2: B.fountain(K,0,0,1.6,2.1); return
-    K.lathe('tas',0,0,[(27,1.6),(27,5),(24,5),(24,9),(0,9)],8,(1.18,1.13,1.04)); [K.lathe('tas',20*math.cos(c),20*math.sin(c),[(2,9),(1.7,30),(2.6,32)],8,(1.2,1.16,1.08)) for c in [2*pi*j/8+.39 for j in range(8)]]; K.lathe('tas',0,0,[(24,32),(24,36),(0,36)],8,(1.2,1.15,1.06)); K.dome(0,0,36,21,2,1,n=24)
+    K.lathe('tas',0,0,[(27,1.6),(27,5),(24,5),(24,9),(0,9)],8,(1.18,1.13,1.04)); [K.lathe('tas',20*math.cos(c),20*math.sin(c),[(2,9),(1.7,30),(2.6,32)],8,(1.2,1.16,1.08)) for c in [2*pi*j/8+.39 for j in range(8)]]; K.lathe('tas',0,0,[(24,32),(24,36),(0,36)],8,(1.2,1.15,1.06)); K.lathe('kiremit',0,0,[(30,36),(30,37),(0,56)],8,rep=6); K.lathe('altin',0,0,[(1.2,55),(2,58),(0,64)],8)
 def avlu(m,s):
     K=m.put(); w=W_; R=random.Random(2)
     if s==1: K.lathe('toprak',0,0,[(w*1.34,0),(w*1.2,.7),(0,.9)],40,(1.35,1.18,.92))

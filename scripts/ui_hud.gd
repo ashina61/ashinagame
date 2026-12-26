@@ -660,6 +660,9 @@ func _refresh_quick() -> void:
 		tale_btn.attention = tale_btn.visible
 		tale_btn.badge = "!"
 		quick_bar.reset_size()
+		# A season of the strongholds is over: told once, when nothing else is open.
+		if GameState.forts.unseen() and int(GameState.forts.past()[0]["place"]) > 0 and _calm() and get_tree().get_script() == null:
+			dialog.open_forts("sezon")
 	if GameState.realm.resting():
 		if rest_cover == null:
 			_build_rest_cover()
