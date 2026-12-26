@@ -43,10 +43,12 @@ static func open(on: Control, now_flag: int, now_emblem: String, tab := "arma", 
 	p._tab = tab
 	p._title = title
 	on.add_child(p)
-	on.visibility_changed.connect(func():
-		if is_instance_valid(p) and not on.is_visible_in_tree():
-			p.queue_free())
+	p.visibility_changed.connect(p._gone)   # its own signal: nothing is left behind on the window
 	return p
+
+func _gone() -> void:
+	if not is_visible_in_tree():
+		queue_free()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
