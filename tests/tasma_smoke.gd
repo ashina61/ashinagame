@@ -57,8 +57,9 @@ func _run() -> void:
 		x["rank"] = "lider"
 	for i in 6:
 		al._find(al.mine()["id"])["members"].append({"id": "ai:X%d" % i, "name": "Abdurrahman Efendi", "rank": "uye", "score": 100000 + i})
-	for at in ["genel", "gorev", "uyeler", "yardim", "sohbet", "liste", "yonet"]:
+	for at in ["genel", "gorev", "uyeler", "yardim", "liste", "yonet"]:
 		await page(hud, at)
+	hud.dialog._alliance.inviting = true
 	hud.dialog._alliance.art._member = "ai:X2"
 	hud.dialog._alliance._naming = "ai:X2"
 	hud.dialog._alliance.art._post = "reis"

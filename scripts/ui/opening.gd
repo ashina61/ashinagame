@@ -303,6 +303,7 @@ func _enter() -> void:
 	story.done.connect(_leave)
 
 func _leave() -> void:
+	GameState.begin_reign()
 	leaving.emit()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var veil: Control = CloudVeil.new()
@@ -718,6 +719,10 @@ func _close_sheet() -> void:
 
 ## The back button: closes a page. False when there is nothing to close.
 func go_back() -> bool:
+	var win := find_child("SancakPicker", true, false)
+	if win:
+		win.close()
+		return true
 	if _sheet:
 		_sheet.get_meta("shut").call()
 		return true

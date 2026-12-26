@@ -1,20 +1,26 @@
 extends Node2D
-## A building site at work: the footings are dug, the walls go up, then the new
-## house stands behind its scaffolding; a house that is being raised a level is
-## wrapped in scaffolding at once. Masons hammer, porters bring planks and stone,
-## one man shovels sand. The pictures come from tools/gorsel/sehir3d/santiye.py.
+## A building site at work: the footings are dug, the house's own walls go up (knee-high, then to
+## the eaves), then it stands finished behind its scaffolding. A house that is being raised is
+## wrapped in scaffolding at once, and if the next level brings a new look, that look rises half
+## built in the second half of the work. Masons hammer, porters bring planks and stone, one man
+## shovels sand. Pictures: tools/gorsel/sehir3d/santiye.py (footings, scaffolding), insaat.py (houses).
 
 const Crew := preload("res://scripts/crew.gd")
 const Job := Crew.Job
-## From here on the walls stand; from here on the roof is on.
-const WALLS := 0.35
-const ROOFED := 0.75
+## From here on the first courses stand, the walls reach the eaves, the roof is on.
+const COURSES := 0.2
+const WALLS := 0.5
+const ROOFED := 0.85
+## A house that is raised to a new look is taken down and built up again from here on.
+const REBUILT := 0.45
 ## The site in the pictures: 512 wide, the middle of the plot at (256, 372).
 const ART_FOOT := Vector2(256, 372)
 const ART_PLOT := 360.0
 
+## The painted part of the half-built pictures the pages have shown.
+static var _cut := {}
+
 var stage := ""
-var _new := true
 var _foot := Vector2(264, 153)
 var _straight := false
 var _time := 0.0
@@ -25,8 +31,41 @@ func _ready() -> void:
 	visible = false
 	set_process(false)
 
+## The picture of a half built house: stage "a" (first courses) or "b" (up to the eaves) of a look (0-based).
+static func half_built(id: String, look: int, part: String, straight: bool) -> Texture2D:
+	for dir in ["liman/", ""] if straight else [""]:
+		var path := "res://assets/map/insaat/%s%s_%d%s.webp" % [dir, id, look + 1, part]
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
+
+## What stands on the plot while it is worked on: "temel", "a", "b" or "iskele". `new_look`: the
+## level being built changes what the house looks like.
+static func stage_at(progress: float, new_house: bool, new_look: bool) -> String:
+	if new_house:
+		return "temel" if progress < COURSES else "a" if progress < WALLS else "b" if progress < ROOFED else "iskele"
+	return "b" if new_look and progress >= REBUILT else "iskele"
+
+## The house as it stands right now under this job, for the pages that talk about it; null when
+## there is no half-built picture of this moment.
+static func picture_of(job: Dictionary, progress: float) -> Texture2D:
+	if job.is_empty():
+		return null
+	var level := int(job["target_level"])
+	var look := GameData.tier_for_level(level)
+	var stage_now := stage_at(progress, level <= 1, look != GameData.tier_for_level(maxi(level - 1, 1)))
+	var tex := half_built(job["building"], look, "a" if stage_now == "temel" else stage_now, GameData.straight_at(str(job.get("plot", ""))))
+	if tex == null:
+		return null
+	if not _cut.has(tex.resource_path):
+		_cut[tex.resource_path] = Rect2(tex.get_image().get_used_rect())
+	var out := AtlasTexture.new()
+	out.atlas = tex
+	out.region = _cut[tex.resource_path]
+	return out
+
 ## progress 0..1 while the work runs, below 0 when nobody builds here.
-func work(progress: float, new_house: bool, footprint: Vector2, straight: bool) -> void:
+func work(progress: float, new_house: bool, footprint: Vector2, straight: bool, new_look := false) -> void:
 	var on := progress >= 0.0
 	if on != visible:
 		visible = on
@@ -34,10 +73,9 @@ func work(progress: float, new_house: bool, footprint: Vector2, straight: bool) 
 	if not on:
 		stage = ""
 		return
-	_new = new_house
 	_foot = footprint
 	_straight = straight
-	var now_at := "temel" if new_house and progress < WALLS else "duvar" if new_house and progress < ROOFED else "iskele"
+	var now_at := stage_at(progress, new_house, new_look)
 	if now_at != stage:
 		stage = now_at
 		_raise()
@@ -49,7 +87,10 @@ func _raise() -> void:
 		_site.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_site.show_behind_parent = true
 		add_child(_site)
-	_site.texture = load("res://assets/map/santiye/%s%s.webp" % [stage, "_l" if _straight else ""])
+	# The half built house itself is the slot's own picture.
+	_site.visible = stage in ["temel", "iskele"]
+	if _site.visible:
+		_site.texture = load("res://assets/map/santiye/%s%s.webp" % [stage, "_l" if _straight else ""])
 	var k := _foot.x / ART_PLOT * (1.0 if stage == "iskele" else 1.3)
 	_site.scale = Vector2.ONE * k
 	_site.position = -ART_FOOT * k
@@ -64,7 +105,7 @@ func _raise() -> void:
 		_crew.add(Job.SHOVEL, _edge(0.68, 0.76), _edge(0.68, 0.76), 0.4)
 		_crew.add(Job.HAMMER, Vector2(0, -_foot.y * 0.10), Vector2(0, -_foot.y * 0.10), 0.7)
 		return
-	var up := Vector2(0, _foot.x * (0.155 if stage == "iskele" else 0.105))   # the planks of the scaffolding
+	var up := Vector2(0, _foot.x * (0.155 if stage == "iskele" else 0.105 if stage == "b" else 0.06))   # the planks of the scaffolding
 	_crew.add(Job.SHOVEL, _edge(0.02, 0.8), _edge(0.02, 0.8), 0.4)
 	_crew.add(Job.HAMMER, _edge(0.74, 0.68) - up, _edge(0.74, 0.68) - up, 0.55)
 	_crew.add(Job.PLANK, _edge(0.12, 0.68) - up, _edge(0.42, 0.68) - up, 0.35)

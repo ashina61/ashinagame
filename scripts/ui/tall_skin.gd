@@ -15,7 +15,7 @@ const RED := Color("b23a26")
 const NAVY := Color("1b3355")
 const GOLD := Color("d9a441")
 const TAB_NAMES := ["Tab_", "Branch_", "Help_", "Advisor_"]
-const DANGER := ["Emin misin", "Oyunu sıfırla", "Bir seviye yık", "İptal", "Durdur", "Bitir"]
+const DANGER := ["Emin misin", "Oyunu sıfırla", "Bir seviye yık", "İptal", "Durdur"]
 
 static var _theme: Theme
 static var _boxes := {}

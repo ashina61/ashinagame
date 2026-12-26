@@ -47,6 +47,7 @@ func _run() -> void:
 
 func _new_player() -> void:
 	var b := boot()
+	var gone: WeakRef = weakref(b)   # a lambda must not hold what is freed
 	await frames()
 	var o: Control = b.opening
 	check(o._bar.value < 0.9 and b.main == null, "the cover is there before the town")
@@ -83,10 +84,14 @@ func _new_player() -> void:
 	story.find_child("Go", true, false).pressed.emit()
 	check(not bool(gs.profile.get("intro", false)), "a bad name does not pass")
 	story._name_edit.text = "Yaman Elif"
+	story.find_child("PickColour", true, false).pressed.emit()
+	await frames()
 	story.find_child("Flag_3", true, false).pressed.emit()
 	story.find_child("Emblem_lale", true, false).pressed.emit()
+	story.get_node("SancakPicker").close()
+	await frames()
 	story.find_child("Go", true, false).pressed.emit()
-	check(await until(func(): return not is_instance_valid(b), 5.0), "the cover leaves")
+	check(await until(func(): return gone.get_ref() == null, 5.0), "the cover leaves")
 	var main: Node = current_scene
 	check(main != null and main.visible and main.get_node("UI").visible, "the town is awake")
 	check(gs.profile["name"] == "Yaman Elif" and int(gs.profile["flag"]) == 3 and gs.profile["emblem"] == "lale", "name and sancak are kept")
@@ -96,12 +101,13 @@ func _new_player() -> void:
 func _back_again() -> void:
 	gs.set_tutor(-1)
 	var b := boot()
+	var gone: WeakRef = weakref(b)   # a lambda must not hold what is freed
 	await frames()
 	var o: Control = b.opening
 	check(await until(func(): return o._entry != null), "it loads again")
 	check(o._entry.has_node("Who") and not o._entry.has_node("Law"), "a returning player sees the own town")
 	o._entry.get_node("Enter").pressed.emit()
-	check(await until(func(): return not is_instance_valid(b), 5.0), "straight into the town")
+	check(await until(func(): return gone.get_ref() == null, 5.0), "straight into the town")
 	check(not current_scene.ui_hud.has_node("Tutor"), "without the story")
 	# "Start again" goes back to the cover.
 	gs.new_game()
@@ -121,6 +127,7 @@ func _with_server() -> void:
 	net.configure("http://test", "key")
 	net.transport = func(_m, _p, _b, _h): return {"code": 0, "data": null}
 	var b := boot()
+	var gone: WeakRef = weakref(b)   # a lambda must not hold what is freed
 	await frames()
 	var o: Control = b.opening
 	check(await until(func(): return o._entry != null), "it loads with a server too")
@@ -131,6 +138,6 @@ func _with_server() -> void:
 	await frames(1)
 	check(await until(func(): return o._sheet != null, 5.0), "trying again asks again")
 	o.find_child("Offline", true, false).pressed.emit()
-	check(await until(func(): return not is_instance_valid(b), 5.0), "the game goes on without it")
+	check(await until(func(): return gone.get_ref() == null, 5.0), "the game goes on without it")
 	current_scene.free()
 	net.configure("", "")

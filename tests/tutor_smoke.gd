@@ -119,7 +119,14 @@ func _shield(gs: Node) -> void:
 func _arma(gs: Node) -> void:
 	for id in gs.EMBLEMS:
 		check(ResourceLoader.exists("res://assets/ui/emblems/%s.webp" % id) and gs.EMBLEM_NAMES.has(id), "arma %s has a picture and a name" % id)
-	check(gs.EMBLEMS.size() >= 28 and gs.FLAG_COLORS.size() >= 12, "plenty to choose from")
+	check(gs.EMBLEMS.size() >= 60 and gs.FLAG_COLORS.size() == gs.FLAG_NAMES.size(), "plenty to choose from")
+	var laid := []
+	for group in gs.EMBLEM_GROUPS.values():
+		laid.append_array(group)
+	laid.sort()
+	var all: Array = gs.EMBLEMS.duplicate()
+	all.sort()
+	check(laid == all, "the picker shows every arma once")
 	var img := Image.create(300, 200, false, Image.FORMAT_RGB8)
 	img.fill(Color.GREEN)
 	check(gs.set_own_arma(img.save_png_to_buffer()) != "" and not gs.own_arma(), "his own picture needs the berat")

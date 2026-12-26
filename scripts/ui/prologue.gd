@@ -9,6 +9,8 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const Film := preload("res://scripts/ui/battle_film.gd")
 const Sancak := preload("res://scripts/sancak.gd")
+const Avatar := preload("res://scripts/ui/avatar.gd")
+const Picker := preload("res://scripts/ui/sancak_picker.gd")
 ## [second, words]
 const TALE := [
 	[0.3, "Kıyının son kalesi kuşatma altında."],
@@ -286,51 +288,32 @@ func _choose() -> void:
 		_name_edit.modulate = Color.WHITE
 		_name_edit.text = _any_name())
 	row.add_child(dice)
-	v.add_child(_small("Sancağının rengi"))
-	var colours := HFlowContainer.new()
-	colours.name = "Colours"
-	colours.alignment = FlowContainer.ALIGNMENT_CENTER
-	colours.add_theme_constant_override("h_separation", 14)
-	colours.add_theme_constant_override("v_separation", 10)
-	v.add_child(colours)
-	for i in GameState.FLAG_COLORS.size():
+	v.add_child(_small("Sancağın nasıl olsun?"))
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 12)
+	v.add_child(pair)
+	for x in [["PickSign", "Armanı seç", "arma"], ["PickColour", "Rengini seç", "renk"]]:
 		var b := Button.new()
-		b.name = "Flag_%d" % i
-		b.custom_minimum_size = Vector2(54, 54)
+		b.name = x[0]
+		b.custom_minimum_size = Vector2(0, 128)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
-		var index: int = i
-		b.pressed.connect(func():
-			Audio.play("tap")
-			GameState.set_flag(index)
-			_mark())
-		colours.add_child(b)
-	v.add_child(_small("Arman"))
-	var roll := ScrollContainer.new()
-	roll.name = "Roll"
-	roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	roll.custom_minimum_size = Vector2(0, 160)
-	v.add_child(roll)
-	var emblems := GridContainer.new()
-	emblems.name = "Emblems"
-	emblems.columns = ceili(GameState.EMBLEMS.size() / 2.0)
-	emblems.add_theme_constant_override("h_separation", 8)
-	emblems.add_theme_constant_override("v_separation", 8)
-	roll.add_child(emblems)
-	for id in GameState.EMBLEMS:
-		var b := Button.new()
-		b.name = "Emblem_" + id
-		b.custom_minimum_size = Vector2(74, 74)
-		b.focus_mode = Control.FOCUS_NONE
-		b.icon = Sancak.arma(id)
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var chosen: String = id
-		b.pressed.connect(func():
-			Audio.play("tap")
-			GameState.set_emblem(chosen)
-			_mark())
-		emblems.add_child(b)
+		for state in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(state, Paper.card(state == "pressed"))
+		var face := VBoxContainer.new()
+		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(face)
+		var pic: Control = Avatar.new() if x[2] == "arma" else preload("res://scripts/ui/profil_page.gd").Swatches.new()
+		pic.name = "Pic"
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		face.add_child(pic)
+		var l := _small(x[1])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.add_child(l)
+		b.pressed.connect(func(): _open_picker(x[2]))
+		pair.add_child(b)
 	var go := _key("Şehrime götür")
 	go.name = "Go"
 	go.custom_minimum_size = Vector2(0, 76)
@@ -369,18 +352,22 @@ func _key(text: String, color := Paper.GREEN) -> Button:
 func _any_name() -> String:
 	return "%s %s" % [EPITHETS.pick_random(), NAMES.pick_random()]
 
-## Rings the chosen colour and arma.
+func _open_picker(tab: String) -> void:
+	Audio.play("tap")
+	var win := Picker.open(self, int(GameState.profile["flag"]), String(GameState.profile["emblem"]), tab, "Sancağın")
+	win.chosen.connect(func(flag: int, emblem: String):
+		GameState.set_flag(flag)
+		GameState.set_emblem(emblem)
+		_mark())
+
+## Shows the chosen arma and colour on the two buttons.
 func _mark() -> void:
-	for i in GameState.FLAG_COLORS.size():
-		var b: Button = _pick.find_child("Flag_%d" % i, true, false)
-		var on: bool = i == int(GameState.profile["flag"])
-		for state in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(state, UiTheme.box(Color(GameState.FLAG_COLORS[i]), Color("ffd45e") if on else Color("6b5230"), 5 if on else 2, 27))
-	for id in GameState.EMBLEMS:
-		var b: Button = _pick.find_child("Emblem_" + id, true, false)
-		var on: bool = id == String(GameState.profile["emblem"])
-		for state in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(state, UiTheme.box(GameState.flag_color(), Color("ffd45e") if on else Color("6b5230"), 5 if on else 1, 14))
+	var sign_: Control = _pick.find_child("PickSign", true, false).find_child("Pic", true, false)
+	sign_.emblem = String(GameState.profile["emblem"])
+	sign_.color = GameState.flag_color()
+	var dye: Control = _pick.find_child("PickColour", true, false).find_child("Pic", true, false)
+	dye.now = GameState.flag_color()
+	dye.queue_redraw()
 
 ## The banner on its pole, in the wind.
 func _draw_cloth() -> void:

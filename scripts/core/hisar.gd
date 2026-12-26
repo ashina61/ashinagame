@@ -427,6 +427,14 @@ func _send_home(id: String, t: float) -> void:
 	h["men"] = {}
 	gs._dirty = true
 
+## Our soldiers have no business in a stronghold that is not ours: who left his alliance gets them back.
+func bring_back() -> void:
+	if _online():
+		return      # the server says who comes home
+	for id in data["holds"]:
+		if not hold(id)["men"].is_empty() and not ours(id):
+			_send_home(id, gs.now())
+
 func men(id: String) -> int:
 	return hold(id)["men"].values().reduce(func(n, army): return n + Battle.count(army), 0)
 

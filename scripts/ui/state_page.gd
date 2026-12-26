@@ -5,6 +5,7 @@ extends RefCounted
 ## Rows are laid out for an upright phone and stretch on a wide one.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Scaffold := preload("res://scripts/scaffold.gd")
 const Battle := preload("res://scripts/core/battle.gd")
 const C_TEXT := Color("f7e6c9")
 const C_MUTED := Color("cfb995")
@@ -15,7 +16,7 @@ const TITLES := {"menu": "Menü", "state": "Devlet", "plan": "İnşaat sırası"
 	"blackmarket": "Karaborsa", "charity": "Vakıf Dairesi · Hayır", "drill": "Savaş provası",
 	"guilds": "Esnaf loncaları", "swap": "Sarraf", "titles": "Unvanlar"}
 const EFFECTS := {"site_pct": "Ocak üretimi", "tax_pct": "Vergi", "science_pct": "İlim", "build_time_pct": "İnşaat süresi",
-	"build_cost_pct": "İnşaat bedeli", "upkeep_pct": "Ordu bakımı", "train_time_pct": "Talim süresi", "attack_pct": "Kara saldırısı",
+	"build_cost_pct": "İnşaat bedeli", "upkeep_pct": "Ordu bakımı", "train_time_pct": "Asker yetişme süresi", "attack_pct": "Kara saldırısı",
 	"naval_attack_pct": "Deniz saldırısı", "travel_pct": "Yol süresi", "ship_capacity_pct": "Şayka yükü", "happiness": "Memnuniyet",
 	"growth_pct": "Nüfus artışı", "corruption_pct": "Yolsuzluk", "loot_pct": "Ganimet", "safe_pct": "Depo koruması"}
 ## Effects where less is better.
@@ -174,7 +175,7 @@ const OPENS := {"Sıralama": 2, "Savaş provası": 2, "İnşaat sırası": 2, "B
 
 ## What the menu gains when the Divanhane reaches this level.
 static func opened_at(level: int) -> Array:
-	return OPENS.keys().filter(func(k): return OPENS[k] == level)
+	return OPENS.keys().filter(func(k): return OPENS[k] == level and not (k == "Ulu eserler" and GameState.works.shelved))
 
 ## Pages that belong together, with a row of picture tabs over them: what goes out, the bazaar
 ## and the state. [page, tab, picture, name in OPENS].
@@ -192,7 +193,7 @@ func _divan() -> int:
 
 ## here = the page that is open; its own tab is shown even if a building led to it before its time.
 func _rooms(door: String, here := "") -> Array:
-	return DOORS[door].filter(func(x): return x[0] == here or (_divan() >= int(OPENS.get(x[3], 0)) and (x[0] != "market" or gs().building_level("bedesten") > 0)))
+	return DOORS[door].filter(func(x): return (x[0] != "works" or not gs().works.shelved) and (x[0] == here or (_divan() >= int(OPENS.get(x[3], 0)) and (x[0] != "market" or gs().building_level("bedesten") > 0))))
 
 func enter(page: String) -> void:
 	match page:
@@ -232,22 +233,27 @@ func _count(page: String) -> String:
 func _menu(body: VBoxContainer) -> void:
 	var g := gs()
 	var divan := _divan()
+	var art: RefCounted = d._alliance.art
+	art.p = d._upright
 	# What has its own button on the town screen (reports, daily gift, the people's page)
 	# is not repeated here, and what belongs together stands behind one door.
-	for x in [["sefer", "Seferler", "seferler"], ["carsi", "Çarşı", "iktisat"], ["devlet", "Devlet", "divan"]]:
+	var doors_: Control = art._grid(art._board(body, "Gates", ""), "Grid", 3)
+	for x in [["sefer", "Seferler", "ui/bar/sefer"], ["carsi", "Çarşı", "ui/iznik_08/yuk"], ["devlet", "Devlet", "ui/icons/divan"]]:
 		var rooms := _rooms(x[0])
 		if not rooms.is_empty():
-			d._upright._link(body, "Door_" + x[0], UiTheme.icon(x[2]), x[1], ", ".join(rooms.map(func(r): return r[1])), enter.bind(rooms[0][0]))
+			art._tile(doors_, "Door_" + x[0], art._figure(load("res://assets/%s.webp" % x[2])), x[1], "%d işi var" % rooms.size() if rooms.size() > 1 else rooms[0][1], 176, false, enter.bind(rooms[0][0]))
 	var groups := [
 		["Şehirlerin ve şanın", [
-			["Şehirlerim", "sehir", d.open_cities], ["Genel bakış", "kaynaklar", func(): d.open_empire()], ["Abide", "destek", d.open_abide],
-			["Sıralama", "kupa", func(): open("state", "sira")], ["Unvanlar", "sancak", func(): open("titles")], ["Berat", "odul", func(): d.open_vip()],
+			["Şehirlerim", "icons/sehir", d.open_cities], ["Genel bakış", "iznik_09/defter", func(): d.open_empire()], ["Abide", "iznik_10/zafer", d.open_abide],
+			["Sıralama", "icons/kupa", func(): open("state", "sira")], ["Unvanlar", "emblems/kavuk", func(): open("titles")], ["Berat", "iznik_09/damga", func(): d.open_vip()],
 		]],
 		["Yardım ve ayarlar", [
-			["Sohbet", "mektup", func(): d.talk_wanted.emit("")], ["Ansiklopedi", "bilgi", func(): d.open_help()], ["Notlarım", "kalem", func(): open("state", "not")],
-			["İnziva", "sure", func(): open("state", "inziva")], ["Ayarlar", "ayarlar", func(): d.open_settings("options")],
+			["Sohbet", "bar/sohbet", func(): d.talk_wanted.emit("")], ["Ansiklopedi", "icons/medrese", func(): d.open_help()], ["Notlarım", "icons/kalem", func(): open("state", "not")],
+			["İnziva", "emblems/kandil", func(): open("state", "inziva")], ["Ayarlar", "icons/ayarlar", func(): d.open_settings("options")],
 		]],
 	]
+	if Social.keeper.at_desk():
+		groups[1][1].insert(1, ["Muhtesip", "emblems/terazi", d.open_muhtesip])
 	var coming := {}
 	for what in OPENS:
 		if OPENS[what] > divan:
@@ -256,47 +262,19 @@ func _menu(body: VBoxContainer) -> void:
 		var items: Array = group[1].filter(func(item): return divan >= int(OPENS.get(item[0], 0)))
 		if items.is_empty():
 			continue
-		body.add_child(_head(group[0]))
-		# Rows of three; what is left over shares its row, so no hole stays in the page.
-		var across := 3 if d._tall() else 6
-		if items.size() == 4:
-			across = 2 if d._tall() else 4
-		var grid: HBoxContainer
+		# Rows of three; what is left over shares its row, so no hole stays on the board.
+		var board: Control = art._board(body, "Group", group[0])
+		var rows := HBoxContainer.new()
 		for k in items.size():
+			if k % 3 == 0:
+				rows = HBoxContainer.new()
+				rows.add_theme_constant_override("separation", 8)
+				board.add_child(rows)
 			var item: Array = items[k]
-			if k % across == 0:
-				grid = HBoxContainer.new()
-				grid.set_meta("fitted", true)
-				grid.add_theme_constant_override("separation", 10)
-				body.add_child(grid)
-			var b := Button.new()
-			b.name = "Menu_" + String(item[0]).replace(" ", "_")
-			b.focus_mode = Control.FOCUS_NONE
-			b.custom_minimum_size = Vector2(0, 114)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.add_theme_stylebox_override("normal", UiTheme.box(Color("17405a"), Color("d8ab55"), 2, 18))
-			b.add_theme_stylebox_override("hover", UiTheme.box(Color("1d4d6b"), Color("d8ab55"), 2, 18))
-			b.add_theme_stylebox_override("pressed", UiTheme.box(Color("0f2c40"), Color("ffe0a0"), 3, 18))
-			var v := VBoxContainer.new()
-			v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			v.alignment = BoxContainer.ALIGNMENT_CENTER
-			v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			b.add_child(v)
-			var p := _pic(UiTheme.icon(item[1]), 64)
-			p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			v.add_child(p)
-			var l := UiTheme.label(item[0], 21, C_TEXT, UiTheme.bold_font())
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			v.add_child(l)
-			b.set_meta("fitted", true)
-			b.pressed.connect(item[2])
-			grid.add_child(b)
+			art._tile(rows, "Menu_" + String(item[0]).replace(" ", "_"), art._figure(load("res://assets/ui/%s.webp" % item[1])), item[0], "", 124, false, item[2], art.DIM, str(Social.keeper.waiting) if item[0] == "Muhtesip" and Social.keeper.waiting > 0 else "")
 	if not coming.is_empty():
 		var next: int = coming.keys().min()
-		var note := _note("Divanhane %d. seviyede açılır: %s." % [next, ", ".join(coming[next])])
-		note.name = "NextDoors"
-		body.add_child(note)
+		art._say_on(art._board(body, "NextDoors", ""), "Divanhane %d. seviyede açılır: %s." % [next, ", ".join(coming[next])], 19, art.DIM)
 	if g.incoming_attacks().size() > 0:
 		body.add_child(_note("Şehrine saldırı geliyor!", C_BAD))
 
@@ -437,7 +415,8 @@ func _plan(body: VBoxContainer) -> void:
 		var b := _press("Show_" + plot, "Göster", false, func():
 			d.close()
 			d.plot_wanted.emit(plot))
-		_row(body, "Job_" + plot, GameData.building_texture(id, int(job["target_level"])), "%s · Sv. %d" % [GameData.building_name(id), job["target_level"]],
+		var half := Scaffold.picture_of(job, gs().job_progress(job))
+		_row(body, "Job_" + plot, half if half else GameData.building_texture(id, int(job["target_level"]), GameData.straight_at(plot)), "%s · Sv. %d" % [GameData.building_name(id), job["target_level"]],
 			"Ustalar çalışıyor · %s" % gs().format_duration(gs().seconds_left(job)), b, bar, true)
 	var list: Array = r.plan()
 	for i in range(list.size()):
@@ -449,7 +428,7 @@ func _plan(body: VBoxContainer) -> void:
 			r.remove_plan(at)
 			d._rebuild())
 		var cost := UiTheme.cost_row(gs().discounted(GameData.build_cost(p["building"], level)), 20)
-		_row(body, "Plan_%d" % i, GameData.building_texture(p["building"], level), "%d. %s · Sv. %d" % [i + 1, GameData.building_name(p["building"]), level],
+		_row(body, "Plan_%d" % i, GameData.building_texture(p["building"], level, GameData.straight_at(p["plot"])), "%d. %s · Sv. %d" % [i + 1, GameData.building_name(p["building"]), level],
 			"Sırada. Bedeli başlarken ödenir:", b, cost)
 	if list.is_empty() and gs().queue.is_empty():
 		d._empty_state("res://assets/ui/iznik_08/rota.webp", "Ustalar boşta", "Bir binaya dokunup yükselt. Usta meşgulken seçtiğin işler burada sıraya girer ve sen yokken bile başlar.", [["Şehre dön", func(): d.close()]])
@@ -469,7 +448,7 @@ func _routes(body: VBoxContainer) -> void:
 		if x["note"] != "":
 			text += ". Son sefer çıkamadı: %s." % String(x["note"]).to_lower()
 		_row(body, "Route_%d" % id, UiTheme.resource_icon(x["res"]), "%s %s" % [g.format_amount(x["amount"]), GameData.resource_name(x["res"])], text,
-			_sure("StopRoute_%d" % id, "Bitir", func():
+			_sure("StopRoute_%d" % id, "Durdur", func():
 				r.remove_route(id)
 				_done("", "Düzenli sefer bitti")))
 	if g.cities.size() < 2:
@@ -526,7 +505,7 @@ func _blackmarket(body: VBoxContainer) -> void:
 		var b := _press("Lot_%d" % i, "Tutuldu" if lot["taken"] else gs().format_amount(lot["price"]) + " akçe", true, func():
 			_done(r.buy_lot(at), "%d %s garnizona katıldı" % [lot["count"], GameData.unit_name(lot["unit"])]))
 		b.disabled = lot["taken"] or gs().amount("akce") < int(lot["price"])
-		_row(body, "LotCard_%d" % i, d.unit_picture(lot["unit"]), "%d %s" % [lot["count"], GameData.unit_name(lot["unit"])], "Talim beklemez, hemen katılır.", b)
+		_row(body, "LotCard_%d" % i, d.unit_picture(lot["unit"]), "%d %s" % [lot["count"], GameData.unit_name(lot["unit"])], "Yetişmesi beklenmez, hemen katılır.", b)
 	body.add_child(_note("Teklifler her gece değişir. Karaborsa büyüdükçe daha kalabalık ve daha güçlü birlikler gelir."))
 	body.add_child(_head("Asker sat ya da terhis et"))
 	discharge(body, true)
@@ -749,7 +728,8 @@ func _drill(body: VBoxContainer) -> void:
 		var lost := Battle.count(fight["attacker"]["lost"])
 		_row(body, "Result", UiTheme.icon("kupa" if fight["won"] else "uyari"), "Zafer" if fight["won"] else "Mağlubiyet",
 			"%d tur sürdü. Kaybın %d / %d asker, düşmanın kaybı %d." % [fight["rounds"].size(), lost, Battle.count(_troops), Battle.count(fight["defender"]["lost"])], null, null, fight["won"])
-		d._add_replay(fight)
+		if not fight["rounds"].is_empty():
+			body.add_child(_press("LandReplay", "Savaşı izle", true, func(): d.watch(fight)))
 	else:
 		body.add_child(_note("Aşağıdan savaşacak asker seç.", C_BAD))
 	body.add_child(_head("Senin ordun · %d asker" % Battle.count(_troops)))
@@ -764,6 +744,7 @@ func _drill(body: VBoxContainer) -> void:
 		d._rebuild()))
 	for b in quick.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 60
 	body.add_child(quick)
 	for unit_id in GameData.units_of("kisla"):
 		var id: String = unit_id

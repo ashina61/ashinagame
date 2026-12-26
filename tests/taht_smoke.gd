@@ -87,6 +87,7 @@ func _run() -> void:
 	f._own(hisars[0])["men"] = {gs.cities[0]["id"]: {"azap": 77}}
 	f._own(hisars[0])["chest"] = {"kereste": 500.0}
 	a["hearth"]["stock"] = {"akce": 50.0}
+	a["hearth"]["fed"] = gs.now()   # no daily gift of the governors within these two hours
 	var azap: int = gs.unit_count("azap")
 	var level: int = gs.building_level("divan") if gs.has_method("building_level") else 0
 	_to(gs, end + 60.0)

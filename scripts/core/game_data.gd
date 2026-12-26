@@ -501,6 +501,10 @@ func captain(captain_id: String) -> Dictionary:
 			return c
 	return {}
 
+## True where houses stand straight along the quay or the wall, in the town and in every picture of them.
+func straight_at(plot_id: String) -> bool:
+	return plot(plot_id).get("kind", "") in ["coast", "wall"]
+
 func plot(plot_id: String) -> Dictionary:
 	for p in plots:
 		if p["id"] == plot_id:

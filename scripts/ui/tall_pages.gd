@@ -6,15 +6,18 @@ extends RefCounted
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const NextLevel := preload("res://scripts/ui/next_level.gd")
+const Kesif := preload("res://scripts/core/kesif.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
 const HOME := {"divan": "divan", "medrese": "medrese", "market": "bedesten", "iskele": "iskele", "kahvehane": "kahvehane",
 	"tophane": "tophane", "pirate": "korsan_kalesi", "abide": "cami", "blackmarket": "karaborsa", "charity": "vakif_dairesi",
 	"treaties": "kervansaray", "routes": "haritahane"}
 const GOODS := ["kereste", "mermer", "kahve", "cini", "guherchile"]
 
+var _sure := preload("res://scripts/ui/sure.gd").new()   # Tuğra is asked twice
 var d: Control
 var gs: Node
 var envoy: RefCounted = preload("res://scripts/ui/envoy_page.gd").new(self)
+var ulak: RefCounted = preload("res://scripts/ui/ulak_page.gd").new(self)
 var siege: RefCounted = preload("res://scripts/ui/siege_page.gd").new(self)
 var orderly: RefCounted = preload("res://scripts/ui/orderly_pages.gd").new(self)
 var vali: RefCounted = preload("res://scripts/ui/vali_page.gd").new(self)
@@ -23,14 +26,17 @@ var meydan: RefCounted = preload("res://scripts/ui/meydan_page.gd").new(self)
 var bazaar: RefCounted = preload("res://scripts/ui/bazaar_page.gd").new(self)
 var ally: RefCounted = preload("res://scripts/ui/ally_page.gd").new(self)
 var pasha: RefCounted = preload("res://scripts/ui/pasa_page.gd").new(self)
+const Scaffold := preload("res://scripts/scaffold.gd")
 const DepoBar := preload("res://scripts/ui/depo_bar.gd")
 var great: RefCounted = preload("res://scripts/ui/eser_page.gd").new(self)
 var conquest: RefCounted = preload("res://scripts/ui/fetih_page.gd").new(self)
+var road: RefCounted = preload("res://scripts/ui/kesif_page.gd").new(self)
 var patrol: RefCounted = preload("res://scripts/ui/devriye_page.gd").new(self)
 var towers: RefCounted = preload("res://scripts/ui/kule_page.gd").new(self)
 var goc: RefCounted = preload("res://scripts/ui/goc_page.gd").new(self)
 var yurt: RefCounted = preload("res://scripts/ui/yurt_page.gd").new(self)
 var forts: RefCounted = preload("res://scripts/ui/hisar_page.gd").new(self)
+var muhtesip: RefCounted = preload("res://scripts/ui/muhtesip_page.gd").new(self)
 var me: RefCounted = preload("res://scripts/ui/profil_page.gd").new(self)
 var _ticks: Array[Callable] = []
 var market_tab := "tuccar"
@@ -39,6 +45,19 @@ var _cost_shown := {}
 
 func _init(dialog: Control) -> void:
 	d = dialog
+
+## No "Emin misin?" outlives the page it was asked on.
+func disarm() -> void:
+	_sure.forget()
+	ulak.forget()
+	siege.forget()
+	orderly._sure = ""
+	vali._sure = ""
+	pasha._sure = false
+	meydan._sure = false
+	goc._sure = false
+	towers.fresh()
+	yurt._armed = ""
 
 func fill(body: VBoxContainer, mode: String) -> bool:
 	var drawn := _draw_page(body, mode)
@@ -91,14 +110,17 @@ func _draw_page(body: VBoxContainer, mode: String) -> bool:
 		"tale": great.tale(body)
 		"conquest": conquest.fill(body)
 		"patrol": patrol.fill(body)
+		"road": road.road(body)
 		"goc": goc.fill(body)
 		"towers": towers.fill(body)
 		"yurt": yurt.fill(body)
 		"forts": forts.fill(body)
+		"muhtesip": muhtesip.fill(body)
 		"settings":
 			me.fill(body)
 			return true
-		"report": return orderly.report(body)
+		"reports": ulak.list(body)
+		"report": ulak.one(body)
 		"shield": siege.shield(body)
 		_: return false
 	return true
@@ -186,8 +208,14 @@ func _framed(tex: Texture2D, box: Vector2, inset := 6) -> PanelContainer:
 func portrait(to: Control, tex: Texture2D) -> void:
 	_add(to, _framed(tex, Vector2(0, 210), 4))
 
-func _building_pic(id: String, level: int) -> Texture2D:
-	var tex := GameData.building_texture(id, maxi(level, 1))
+## `plot`: where it stands; a house whose walls are going up is shown as it is now.
+func _building_pic(id: String, level: int, plot := "") -> Texture2D:
+	var job: Dictionary = gs.job_for(plot) if plot != "" else {}
+	if not job.is_empty():
+		var half := Scaffold.picture_of(job, gs.job_progress(job))
+		if half:
+			return half
+	var tex := GameData.building_texture(id, maxi(level, 1), GameData.straight_at(plot))
 	if tex == null:
 		return UiTheme.icon("divan")
 	var crop := AtlasTexture.new()
@@ -306,9 +334,9 @@ func _level_card(body: Control, id: String, plot: String) -> void:
 	if d._mode == "abide":
 		_head(v, GameData.building_name(id), 24)
 	var h := _line(v, 14)
-	h.add_child(_framed(_building_pic(id, level), Vector2(136, 112)))
+	h.add_child(_framed(_building_pic(id, level, plot), Vector2(136, 112)))
 	var c := _column(h, 5)
-	_head(c, "Seviye %d" % level, 28)
+	_head(c, "Seviye %d" % level if level > 0 else "Kuruluyor", 28)
 	if level >= GameData.max_level(id):
 		_gains(_flow(c, 6), id, level, 2)
 	if c.get_child_count() < 2 or c.get_child(1).get_child_count() == 0:
@@ -335,6 +363,8 @@ func _next(v: VBoxContainer, id: String, level: int) -> void:
 		var h := _line(list, 8)
 		h.add_child(_pic(d.unit_picture(l["unit"]) if l.has("unit") else UiTheme.icon(l.get("icon", "yukselt")), 40 if l.has("unit") else 28))
 		h.add_child(_text(l["text"], 20, Paper.GREEN if l.get("fresh", false) else Paper.INK, l.get("fresh", false)))
+	if id == "divan" and gs.current == 0:
+		road.after(v, level + 1)
 
 func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 	var job: Dictionary = gs.job_for(plot)
@@ -345,6 +375,8 @@ func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 		c.add_child(left)
 		var bar := _bar(c)
 		var done := _btn("Finish", "", true, func():
+			if not _sure.finish(gs, gs.job_for(plot)):
+				return
 			var err: String = await d.get_node("/root/Vip").speed_up(plot)
 			d.notice.emit(err if err != "" else "İnşaat bitti", err != ""))
 		done.custom_minimum_size.x = 210
@@ -354,7 +386,7 @@ func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 			left.text = "Seviye %d yapılıyor · %s" % [job["target_level"], gs.format_duration(gs.seconds_left(job))]
 			bar.value = gs.job_progress(job)
 			var price: int = gs.speedup_cost(job)
-			done.text = "Bitir · bedava" if price == 0 else "Bitir · %d Tuğra" % price
+			done.text = "Bitir · bedava" if price == 0 else "Emin misin? %d Tuğra" % price if _sure.finish_asked(gs, job) else "Bitir · %d Tuğra" % price
 			done.disabled = price > gs.tugra())
 		return
 	if level >= int(GameData.building(id).get("max_level", 20)):
@@ -393,10 +425,10 @@ func _building(body: Control) -> void:
 	var level: int = gs.level_of(plot)
 	d.title_label.text = GameData.building_name(id)
 	var v := _card(body, "Sides")
-	var pic := _framed(_building_pic(id, level), Vector2(0, 300), 4)
+	var pic := _framed(_building_pic(id, level, plot), Vector2(0, 300), 4)
 	pic.name = "BigPicture"
 	v.add_child(pic)
-	_head(v, "Seviye %d" % level, 28).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_head(v, "Seviye %d" % level if level > 0 else "Kuruluyor", 28).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var about := _text(GameData.building(id).get("summary", ""), 21, Paper.MUTED)
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(about)
@@ -435,7 +467,7 @@ func _depot(body: Control) -> void:
 			bar.set_to(gs.amount(res), gs.storage_cap(), gs.safe_amount())
 			n.text = gs.format_amount(gs.amount(res)))
 	var key := _line(v, 8)
-	key.add_child(_pic(preload("res://assets/ui/bar/kalkan.svg"), 30))
+	key.add_child(_pic(preload("res://assets/ui/iznik_10/siper.webp"), 30))
 	var says := _text("", 20, Paper.INK)
 	says.name = "Kept"
 	key.add_child(says)
@@ -532,7 +564,6 @@ func _people(body: Control) -> void:
 			var why: String = gs.send_audit()
 			d.notice.emit(why if why != "" else "Müfettiş defterleri inceledi, rüşvet azaldı", why != "")
 			d._rebuild()))
-	_add(body, _text("Divan'ın her 4 seviyesi bir hamle daha açar: aynı anda daha çok sefer.", 20, Paper.MUTED))
 
 # --- Kışla, Tersane, Hafiyehane ------------------------------------------------------------
 
@@ -549,7 +580,7 @@ func _army(body: Control) -> void:
 		var bar := _bar(c)
 		var stop := _btn("CancelTraining", "İptal", false, func():
 			if gs.cancel_training(b):
-				d.notice.emit("Talim iptal edildi, bedel geri verildi", false), 56)
+				d.notice.emit("Yetiştirme iptal edildi, bedel geri verildi", false), 56)
 		Paper.paint(stop, Paper.RED)
 		stop.custom_minimum_size.x = 112
 		stop.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -599,9 +630,14 @@ func _roster(body: Control, ids: Array) -> void:
 		# Four and a half fit: the cut one says that the strip goes on.
 		b.custom_minimum_size = Vector2(108, 132)
 		var name_of: Label = b.get_node("Face").get_child(1)
-		var size := 20
-		while size > 12 and UiTheme.bold_font().get_string_size(name_of.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > 94:
+		var called := name_of.text.replace("\n", " ")
+		var wide := func(at: int, text: String) -> float: return UiTheme.bold_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, at).x
+		var lines: Array = [called] if wide.call(18, called) <= 96.0 else Array(called.split(" "))   # a long name stands in two lines
+		var size := 20 if lines.size() == 1 else 18
+		while size > 14 and lines.any(func(x): return wide.call(size, x) > 96.0):
 			size -= 1
+		name_of.text = "\n".join(lines)
+		name_of.add_theme_constant_override("line_spacing", -3)
 		name_of.add_theme_font_size_override("font_size", size)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 	slide.get_h_scroll_bar().value_changed.connect(func(x: float): _roster_at = int(x))
@@ -660,9 +696,13 @@ func _tile(node_name: String, tex: Texture2D, caption: String, lit := false, hig
 	var font := UiTheme.bold_font()
 	var size := 20
 	var room := 520.0 / 4.0 - 16.0 if high < 160 else 160.0
-	while size > 15 and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+	while size > 18 and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
 		size -= 1
 	l.add_theme_font_size_override("font_size", size)
+	if " " in caption and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		l.text = caption.replace(" ", "\n")
+		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_constant_override("line_spacing", -5)
 	l.clip_text = true
 	v.add_child(l)
 	d._squish(b)
@@ -720,9 +760,9 @@ func _unit(body: Control, id: String) -> void:
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.add_child(_pic(UiTheme.icon(f[0]), 32))
 		var cc := _column(cell, -4)
-		cc.add_child(UiTheme.label(d._num(float(f[1])), 23, Paper.INK, UiTheme.bold_font()))
+		cc.add_child(UiTheme.label(d._num(float(f[1])), 25, Paper.INK, UiTheme.bold_font()))
 		var cap := UiTheme.label(f[2], 20, Paper.MUTED)
-		cap.add_theme_font_size_override("font_size", 17)
+		cap.add_theme_font_size_override("font_size", 19)
 		cc.add_child(cap)
 	var state: int = gs.unit_available(id)
 	if state != gs.Army.OK:
@@ -770,7 +810,7 @@ func _unit(body: Control, id: String) -> void:
 		var r: int = gs.check_train(id, n)
 		train.disabled = r != gs.Army.OK
 		var behind: bool = not gs.training_in(u["building"]).is_empty()
-		train.text = ("%d %s sıraya ekle" if behind else "%d %s yetiştir") % [n, u["name"]] if r == gs.Army.OK else (("Sıra dolu" if gs.berat_active() else "Talim sürüyor · Beratla sıraya eklenir") if r == gs.Army.BUSY else ("Kaynak ya da halk yetmiyor" if most == 0 else "Adet seç")))
+		train.text = ("%d %s sıraya ekle" if behind else "%d %s yetiştir") % [n, u["name"]] if r == gs.Army.OK else (("Sıra dolu" if gs.berat_active() else "Yetişen asker var · Beratla sıraya eklenir") if r == gs.Army.BUSY else ("Kaynak ya da halk yetmiyor" if most == 0 else "Adet seç")))
 
 # --- Bedesten ----------------------------------------------------------------------------
 
@@ -874,7 +914,7 @@ func _harbour(body: Control) -> void:
 	h.add_child(_framed(UiTheme.icon("gemi"), Vector2(112, 100)))
 	var c := _column(h, 2)
 	_head(c, "Yeni şayka")
-	c.add_child(_text("%s birim yük taşır. Asker, mal ve yerleşimci götürür." % gs.format_amount(gs.ship_capacity()), 20, Paper.MUTED))
+	c.add_child(_text("%s mal ya da %s asker taşır. İskele büyüdükçe ikisi de artar." % [gs.format_amount(gs.ship_capacity()), gs.format_amount(gs.ship_places())], 20, Paper.MUTED))
 	var buy := _btn("BuyShip", "", true, func():
 		if gs.buy_ship():
 			d.notice.emit("Yeni şayka limanda", false), 66)
@@ -950,15 +990,31 @@ func _forge(body: Control) -> void:
 				l.text = "%s · %s %d. aşama\n%s kaldı" % [GameData.unit_name(job["unit"]), {"attack": "saldırı", "armor": "zırh"}[job["kind"]], int(job["level"]), gs.format_duration(gs.forge_seconds_left())])
 	_add(body, _text("Geliştirme bütün şehirlerinin askerine işler: saldırı her aşamada %%%d, zırh +%d. Bu Tophane %d. aşamaya kadar dökebilir." % [
 		int(GameData.battle_rule("upgrade_attack_pct", 10)), int(GameData.battle_rule("upgrade_armor", 1)), gs.forge_cap()], 20, Paper.MUTED))
-	for unit_id in gs.forgeable_units():
-		var id: String = unit_id
-		var h := _line(_card(body, "Forge_" + id), 12)
-		h.add_child(_framed(d.unit_picture(id), Vector2(92, 104)))
-		var c := _column(h, 6)
-		_head(c, GameData.unit_name(id), 24)
-		var two := _line(c, 8)
-		for kind in ["attack", "armor"]:
-			_forge_button(two, id, kind)
+	# The units he has come first; the rest waits behind one line.
+	var all: Array = gs.forgeable_units()
+	var mine := all.filter(func(id): return gs.cities.any(func(c): return int(c["units"].get(id, 0)) > 0))
+	if mine.is_empty():
+		mine = all
+	for id in mine:
+		_forge_row(body, id)
+	if mine.size() < all.size():
+		_add(body, _btn("OtherUnits", "Elinde olmayan %d birlik  %s" % [all.size() - mine.size(), "▲" if _forge_all else "▼"], false, func():
+			_forge_all = not _forge_all
+			d._rebuild(), 60))
+		if _forge_all:
+			for id in all.filter(func(x): return not x in mine):
+				_forge_row(body, id)
+
+var _forge_all := false
+
+func _forge_row(body: Control, id: String) -> void:
+	var h := _line(_card(body, "Forge_" + id), 12)
+	h.add_child(_framed(d.unit_picture(id), Vector2(92, 104)))
+	var c := _column(h, 6)
+	_head(c, GameData.unit_name(id), 24)
+	var two := _line(c, 8)
+	for kind in ["attack", "armor"]:
+		_forge_button(two, id, kind)
 
 func _forge_button(to: Control, id: String, kind: String) -> void:
 	var b := _tile("%s_%s" % [kind, id], null, "", false, 104)
@@ -1166,6 +1222,7 @@ func _quest(body: Control) -> void:
 	d.title_label.text = "Vezir'in tavsiyesi"
 	if q.is_empty():
 		_add(body, _text("Bütün tavsiyeleri yerine getirdin. Devlet artık senin ellerinde!", 23))
+		road.idle(body)
 		return
 	var h := _line(_card(body, "Advice"), 14)
 	h.add_child(_framed(load(UiTheme.art_path("res://assets/ui/vezir.svg")), Vector2(128, 140)))
@@ -1179,6 +1236,18 @@ func _quest(body: Control) -> void:
 	var bar := _bar(row, 22)
 	var count := UiTheme.label("", 23, Paper.INK, UiTheme.bold_font())
 	row.add_child(count)
+	var hint := _text("", 21, Paper.GREEN, true)
+	hint.name = "Hint"
+	v.add_child(hint)
+	var show_bag := _btn("ShowBag", "Keseyi göster", true, func(): d.bag_wanted.emit(Kesif.gift_plot(gs)), 60)
+	show_bag.visible = false
+	v.add_child(show_bag)
+	if q["goal"].get("type", "") == "building" and q["goal"]["building"] == "divan" and gs.building_level("divan", 0) < int(q["goal"]["level"]):
+		for o in Kesif.at_level(gs, int(q["goal"]["level"])).slice(0, 1):
+			var opens := _line(v, 8)
+			opens.name = "Opens"
+			opens.add_child(_pic(UiTheme.icon(o["icon"]), 34))
+			opens.add_child(_text("%s açılır. %s" % [o["name"], o["text"]], 20))
 	var gift := _line(v, 14)
 	gift.add_child(UiTheme.label("Ödül", 23, Paper.HEAD, UiTheme.title_font()))
 	gift.add_child(UiTheme.cost_row(q.get("reward", {}), 25, -1, false, true))
@@ -1188,11 +1257,17 @@ func _quest(body: Control) -> void:
 			d.notice.emit("Ödül alındı: " + reward, false)
 			d._rebuild(), 70)
 	_add(body, claim)
+	if Kesif.waits(gs):
+		road.idle(body)
 	_live(func():
 		var p: Array = gs.quest_progress(q)
 		bar.max_value = maxi(1, p[1])
 		bar.value = p[0]
 		count.text = "%d / %d" % [mini(p[0], p[1]), p[1]]
+		hint.text = gs.quest_hint(q)
+		hint.visible = hint.text != ""
+		show_bag.visible = p[0] < p[1] and q["goal"].get("type", "") == "gifts" and Kesif.gift_plot(gs) != ""
+		show_bag.text = "Keseyi göster" if gs._bags(gs.gifts()) > 0 else "Sandığı göster"
 		claim.disabled = p[0] < p[1]
 		claim.text = "Ödülü al" if p[0] >= p[1] else "Henüz bitmedi")
 	var step := _text("%d. tavsiye / %d" % [gs.quest_step + 1, GameData.quests.size()], 20, Paper.MUTED)
@@ -1295,6 +1370,7 @@ func _advisor(body: Control) -> void:
 		go.custom_minimum_size.x = 124
 		go.size_flags_horizontal = Control.SIZE_SHRINK_END
 		h.add_child(go)
+	road.idle(body, who)
 	if who in ["kethuda", "serasker"]:
 		_link(body, "Overview", UiTheme.icon("divan" if who == "kethuda" else "harp"), "Genel bakış", "Bütün şehirlerin %s" % ("binaları" if who == "kethuda" else "ordusu"), func(): d.open_empire("buildings" if who == "kethuda" else "army"))
 	var news: Array = gs.news_of(who)
@@ -1305,7 +1381,13 @@ func _advisor(body: Control) -> void:
 		var n: Dictionary = news[i]
 		var v := _card(body, "News_%d" % i, not n.get("read", false), 0)
 		v.add_child(_text(n["text"], 21))
-		v.add_child(_text(gs.format_ago(int(gs.now() - float(n["time"]))), 20, Paper.MUTED))
+		var foot := _line(v, 10)
+		foot.add_child(_text(gs.format_ago(int(gs.now() - float(n["time"]))), 20, Paper.MUTED))
+		if n.get("go", "") != "":
+			var see := _btn("See", "Göster", true, func(): d._advisor_go({"go": n["go"]}), 54)
+			see.custom_minimum_size.x = 124
+			see.size_flags_horizontal = Control.SIZE_SHRINK_END
+			foot.add_child(see)
 
 # --- Ocak, Genel bakış ----------------------------------------------------------------------------
 

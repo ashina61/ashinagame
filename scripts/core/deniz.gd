@@ -57,6 +57,7 @@ class Ship:
 	var hull := Vector2(60, 15)
 	var pace := 0.0          # how fast she runs now
 	var round := 0.0         # which way she sails about her enemy: 1 or -1
+	var luck := 0.0              # of two who seek each other the one with less goes alongside
 	var aside: Ship          # whom she lies alongside
 	var hand := 0            # on which side of her: 1 or -1
 	var flag := false        # the admiral is aboard
@@ -186,6 +187,7 @@ func _launch(side: int) -> void:
 			s.armor = Battle.armor_of(id, _bonus[side])
 			s.cool = _dice.randf() * float(s.rule["tempo"])
 			s.hull = HULL.get(id, Vector2(60, 15))
+			s.luck = _dice.randf()
 			s.round = 1.0 if _dice.randf() < 0.5 else -1.0
 			ships.append(s)
 	var strong := ships.filter(func(x): return x.side == side and x.hit > 0.0 and not x.rule.has("splash"))
@@ -458,12 +460,16 @@ func _keep_off(s: Ship, d: float, reach: float) -> void:
 ## Oars: up to her side, never bow against bow, then board to board. False when both her sides are taken.
 func _board(s: Ship) -> bool:
 	var o := s.target
-	if o.aside == s and (o.n < s.n) == ((o.n + s.n) % 2 == 0) and far(s.pos, o.pos) < 110.0:
+	if o.aside == s and o.luck > s.luck and far(s.pos, o.pos) < 110.0:
 		# He comes alongside us: wait for him.
 		_turn(s, o.way if absf(angle_difference(s.way, o.way)) < PI / 2.0 else o.way + PI)
 		_slow(s, 0.0)
 		return true
 	if s.aside != o:
+		if far(s.pos, o.pos) > 300.0:
+			# Too early to say which side of her will be free.
+			_steer(s, heading(s.pos, o.pos), _in_line(s, far(s.pos, o.pos)))
+			return true
 		var hand := _free_side(s, o)
 		if hand == 0:
 			return false

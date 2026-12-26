@@ -36,19 +36,31 @@ func _initialize() -> void:
 	check(is_equal_approx(gs.site_yield("kereste"), 1.96), "a great one nearly twice as much")
 	check(gs.market_limit(20) > 20 * int(gd.econ("market", {})["units_per_level"]) and gs.market_limit(4) == 4 * int(gd.econ("market", {})["units_per_level"]), "the bazaar carries more later")
 	var hold: int = gs.ship_capacity()
+	var men: int = gs.ship_places()
 	var free: Array = gs.plots.keys().filter(func(p): return gs.buildable_on(p).has("iskele"))
 	gs.plots[free[0]] = {"building": "iskele", "level": 15}
 	check(gs.ship_capacity() > hold * 2, "a great İskele loads the şayka deeper: %d" % gs.ship_capacity())
+	check(gs.ship_places() > men * 4, "and with more men: %d" % gs.ship_places())
 	var words: Array = load("res://scripts/ui/next_level.gd").lines(gs, "iskele", 15)
 	check(words.any(func(w): return String(w["text"]).begins_with("Her şayka")) and not words.any(func(w): return "ship_load" in w["text"]), "and the card says so")
 
 	# The screen.
 	gs.plots[divan]["level"] = 12
+	root.size = Vector2i(600, 1332)
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
 	await frames()
 	var hud: Control = m.ui_hud
 	var d: Control = hud.dialog
+	gs.ships = 1
+	gs.units_home()["azap"] = 900
+	d.open_raid(gs.city["island"], gd.island_data(gs.city["island"])["neighbors"][0]["spot"])
+	await frames()
+	check(d.body.find_child("ShipsShort", true, false).visible, "it says that ships are missing")
+	d.body.find_child("FitArmy", true, false).pressed.emit()
+	await frames()
+	check(gs.ships_for_troops(d._raid_army("land")) == 1 and not d.body.find_child("ShipsShort", true, false).visible, "and takes those who fit")
+	gs.units_home().erase("azap")
 	d.state.open("menu")
 	await frames()
 	for door in ["Door_sefer", "Door_carsi", "Door_devlet"]:
@@ -56,22 +68,17 @@ func _initialize() -> void:
 	d.open_missions()
 	await frames()
 	check(d.body.find_child("Doors", true, false) != null, "tabs over the campaigns")
-	for page in ["conquest", "pashas", "routes", "drill", "guilds", "plan", "divan", "treaties", "works", "state"]:
+	for page in ["conquest", "pashas", "routes", "drill", "guilds", "plan", "divan", "treaties", "state"]:
 		d.state.enter(page)
 		await frames(3)
 		check(d.visible and d.body.get_child_count() > 0, "the page " + page)
 
-	# The places of the great works.
-	d.close()
-	var great: Node2D = m.city_map.great
-	great.refresh()
-	check(great.free_places().size() == 5, "five places lie staked out")
-	d.open_works()
+	# The great works are put away for now: no layer, no tab, and their old tap leads nowhere.
+	check(m.city_map.great == null and gs.works.shelved, "nothing is staked out before the walls")
+	d.state.enter("treaties")
 	await frames()
-	var where: Button = d.body.find_child("Where", true, false)
-	where.pressed.emit()
-	await create_timer(0.6).timeout
-	check(not d.visible and m.camera.position.y < -300.0, "the camera goes there: %s" % m.camera.position)
+	check(d.body.find_child("Doors", true, false).find_child("*works*", true, false) == null, "no tab of theirs")
+	d.close()
 
 	# Private talks.
 	check(gs.write_letter("Hasan Bey", "Zeytinlik", "Barış yapalım") == "", "a letter goes")
@@ -82,12 +89,21 @@ func _initialize() -> void:
 	gs.talk.data["agreed"] = true
 	hud.open_chat(gs.talk.PRIVATE)
 	await frames()
-	check(not hud.chat.row.is_visible_in_tree(), "nobody chosen, nothing to write in")
-	hud.chat._turn(room)
-	hud.chat._refresh()
+	check(not hud.chat.visible and d.visible and d._mode == "reports", "nobody chosen: the Ulak with the letters")
+	var talk: Control = d.body.find_child("Talk*", true, false)
+	check(talk != null, "the talk lies there as a card")
+	for down in [true, false]:
+		var finger := InputEventMouseButton.new()
+		finger.button_index = MOUSE_BUTTON_LEFT
+		finger.pressed = down
+		talk.gui_input.emit(finger)
 	await frames()
-	check(hud.chat.row.is_visible_in_tree() and hud.chat.find_child("BackToLetters", true, false) != null, "the way back stands over the talk")
+	check(hud.chat.visible and hud.chat.channel == room and hud.chat.row.is_visible_in_tree() and hud.chat.find_child("BackToLetters", true, false).is_visible_in_tree(), "a tap opens it, with the way back over it")
 	check(gs.talk.unread(gs.talk.PRIVATE) == 0, "read")
+	hud.chat.go_back()
+	await frames()
+	check(not hud.chat.visible and d.visible and d._mode == "reports", "back to the Ulak")
+	d.close()
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(gs.to_dict()))
 	check(gs.from_dict(saved) and gs.talk.lines(room).size() == 2, "kept with the game")
 	hud.chat.close()

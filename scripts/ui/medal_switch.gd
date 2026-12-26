@@ -1,5 +1,5 @@
 extends Button
-## A switch of the settings: an enamel medallion with a picture. Turquoise with a green seal when it
+## A switch of the settings: a brass medal with a picture. Blue with a green seal when it
 ## is on, grey and crossed out when it is off. The word stands under it.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
@@ -44,16 +44,19 @@ func show_state() -> void:
 
 func _draw() -> void:
 	var on := text == "Açık"
-	var disc := Rect2(Vector2((size.x - DISC) * 0.5, 2), Vector2(DISC, DISC))
-	draw_style_box(UiTheme.box(Color(0.2, 0.12, 0.05, 0.25), Color.TRANSPARENT, 0, 24), Rect2(disc.position + Vector2(0, 4), disc.size))
-	draw_style_box(UiTheme.box(Color("8a5a1a") if on else Color("8b8069"), Color.TRANSPARENT, 0, 24), disc)
-	draw_style_box(UiTheme.box(Color("f0cb74") if on else Color("b7ab90"), Color.TRANSPARENT, 0, 22), disc.grow(-1.5))
-	var face := disc.grow(-5.0)
-	draw_style_box(UiTheme.box(Color("125a60") if on else Color("6f6857"), Color.TRANSPARENT, 0, 19), face)
-	draw_style_box(UiTheme.box(Color("1f8288") if on else Color("80786a"), Color.TRANSPARENT, 0, 19), Rect2(face.position, face.size * Vector2(1, 0.56)))
+	var at := Vector2(size.x * 0.5, DISC * 0.5 + 2.0)
+	var r := DISC * 0.5
+	draw_circle(at + Vector2(0, 4), r, Color(0.2, 0.12, 0.05, 0.28), true, -1.0, true)
+	draw_circle(at, r, Color("8a5a1a") if on else Color("7d735e"), true, -1.0, true)
+	draw_circle(at - Vector2(0, 1), r - 1.5, Color("e8bd5e") if on else Color("b3a78d"), true, -1.0, true)
+	draw_circle(at, r - 5.0, Color("5b3a12") if on else Color("655d4d"), true, -1.0, true)
+	draw_circle(at, r - 6.5, Color("1f4a6b") if on else Color("77705f"), true, -1.0, true)
+	draw_circle(at - Vector2(0, r * 0.2), r * 0.6, Color(1, 1, 1, 0.05), true, -1.0, true)
 	if _pic:
-		draw_texture_rect(_pic, disc.grow(-18.0), false, Color.WHITE if on else Color(0.86, 0.84, 0.8, 0.6))
-	var seal := disc.end - Vector2(9, 11)
+		var s := r * 1.24
+		var share := _pic.get_size() / maxf(_pic.get_width(), _pic.get_height())
+		draw_texture_rect(_pic, Rect2(at - share * s / 2.0, share * s), false, Color.WHITE if on else Color(0.8, 0.78, 0.74, 0.55))
+	var seal := at + Vector2(r, r) * 0.72
 	draw_circle(seal, 15.0, Color("fff3df"), true, -1.0, true)
 	draw_circle(seal, 12.5, Paper.GREEN if on else Paper.RED, true, -1.0, true)
 	if on:

@@ -62,6 +62,7 @@ const Siege := preload("res://scripts/core/siege.gd")
 const Vali := preload("res://scripts/core/vali.gd")
 const Meydan := preload("res://scripts/core/meydan.gd")
 const Sohbet := preload("res://scripts/core/sohbet.gd")
+const Isim := preload("res://scripts/core/isim.gd")
 const DayLight := preload("res://scripts/day_light.gd")
 const Akin := preload("res://scripts/core/akin.gd")
 const Allies := preload("res://scripts/core/allies.gd")
@@ -78,6 +79,7 @@ const Fetih := preload("res://scripts/core/fetih.gd")
 const Devriye := preload("res://scripts/core/devriye.gd")
 const Naval := preload("res://scripts/core/naval.gd")
 const Settle := preload("res://scripts/core/settle.gd")
+const Kesif := preload("res://scripts/core/kesif.gd")
 const MAX_REPORTS := 30
 const MAX_NEWS := 60
 ## The four advisors, as in the top right corner of the screen.
@@ -193,14 +195,30 @@ var naval: Naval = Naval.new(self)
 var pazar: Dictionary = bazaar.fresh()
 ## Founding sancaks and choosing the capital.
 var settle: Settle = Settle.new(self)
-const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c"]
-## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.svg.
+const FLAG_COLORS := ["b3262b", "2f6b5a", "3b5f9c", "7a3f8c", "b3872a", "3a3a3a", "1f8a94", "1c2f57", "c2571f", "6e1f3a", "6b7a2a", "8a5a3c",
+	"e6d8b8", "dba52a", "2c8a3e", "103f34", "4a90c4", "c4496a", "647583", "e07a2c"]
+const FLAG_NAMES := ["Al", "Çam yeşili", "Deniz mavisi", "Mor", "Hardal", "Kömür", "Turkuaz", "Gece mavisi", "Kiremit", "Vişne", "Zeytin", "Toprak",
+	"Fildişi", "Altın sarısı", "Zümrüt", "Orman", "Gök mavisi", "Gül", "Çelik", "Turuncu"]
+## The player's arma (emblem) on the profile medallion: assets/ui/emblems/<id>.webp.
 const EMBLEMS := ["hilal", "yildiz", "lale", "nar", "selvi", "gemi", "kule", "pala", "kalkan", "kartal",
-	"capa", "gunes", "yay", "tug", "karanfil", "anahtar", "kandil", "migfer", "top", "teber", "kilic", "zeytin", "ruzgar", "kopru", "kavuk", "kitap", "kurt", "aslan"]
+	"capa", "gunes", "yay", "tug", "karanfil", "anahtar", "kandil", "migfer", "top", "teber", "kilic", "zeytin", "ruzgar", "kopru", "kavuk", "kitap", "kurt", "aslan",
+	"boga", "geyik", "ayi", "at", "baykus", "yilan", "akrep", "yunus", "ari", "koc", "fil", "atnali", "terazi", "kumsaati", "yaba", "oklar", "gurz", "hancer", "dumen", "fener",
+	"gul", "simsek", "alev", "dag", "yuzuk", "ibrik", "cinar", "basak", "uzum", "davul", "nazar", "sorguc"]
+## As the picker lays them out.
+const EMBLEM_GROUPS := {
+	"Hayvanlar": ["kurt", "aslan", "kartal", "at", "atnali", "boga", "geyik", "ayi", "koc", "fil", "baykus", "yunus", "yilan", "akrep", "ari"],
+	"Cenk": ["kilic", "pala", "hancer", "teber", "gurz", "yay", "oklar", "kalkan", "migfer", "top"],
+	"Deniz": ["gemi", "capa", "dumen", "fener", "yaba"],
+	"Gök ve toprak": ["hilal", "yildiz", "gunes", "simsek", "alev", "cinar", "selvi", "lale", "gul", "karanfil", "zeytin", "nar", "uzum", "basak", "dag"],
+	"Şan ve uğur": ["sorguc", "kavuk", "tug", "davul", "yuzuk", "terazi", "anahtar", "kule", "kopru", "ruzgar", "kitap", "kandil", "ibrik", "kumsaati", "nazar"],
+}
 const EMBLEM_NAMES := {"hilal": "Hilal", "yildiz": "Sekiz köşeli yıldız", "lale": "Lale", "nar": "Nar",
 	"selvi": "Selvi", "gemi": "Kadırga", "kule": "Kule", "pala": "Pala", "kalkan": "Kalkan", "kartal": "Kartal",
 	"capa": "Çapa", "gunes": "Güneş", "yay": "Ok ve yay", "tug": "Tuğ", "karanfil": "Karanfil", "anahtar": "Kale anahtarı", "kandil": "Kandil", "migfer": "Miğfer",
-	"top": "Top", "teber": "Teber", "kilic": "Çifte kılıç", "zeytin": "Zeytin dalı", "ruzgar": "Rüzgâr gülü", "kopru": "Köprü", "kavuk": "Kavuk", "kitap": "Kitap", "kurt": "Bozkurt", "aslan": "Aslan", "ozel": "Kendi sancağın"}
+	"top": "Top", "teber": "Teber", "kilic": "Çifte kılıç", "zeytin": "Zeytin dalı", "ruzgar": "Rüzgâr gülü", "kopru": "Köprü", "kavuk": "Kavuk", "kitap": "Kitap", "kurt": "Bozkurt", "aslan": "Aslan",
+	"boga": "Boğa", "geyik": "Geyik", "ayi": "Ayı", "at": "At", "baykus": "Baykuş", "yilan": "Yılan", "akrep": "Akrep", "yunus": "Yunus", "ari": "Arı", "koc": "Koç", "fil": "Fil",
+	"atnali": "Nal ve nazar", "terazi": "Terazi", "kumsaati": "Kum saati", "yaba": "Üç dişli yaba", "oklar": "Üç ok", "gurz": "Çifte gürz", "hancer": "Hançer", "dumen": "Dümen", "fener": "Deniz feneri",
+	"gul": "Gül", "simsek": "Şimşek", "alev": "Alev", "dag": "Yüce dağ", "yuzuk": "Yakut yüzük", "ibrik": "İbrik", "cinar": "Ulu çınar", "basak": "Başak", "uzum": "Üzüm", "davul": "Davul", "nazar": "Nazar", "sorguc": "Sorguç", "ozel": "Kendi sancağın"}
 const NAME_MIN := 2
 const NAME_MAX := 20
 ## True while advance() integrates a step, so time-limited bonuses use the simulated clock.
@@ -229,6 +247,8 @@ var workers: Dictionary:
 var sites: Dictionary:
 	get: return island_sites.get(city.get("island", ""), {})
 var created_at := 0.0
+## A new game nobody has entered yet: its first hours wait for the player (begin_reign).
+var unseen := false
 var last_tick := 0.0
 ## How far this game was moved back because the phone's clock was ("skew"), and how much
 ## of that the town has lived ahead of its time and still has to stand still for ("owed").
@@ -240,9 +260,17 @@ var _save_timer := 0.0
 const PULSE := 0.2
 
 func _ready() -> void:
-	if not load_game():
-		new_game()
-		save_game()
+	open_or_begin()
+
+## Opens the save, or begins anew when there is none or nothing of it can be read.
+func open_or_begin() -> void:
+	var there := FileAccess.file_exists(save_path)
+	if load_game():
+		return
+	new_game()
+	if there:
+		add_news("divan", "Kayıt dosyası okunamadı, yedeği de yoktu; yeni bir devlet kuruldu. Eski dosya silinmedi, kenarda duruyor.", now(), 0)
+	save_game()
 
 var _tell := false
 
@@ -312,6 +340,7 @@ func new_game() -> void:
 	ships = 0
 	_next_id = 1
 	created_at = now()
+	unseen = true
 	last_tick = created_at
 	time_debt = {"skew": 0.0, "owed": 0.0}
 	ilim = 0.0
@@ -330,6 +359,20 @@ func new_game() -> void:
 	cities.append(capital)
 	_dirty = true
 	_emit_all()
+
+## The player enters the town for the first time: what is counted from the beginning (the early
+## bags, the first chests) begins now, however long the cover stood open. Only once.
+func begin_reign() -> void:
+	if not unseen:
+		return
+	unseen = false
+	advance()
+	created_at = now()
+	cities[0]["gifts"] = []
+	cities[0]["gift_at"] = created_at + GIFT_FIRST
+	stats.erase("chests")
+	_dirty = true
+	gifts_changed.emit()
 
 ## A city with empty plots except the starting Divan, no goods and no people.
 func _make_city(city_name: String, island_id: String, spot: String) -> Dictionary:
@@ -935,6 +978,7 @@ func _next_event_after(t: float) -> float:
 	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(minf(works.next_event(t), towers.next_event(t)), minf(tales.next_event(t), minf(minf(campaign.next_event(t), patrol.next_event(t)), minf(goc.next_event(t), minf(yurt.next_event(t), minf(forts.next_event(t), fermans.next_event(t))))))))))
 
 func _handle_events(t: float) -> void:
+	_ensure_tasks(t)   # what ends after midnight belongs to the new day, seen or not
 	var before := _catching
 	_catching = t < now() - 1.0
 	_events(t)
@@ -1070,8 +1114,18 @@ func _finish_jobs(t: float) -> Array[Dictionary]:
 		if safe and not shielded():
 			stats["shield_off"] = 1
 			stats["shield_word"] = 1   # the Vezir still has to say so
+		if job["building"] == "divan" and current == 0:
+			_tell_opening(int(job["target_level"]), float(job["finish"]))
 		_dirty = true
 	return finished
+
+## The Serasker tells once what the grown Divanhane opened, with the way to it.
+func _tell_opening(level: int, t: float) -> void:
+	for o in Kesif.at_level(self, level):
+		if o["go"] == "conquest":
+			add_news("serasker", "%s yolunda kervanlar yağmalanıyor. Artık fetih seferine çıkabilirsin." % campaign.land(0)["name"], t, -1, o["go"])
+		elif o["go"] == "pashas":
+			add_news("serasker", "Divanında bir paşaya %syer açıldı. Yer boş durur; gönlünü kazandığın paşa gelip oturur." % ("" if pashas.list.is_empty() else "daha "), t, -1, o["go"])
 
 # --- Construction ----------------------------------------------------------
 
@@ -1218,7 +1272,7 @@ func cancel_job(plot_id: String) -> bool:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": SAVE_VERSION, "saved_at": now(), "created_at": created_at, "last_tick": last_tick,
+		"version": SAVE_VERSION, "saved_at": now(), "created_at": created_at, "unseen": unseen, "last_tick": last_tick,
 		"cities": cities.duplicate(true), "current": current, "island_sites": island_sites.duplicate(true),
 		"ilim": ilim, "researched": researched.duplicate(), "ships": ships,
 		"missions": missions.duplicate(true), "next_id": _next_id,
@@ -1288,8 +1342,37 @@ func readable(data: Dictionary) -> bool:
 		return false
 	if version < 5:
 		return data.get("plots") is Dictionary
-	return data.get("cities") is Array and data["cities"].any(func(c):
-		return c is Dictionary and not GameData.island_data(String(c.get("island", ""))).is_empty())
+	if not data.get("cities") is Array or not data["cities"].all(_whole_city):
+		return false
+	# Islands of the old sea are gone; Goc.mend finds their towns a new one.
+	return int(data.get("sea", 1)) < SEA_VERSION and not data["cities"].is_empty() \
+		or data["cities"].any(func(c): return not GameData.island_data(String(c.get("island", ""))).is_empty())
+
+## A town in a save has its buildings and its stores; without them the file is torn, not old.
+func _whole_city(c: Variant) -> bool:
+	if not c is Dictionary or not c.get("plots") is Dictionary or not c.get("resources") is Dictionary:
+		return false
+	if c["plots"].is_empty() or not c["plots"].values().all(func(p): return p is Dictionary):
+		return false
+	return ["akce", "kereste"].all(func(res): return c["resources"].get(res) is float or c["resources"].get(res) is int)
+
+## Whether nothing is missing from the save: every plot says what stands on it, every town has its
+## Divanhane, every building and island is known. What fails here may still be readable(); it is
+## then the last resort, after the spares, and never becomes a spare itself.
+func whole(data: Dictionary) -> bool:
+	if not readable(data):
+		return false
+	if int(data["version"]) < 5:
+		return true
+	var here := int(data.get("sea", 1)) >= SEA_VERSION
+	return data["cities"].all(func(c): return _sound_town(c) and (not here or not GameData.island_data(String(c.get("island", ""))).is_empty()))
+
+func _sound_town(c: Dictionary) -> bool:
+	return c["plots"].values().all(_sound_plot) and c["plots"].values().any(func(p): return p["building"] == "divan" and int(p["level"]) > 0)
+
+func _sound_plot(p: Dictionary) -> bool:
+	return p.get("building") is String and (p.get("level") is float or p.get("level") is int) and int(p["level"]) >= 0 \
+		and (GameData.has_building(p["building"]) if p["building"] != "" else int(p["level"]) == 0)
 
 func from_dict(data: Dictionary) -> bool:
 	if not readable(data):
@@ -1314,11 +1397,13 @@ func from_dict(data: Dictionary) -> bool:
 		stats["shield_off"] = 1
 	_emit_all()
 	advance()
+	forts.bring_back()
 	return true
 
 func _load_empire(data: Dictionary) -> void:
 	new_game()
 	created_at = float(data.get("created_at", now()))
+	unseen = data.get("unseen") == true
 	last_tick = float(data.get("last_tick", data.get("saved_at", now())))
 	time_debt = data["time_debt"]
 	_next_id = int(data.get("next_id", 1))
@@ -1340,6 +1425,7 @@ func _load_empire(data: Dictionary) -> void:
 	if cities.is_empty():
 		new_game()
 		return
+	_mend_names()
 	for island_id in data.get("island_sites", {}):
 		_ensure_sites(island_id)
 		for res in island_sites.get(island_id, {}):
@@ -1364,8 +1450,6 @@ func _load_empire(data: Dictionary) -> void:
 	game_id = String(data.get("game_id", game_id))
 	if typeof(data.get("stats")) == TYPE_DICTIONARY:
 		stats = data["stats"].duplicate()
-		if int(stats.get("raids_won", 0)) > 0:
-			stats["shield_off"] = 1
 	for owner in data.get("treaties", []):
 		treaties.append(String(owner))
 	if typeof(data.get("grudges")) == TYPE_DICTIONARY:
@@ -1387,7 +1471,7 @@ func _load_empire(data: Dictionary) -> void:
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:
 		var p: Dictionary = data["profile"]
-		profile["name"] = _clean_name(String(p.get("name", ""))) if _clean_name(String(p.get("name", ""))) != "" else profile["name"]
+		profile["name"] = Isim.mend(String(p.get("name", "")), NAME_MIN, NAME_MAX, profile["name"])
 		profile["flag"] = clampi(int(p.get("flag", 0)), 0, FLAG_COLORS.size() - 1)
 		profile["emblem"] = String(p.get("emblem", "hilal")) if String(p.get("emblem", "")) in EMBLEMS else "hilal"
 		profile["own_arma"] = bool(p.get("own_arma", false))
@@ -1471,6 +1555,8 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	for plot_id in raw.get("plots", {}):
 		if c["plots"].has(plot_id):
 			var p: Dictionary = raw["plots"][plot_id]
+			if not p.has("building") and c["plots"][plot_id]["building"] != "":
+				continue   # torn: the Divanhane of a new town rather than an empty square
 			var b := String(p.get("building", ""))
 			c["plots"][plot_id] = {"building": b if GameData.has_building(b) else "", "level": int(p.get("level", 0)) if GameData.has_building(b) else 0}
 	c["queue"].clear()
@@ -1514,6 +1600,7 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 ## Saves before version 5 held one city at the top level.
 func _load_single_city(data: Dictionary, version: int) -> void:
 	new_game()
+	unseen = false
 	created_at = float(data.get("created_at", now()))
 	last_tick = float(data.get("last_tick", data.get("saved_at", now())))
 	var raw := data.duplicate(true)
@@ -1561,6 +1648,13 @@ func ship_capacity() -> int:
 		hold = maxf(hold, GameData.effect("iskele", "ship_load", building_level("iskele", i)))
 	return roundi(hold * (1.0 + bonus("ship_capacity_pct") / 100.0))
 
+## And the more soldiers it takes aboard.
+func ship_places() -> int:
+	var men := float(GameData.battle_rule("troops_per_ship", 50))
+	for i in cities.size():
+		men = maxf(men, GameData.effect("iskele", "troop_load", building_level("iskele", i)))
+	return roundi(men * (1.0 + bonus("ship_capacity_pct") / 100.0))
+
 func ships_away() -> int:
 	var n := 0
 	for m in missions:
@@ -1570,9 +1664,11 @@ func ships_away() -> int:
 func ships_free() -> int:
 	return ships - ships_away()
 
+## Steep for the first ships; past `price_calm_from` of them the yards are used to it.
 func ship_price() -> int:
 	var rule: Dictionary = GameData.econ("ships", {})
-	return ceili(float(rule.get("base_price", 300)) * pow(float(rule.get("price_growth", 1.35)), ships) / 10.0) * 10
+	var steep := mini(ships, int(rule.get("price_calm_from", 10)))
+	return ceili(float(rule.get("base_price", 300)) * pow(float(rule.get("price_growth", 1.35)), steep) * pow(float(rule.get("price_calm", 1.12)), ships - steep) / 10.0) * 10
 
 ## Ships are bought in a city with an İskele.
 func can_buy_ship() -> bool:
@@ -2153,12 +2249,23 @@ func forecast(island_id: String, spot: String, army: Dictionary, pasha := "") ->
 	var fight := Battle.fight(army, known["units"], int(known.get("wall", town["wall"])), battle_bonus(pashas.of(pasha)), {}, int(town["level"]))
 	return {"won": fight["won"], "lost_pct": roundi(100.0 * Battle.count(fight["attacker"]["lost"]) / Battle.count(army))}
 
-## Land soldiers' ship places ("size") divided by places per şayka.
-func ships_for_troops(army: Dictionary) -> int:
+func army_places(army: Dictionary) -> int:
 	var size := 0
 	for unit_id in army:
 		size += int(army[unit_id]) * int(GameData.unit(unit_id).get("size", 1))
-	return ceili(float(size) / float(GameData.battle_rule("troops_per_ship", 25)))
+	return size
+
+## Land soldiers' ship places ("size") divided by places per şayka.
+func ships_for_troops(army: Dictionary) -> int:
+	return ceili(float(army_places(army)) / ship_places())
+
+## The şaykas that sail with a raid: those the men need and empty ones for the plunder.
+## extra < 0: one for every few men (`loot_places_per_ship`), as far as there are any.
+func ships_for_raid(army: Dictionary, extra := -1) -> int:
+	var need := ships_for_troops(army)
+	if extra < 0:
+		extra = ceili(float(army_places(army)) / float(GameData.battle_rule("loot_places_per_ship", 25))) - need
+	return need + clampi(extra, 0, maxi(0, ships_free() - need))
 
 ## kind: "raid" (plunder and sail home) or "occupy" (plunder, then hold the town).
 func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid") -> Mission:
@@ -2353,14 +2460,14 @@ func send_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
 
 ## Sends soldiers on şaykas, with warships as escort, to plunder (or occupy) a neighbour town.
 ## lead: the player means to lead the fight himself (an akın); an occupation stays the Serasker's.
-func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid", lead := false, pasha := "") -> Mission:
+func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid", lead := false, pasha := "", extra := -1) -> Mission:
 	advance()
 	var result := check_raid(island_id, spot, army, fleet, kind)
 	if result != Mission.OK:
 		return result
 	var sent := _take_home(army)
 	var escort := _take_home(fleet)
-	_launch(kind, island_id, spot, {}, ships_for_troops(sent), "")
+	_launch(kind, island_id, spot, {}, ships_for_raid(sent, extra), "")
 	missions[-1]["units"] = sent
 	missions[-1]["fleet"] = escort
 	pashas.lead(pasha, missions[-1])
@@ -2787,9 +2894,21 @@ func mark_report_read(report_id: String) -> void:
 			_dirty = true
 			reports_changed.emit()
 
+## All of them, or one kind, are read.
+func mark_reports_read(filter := "all") -> void:
+	for r in reports:
+		if filter == "all" or report_group(r) == filter:
+			r["read"] = true
+	_dirty = true
+	reports_changed.emit()
+
 ## Throws reports away: all, or one kind ("letter", "spy", "battle"). Returns how many.
 func clear_reports(filter := "all") -> int:
-	var keep := reports.filter(func(r): return filter != "all" and report_group(r) != filter)
+	return delete_reports(reports.filter(func(r): return filter == "all" or report_group(r) == filter).map(func(r): return r.get("id", "")))
+
+## Throws away exactly these; what came in the meantime stays.
+func delete_reports(ids: Array) -> int:
+	var keep := reports.filter(func(r): return not r.get("id", "") in ids)
 	var gone := reports.size() - keep.size()
 	if gone > 0:
 		reports.assign(keep)
@@ -2860,6 +2979,44 @@ func quest_progress(q: Dictionary) -> Array[int]:
 				if coffee_serving(i):
 					have = maxi(have, coffee_step(i))
 	return [mini(have, need), need]
+
+## What the goal waits for when the player can only wait or has to make room first, or "".
+## `brief` is for the chip on the screen.
+func quest_hint(q: Dictionary, brief := false) -> String:
+	var goal: Dictionary = q.get("goal", {})
+	var p := quest_progress(q)
+	if p[0] >= p[1]:
+		return ""
+	match goal.get("type", ""):
+		"gifts":
+			if not gifts().is_empty():
+				var bags := _bags(gifts())
+				var boxes := gifts().size() - bags
+				var what := " ve ".join(([] if bags == 0 else ["%d kese" % bags]) + ([] if boxes == 0 else ["%d sandık" % boxes]))
+				return "%s bekliyor" % what if brief else "%s binaların üstünde bekliyor.%s" % [what, " Sandık da sayılır." if boxes > 0 else ""]
+			var next := format_duration(Kesif.next_gift(self))
+			return "yeni kese · %s" % next if brief else "Şimdi bekleyen kese yok; yenisi %s sonra belirir." % next
+		"building":
+			for c in cities:
+				for job in c["queue"]:
+					if job["building"] == goal["building"] and int(job["target_level"]) >= p[1]:
+						var left := format_duration(ceili(float(job["finish"]) - now()))
+						return "inşaat · %s" % left if brief else "Ustalar işin başında: %s sonra hazır." % left
+		"units":
+			var coming := p[0]
+			var last := 0.0
+			for c in cities:
+				for batch in c["training"]:
+					if coming < p[1] and GameData.unit(batch["unit"]).get("kind", "") == goal.get("kind", "land"):
+						coming += int(batch["count"])
+						last = maxf(last, float(batch["finish"]))
+			if coming >= p[1]:
+				var left := format_duration(ceili(last - now()))
+				return "talimde · %s" % left if brief else "Askerin talimde: %s sonra hazır. O sırada başka işe bakabilirsin." % left
+			if citizens() < p[1] - coming:
+				return "boş halk %d / %d" % [citizens(), p[1] - coming] if brief else \
+					"%d kişi daha asker olacak, şehirde boş halk %d. Divanhane'de işçiyi ya da Medrese'de âlimi azalt; Divanhane büyüdükçe nüfus da artar." % [p[1] - coming, citizens()]
+	return ""
 
 func quest_done() -> bool:
 	var q := current_quest()
@@ -3254,8 +3411,8 @@ func _achievement_def(id: String) -> Dictionary:
 	return {}
 
 ## Draws today's tasks once a day.
-func _ensure_tasks() -> void:
-	var key := day_key(now())
+func _ensure_tasks(at := -1.0) -> void:
+	var key := day_key(now() if at < 0.0 else at)
 	if String(tasks.get("day", "")) >= key:
 		return
 	var pool: Array = []
@@ -4388,15 +4545,26 @@ func _default_profile() -> Dictionary:
 	return {"tugra": 20, "reward_level": 1, "ledger_until": 0, "berat_until": 0, "boosts": {}, "vip_points": 0, "tugra_log": [], "ornaments": [], "ornament": "",
 		"name": "Bey", "flag": 0, "emblem": "hilal", "intro": false, "notify": {"build": true, "attack": true, "daily": true}}
 
-## Trims and checks a name: letters, digits, spaces and a few marks, NAME_MIN..NAME_MAX long. "" when not allowed.
+## The name as it is kept (core/isim.gd), "" when not allowed.
 func _clean_name(text: String) -> String:
-	var t := " ".join(text.strip_edges().split(" ", false))
-	if t.length() < NAME_MIN or t.length() > NAME_MAX:
-		return ""
-	for ch in t:
-		if not (ch.is_valid_identifier() or ch in " -'.0123456789" or ch.unicode_at(0) > 127):
-			return ""
-	return t
+	return Isim.clean(text, NAME_MIN, NAME_MAX)
+
+const NAME_RULE := "Ad %d–%d işaret olsun: harf, rakam, boşluk, - ' ve . olur; en az bir harf ister." % [NAME_MIN, NAME_MAX]
+
+## Does another town of the player carry this name, or one that looks the same?
+func name_taken(text: String, but := -1) -> bool:
+	return range(cities.size()).any(func(i): return i != but and Isim.key(cities[i]["name"]) == Isim.key(text))
+
+## Towns of old saves whose name cannot be read, or looks like another's, get one that can.
+func _mend_names() -> void:
+	for i in cities.size():
+		var good := Isim.mend(cities[i]["name"], NAME_MIN, NAME_MAX, GameData.world.get("home_city", "Payitaht") if i == 0 else "Sancak")
+		var name_ := good
+		var n := 2
+		while range(i).any(func(j): return Isim.key(cities[j]["name"]) == Isim.key(name_)):
+			name_ = "%s %d" % [good.left(NAME_MAX - 3), n]
+			n += 1
+		cities[i]["name"] = name_
 
 func set_player_name(text: String) -> bool:
 	var t := _clean_name(text)
@@ -4411,7 +4579,7 @@ func rename_city(index: int, text: String) -> bool:
 	var t := _clean_name(text)
 	if t == "" or index < 0 or index >= cities.size():
 		return false
-	if cities.any(func(c): return c["name"] == t and c != cities[index]):
+	if name_taken(t, index):
 		return false
 	cities[index]["name"] = t
 	_dirty = true
@@ -4901,8 +5069,11 @@ func score() -> Dictionary:
 # --- Advisors --------------------------------------------------------------
 
 ## A line in an advisor's news, newest first. city: the city it is about, or -1.
-func add_news(advisor: String, text: String, t := -1.0, city_i := -1) -> void:
+## go = the page it is about (city_dialog.gd _advisor_go), or "".
+func add_news(advisor: String, text: String, t := -1.0, city_i := -1, go := "") -> void:
 	news.push_front({"advisor": advisor, "text": text, "time": now() if t < 0.0 else t, "read": false, "city": city_i})
+	if go != "":
+		news[0]["go"] = go
 	while news.size() > MAX_NEWS:
 		news.pop_back()
 	_dirty = true
@@ -4940,7 +5111,7 @@ const TRADE := ["mal", "ticaret", "kereste", "mermer", "kahve", "çini", "güher
 ## stand in the private talks (core/sohbet.gd).
 ## Returns "" or why it could not be sent. Players get theirs through Social.mail_send.
 func write_letter(owner: String, town: String, text: String, to := {}) -> String:
-	text = text.strip_edges().left(LETTER_MAX)
+	text = Sohbet.clean(text.strip_edges().left(LETTER_MAX))
 	if text == "":
 		return "Mektup boş; önce iki satır yaz."
 	for l in talk.data["letters"].get(owner, {}).get("lines", []):
@@ -5193,7 +5364,7 @@ func save_game() -> bool:
 	if file == null:
 		push_error("Kayıt yazılamadı: %s" % error_string(FileAccess.get_open_error()))
 		return false
-	file.store_string(JSON.stringify(to_dict()))
+	file.store_string(sealed(to_dict()))
 	file.close()
 	var dir := DirAccess.open(save_path.get_base_dir())
 	if dir == null or dir.rename(tmp.get_file(), save_path.get_file()) != OK:
@@ -5203,20 +5374,42 @@ func save_game() -> bool:
 	_keep_spare()
 	return true
 
+## The save, else its spares; a damaged one is read for what is left of it only when no whole one
+## is found. The damaged file itself is kept aside, never written over: it may hold weeks of play.
 func load_game() -> bool:
 	if _read_save(save_path):
 		_keep_spare(true)
 		return true
-	if FileAccess.file_exists(save_path):
+	var torn := save_path + ".bozuk"
+	var had := FileAccess.file_exists(save_path)
+	if had:
 		push_warning("Kayıt okunamadı, yedeğine bakılıyor")
-		# Kept aside, never written over: it may hold weeks of play.
-		DirAccess.rename_absolute(save_path, save_path + ".bozuk")
+		DirAccess.rename_absolute(save_path, torn)
 	for path in [save_path + SPARE, save_path + SPARE_OLD]:
 		if _read_save(path):
 			var old := Time.get_unix_time_from_system() - FileAccess.get_modified_time(path)
 			add_news("divan", "Kayıt dosyası bozulmuştu, yedeğinden açıldı (%s)." % format_ago(maxi(0, int(old))), now(), 0)
 			return true
+	for path in ([torn] if had else []) + [save_path + SPARE, save_path + SPARE_OLD]:
+		if _read_save(path, false):
+			add_news("divan", "Kayıt dosyası hasar görmüştü; okunabilen kısmı açıldı.", now(), 0)
+			return true
 	return false
+
+const SEAL := ',"muhur":"'
+
+## The text of a save with its own fingerprint at the end, so that a file changed by a failing disk
+## is told from a good one even when it can still be read.
+static func sealed(data: Dictionary) -> String:
+	var text := JSON.stringify(data)
+	return text.left(-1) + SEAL + text.md5_text() + '"}'
+
+## False when the fingerprint does not fit. Saves from before 0.77 have none.
+static func seal_fits(text: String) -> bool:
+	var at := text.length() - SEAL.length() - 34
+	if at > 0 and text.substr(at, SEAL.length()) == SEAL:
+		return (text.left(at) + "}").md5_text() == text.substr(at + SEAL.length(), 32)
+	return not text.contains('"muhur":"')
 
 ## Two spares of the save: the newest good one and one at least SPARE_EVERY older.
 const SPARE := ".yedek"
@@ -5232,18 +5425,20 @@ func _keep_spare(fresh := false) -> void:
 	if not due and not fresh:
 		return
 	if not fresh:
-		var back: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-		if not back is Dictionary or not readable(back):
+		var text := FileAccess.get_file_as_string(save_path)
+		var back: Variant = JSON.parse_string(text)
+		if not seal_fits(text) or not back is Dictionary or not whole(back):
 			return
 	if due and there:
 		DirAccess.rename_absolute(spare, save_path + SPARE_OLD)
 	DirAccess.copy_absolute(save_path, spare)
 
-func _read_save(path: String) -> bool:
+func _read_save(path: String, strict := true) -> bool:
 	if not FileAccess.file_exists(path):
 		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(parsed) != TYPE_DICTIONARY or not from_dict(parsed):
+	var text := FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY or strict and not (seal_fits(text) and whole(parsed)) or not from_dict(parsed):
 		return false
 	_dirty = false
 	return true
@@ -5298,6 +5493,14 @@ static func format_change(value: float) -> String:
 ## 10 -> "+%10", -20 -> "-%20": the Turkish order.
 static func format_percent(value: float) -> String:
 	return "%s%%%d" % ["-" if roundi(value) < 0 else "+", absi(roundi(value))]
+
+## 12345 -> "12,3B" (bin), 1234567 -> "1,2M".
+static func format_short(value: float) -> String:
+	if value >= 1000000:
+		return ("%.1fM" % (floorf(value / 100000) / 10.0)).replace(".", ",")
+	if value >= 10000:
+		return ("%.1fB" % (floorf(value / 100) / 10.0)).replace(".", ",")
+	return format_amount(int(value))
 
 ## 1234 -> "1.234", Turkish thousands separator.
 static func format_amount(value: int) -> String:

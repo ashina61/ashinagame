@@ -187,6 +187,13 @@ func _at_the_gate() -> void:
 	var lost: int = gs.Battle.count(r["land"]["defender"]["lost"])
 	check(gs.Battle.count(gs.units_home()) == 120 - lost, "the fallen are gone from the barracks (%d)" % lost)
 	check(gs.incoming_attacks().is_empty(), "the enemy is gone")
+	# The beaten band throws down its drums, runs and is gone; the winners play on.
+	var beaten: String = "mavi" if a.hilals() > 0 else page.Camp.mine()
+	check(page._camp.things.any(func(t): return t.key == "" and t.tone == beaten and t.runs < INF), "the losers' band stops")
+	for i in 80:
+		page._camp.step(0.1)
+	check(page._camp.things.all(func(t): return t.man < 0) and page._camp.things.filter(func(t): return t.left >= 0).size() == 16, "sixteen men ran, their drums lie there")
+	check(page._camp.things.all(func(t): return t.tone == beaten or t.runs == INF), "the others stay")
 	page._show_end()
 	await process_frame
 	check(page.find_child("Home", true, false) != null, "the last word")

@@ -18,6 +18,23 @@ Oyunda yalnız Profil → Ayarlar → **Yakında** listesinde görünürler.
 | `pvp` | Gerçek oyunculara yağma, işgal, abluka | `pvp_attacks`; `pvp_attack` (himayedeki oyuncu korunur: tek şehir, Divan 8'in altında, hiç saldırmamış; aynı ittifak ve dostluk/saldırmazlık anlaşması engeller), `pvp_resolve` (yalnız savunan, varıştan sonra), `pvp_recall` | `pvp_attack`, `pvp_waiting`, `pvp_resolve`, `pvp_recall` |
 | `own_arma` | Berat sahibinin kendi sancak resmi | `own_armas`; resim önce **bekliyor** durur, Supabase'de `status` = `onayli` yapılmadan başka oyuncuya görünmez | `set_own_arma`, `own_armas` |
 
+## Muhtesip: şikâyetler kime gider (0.75, `0027_muhtesip.sql`)
+
+Oyunun görevlisi **Muhtesip**'tir (sen), yanına **yardımcılar** alabilir.
+
+1. Oyuncu bir sözün, mektubun ya da konunun yanındaki "Şikâyet et"e basar. Sunucu şikâyet
+   edilenin gerçek son sözlerini kendisi ekler; telefondan gelen yazıya güvenmez.
+2. Şikâyet Muhtesip'in kutusuna düşer (Menü → Muhtesip; kapı yalnız görevliye görünür).
+3. Karar: suçsuz, uyar, adını değiştir, sustur (yardımcı en çok 168 saat), yasakla (yalnız Muhtesip).
+   Her karar deftere yazılır, cezalar geri alınabilir. İki tarafa da sonuç bildirilir.
+4. Susturulan yazamaz, yasaklanan oyuna girince kapalı kapıyı, sebebi ve bitişi görür. İkisini de
+   sunucudaki tetikleyiciler uygular; telefonu değiştirmek işe yaramaz.
+
+Sunucu kurulunca bir kez Supabase SQL Editor'de:
+`select public.make_muhtesip('Oyundaki adın');` Yardımcılar sonra oyunun içinden atanır.
+Sunucu yokken yönetici panelindeki "Muhtesip masası" örnek şikâyetlerle çalışır.
+Eksik: oyuncunun kendi değiştirdiği ad henüz sunucuya gitmiyor (sunucu kurulunca eklenecek).
+
 ## Kilit nasıl çalışır
 
 İki anahtar birden açık olmalı:
@@ -33,8 +50,8 @@ yazılmış bir istek de kilidi aşamaz. Oyuncular `features` tablosunu yalnız 
 ## Açmadan önce yapılacaklar
 
 - **Her şeyden önce:** sunucuyu kurmak (`docs/cevrimici.md`) ve 0004'ü çalıştırmak.
-- **mail / chat / square:** Play Store oyuncu içeriği kuralı: engelleme ve şikâyet hazır. Şikâyetleri
-  okuyacak bir moderasyon düzeni (service_role ile `player_reports`) ve küfür süzgeci gerekir.
+- **mail / chat / square:** Play Store oyuncu içeriği kuralı: engelleme ve şikâyet hazır; şikâyetlere
+  Muhtesip bakar (yukarıda), küfür süzgeci oyunda. Açmadan önce `make_muhtesip` çalıştırılmalı.
 - **rankings:** ekonomi hâlâ telefonda hesaplanıyor; puan sınırı kaba hileyi durdurur, tam
   koruma için hesapların sunucuya taşınması gerekir.
 - **market / island:** mal telefonda düşülür, sunucu satıcının gerçekten malı olup olmadığını
@@ -54,7 +71,7 @@ yazılmış bir istek de kilidi aşamaz. Oyuncular `features` tablosunu yalnız 
 ```sh
 godot --headless --path . -s tests/social_smoke.gd   # kilitler, sahte sunucuyla çağrılar, Yakında listesi
 # SQL kuralları (boş veritabanında stub, bütün migration'lar ve seed_world.sql'den sonra):
-#   ... -f tests/sql/social_test.sql
+#   ... -f tests/sql/social_test.sql, tests/sql/muhtesip_test.sql
 ```
 
 ## Haftalık ittifak görevleri (açık)

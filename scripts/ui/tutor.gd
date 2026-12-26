@@ -19,8 +19,11 @@ var _count: Label
 var _next: Button
 var _hand: TextureRect
 var _time := 0.0
+var _lost := 0.0     # how long the place of a step has been gone
 var _typing: Tween
 
+## A step that needs a window goes back to the one that opens it ("back") when the window is gone,
+## after a break too; no step that waits is ever passed undone.
 ## Each: {"say", optional "at": () -> Rect2, "until": () -> bool, "free": all of the page can be used}.
 var steps: Array = []
 
@@ -31,22 +34,23 @@ func _init(ui: Control) -> void:
 		{"say": "Geldik %s! Burası senin şehrin. Gel, birlikte ayağa kaldıralım; iki dakika sürmez." % GameState.profile["name"]},
 		{"say": "Burası hazinen: kereste, mermer ve öbür mallar; üstünde akçen durur. Hepsi sen yokken de birikir.", "at": func(): return hud.top_bar_rect()},
 		{"say": "Önce kereste lazım. Şehrin kalbi olan Divanhane'ye dokun.", "at": func(): return _slot(_plot_of("divan")),
-			"until": func(): return hud.dialog.visible or hud.selected_plot() == _plot_of("divan")},
+			"until": func(): return hud.dialog.visible or hud.selected_plot() == _plot_of("divan"),
+			"do": func(): hud.dialog.open_building(_plot_of("divan"))},
 		{"say": "Şimdi parlayan düğmeye bas: yönetim odası orada.", "at": func(): return _rect(hud.manage_btn),
-			"until": func(): return hud.dialog.visible},
-		{"say": "Koru satırında işçi sayısını 30'a çıkar. İşte olmayan halk vergi verir, çalışan mal üretir.", "at": func(): return _workers(), "free": true,
-			"until": func(): return GameState.quest_step > 0 or GameState.quest_done()},
+			"until": func(): return hud.dialog.visible, "back": 2},
+		{"say": "Koru satırında işçi sayısını 30'a çıkar. İşte olmayan halk vergi verir, çalışan mal üretir.", "at": func(): return _workers(), "free": true, "back": 2,
+			"until": _goal},
 		{"say": "Aferin! Pencereyi kapat.", "at": func(): return hud.dialog.close_rect(), "until": func(): return not hud.dialog.visible},
 		{"say": "Görevlerin burada durur. Ödül hazır: dokun ve al!", "clear": true, "at": func(): return _rect(hud.quest_chip),
-			"until": func(): return hud.dialog.visible or GameState.quest_step > 0},
-		{"say": "Ödülü al!", "at": func(): return _button("Claim"), "until": func(): return GameState.quest_step > 0},
+			"until": func(): return hud.dialog.visible or GameState.quest_step > 0, "do": func(): hud.dialog.open_quest()},
+		{"say": "Ödülü al!", "at": func(): return _button("Claim"), "until": func(): return GameState.quest_step > 0, "back": 6},
 		{"say": "Güzel. Pencereyi kapat, ilk binanı kuralım.", "at": func(): return hud.dialog.close_rect(), "until": func(): return not hud.dialog.visible},
 		{"say": "Artı işaretli bir arsaya dokun.", "clear": true, "at": func(): return _slot(_free_plot()),
-			"until": func(): return hud.build_sheet.visible or _built("ambar")},
+			"until": func(): return hud.build_sheet.visible or _built("ambar"), "do": func(): hud.build_sheet.open(_free_plot())},
 		{"say": "Ambar'ı seç. Ambar malını saklar, yağmadan da korur.", "at": func(): return _card(),
-			"until": func(): return _built("ambar")},
+			"until": func(): return _built("ambar"), "back": 9},
 		{"say": "Ustalar işe koyuldu! Kalan süreyi buradan izlersin. İnşaat mal ister: önce kereste, sonra mermer.", "clear": true, "at": func(): return _rect(hud.queue_chip)},
-		{"say": "Korkma, Sultan'ın himayesindesin: Divanhane %d. seviyeye gelene kadar kimse sana saldıramaz." % GameState.shield_divan(), "at": func(): return hud.shield_rect()},
+		{"say": "Korkma, Sultan'ın himayesindesin: Divanhane %d. seviyeye gelene kadar kimse sana saldıramaz. Sen birine saldırır ya da ikinci şehrini kurarsan himaye erken biter." % GameState.shield_divan(), "at": func(): return hud.shield_rect()},
 		{"say": "Danışmanların sağda. Biri kırmızı yanarsa ona kulak ver.", "at": func(): return _rect(hud.advisor_bar)},
 		{"say": "Bu düğme seni adaya götürür: ocaklar, komşular ve deniz orada.", "at": func(): return _rect(hud.view_btn)},
 		{"say": "Bundan sonrası sende %s! Soldaki görevleri sırayla yap, gerisini ben anlatırım. Bu da benden küçük bir hediye." % GameState.profile["name"], "last": true},
@@ -111,6 +115,8 @@ func _ready() -> void:
 	_next.pressed.connect(func():
 		if steps[step].get("last", false):
 			finish(true)
+		elif steps[step].has("until"):
+			_help()
 		else:
 			_show(step + 1))
 	row.add_child(_next)
@@ -121,7 +127,29 @@ func _ready() -> void:
 	_hand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hand)
-	_show(clampi(int(GameState.profile.get("tutor", 0)), 0, steps.size() - 1))
+	var from := clampi(int(GameState.profile.get("tutor", 0)), 0, steps.size() - 1)
+	if from in range(3, 9) and not _goal():
+		from = 2
+	_show(int(steps[from].get("back", from)))
+
+## The first advice is done: thirty at the Koru.
+func _goal() -> bool:
+	return GameState.quest_step > 0 or GameState.quest_done()
+
+## Back to the step that opens the window this one needs.
+func _back() -> void:
+	hud.close_panel()
+	_show(int(steps[step]["back"]))
+
+## The place to touch cannot be seen: he does it for the player.
+func _help() -> void:
+	var s: Dictionary = steps[step]
+	if s.has("back"):
+		_back()
+	elif s.has("do"):
+		s["do"].call()
+	else:
+		hud.dialog.close()
 
 func _show(i: int) -> void:
 	step = i
@@ -151,7 +179,14 @@ func _process(delta: float) -> void:
 	while s.has("until") and s["until"].call():
 		_show(step + 1)
 		s = steps[step]
+	if step in range(5, 9) and not _goal():
+		hud.close_panel()
+		_show(2)
 	_look()
+	_lost = _lost + delta if steps[step].has("back") and not _hole.has_area() else 0.0
+	if _lost > 0.7:
+		_lost = 0.0
+		_back()
 
 func _look() -> void:
 	var s: Dictionary = steps[step]
@@ -159,7 +194,7 @@ func _look() -> void:
 	var view := get_viewport_rect().size
 	_hole = lit.grow(7.0).intersection(Rect2(Vector2.ZERO, view)) if lit.has_area() else Rect2()
 	# With nothing to point at, a step that waits must not lock the player in.
-	_next.visible = not s.has("until") or not _hole.has_area()
+	_next.visible = not s.has("until") or not _hole.has_area() and not s.has("back")
 	_count.visible = not _next.visible
 	_hand.visible = s.has("until") and _hole.has_area() and not s.get("free", false)
 	var under := _hole.position.y < 90.0
@@ -243,7 +278,7 @@ func _rect(c: Control) -> Rect2:
 
 func _workers() -> Rect2:
 	var row: Control = hud.dialog.body.find_child("WorkerRow_kereste", true, false)
-	if row == null:
+	if row == null or not row.is_visible_in_tree():
 		return Rect2()
 	hud.dialog.scroll.ensure_control_visible(row)
 	return row.get_global_rect()

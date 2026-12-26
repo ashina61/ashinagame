@@ -1,4 +1,5 @@
 # The band that plays while the army fights: b3/bin/python v40/mehter.py <out dir> [spp] [mehter_al mehter_mavi mehter_altin]
+# mehter_kac_<colour>: the band of a beaten army, who throws it all down and runs: three men's six steps, then what lies on the ground
 # one row per player, six moments of two beats: mehterbaşı, davul, zurna, boru, nakkare, zil, çevgân, kös, tuğ (sancak: not in the game, there the player's own flag flies)
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from savas import *
@@ -55,8 +56,31 @@ def player(T,who,f):
                 if x*x+y*y<13.5 and (x-1.7)**2+y*y>8: t=WHITE
                 t=mul(t,1.+.28*math.cos(ph-i*.38)); K.f('bez',q,None,t); K.f('bez',q[::-1],None,t)
     return {'basi':basi,'davul':davul,'zurna':zurna,'boru':boru,'nakkare':nakkare,'zil':zil,'cevgan':cevgan,'kos':kos,'tug':tug,'sancak':sancak}[who]
+def runner(T,who,f):
+    """One of the band without his instrument, running (six steps)."""
+    coat,dark,trim=T; other=(.12,.20,.42) if T is RED else (.66,.06,.05) if T is GALA else (.40,.44,.50); c,hat,beard=((coat,('sarik',WHITE),BLK),(other,('sarik',WHITE),GREY),(coat,('bork',WHITE),GREY))[who]
+    def go(K):
+        g=beden.POSE['gait']; beden.POSE['gait']=((f+who*.33)/6,'kac'); man(K,c,dark,hat,beard,(1.3,1.0,.45),long=False,arms=('kac','kac') if who!=1 else ('swing','swing'),trim=GOLDEN); beden.POSE['gait']=g
+    return go
+def lying(T,what):
+    """What the band left behind."""
+    coat=T[0]
+    def davul(K):
+        R=9.4; z=R; a=.5; ax=(math.cos(a),math.sin(a)); P=lambda s:(ax[0]*s,ax[1]*s,z); pipe(K,'bez',P(-5.4),P(5.4),R,coat,None,24); [pipe(K,'bez',P(s*5.4),P(s*5.9),R*.97,(1.35,1.2,.95),None,24) for s in(-1,1)]; [pipe(K,'altin',P(s*4.6),P(s*5.3),R+.4,GILT,None,24) for s in(-1,1)]; pipe(K,'ahsap',(6,-13,1),(17,-9,1),.75,(1.2,.8,.5),None,7); ball(K,17,-9,1.6,1.8,(.9,.35,.22))
+    def kos(K):
+        for s,x in((-1,-6.),(1,6.)): y=s*9.; K.lathe('bakir',x,y,[(3,2),(7.4,4.4),(9.8,10),(10.2,16.6)],24,(1.15,.85,.62)); K.lathe('altin',x,y,[(10.3,15.4),(10.7,16.2),(10.3,17)],24,GILT); K.lathe('bez',x,y,[(10.3,16.8),(9.6,17.5),(0,17.8)],24,(1.4,1.25,1.0)); K.lathe('ahsap',x,y,[(6.5,0),(7.4,1.4),(6.8,4)],16,(.9,.58,.38))
+        pipe(K,'ahsap',(14,2,1),(20,13,1),.7,(1.2,.8,.5),None,7); ball(K,20,13,1.6,2.,(1.3,.5,.35))
+    def boru(K):
+        L=[(-13,-3,1.),(-8,-2,1.1),(6,1,1.6),(11,2,2.4),(13.5,2.6,3.4)]; tube(K,'altin',L,[.5,.55,.8,1.4,3.4],(1.1,.95,.75),14); q=[(-6,-1.6,.6),(5,.9,.8),(3,8,.4),(-7,5.6,.4)]; K.f('bez',q,None,coat); K.f('bez',q[::-1],None,coat)
+    def zil(K):
+        for x,y in((-5,-3),(6,4)): K.lathe('altin',x,y,[(5.4,.4),(3,1.),(1.8,1.4),(0,2.6)],24,GILT)
+    def zurna(K): tube(K,'ahsap',[(-7,2,.9),(-6,1.8,.9),(4,-1.4,1.2),(7,-2.4,2.),(9,-3,2.9)],[.35,.7,.95,1.5,2.9],(.75,.36,.2),12); tube(K,'altin',[(8.6,-2.9,2.8),(9.3,-3.1,3.)],[2.8,3.1],GILT,14)
+    def tug(K): pipe(K,'ahsap',(-26,-6,1.),(22,5,1.4),.75,(.85,.2,.14),.65,8); ball(K,23.4,5.4,1.9,1.9,GILT,1.,'altin'); [tube(K,'tuy',[(x,x*.23,1.8),(x-4,x*.23+a*1.5,1.2),(x-9,x*.23+a*3,.8)],[.8,1.5,.3],t,7,.8) for x,t in((21,(.95,.88,.78)),(14,(.66,.09,.06))) for a in(-1,0,1)]
+    return dict(davul=davul,kos=kos,boru=boru,zil=zil,zurna=zurna,tug=tug)[what]
+LEFT=('davul','kos','boru','zil','zurna','tug')
 BAND=os.environ.get('WHO','').split() or ['basi','davul','zurna','boru','nakkare','zil','cevgan','kos','tug']
 for tn,T in(('al',RED),('mavi',BLUE),('altin',GALA)):
     SETS['mehter_'+tn]=lambda n,T=T:sheet2(n,[(player(T,w,f),None) for w in BAND for f in range(6)],CW,CH+22,6,TALL,42,30.,px=PX)
+    SETS['mehter_kac_'+tn]=lambda n,T=T:sheet2(n,[(runner(T,w,f),None) for w in range(3) for f in range(6)]+[(lying(T,w),None) for w in LEFT],CW,CH+22,6,TALL,42,30.,px=PX)
 if __name__=='__main__':
     for n in sys.argv[3:] or ('mehter_al','mehter_mavi'): SETS[n](n)

@@ -77,6 +77,19 @@ func _rules() -> void:
 	play(twin)
 	play(again)
 	check(var_to_str(twin.result()) == var_to_str(again.result()), "the same orders, the same end")
+	# Nobody wins an even battle by the side he is on: the player without a word loses more often than
+	# not to an admiral who gives his orders, and wins with his own at the right moment.
+	var kept := [0, 0]
+	for n in 6:
+		for told in 2:
+			var even := new_battle({"kadirga": 12}, {"kadirga": 12}, n + 1)
+			even.start()
+			while not even.over:
+				if told and even.ticks in [120, 200]:
+					even.command("borda" if even.ticks == 120 else "rampa")
+				even.step()
+			kept[told] += 1 if even.victory() else 0
+	check(kept[0] <= 3 and kept[1] >= 5, "an even battle is decided by the orders: %s" % [kept])
 	var few := new_battle({"cektiri": 2}, {"kalyon": 3}, 3)
 	play(few)
 	check(not few.victory() and few.result()["attacker"]["lost"].get("cektiri", 0) > 0 and not few.result().has("captured"), "two oared boats do not beat galleons")
@@ -297,6 +310,12 @@ func _screen() -> void:
 	check(is_equal_approx(page._zoom, page._least_zoom()), "and goes far, not past the edge")
 	page._on_start()
 	check(page.sim.begun, "the battle begins")
+	for i in 6:
+		page.go_back()
+	check(not page.sim.over and not page._asked, "the phone's back key never gives it up")
+	page._on_finish()
+	check(page._asked and not page.sim.over and "kaybedilir" in page._hint.text if "_hint" in page else page._asked, "the button asks and says what it costs")
+	page.go_back()
 	check(page.sim.mine == 1 and not page.sim.town.is_empty(), "before our own quay")
 	page.pick([page.sim.fleet(1)[0]])
 	page._order(page.sim.fleet(0)[0].pos)

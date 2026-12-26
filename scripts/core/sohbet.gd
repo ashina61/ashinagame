@@ -26,6 +26,7 @@ var _said_at := -99.0
 static var _exact := {}
 static var _prefix: Array = []
 static var _allow: Array = []
+static var _veil: RegEx
 static var _number: RegEx
 static var _link: RegEx
 static var _digit := RegEx.create_from_string("\\d")
@@ -77,8 +78,9 @@ static func _read_lines(raw: Array, most: int) -> Array:
 func island_channel() -> String:
 	return "ada:" + String(gs.city.get("island", ""))
 
+## The open rooms; the private talks stand among the letters (ui/ulak_page.gd).
 func channels() -> Array:
-	return [WORLD, island_channel(), ALLIANCE, PRIVATE]
+	return [WORLD, island_channel(), ALLIANCE]
 
 ## The channel of the private talk with one person.
 static func with(who: String) -> String:
@@ -155,18 +157,15 @@ func lines(channel: String) -> Array:
 		_grow(channel)
 		var t: float = gs.now()
 		out = _room(channel)["lines"].filter(func(l): return float(l["at"]) <= t)
-	return out.filter(func(l): return l.get("me", false) or not blocked(String(l["name"])))
+	return out.filter(func(l): return l.get("me", false) or not (blocked(String(l["name"])) or Social.keeper.hushed(String(l["name"]))))
 
-## The newest word anywhere, for the strip on the screen: {} or the line + "channel".
+## The newest word in the open rooms, for the button on the screen: {} or the line + "channel".
 func last() -> Dictionary:
 	var best := {}
 	for c in channels():
 		var l := lines(c)
 		if not l.is_empty() and (best.is_empty() or float(l[-1]["at"]) > float(best["at"])):
 			best = l[-1].merged({"channel": c})
-	var letters := partners()
-	if not letters.is_empty() and (best.is_empty() or float(letters[0]["last"]["at"]) > float(best["at"])):
-		best = letters[0]["last"].merged({"channel": with(letters[0]["name"])})
 	return best
 
 func unread(channel: String) -> int:
@@ -206,13 +205,15 @@ func block(who: String, yes := true) -> String:
 	gs._dirty = true
 	return ""
 
-## Goes to the keepers of the game (table player_reports on the server), never to the one complained
+## Goes to the Muhtesip (scripts/net/muhtesip.gd), never to the one complained
 ## of; he falls silent here at once.
 func report(line: Dictionary, reason: String) -> String:
 	if live():
 		var why: String = await Social.report(String(line["name"]), reason, String(line["text"]), "chat")
 		if why != "":
 			return why
+	elif not Social.keeper.trial.is_empty():
+		Social.keeper.file(line, reason)
 	return await block(String(line["name"]))
 
 # --- Speaking ----------------------------------------------------------------------------------
@@ -397,6 +398,11 @@ static func foul(word: String) -> bool:
 
 ## The line without foul words, telephone numbers and links.
 static func clean(text: String) -> String:
+	if _veil == null:
+		# Signs that are not seen: they would send empty lines and cut foul words in two. The joiner
+		# (200D) stays where it holds an emoji together.
+		_veil = RegEx.create_from_string("[\\x{AD}\\x{34F}\\x{61C}\\x{115F}\\x{1160}\\x{17B4}\\x{17B5}\\x{180B}-\\x{180F}\\x{200B}\\x{200C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2060}-\\x{206F}\\x{2800}\\x{3164}\\x{FEFF}\\x{FFA0}\\x{FFF9}-\\x{FFFB}\\x{E0000}-\\x{E0FFF}]|(?<![\\x{2190}-\\x{2BFF}\\x{FE0F}\\x{1F000}-\\x{1FAFF}])\\x{200D}")
+	text = _veil.sub(text, "", true).strip_edges()
 	if _number == null:
 		_number = RegEx.create_from_string("(?:\\d[\\s\\-.()/]*){10,}")
 		_link = RegEx.create_from_string("(?i)(?:https?://|www\\.)\\S+|\\S+\\.(?:com|net|org|xyz|ru|info|gg|me)\\b\\S*")

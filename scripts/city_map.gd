@@ -42,7 +42,8 @@ func _ready() -> void:
 		life = _layer("CityLife", preload("res://scripts/city_life.gd"))
 		_layer("CityTroop", preload("res://scripts/city_troop.gd"))
 		works = _layer("CityWorks", preload("res://scripts/city_works.gd"))
-		great = _layer("CityGreat", preload("res://scripts/city_great.gd"))
+		if not GameState.works.shelved:
+			great = _layer("CityGreat", preload("res://scripts/city_great.gd"))
 		siege = _layer("CitySiege", preload("res://scripts/city_siege.gd"))
 		_layer("CityOrnament", preload("res://scripts/city_ornament.gd"))
 		fire = _layer("CityFire", preload("res://scripts/city_fire.gd"))
@@ -175,7 +176,8 @@ func visit(town: Dictionary) -> void:
 	_refresh_ground()
 	wall.show_now()
 	for layer in [life, works, great, siege, night, fire]:
-		layer.refresh()
+		if layer:
+			layer.refresh()
 	preload("res://scripts/sancak.gd").dye()
 	_refresh_progress()
 	_refresh_ready()

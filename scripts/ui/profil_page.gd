@@ -9,6 +9,7 @@ const Bars := preload("res://scripts/ui/bars.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Hanging := preload("res://scripts/ui/hanging_sancak.gd")
 const DayLight := preload("res://scripts/day_light.gd")
+const Picker := preload("res://scripts/ui/sancak_picker.gd")
 const Plaque := preload("res://scripts/ui/plaque.gd")
 const Medal := preload("res://scripts/ui/medal_switch.gd")
 const SEAL := preload("res://assets/ui/iznik_07/muhur.webp")
@@ -112,8 +113,8 @@ func _self(body: Control) -> void:
 	var title: String = GameState.realm.title()
 	c.add_child(_gold(title if title != "" else "Seviye %d" % lv["level"]))
 	var top := int(lv["level"]) >= 99
-	art._meter(c, 100 if top else int(float(lv["progress"]) * 100.0), 100,
-		"En yüksek seviye" if top else "%s / %s puan" % [GameState.format_amount(int(lv["have"])), GameState.format_amount(int(lv["need"]))], Paper.GREEN, 28).name = "LevelBar"
+	art._gauge(c, 100 if top else int(float(lv["progress"]) * 100.0), 100,
+		"En yüksek seviye" if top else "%s / %s puan" % [GameState.format_amount(int(lv["have"])), GameState.format_amount(int(lv["need"]))]).name = "LevelBar"
 	var town: HBoxContainer = p._line(v, 10)
 	town.add_child(p._pic(UiTheme.icon("sehir"), 40))
 	_name(p._column(town), "CityName", "city", String(GameState.city["name"]), 23, func(t): return GameState.rename_city(GameState.current, t))
@@ -150,7 +151,7 @@ func _name(to: Control, node_name: String, what: String, value: String, size: in
 		pen.expand_icon = true
 		pen.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pen.add_theme_constant_override("icon_max_width", 28)
-		pen.custom_minimum_size = Vector2(60, 50)
+		pen.custom_minimum_size = Vector2(66, 60)
 		pen.set_meta("plain", true)
 		pen.pressed.connect(func():
 			_writing = what
@@ -177,7 +178,7 @@ func _name(to: Control, node_name: String, what: String, value: String, size: in
 			d.notice.emit("Kaydedildi", false)
 			d._rebuild()
 		else:
-			d.notice.emit("%d–%d harf olmalı ve başka bir şehrin adı olmamalı" % [GameState.NAME_MIN, GameState.NAME_MAX], true)
+			d.notice.emit("Bu ad başka bir şehrinde var" if what == "city" and GameState.name_taken(edit.text, GameState.current) else GameState.NAME_RULE, true)
 	edit.text_submitted.connect(func(_t): keep.call())
 	var save: Button = art.press("Save", "Tamam", true, keep, 52)
 	row.add_child(save)
@@ -236,71 +237,99 @@ func _road(body: Control, lv: Dictionary) -> void:
 func _crest(body: Control) -> void:
 	var now := GameState.my_banner()
 	var v := _plate(body, "Crest", now["color"])
-	var h: HBoxContainer = p._line(v, 20)
-	h.add_child(Hanging.make(now, Vector2(142, 190)))
-	var c: VBoxContainer = p._column(h, 8)
-	var name_: Label = art._bright("Kendi resmin" if GameState.own_arma() else GameState.EMBLEM_NAMES.get(now["emblem"], now["emblem"]), 30)
+	# The sancak itself is the button: a tap on it opens the choice.
+	var big := Button.new()
+	big.name = "Sancak"
+	big.flat = true
+	big.focus_mode = Control.FOCUS_NONE
+	big.custom_minimum_size = Vector2(250, 334)
+	big.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var cloth := Hanging.make(now, Vector2.ZERO)
+	cloth.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	big.add_child(cloth)
+	big.pressed.connect(func(): choose("arma"))
+	d._squish(big)
+	v.add_child(big)
+	var name_: Label = art._middle(art._bright("Kendi resmin" if GameState.own_arma() else GameState.EMBLEM_NAMES.get(now["emblem"], now["emblem"]), 32))
 	name_.add_theme_font_override("font", UiTheme.title_font())
-	c.add_child(name_)
-	var where: Label = art._bright("Surlarında, gemilerinde ve ordunda dalgalanır.", 19, false)
+	v.add_child(name_)
+	var where: Label = art._middle(art._bright("Surlarında, gemilerinde ve ordunda dalgalanır.", 19, false))
 	where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	c.add_child(where)
-	_own(c)
-	var colors: VBoxContainer = p._card(body, "Colors", false, 8)
-	p._head(colors, "Renk", 23)
-	var flags := _grid(colors, "Flags", 6, 10)
-	for i in GameState.FLAG_COLORS.size():
-		var b := Button.new()
-		b.name = "Flag_%d" % i
-		b.custom_minimum_size = Vector2(0, 50)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.focus_mode = Control.FOCUS_NONE
-		var chosen: bool = i == int(GameState.profile["flag"])
-		var cloth := Color(GameState.FLAG_COLORS[i])
-		for state in ["normal", "hover", "pressed"]:
-			var look := UiTheme.box(cloth, Paper.GOLD if chosen or state == "pressed" else cloth.darkened(0.35), 5 if chosen else 2, 12)
-			b.add_theme_stylebox_override(state, look)
-		b.pressed.connect(func():
-			GameState.set_flag(i)
-			d._rebuild())
-		flags.add_child(b)
-	var signs: VBoxContainer = p._card(body, "Signs", false, 8)
-	p._head(signs, "Arma", 23)
-	var emblems := _grid(signs, "Emblems", 7, 6)
-	for id in GameState.EMBLEMS:
-		var b := Button.new()
-		b.name = "Emblem_" + id
-		b.flat = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 74)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.tooltip_text = GameState.EMBLEM_NAMES.get(id, id)
-		var pic := Avatar.new()
-		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		pic.emblem = id
-		pic.color = now["color"]
-		pic.chosen = id == now["emblem"]
-		b.add_child(pic)
-		b.pressed.connect(func():
-			GameState.set_emblem(id)
-			d._rebuild())
-		emblems.add_child(b)
+	v.add_child(where)
+	var pair := _grid(body, "Change", 2, 12)
+	var sign_ := Avatar.new()
+	sign_.emblem = now["emblem"]
+	sign_.color = now["color"]
+	_choice(pair, "PickSign", sign_, "Armayı değiştir", "%d arma" % GameState.EMBLEMS.size(), "arma")
+	var dye := Swatches.new()
+	dye.now = now["color"]
+	_choice(pair, "PickColour", dye, "Rengi değiştir", "%d renk" % GameState.FLAG_COLORS.size(), "renk")
+	_own(p._card(body, "Own", false, 8))
+
+## The dyes of the workshop, one laid over the other; the one on the sancak lies on top.
+class Swatches extends Control:
+	var now := Color.WHITE
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var r := size.y * 0.34
+		var c := size * 0.5
+		var others := GameState.FLAG_COLORS.map(func(x): return Color(x)).filter(func(x): return x != now)
+		for i in 8:
+			var at := c + Vector2.from_angle(i * TAU / 8.0 - PI / 2.0) * r
+			draw_circle(at, r * 0.40, Paper.GOLD, true, -1.0, true)
+			draw_circle(at, r * 0.40 - 2.5, others[[0, 13, 2, 14, 6, 10, 17, 12][i] % others.size()], true, -1.0, true)
+		draw_circle(c, r * 0.66, Paper.GOLD, true, -1.0, true)
+		draw_circle(c, r * 0.66 - 3.5, now, true, -1.0, true)
+
+func _choice(to: Control, node_name: String, pic: Control, caption: String, count: String, tab: String) -> void:
+	var b := Button.new()
+	b.name = node_name
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 206)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.set_meta("skinned", true)
+	for state in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, Paper.card(state == "pressed"))
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	b.add_child(v)
+	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(pic)
+	v.add_child(art._middle(p._text(caption, 23, Paper.HEAD, true)))
+	v.add_child(art._middle(p._text(count, 17, Paper.MUTED)))
+	b.pressed.connect(func(): choose(tab))
+	d._squish(b)
+	to.add_child(b)
+
+## The window of armas and colours; every tap is on the sancak at once.
+func choose(tab: String) -> void:
+	Audio.play("tap")
+	var win := Picker.open(d, int(GameState.profile["flag"]), GameState.my_banner()["emblem"], tab, "Sancağın")
+	win.chosen.connect(func(flag: int, emblem: String):
+		if flag != int(GameState.profile["flag"]):
+			GameState.set_flag(flag)
+		if emblem != GameState.my_banner()["emblem"]:
+			GameState.set_emblem(emblem))
+	win.done.connect(func(_f, _e): d._rebuild())
 
 ## The Hünkâr Beratı: his own picture on the sancak.
 func _own(to: Control) -> void:
+	p._head(to, "Kendi resmin", 23)
+	var say := "Ortası kare kesilir. Uygunsuz resim kaldırılır." if GameState.berat_active() else "Hünkâr Beratı açıkken sancağına kendi resmini koyabilirsin."
+	to.add_child(p._text(say, 18, Paper.MUTED))
 	var row: HBoxContainer = p._line(to, 8)
 	row.name = "OwnArma"
 	if not GameState.berat_active():
-		row.add_child(art.press("GetBerat", "Kendi resmin · Berat", false, func(): d.open_vip()))
+		row.add_child(art.press("GetBerat", "Berat'a bak", false, func(): d.open_vip(), 54, true))
 		return
-	row.add_child(art.press("PickArma", "Resmi değiştir" if GameState.own_arma() else "Kendi resmini koy", true, d._pick_arma))
+	row.add_child(art.press("PickArma", "Resmi değiştir" if GameState.own_arma() else "Resim seç", true, d._pick_arma, 54, true))
 	if GameState.own_arma():
 		row.add_child(art.press("DropArma", "Kaldır", false, func():
 			GameState.drop_own_arma()
-			d._rebuild()))
-	var note: Label = art._bright("Ortası kare kesilir. Uygunsuz resim kaldırılır.", 16, false)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	to.add_child(note)
+			d._rebuild(), 54, true))
 
 # --- Tuğra ------------------------------------------------------------------------------------
 
@@ -417,7 +446,7 @@ func _options(body: Control) -> void:
 		["Music", "muzik", "Müzik", func(): return Audio.music_on, func(): Audio.set_music(not Audio.music_on)],
 		["Buzz", "titresim", "Titreşim", func(): return Audio.buzz_on, func(): Audio.set_buzz(not Audio.buzz_on)],
 		["DayLight", "gece", "Gece ve hava", func(): return DayLight.on, func(): DayLight.set_on(not DayLight.on)],
-		["ChatStrip", "meydan", "Sohbet şeridi", func(): return GameState.talk.data["strip"], func(): GameState.talk.show_strip(not GameState.talk.data["strip"])],
+		["ChatStrip", "meydan", "Sohbet sözleri", func(): return GameState.talk.data["strip"], func(): GameState.talk.show_strip(not GameState.talk.data["strip"])],
 		["Saver", "pil", "Pil tasarrufu", func(): return DayLight.saver, func(): DayLight.set_saver(not DayLight.saver)]]:
 		g.add_child(Medal.make(e[0], e[1], e[2], e[3], e[4]))
 	var news: VBoxContainer = p._card(body, "News", false, 10)
@@ -426,7 +455,7 @@ func _options(body: Control) -> void:
 	for e in [["build", "usta", "İnşaat bitince"], ["attack", "kilic", "Saldırı gelince"], ["daily", "hediye", "Ödül hazırken"]]:
 		var key: String = e[0]
 		g.add_child(Medal.make("Notify_" + key, e[1], e[2], func(): return GameState.profile["notify"][key], func(): GameState.set_notify(key, not GameState.profile["notify"][key])))
-	news.add_child(art._middle(p._text("Telefona bildirim, Play Store sürümüyle başlayacak.", 17, Paper.MUTED)))
+	news.add_child(art._middle(p._text("Seçimin saklanır; telefona bildirim, Play Store sürümüyle başlayacak.", 17, Paper.MUTED)))
 	var doors := _grid(body, "Doors", 4)
 	for e in [["Help", "kitap", "Yardım", func(): d.open_help("guide")], ["Policy", "muhafiz", "Gizlilik", func(): d.open_help("gizlilik")],
 		["Soon", "yakinda", "Yakında", func(): _go("soon")], ["Reset", "sifirla", "Hesabı sil" if _account() else "Sıfırla", func(): _go("reset")]]:
@@ -455,7 +484,7 @@ func _gate(node_name: String, icon_id: String, caption: String, does: Callable, 
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for state in ["normal", "hover", "pressed"]:
 		var face := Color("8c2f22") if danger else Color("1d3e60")
-		b.add_theme_stylebox_override(state, UiTheme.box(face.lightened(0.12) if state == "pressed" else face, Paper.GOLD, 2, 16))
+		b.add_theme_stylebox_override(state, UiTheme.box(face.lightened(0.12) if state == "pressed" else face, Paper.GOLD, 2, 8))
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	v.add_theme_constant_override("separation", 2)

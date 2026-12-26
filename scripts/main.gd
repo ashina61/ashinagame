@@ -130,10 +130,10 @@ func _ready() -> void:
 	ui_hud.city_map = city_map
 	city_map.active_slot_changed.connect(_bring_into_view)
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
-		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
+		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.tip_chip, ui_hud.city_panel, ui_hud.advisor_bar,
 		ui_hud.build_sheet.sheet, ui_hud.city_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.siege_strip, ui_hud.world_btn, ui_hud.square_btn, ui_hud.header,
-		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel, ui_hud.place_bar, ui_hud.chat, ui_hud.chat_strip, ui_hud.celebration.town_card])
-	camera.soft_controls.assign([ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.advisor_bar, ui_hud.online_btn,
+		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel, ui_hud.place_bar, ui_hud.chat, ui_hud.chat_strip, ui_hud.chat_strip.pill, ui_hud.view_btn, ui_hud.celebration.town_card])
+	camera.soft_controls.assign([ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.tip_chip, ui_hud.advisor_bar, ui_hud.online_btn,
 		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.world_btn, ui_hud.square_btn])
 	for command in ui_hud.picks.get_children():
 		if command is BaseButton:
@@ -169,8 +169,9 @@ func _ready() -> void:
 	ui_hud.look_requested.connect(func(at: Vector2): _glide(at))
 	GameState.city_changed.connect(_on_city_changed)
 	Sancak.arma()
-	GameState.city_changed.connect(Sancak.dye)
-	GameState.profile_changed.connect(Sancak.dye)   # a new colour dyes every banner
+	for s: Signal in [GameState.city_changed, GameState.profile_changed]:
+		if not s.is_connected(Sancak.dye):   # a static call outlives the scene
+			s.connect(Sancak.dye)   # a new colour dyes every banner
 	if OS.is_debug_build() and ResourceLoader.exists(ADMIN):
 		admin = load(ADMIN).new()
 		admin.hud = ui_hud

@@ -125,7 +125,7 @@ func _test() -> void:
 			"treaties": func(): d.open_treaties(), "advisor": func(): d.open_advisor("kethuda"), "berat": func(): d.open_vip("berat"), "ferman": func(): d.open_vip("ferman"),
 			"rank": func(): d.open_vip("rutbe"), "wallet": func(): d.open_vip("cuzdan"), "profile": func(): d.open_settings("profile"), "crest": func(): d.open_settings("crest"),
 			"options": func(): d.open_settings("options"), "alliances": func(): d.open_alliance(), "found": func(): d.open_alliance("kur"), "help": func(): d.open_help("guide"),
-			"help building": func(): d.open_help("buildings", "medrese"), "help unit": func(): d.open_help("units", "azap"),
+			"road": func(): d.open_road(), "help building": func(): d.open_help("buildings", "medrese"), "help unit": func(): d.open_help("units", "azap"),
 		}
 		for key in d.state.TITLES:
 			pages["state " + key] = func(): d.state.open(key)

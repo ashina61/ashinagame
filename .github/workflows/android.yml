@@ -60,10 +60,12 @@ jobs:
 
       - name: Testler
         run: |
+          set -o pipefail
           fail=0
           for t in tests/*.gd; do
             echo "::group::$t"
-            if ! timeout 120 $HOME/godot --headless -s "$t"; then fail=1; echo "::error::$t başarısız"; fi
+            if ! timeout 120 $HOME/godot --headless -s "$t" 2>&1 | tee test.log; then fail=1; echo "::error::$t başarısız"; fi
+            if grep -q "SCRIPT ERROR" test.log; then fail=1; echo "::error::$t kod hatası yazdı"; fi
             echo "::endgroup::"
           done
           exit $fail

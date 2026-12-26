@@ -28,6 +28,10 @@ const THEIRS := Color("e8705a")
 const WAYS := [-90.0, -75.0, -60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0, 75.0, 90.0]
 const CELL := Vector2(256, 224)
 const FOOT := 76.6
+## The main mast of each: how far before the middle it stands and how high, whole and as a wreck
+## (tools/gorsel/sehir3d/savas.py, ship).
+const MASTS := {"cektiri": [4.0, 66.0, 4.0, 61.0], "kadirga": [26.0, 84.0, -30.0, 66.0], "bastarda": [10.0, 102.0, 10.0, 94.0],
+	"kalyon": [4.0, 108.0, 4.0, 99.0], "mavna": [26.0, 84.0, -26.0, 66.0], "levazim": [24.0, 78.0, -24.0, 61.0]}
 const BIG := 1.0
 const ROWS := ["cektiri", "kadirga", "bastarda", "kalyon", "mavna", "ates_kayigi", "levazim"]
 ## Half the length of the hull and the guns along it, in the field's units.
@@ -320,7 +324,8 @@ func _on_finish() -> void:
 		_ended()
 	else:
 		_asked = true
-		_finish.text = "Emin misin?"
+		_finish.text = "Evet, çekil"
+		_say("Çekilirsen savaş kaybedilir; yüzen gemilerin döner.")
 		get_tree().create_timer(3.0).timeout.connect(func():
 			_asked = false
 			if is_instance_valid(_finish) and not sim.over:
@@ -330,7 +335,13 @@ func _leave() -> void:
 	closed.emit()
 	queue_free()
 
+## The phone's back key never gives a battle up: it asks, and pressed again it takes the question back.
 func go_back() -> void:
+	if _asked and sim.begun and not sim.over:
+		_asked = false
+		_finish.text = "Çekil"
+		_say("Savaş sürüyor.")
+		return
 	_on_finish()
 
 # --- The finger -------------------------------------------------------------------------------------
@@ -479,9 +490,14 @@ func _refresh_cards() -> void:
 
 ## A few words at the right moment for who leads his first battle.
 func _teach() -> void:
-	if not practice:
-		return
 	var at := sim.ticks * Deniz.STEP
+	if not practice:
+		# Guns that wait too long lose the day: said once, while there is still time.
+		if _taught == 0 and at > 11.0:
+			_taught = 9
+			if ["borda", "rampa"].all(func(id): return int(sim.uses.get(id, 0)) > 0):
+				_say("Yaklaşıyorlar! Borda ya da Rampa emrini şimdi ver; beklersen ilk darbeyi onlar vurur.")
+		return
 	if _taught == 0 and at > 7.0:
 		_taught = 1
 		_say("Ateş kayığını düşman gemilerinin en sık olduğu yere sür: çarpınca hepsi tutuşur.")
@@ -685,7 +701,13 @@ func _show_end() -> void:
 		l.custom_minimum_size.x = WIDE - 48
 		v.add_child(l)
 	line.call("Deniz zaferi!" if sim.victory() else "Donanma geri çekildi", 40, GOLD if sim.victory() else Color("ff9b7d"), UI.title_font())
-	line.call("Kaybımız %d gemi  ·  Düşman kaybı %d gemi" % [Battle.count(ours["lost"]), Battle.count(theirs["lost"])], 21, PALE)
+	var lost := Battle.count(ours["lost"])
+	var sent := Battle.count(sim._start[sim.mine])
+	line.call("Çıkan %d gemi  ·  Batan %d  ·  Dönen %d" % [sent, lost, sent - lost], 21, PALE)
+	var met := Battle.count(sim._start[1 - sim.mine])
+	var sunk := Battle.count(theirs["lost"])
+	var gone := met - sunk if sim.victory() else 0
+	line.call("Düşman: %d gemiden %d battı" % [met, sunk] + (", %d kaçtı" % gone if gone > 0 else ""), 21, Color("d8c8a8"))
 	var prize: Dictionary = fight.get("captured", {})
 	if not prize.is_empty() and not practice:
 		line.call("Ele geçirilen gemiler donanmana katıldı: " + ", ".join(prize.keys().map(func(id): return "%d %s" % [prize[id], GameData.unit_name(id)])), 20, GOLD)
@@ -704,7 +726,7 @@ func _show_end() -> void:
 
 func _what_next() -> String:
 	if practice:
-		return "Talimdi: gemiler ödünçtü, kimse batmadı. Seferler › Talim'de yine deneyebilirsin."
+		return "Talimdi: gemiler ödünçtü, senin donanman yerinde. Seferler › Talim'de yine deneyebilirsin."
 	if report.has("words"):
 		return report["words"]
 	if settle.is_valid():
@@ -954,27 +976,11 @@ func _draw_glow() -> void:
 		var u: float = r["t"] / 0.7
 		var c: Color = r["color"]
 		_ring(r["at"], lerpf(8.0, r["to"], 1.0 - (1.0 - u) * (1.0 - u)), Color(c, (1.0 - u) * c.a), 3.5)
-	_draw_flags(seen)
 	for s in seen:
 		if s.out < 0.0 and not s.fled:
 			_draw_state(s)
 	for w in _words:
 		_text(_glow, (w["at"] as Vector2) - Vector2(0, 30.0 * ease(minf(w["t"], 1.0), 0.4)), w["text"], int(22.0 / _zoom), Color(w["color"], clampf((1.5 - w["t"]) * 2.5, 0.0, 1.0)), true)
-
-## The admirals fly the sancak of their lords.
-func _draw_flags(seen: Array) -> void:
-	var cloth := Bunting.new()
-	var any := false
-	for s in seen:
-		if s.flag and s.out < 0.0:
-			any = true
-			var k := clampf(0.62 / _zoom, 0.9, 1.5)
-			var foot := _seen(s) - Vector2(0, 58)
-			var head := cloth.pole(foot, 74.0 + 14.0 * k, 3.0)
-			var look: Dictionary = _colours[s.side]
-			cloth.fly(head, 54.0 * k, 32.0 * k, _time * 3.0 + s.n, look["color"], Sancak.arma(look["emblem"]))
-	if any:
-		cloth.hang(_glow)
 
 var _over_at := 0.0
 
@@ -1095,12 +1101,39 @@ func _draw_ship(s: Object) -> void:
 	if s.moving and s.out < 0.0:
 		var bow := at + Vector2(cos(s.way), sin(s.way) / Deniz.DEEP) * long * 0.8
 		_stage.draw_texture_rect(_blot, Rect2(bow - Vector2(18, 8), Vector2(36, 16)), false, Color(0.95, 0.99, 1.0, 0.55 + 0.2 * sin(_time * 6.0 + beat)))
-	_stage.draw_set_transform(at, lean * (-1.0 if face[1] else 1.0), Vector2(-BIG if face[1] else BIG, BIG))
+	_stage_at = at
+	_stage_lean = lean * (-1.0 if face[1] else 1.0)
+	_stage.draw_set_transform(at, _stage_lean, Vector2(-BIG if face[1] else BIG, BIG))
 	var flash := 1.0 + maxf(0.0, 0.5 - (now - s.hurt_at) * 4.0) if s.out < 0.0 else 1.0
 	_stage.draw_texture_rect_region(_sheets[s.side], Rect2(Vector2(-CELL.x / 2.0, -(CELL.y - FOOT) + hide_), region.size), region, Color(flash, flash, flash, fade))
+	if s.flag and s.out < 0.0:
+		_draw_sancak(s, face, wreck)
 	_stage.draw_set_transform(Vector2.ZERO)
 	if from > 0.0:
 		_stage.draw_texture_rect(_blot, Rect2(at + Vector2(-64, -14), Vector2(128, 32)), false, Color(0.92, 0.97, 1.0, fade * 0.6))
+
+## The admiral carries the sancak of his lord on a staff at the head of his main mast; it leans
+## with the ship and flies with the wind. Drawn on the ship's own transform, which may be mirrored.
+func _draw_sancak(s: Object, face: Array, wreck: bool) -> void:
+	var mast: Array = MASTS.get(s.unit, [0.0, 60.0, 0.0, 55.0])
+	var along: float = mast[2 if wreck else 0]
+	var a := deg_to_rad(float(WAYS[face[0]]))
+	var head := Vector2(along * cos(a) * 1.12, along * sin(a) * 0.65 - (20.0 + float(mast[3 if wreck else 1])) * 0.913)
+	var k := clampf(0.62 / _zoom, 0.85, 1.25)
+	var tip := head - Vector2(0, 32.0 * k)
+	_stage.draw_line(head + Vector2(0, 5), tip, Color("4a2c18"), 2.2, true)
+	_stage.draw_circle(tip, 2.4, Color("e6b95a"), true, -1.0, true)
+	var look: Dictionary = _colours[s.side]
+	var blow := sim.wind.x if absf(sim.wind.x) > 0.25 else (0.25 if sim.wind.x >= 0.0 else -0.25)
+	var long := 50.0 * k * signf(blow) * (0.62 + 0.38 * absf(blow))
+	# On a mirrored ship left and right change places, but the arma must not.
+	if face[1]:
+		_stage.draw_set_transform(_stage_at + Vector2(-tip.x, tip.y).rotated(_stage_lean) - Vector2(-tip.x, tip.y), 0.0, Vector2.ONE)
+		tip.x = -tip.x
+	Bunting.sheet(_stage, tip + Vector2(0, 1.5), long, 30.0 * k, _time * 4.2 + s.n, look["color"], Sancak.arma(look["emblem"]))
+
+var _stage_at := Vector2.ZERO
+var _stage_lean := 0.0
 
 ## The hull left, and how many ships sail together under one flag.
 func _draw_state(s: Object) -> void:

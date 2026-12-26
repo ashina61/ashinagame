@@ -53,6 +53,9 @@ static func arma(id := "") -> Texture2D:
 
 ## A flag in the wind, swallow-tailed; the ripple runs from the pole to the tip.
 static func fly(on: CanvasItem, top: Vector2, length: float, height: float, phase: float, color: Color, emblem: Texture2D = null) -> void:
+	if height >= 20.0:
+		Bunting.sheet(on, top, length, height, phase, color, emblem)
+		return
 	var one := Bunting.new()
 	one.fly(top, length, height, phase, color, emblem)
 	one.hang(on)

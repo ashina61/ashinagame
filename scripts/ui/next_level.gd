@@ -4,6 +4,7 @@ extends RefCounted
 
 const Akin := preload("res://scripts/core/akin.gd")
 const Wall := preload("res://scripts/city_wall.gd")
+const Kesif := preload("res://scripts/core/kesif.gd")
 const Chain := preload("res://scripts/city_chain.gd")
 const MOAT := ["Surun önüne kazıklı bir hendek kazılır: içinden geçen yavaşlar, merdiven daha geç dayanır",
 	"Hendeğe su verilir: düşman suda ağır yürür, lağımcının barutu ıslanır"]
@@ -29,7 +30,7 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 		out.append(_effect(gs, id, key, was, will))
 	match id:
 		"kisla", "tersane":
-			out.append({"icon": "sure", "text": "%s %%%d daha kısa sürer" % ["Talim" if id == "kisla" else "Gemi yapımı", mini(60, 3 * level)]})
+			out.append({"icon": "sure", "text": "%s %%%d daha kısa sürer" % ["Asker yetişmesi" if id == "kisla" else "Gemi yapımı", mini(60, 3 * level)]})
 		"bedesten":
 			out.append({"icon": "iktisat", "text": "Bir seferde %s mal alıp satarsın (şimdi %s)" % [gs.format_amount(gs.market_limit(up)), gs.format_amount(gs.market_limit(level))]})
 		"tophane":
@@ -71,12 +72,8 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 		"divan":
 			if up == gs.shield_divan() and gs.shielded():
 				out.append({"icon": "destek", "fresh": true, "text": "Dikkat: Sultan'ın himayesi kalkar"})
-			for r in gs.realm.rules.get("guilds", {}).get("list", []):
-				if int(r.get("divan", 0)) == up:
-					out.append({"icon": "iktisat", "fresh": true, "text": "%s loncası açılır" % r["name"]})
-			var per_point := int(GameData.econ("actions", {}).get("divan_levels_per_point", 4))
-			if up / per_point > level / per_point:
-				out.append({"icon": "saldir", "fresh": true, "text": "Aynı anda bir sefer daha gönderirsin"})
+			for o in Kesif.at_level(gs, up):
+				out.append({"icon": o["icon"], "fresh": true, "text": "%s: %s" % [o["name"], o["text"]]})
 		"hafiyehane":
 			out.append({"icon": "hafiye", "text": "Hafiyelerin %4 daha usta olur"})
 		"korsan_kalesi":
@@ -123,6 +120,7 @@ static func _effect(gs: Node, id: String, key: String, was: float, will: float) 
 		"scholars": ["ilim", "%s âlim çalışabilir (şimdi %s)"], "treaties": ["mektup", "%s anlaşma yapabilirsin (şimdi %s)"],
 		"spies": ["hafiye", "%s hafiye besleyebilirsin (şimdi %s)"], "crew_cap": ["gemi", "%s tayfa besleyebilirsin (şimdi %s)"],
 		"imams": ["memnuniyet", "%s imam görev alır (şimdi %s)"], "governance": ["sancak", "%s sancağa kadar rüşvet olmaz (şimdi %s)"],
-		"loading": ["gemi", "Dakikada %s mal yüklenir (şimdi %s)"], "ship_load": ["gemi", "Her şayka %s mal taşır (şimdi %s)"]}
+		"loading": ["gemi", "Dakikada %s mal yüklenir (şimdi %s)"], "ship_load": ["gemi", "Her şayka %s mal taşır (şimdi %s)"],
+		"troop_load": ["harp", "Her şaykaya %s asker sığar (şimdi %s)"]}
 	var w: Array = words.get(key, ["yukselt", key + " %s (şimdi %s)"])
 	return {"icon": w[0], "text": w[1] % [gs.format_amount(b), gs.format_amount(a)]}

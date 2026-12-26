@@ -330,7 +330,7 @@ func _army() -> void:
 
 func _trouble() -> void:
 	var come := func(goal: String, level: int) -> String:
-		return "Düşman 30 saniye sonra kapıda. Seferler ve Raporlar'dan izle." if Cheats.attack(goal, level, 30.0) else "Yakında düşman yok."
+		return "Düşman 30 saniye sonra kapıda. Seferler'den ve Ulak'tan izle." if Cheats.attack(goal, level, 30.0) else "Yakında düşman yok."
 	_card("Düşman gelsin", "30 saniye sonra varır; himaye kalkar. Savaşı rapordan film gibi izlersin.", [
 		["Raid3", "Küçük akın", func(): return come.call("loot", 3)],
 		["Raid12", "Büyük ordu", func(): return come.call("loot", 12)],
@@ -374,6 +374,15 @@ func _trouble() -> void:
 		["Taht", "Taht'ı ver", func(): return Cheats.fort("taht"), PLUM],
 		["RivalLord", "Taht rakipte", func(): return Cheats.rival_lord(), PLUM],
 		["SeasonOver", "Sezonu bitir", func(): return Cheats.season_over()]], Paper.RED)
+	_card("Muhtesip masası", "Örnek şikâyetlerle açılır. Sohbette birini şikâyet edersen o da bu kutuya düşer.", [
+		["Keeper", "Masaya otur", func():
+			var hud: Node = get_tree().root.find_child("UiHud", true, false)
+			if hud == null:
+				return "Önce oyuna gir."
+			Social.keeper.start_trial()
+			go_back()
+			hud.dialog.open_muhtesip()
+			return ""]], PLUM)
 	_card("Şehrin hâli", "Savaşsız, hemen olur.", [
 		["Held", "Şehir işgal altında", func(): Cheats.seize("held"), PLUM],
 		["Port", "Liman ablukada", func(): Cheats.seize("port"), PLUM],

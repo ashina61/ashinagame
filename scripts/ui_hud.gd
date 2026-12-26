@@ -22,6 +22,7 @@ const ShieldCard := preload("res://scripts/ui/shield_card.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const TouchButton := preload("res://scripts/ui/touch_button.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
+const Kesif := preload("res://scripts/core/kesif.gd")
 const StatePage := preload("res://scripts/ui/state_page.gd")
 const Avatar := preload("res://scripts/ui/avatar.gd")
 const Bars := preload("res://scripts/ui/bars.gd")
@@ -100,6 +101,10 @@ var _advisor_pulse := 0.0
 var online_btn: Button
 var queue_chip: PanelContainer
 var quest_chip: PanelContainer
+var tip_chip: Button          # "Beklerken": one thing to do while the advice is on its way
+var _tip := {}
+var _tip_at := -INF
+var _sure := preload("res://scripts/ui/sure.gd").new()   # Tuğra is asked twice
 var _quest_title: Label
 var _quest_state: Label
 ## The Vezir's pointing hand: shows where the current advice is done.
@@ -128,12 +133,15 @@ func _ready() -> void:
 	_build_chrome()
 	_build_context()
 	_build_picks()
+	preload("res://scripts/ui/closed_door.gd").watch(self)
 	dialog = CityDialog.new()
 	dialog.name = "Dialog"
 	add_child(dialog)
 	dialog.akin_wanted.connect(open_akin)
 	dialog.drill_wanted.connect(func(times: float): show_akin(GameState.drill_defense(times)))
 	dialog.practice_wanted.connect(open_practice)
+	dialog.bag_wanted.connect(_show_bag)
+	dialog.tip_wanted.connect(_follow_tip)
 	dialog.shield_risked.connect(ask_shield)
 	dialog.sea_practice_wanted.connect(func(): show_akin(GameState.naval.practice(), "", [], true))
 	dialog.sea_strike_wanted.connect(func(): show_akin(GameState.naval.open_strike(), "", [], false, func(d: RefCounted) -> Dictionary: return GameState.siege.strike("port", d.result())))
@@ -258,17 +266,8 @@ func _draw_goods() -> void:
 			a.append(p+v)
 		bar.draw_colored_polygon(a, BRASS)
 
-## The menu bar: the row of the talk, and under it the buttons with the map's in a pointed arch.
 func _draw_shelf() -> void:
-	var down := TALK_ROW if _talk_row() else 0.0
-	if down > 0.0:
-		Bars.surface(nav_bar, Vector2(nav_bar.size.x, down + 4.0), false)
-		nav_bar.draw_rect(Rect2(0, 0, nav_bar.size.x, 2), Color("d8ab55"))
-	nav_bar.draw_set_transform(Vector2(0, down))
-	var room := Vector2(nav_bar.size.x, nav_bar.size.y - down)
-	Bars.shelf(nav_bar, room, 5)
-	Bars.draw_arch(nav_bar, room.x * 0.5, 62.0, 1.0, room.y)
-	nav_bar.draw_set_transform(Vector2.ZERO)
+	Bars.shelf(nav_bar, nav_bar.size)
 
 ## Landscape: ribbons behind the plaque's words.
 func _draw_ribbons() -> void:
@@ -346,7 +345,7 @@ func _build_chrome() -> void:
 	pv.add_theme_constant_override("separation", 2)
 	ph.add_child(pv)
 	city_badge = TouchButton.new()
-	city_badge.reach = Vector4(6, 12, 0, 0)
+	city_badge.reach = Vector4(6, 26, 0, 0)
 	city_badge.name = "CityBadge"
 	city_badge.focus_mode = Control.FOCUS_NONE
 	city_badge.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -369,7 +368,7 @@ func _build_chrome() -> void:
 	people_btn = _stat_button("PeopleButton", UiTheme.resource_icon("nufus"), "Nüfus · Divan")
 	people_btn.pressed.connect(func(): dialog.open_divan())
 	people_btn.custom_minimum_size.y = 34
-	people_btn.reach = Vector4(6, 1, 30, 12)
+	people_btn.reach = Vector4(6, 1, 30, 26)
 	people_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	people_btn.custom_minimum_size.x = 153
 	people_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -431,7 +430,7 @@ func _build_chrome() -> void:
 	alliance_btn.pressed.connect(func(): dialog.open_alliance())
 	missions_btn = _nav_button("MissionsButton", "Seferler", "bar:sefer")
 	missions_btn.pressed.connect(func(): dialog.open_missions())
-	reports_btn = _nav_button("ReportsButton", "Raporlar", "bar:rapor")
+	reports_btn = _nav_button("ReportsButton", "Ulak", "bar:rapor")
 	reports_btn.pressed.connect(func(): dialog.open_reports())
 	world_btn = _nav_button("WorldButton", "Dünya", "bar:dunya")
 	world_btn.pressed.connect(func(): view_requested.emit("world"))
@@ -514,6 +513,25 @@ func _build_vezir() -> void:
 		if e is InputEventMouseButton and not e.pressed:
 			dialog.open_quest())
 	add_child(quest_chip)
+	tip_chip = Button.new()
+	tip_chip.name = "TipChip"
+	tip_chip.focus_mode = Control.FOCUS_NONE
+	tip_chip.set_meta("plain", true)
+	for state in ["normal", "hover", "pressed"]:
+		var strip: StyleBoxFlat = Bars.tile_box("teal", 12).duplicate()
+		strip.content_margin_left = 14
+		strip.content_margin_right = 12
+		strip.content_margin_top = 4
+		strip.content_margin_bottom = 6
+		tip_chip.add_theme_stylebox_override(state, strip)
+	tip_chip.add_theme_font_override("font", UiTheme.bold_font())
+	tip_chip.add_theme_font_size_override("font_size", 18)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		tip_chip.add_theme_color_override(state, C_VALUE)
+	tip_chip.custom_minimum_size.y = 48
+	tip_chip.visible = false
+	tip_chip.pressed.connect(func(): _follow_tip(_tip))
+	add_child(tip_chip)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", -10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -645,7 +663,6 @@ func _build_quick() -> void:
 	quick_bar.hide()
 	add_child(quick_bar)
 	menu_btn = IconButton.make("MenuButton", "bar:menu", "Menü", Vector2(64, 84))
-	menu_btn.tone = "teal"
 	menu_btn.pressed.connect(func(): dialog.state.open("menu"))
 	daily_btn = IconButton.make("DailyButton", "bar:odul", "Ödül", Vector2(64, 84))
 	daily_btn.tone = "dark"
@@ -1007,18 +1024,17 @@ func _lay_upright(view: Vector2) -> void:
 	for b in nav.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.look = "hero" if b == view_btn else "tab"
-		b.custom_minimum_size = Vector2(view.x / 5.0, 86)
+		b.custom_minimum_size = Vector2(view.x / 5.0 - 1.0, 90)
 	nav.columns = 5
 	_refresh_queue()
 	nav.reset_size()
-	nav.size.x = view.x
-	nav.position = Vector2(0, view.y - bottom - nav.size.y - 5.0)
-	nav_bar.position = Vector2(0, nav.position.y - 6.0 - (TALK_ROW if _talk_row() else 0.0))
+	nav.size.x = view.x - 4.0
+	nav.position = Vector2(2, view.y - bottom - nav.size.y - 4.0)
+	nav_bar.position = Vector2(0, nav.position.y - 15.0)
 	nav_bar.size = Vector2(view.x, view.y - nav_bar.position.y)
 	nav_bar.visible = nav.visible
 	nav_bar.queue_redraw()
-	chat_strip.position = nav_bar.position + Vector2(6, 5)
-	chat_strip.size = Vector2(view.x - 12.0, TALK_ROW - 11.0)
+	chat_strip.position = Vector2(8, nav_bar.position.y - chat_strip.size.y - 8.0)
 	world_btn.size = world_btn.custom_minimum_size
 	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 14.0)
 	square_btn.size = square_btn.custom_minimum_size
@@ -1310,6 +1326,14 @@ func _refresh_square() -> void:
 		var fresh: int = GameState.meydan.unread(_shown_island())
 		square_btn.badge = str(fresh) if fresh > 0 else ""
 
+## Reports, letters and private words not read yet.
+func _refresh_ulak() -> void:
+	var unread: int = GameState.unread_reports() + GameState.talk.unread(GameState.talk.PRIVATE)
+	var says := str(mini(unread, 99)) if unread > 0 else ""
+	if reports_btn.badge != says:
+		reports_btn.badge = says
+		reports_btn.attention = unread > 0
+
 func _refresh_nav() -> void:
 	_refresh_square()
 	# Hamle: missions this city has under way / how many it may have.
@@ -1317,14 +1341,19 @@ func _refresh_nav() -> void:
 	missions_btn.badge_gold = true
 	_tell_army()
 	missions_btn.attention = not GameState.incoming_attacks().is_empty()
-	var unread := GameState.unread_reports()
-	reports_btn.badge = str(unread) if unread > 0 else ""
-	reports_btn.attention = unread > 0
+	_refresh_ulak()
 	var waiting := GameState.rewards_waiting()
 	tasks_btn.badge = str(waiting) if waiting > 0 else ""
 	tasks_btn.attention = waiting > 0
-	var badge: String = "%s  (%d/%d) ▾" % [GameState.city.get("name", ""), GameState.current + 1, GameState.cities.size()] \
-		if GameState.cities.size() > 1 else str(GameState.city.get("name", "")) + "  ▾"
+	# A long name is cut, never the count or the arrow behind it.
+	var tail := "  (%d/%d) ▾" % [GameState.current + 1, GameState.cities.size()] if GameState.cities.size() > 1 else "  ▾"
+	var town := String(GameState.city.get("name", ""))
+	var badge := town + tail
+	var font := UiTheme.title_font()
+	var big := city_badge.get_theme_font_size("font_size")
+	while town.length() > 3 and font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > city_badge.custom_minimum_size.x - 4.0:
+		town = town.left(-1).strip_edges()
+		badge = town + "…" + tail
 	_refresh_profile()
 	if online_btn:
 		_refresh_online()
@@ -1369,6 +1398,7 @@ func _refresh_online() -> void:
 	online_btn.position = Vector2(city_panel.get_rect().end.x + 6, city_panel.position.y + 64)
 
 func _on_city_changed() -> void:
+	_sure.forget()
 	_refresh_resources()
 	_refresh_queue()
 	_refresh_nav()
@@ -1454,6 +1484,7 @@ func _on_work_risen(id: String, stage: int) -> void:
 func _on_job_finished(job: Dictionary) -> void:
 	var name := GameData.building_name(job["building"])
 	var level := int(job["target_level"])
+	var on_quay := GameData.straight_at(str(job.get("plot", "")))
 	if int(job.get("city_index", GameState.current)) == GameState.current:
 		var opened_menu := ""
 		var sub := "Kethüda: inşaat bitti paşam." if level == 1 else "Kethüda: yükseltme bitti paşam."
@@ -1463,12 +1494,12 @@ func _on_job_finished(job: Dictionary) -> void:
 				sub = "Yeni açıldı: " + ", ".join(opened)
 				opened_menu = sub
 		if level > 1 and level in GameData.tier_levels:
-			celebration.new_look("%s · Seviye %d" % [name, level], GameData.building_texture(job["building"], level - 1),
-				GameData.building_texture(job["building"], level), "Şehrin gelişiyor paşam!" if opened_menu == "" else opened_menu)
+			celebration.new_look("%s · Seviye %d" % [name, level], GameData.building_texture(job["building"], level - 1, on_quay),
+				GameData.building_texture(job["building"], level, on_quay), "Şehrin gelişiyor paşam!" if opened_menu == "" else opened_menu)
 			_refresh_nav()
 			return
 		celebration.banner("%s tamamlandı!" % name if level == 1 else "%s · Seviye %d" % [name, level],
-			GameData.building_texture(job["building"], level), sub)
+			GameData.building_texture(job["building"], level, on_quay), sub)
 	else:
 		show_toast("%s: %s seviye %d oldu" % [job.get("city", ""), name, level])
 	_refresh_nav()
@@ -1529,12 +1560,16 @@ func _dress_action(b: IconButton) -> void:
 func _refresh_quest() -> void:
 	var q := GameState.current_quest()
 	quest_chip.visible = not picks.visible and not q.is_empty() and not dialog.visible and not build_sheet.visible and not city_sheet.visible and not (_upright and bottom_panel.visible)
+	_refresh_tip()
 	if q.is_empty():
 		return
 	var p := GameState.quest_progress(q)
 	var ready := p[0] >= p[1]
 	_quest_title.text = q["title"]
 	_quest_state.text = "Vezir · Ödül hazır! Dokun" if ready else "Vezir · %d / %d" % [p[0], p[1]]
+	var hint := GameState.quest_hint(q, true)
+	if hint != "":
+		_quest_state.text = "Vezir · " + hint
 	if not ready and q["goal"].get("type", "") == "raids_won":
 		var army: Dictionary = GameState.army_under_way()
 		if not army.is_empty():
@@ -1542,6 +1577,15 @@ func _refresh_quest() -> void:
 	# A ready reward makes the scroll glow gently.
 	quest_chip.self_modulate = Color(1.0, 1.0, 1.0) if not ready else Color(1.0, 0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.006), 0.75)
 	_place_quest()
+
+## Over the Vezir, only while his advice is on its way.
+func _refresh_tip() -> void:
+	if _time - _tip_at > 1.0:
+		_tip_at = _time
+		_tip = Kesif.tip(GameState) if Kesif.waits(GameState) else {}
+		if not _tip.is_empty():
+			tip_chip.text = "Beklerken: %s ›" % _tip["name"]
+	tip_chip.visible = _upright and quest_chip.visible and not _tip.is_empty() and _view == "city" and not chat.visible
 
 ## The Vezir sits in the bottom-left corner; while a building is selected he
 ## stays clear of its buttons.
@@ -1552,12 +1596,14 @@ func _place_quest() -> void:
 	_quest_title.custom_minimum_size.x = minf(view.x - 210.0, UiTheme.bold_font().get_string_size(_quest_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 6.0) if _upright else 230.0
 	if _upright:
 		left = 6.0
-		floor_y = nav_bar.position.y - 6.0
+		floor_y = (chat_strip.position.y if _may_talk() else nav_bar.position.y) - 6.0
 		quest_chip.get_child(0).get_node("Portrait").custom_minimum_size = Vector2(60, 60)
 	quest_chip.reset_size()
 	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
 	if bottom_panel.visible and quest_chip.get_global_rect().intersects(bottom_panel.get_global_rect().grow(4)):
 		quest_chip.position.y = minf(quest_chip.position.y, bottom_panel.position.y - quest_chip.size.y - 6.0)
+	tip_chip.reset_size()
+	tip_chip.position = quest_chip.position + Vector2(50.0, -tip_chip.size.y + 2.0)
 
 ## The plot or button that carries out the Vezir's advice: a building goal
 ## points at that building (or a free plot for it), workers at the Divan.
@@ -1591,6 +1637,13 @@ func _hand_target() -> Rect2:
 					plot = plot_id
 					press = manage_btn
 					break
+		"gifts":
+			plot = Kesif.gift_plot(GameState)
+			if plot != "":
+				var bag: Node2D = city_map.slot_by_id(plot).gift if city_map and city_map.slot_by_id(plot) else null
+				if bag and bag.is_visible_in_tree() and not bottom_panel.visible:
+					return Rect2(bag.get_global_transform_with_canvas().origin - Vector2(30, 40), Vector2(60, 40))
+			return Rect2()
 	if plot == "":
 		return Rect2()
 	if not GameState.job_for(plot).is_empty():
@@ -1702,11 +1755,7 @@ func set_resource_amounts(snapshot: Dictionary) -> void:
 		value.text = "—" if amount == null else str(amount)
 
 static func _short(value: float) -> String:
-	if value >= 1000000:
-		return "%.1fM" % (floorf(value / 100000) / 10.0)
-	if value >= 10000:
-		return "%.1fB" % (floorf(value / 100) / 10.0)
-	return GameState.format_amount(value)
+	return GameState.format_short(value)
 
 ## "+40/sa", "+1,2B/sa" or "-6/sa"; empty when nothing changes.
 static func _rate_text(r: float) -> String:
@@ -1874,6 +1923,8 @@ func go_back() -> bool:
 		celebration.town_card.find_child("Later", true, false).pressed.emit()
 	elif is_instance_valid(dialog._replay):
 		dialog._clear_replay()
+	elif dialog.has_node("SancakPicker"):
+		dialog.get_node("SancakPicker").close()
 	elif dialog.visible or build_sheet.visible or city_sheet.visible or picks.visible or bottom_panel.visible:
 		close_panel()
 	elif sea_chart.panel.visible:
@@ -2007,6 +2058,9 @@ func _offer_practice() -> void:
 	if not GameState.practice_due() or not _calm():
 		return
 	GameState.practice_asked()
+	_ask_practice()
+
+func _ask_practice() -> void:
 	var card: Control = preload("res://scripts/ui/practice_card.gd").new()
 	add_child(card)
 	card.chosen.connect(func(go: bool):
@@ -2014,6 +2068,28 @@ func _offer_practice() -> void:
 			open_practice()
 		else:
 			show_toast("Talim akını Seferler › Talim'de bekliyor"))
+
+## The bag of the people over this house; the player picks it up himself.
+func _show_bag(plot: String) -> void:
+	dialog.close()
+	var slot: Node2D = city_map.slot_by_id(plot) if plot != "" else null
+	if slot:
+		view_requested.emit("city")
+		look_requested.emit(slot.position)
+
+## Opens what a suggestion speaks of; once it stands open the suggestion is not made again.
+func _follow_tip(t: Dictionary) -> void:
+	_tip_at = -INF
+	if t["go"] == "practice":
+		dialog.close()
+		if not _calm():
+			return
+		_ask_practice()
+	else:
+		dialog._advisor_go(t)
+		if not dialog.visible:
+			return
+	Kesif.put_by(GameState, t)
 
 ## A stronghold of the campaign; the map opens again when the battle is over.
 func _go_conquer(stop: int, army: Dictionary, pasha: String) -> void:
@@ -2339,11 +2415,10 @@ func _finish_move(slot: Node2D) -> void:
 var _placing := {}
 var place_bar: PanelContainer
 
-## The talk: a strip with the last word over the bottom bar, and the sheet it opens.
+## The talk: a round button over the bottom bar, and the sheet it opens.
 var chat: Control
 var chat_strip: Button
-const TALK_ROW := 49.0
-var _had_row := false
+var _had_talk := false
 
 func _make_chat() -> void:
 	chat_strip = preload("res://scripts/ui/chat_strip.gd").new()
@@ -2359,24 +2434,31 @@ func _make_chat() -> void:
 	chat.closed.connect(_refresh_chat)
 	chat.island_wanted.connect(func(id: String): island_requested.emit(id))
 	chat.alliance_wanted.connect(func(): dialog.open_alliance())
+	chat.letters_wanted.connect(func(): dialog.open_reports("letter"))
 
 func open_chat(where := "") -> void:
+	if where == GameState.talk.PRIVATE:
+		dialog.open_reports("letter")
+		return
 	close_panel()
+	chat.inset = dialog._top_inset()
 	chat.move_to_front()
 	chat.open(where, header.size.y + 8.0)
 
-## Has the menu bar its row of the talk? Not in a town still learning, nor when the player shut it.
-func _talk_row() -> bool:
-	return _upright and GameState.talk.data["strip"] and GameState.building_level("divan") >= 2 and not has_node("Tutor")
+## Not in a town still learning.
+func _may_talk() -> bool:
+	return _upright and GameState.building_level("divan") >= 2 and not has_node("Tutor")
 
 func _refresh_chat() -> void:
-	var row := _talk_row()
-	if row != _had_row:
-		_had_row = row
+	var may := _may_talk()
+	if may != _had_talk:
+		_had_talk = may
 		_apply_safe_area()
-	chat_strip.visible = row and nav.visible and not bottom_panel.visible
+	_refresh_ulak()
+	chat_strip.visible = may and nav.visible and not bottom_panel.visible
 	if chat_strip.visible:
-		chat_strip.refresh()
+		# The map's own buttons stand at the right edge.
+		chat_strip.refresh(get_viewport_rect().size.x - chat_strip.position.x - (110.0 if world_btn.visible else 10.0))
 
 func _make_place_bar() -> void:
 	place_bar = PanelContainer.new()
@@ -2589,11 +2671,12 @@ func _refresh_actions() -> void:
 	manage_btn.text = "Yönet"
 	cancel_btn.visible = not job.is_empty()
 	berat_btn.visible = false
-	cost_label.add_theme_color_override("font_color", C_COST)
+	cost_label.add_theme_color_override("font_color", PaperSkin.INK if _upright else C_COST)
+	UiTheme.outline(cost_label, 0 if _upright else 4)
 	if not job.is_empty():
 		# A running job: the big button finishes it now, for Tuğra or free.
 		var price := GameState.speedup_cost(job)
-		upgrade_btn.text = "%s · Bitir: %s" % [GameState.format_duration(GameState.seconds_left(job)), "bedava" if price == 0 else "%d Tuğra" % price]
+		upgrade_btn.text = "Emin misin? %d Tuğra" % price if price > 0 and _sure.finish_asked(GameState, job) else "%s · Bitir: %s" % [GameState.format_duration(GameState.seconds_left(job)), "bedava" if price == 0 else "%d Tuğra" % price]
 		upgrade_btn.disabled = price > GameState.tugra()
 		_show_cost({}, -1, "%s, seviye %d oluyor" % [GameData.building_name(job["building"]), job["target_level"]])
 		_dress_action(upgrade_btn)
@@ -2701,6 +2784,9 @@ func _on_upgrade_pressed() -> void:
 		return
 	var plot_id: String = _active_slot.slot_id
 	if not GameState.job_for(plot_id).is_empty():
+		if not _sure.finish(GameState, GameState.job_for(plot_id)):
+			_refresh_actions()
+			return
 		var err: String = await Vip.speed_up(plot_id)
 		if err != "":
 			show_toast(err, true)
@@ -2803,6 +2889,7 @@ func _on_cancel_pressed() -> void:
 		_refresh_actions()
 
 func _on_close_pressed() -> void:
+	_sure.forget()
 	if is_instance_valid(_active_slot) or not _island_info.is_empty():
 		selection_closed.emit()
 	_active_slot = null

@@ -116,10 +116,12 @@ func _test() -> void:
 	var dialog: Control = hud.dialog
 	dialog.open_alliance()
 	await process_frame
-	var tabs: Node = dialog.body.find_child("AllianceTabs", true, false)
-	check(tabs != null and tabs.get_child_count() == 7, "seven tabs for a member")
+	for place in ["GoTasks", "GoMembers", "GoYurt", "GoForts", "GoAid", "GoChat", "GoPurse", "GoSearch", "GoManage"]:
+		check(dialog.body.find_child(place, true, false) != null, "the camp leads to " + place)
 	check(dialog.body.find_child("GoTasks", true, false) != null, "overview points to the tasks")
 	dialog.body.find_child("GoTasks", true, false).pressed.emit()
+	await process_frame
+	dialog.body.find_child("Goal_hazine", true, false).pressed.emit()
 	await process_frame
 	check(dialog.body.find_child("Task_hazine", true, false) != null, "treasury card")
 	check(dialog.body.find_child("Task_bonus", true, false) != null, "chest card")

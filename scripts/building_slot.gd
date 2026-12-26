@@ -36,6 +36,7 @@ func footprint() -> Vector2:
 
 @export var building_id: String = ""
 @export var art_texture: Texture2D
+var half_built: Texture2D   # stands there instead while its walls go up
 @export var show_empty_footprint := true
 ## Derived from the texture size so that 1x (256) and 2x (512) art both fit.
 var art_anchor: Vector2 = Vector2(128, 186)
@@ -128,8 +129,14 @@ func set_build_progress(progress: float) -> void:
 		build_progress = progress
 		_staff()
 		if scaffold:
-			scaffold.work(progress, building_level == 0, footprint(), straight)
-			if building_level == 0 and progress >= scaffold.ROOFED and art_texture == null:
+			var look := GameData.tier_for_level(building_level + 1)
+			scaffold.work(progress, building_level == 0, footprint(), straight, building_level > 0 and look > tier)
+			var half: Texture2D = scaffold.half_built(building_id, look, scaffold.stage, straight) if scaffold.stage in ["a", "b"] else null
+			if half != half_built:
+				half_built = half
+				_apply_art()
+				_update_visual()
+			if building_level == 0 and scaffold.stage == "iskele" and art_texture == null:
 				# The new house already stands behind its scaffolding.
 				art_texture = GameData.building_texture(building_id, 1, straight)
 				_apply_art()
@@ -164,7 +171,7 @@ func _part_with(old: Texture2D) -> void:
 
 func _apply_art() -> void:
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	art.texture = art_texture
+	art.texture = half_built if half_built else art_texture
 	if art.texture == null:
 		return
 	var size := art.texture.get_size()
@@ -254,11 +261,11 @@ func _staff() -> void:
 func _update_visual() -> void:
 	_staff()
 	if sancak:
-		sancak.show_on(building_id if art.texture else "", building_level, footprint(), straight)
+		sancak.show_on(building_id if art.texture and half_built == null else "", building_level, footprint(), straight)
 	var has_art := art.texture != null
 	box.visible = not has_art and not _is_open_plot()
 	if dress:
-		dress.visible = has_art
+		dress.visible = has_art and half_built == null
 		dress.title = GameData.short_name(building_id)
 		dress.straight = straight
 		dress.afloat = has_art and art.texture.get_height() > art.texture.get_width()

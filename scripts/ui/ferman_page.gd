@@ -34,15 +34,17 @@ func card(body: Control) -> void:
 	if who.is_empty():
 		return
 	var mine: Array = f().on(f().me())
-	var v: VBoxContainer = p._card(body, "Serdar", not mine.is_empty() or f().can(), 8)
+	var v: VBoxContainer = home._board(body, "Serdar", "")
 	var line: HBoxContainer = p._line(v, 12)
-	var flag: Control = Hanging.make(Alliance.banner_of(who["alliance"]), Vector2(46, 62))
+	var flag: Control = Hanging.make(Alliance.banner_of(who["alliance"]), Vector2(50, 68))
 	flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(flag)
 	var c: VBoxContainer = p._column(line, 0)
-	c.add_child(p._text(home.f().rules["season"]["title"], 19, Paper.MUTED, true))
-	p._head(c, who["name"], 25)
-	var go: Button = p._btn("Orders", "Fermanlar", f().can(), func(): home._go("ferman"), 58)
+	home._say_on(c, home.f().rules["season"]["title"], 19, home.GILT, true, false)
+	home._say_on(c, who["name"], 25, home.CREAM, true, false)
+	var go: Button = p._btn("Orders", "Fermanlar", true, func(): home._go("ferman"), 58)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	go.custom_minimum_size.x = 160
 	line.add_child(go)
 	for id in mine:
 		_mine(v, id)
@@ -53,9 +55,7 @@ func _good(id: String) -> bool:
 func _mine(to: Control, id: String) -> void:
 	var line: HBoxContainer = p._line(to, 10)
 	line.add_child(medal(id, 54, true))
-	var words: Label = p._text("", 20, Paper.GREEN if _good(id) else Paper.RED, true)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(words)
+	var words: Label = home._say_on(line, "", 20, home.GOOD if _good(id) else home.BAD, true, false)
 	p._live(func():
 		var g: Dictionary = f().given(id)
 		words.text = "" if g.is_empty() else "%s: %s · %s kaldı" % [f().def(id)["name"], Pasa.words(f().def(id)["effects"]), p.gs.format_span(int(float(g["until"]) - p.gs.now()))])
