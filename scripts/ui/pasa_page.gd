@@ -6,7 +6,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const State := preload("res://scripts/ui/state_page.gd")
 const WORDS := {"attack_pct": "Kara saldırısı", "armor": "Zırh", "morale": "Maneviyat", "wall_damage_pct": "Sura hasar", "powder_pct": "Barut gücü",
-	"naval_attack_pct": "Deniz saldırısı", "naval_armor": "Gemi zırhı"}
+	"naval_attack_pct": "Deniz saldırısı", "naval_armor": "Gemi zırhı", "unit_cost_pct": "Asker bedeli", "mercy_pct": "Kurtulan yaralı"}
 const PLAIN := ["happiness", "morale", "armor", "naval_armor"]
 
 var p: RefCounted   # tall_pages.gd

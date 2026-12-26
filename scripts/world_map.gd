@@ -317,6 +317,9 @@ func _island(id: String) -> void:
 	var p := island_pos(id)
 	var own := GameState.cities.filter(func(c): return c["island"] == id)
 	var here: bool = id == GameState.city.get("island", "")
+	if _yurts.has(id):
+		var look: Dictionary = _yurts[id]
+		_banner(p + (Vector2(0, -26) if own.is_empty() else Vector2(38, -20) * _grow()), look["color"], Sancak.arma(look["emblem"]), 1.0)
 	if not own.is_empty():
 		var g := _grow()
 		var foot := p + Vector2(0, -26)
@@ -336,6 +339,19 @@ func _island(id: String) -> void:
 		line = "%d:%d · %s" % [cell.x, cell.y, "Buradasın" if here else GameState.format_span(GameState.travel_seconds(GameState.city.get("island", ""), id))]
 	_held(id)
 	Sign.plate(self, p + Vector2(0, 50), isl.get("name", ""), line, UiTheme.resource_icon(isl.get("resource", "")), not own.is_empty(), _grow())
+
+## The square sancak of an alliance on its gilt pole.
+func _banner(foot: Vector2, colour: Color, emblem: Texture2D, size := 1.0) -> void:
+	var g := _grow() * size
+	var top := foot - Vector2(0, 72 * g)
+	draw_line(foot, top, Color("3b2f25"), 5.5 * g, true)
+	draw_line(foot, top, Color("d9a441"), 3.0 * g, true)
+	var cloth := PackedVector2Array([top + Vector2(0, 2) * g, top + Vector2(46, 6) * g, top + Vector2(40, 21) * g, top + Vector2(46, 38) * g, top + Vector2(0, 35) * g])
+	draw_colored_polygon(cloth, colour)
+	cloth.append(cloth[0])
+	draw_polyline(cloth, Color("ffe7a0"), 2.0 * g, true)
+	draw_circle(top, 4.5 * g, Color("f0c060"), true, -1.0, true)
+	draw_texture_rect(emblem, Rect2(top + Vector2(7, 7) * g, Vector2(25, 25) * g), false)
 
 func _fort(id: String) -> void:
 	var kind := GameData.island_kind(id)
@@ -369,9 +385,15 @@ func _held(id: String) -> void:
 
 ## Islands where someone of our alliance lives.
 var _friends := {}
+## Sancaks of the alliances over their home islands.
+var _yurts := {}
 
 func _find_friends() -> void:
 	_friends.clear()
+	_yurts.clear()
+	var all: Dictionary = GameState.yurt.all()
+	for id in all:
+		_yurts[id] = Alliance.banner_of(all[id])
 	for m in Alliance.mine().get("members", []):
 		if not m["me"] and m.has("island"):
 			_friends[m["island"]] = true

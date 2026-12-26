@@ -596,7 +596,7 @@ func result() -> Dictionary:
 		for id in _start[side]:
 			ends[side][id] = int(_start[side][id]) - int(lost.get(id, 0))
 	var out := {"won": won, "rounds": _rounds, "fled": "" if not over else "defender" if won else "attacker", "width": 0,
-		"attacker": Battle.ledger(_start[0], ends[0]), "defender": Battle.ledger(_start[1], ends[1]), "wall_start": 0, "wall_end": 0, "led": true}
+		"attacker": Battle.ledger(_start[0], ends[0], _bonus[0]), "defender": Battle.ledger(_start[1], ends[1], _bonus[1]), "wall_start": 0, "wall_end": 0, "led": true}
 	if victory() and not captured.is_empty():
 		var own: Dictionary = out["attacker" if mine == 0 else "defender"]
 		for id in captured:

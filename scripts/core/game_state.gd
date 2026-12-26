@@ -67,6 +67,7 @@ const Pazar := preload("res://scripts/core/pazar.gd")
 const Pasa := preload("res://scripts/core/pasa.gd")
 const Eser := preload("res://scripts/core/eser.gd")
 const Goc := preload("res://scripts/core/goc.gd")
+const Yurt := preload("res://scripts/core/yurt.gd")
 const Olay := preload("res://scripts/core/olay.gd")
 const Fetih := preload("res://scripts/core/fetih.gd")
 const Naval := preload("res://scripts/core/naval.gd")
@@ -85,7 +86,7 @@ const MAX_STEP := 300.0
 
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH, LOCKED }
 
-enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS, NO_ACTIONS, OCCUPIED, PORT_SHUT, TOO_MUCH, MOVING, SETTLING }
+enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS, NO_ACTIONS, OCCUPIED, PORT_SHUT, TOO_MUCH, MOVING, SETTLING, RESERVED }
 enum SpyTask { OK, UNKNOWN, NO_SPY, BUSY, NOT_ENOUGH }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
@@ -170,6 +171,8 @@ var tales: Olay = Olay.new(self)
 var campaign: Fetih = Fetih.new(self)
 ## A town on its way to live beside its alliance.
 var goc: Goc = Goc.new(self)
+## The island of our alliance, its külliye and its purse.
+var yurt: Yurt = Yurt.new(self)
 var naval: Naval = Naval.new(self)
 ## Our offers on the rulers' market; scripts/core/pazar.gd.
 var pazar: Dictionary = bazaar.fresh()
@@ -689,7 +692,7 @@ func bonus(key: String) -> float:
 	return _memo[memo]
 
 func _bonus_now(key: String) -> float:
-	return _research_bonus(key) + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key) + pashas.bonus(key) + works.bonus(key) + tales.bonus(key) + campaign.bonus(key) + float(season().get("effects", {}).get(key, 0.0))
+	return _research_bonus(key) + _abide_bonus(key) + vip_bonus(key) + realm.bonus(key) + pashas.bonus(key) + works.bonus(key) + tales.bonus(key) + campaign.bonus(key) + yurt.bonus(key) + float(season().get("effects", {}).get(key, 0.0))
 
 func _research_bonus(key: String) -> float:
 	var known := researched.hash()
@@ -707,7 +710,7 @@ func _research_bonus(key: String) -> float:
 func battle_bonus(pasha := {}, guard := false) -> Dictionary:
 	var up := upgrades.duplicate(true)
 	var extra := {}
-	for key in ["attack_pct", "armor", "naval_attack_pct", "naval_armor", "morale", "wall_damage_pct"]:
+	for key in ["attack_pct", "armor", "naval_attack_pct", "naval_armor", "morale", "wall_damage_pct", "mercy_pct"]:
 		var v := bonus(key)
 		if v != 0.0:
 			extra[key] = v
@@ -896,7 +899,7 @@ func _next_event_after(t: float) -> float:
 		if float(until) > t:
 			next = minf(next, float(until))
 	next = minf(next, Season.edge(t))
-	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(works.next_event(t), minf(tales.next_event(t), minf(campaign.next_event(t), goc.next_event(t)))))))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(works.next_event(t), minf(tales.next_event(t), minf(campaign.next_event(t), minf(goc.next_event(t), yurt.next_event(t))))))))
 
 func _handle_events(t: float) -> void:
 	var before := _catching
@@ -945,6 +948,7 @@ func _events(t: float) -> void:
 	tales.tick(t)
 	campaign.tick(t)
 	goc.tick(t)
+	yurt.tick(t)
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
@@ -4980,6 +4984,7 @@ func _resolve_defense(m: Dictionary, t: float) -> void:
 	if fight["won"]:
 		c["burnt_at"] = t
 		siege.count_sack(i, t)
+		yurt.mend(i, t)
 	if fight["won"] and m.get("goal", "loot") == "occupy" and not siege.occupied(i) and Battle.count(fight["attacker"]["end"]) > 0:
 		siege.seize(i, Siege.TOWN, m.get("owner", ""), fight["attacker"]["end"], int(m.get("level", 1)), t)
 		report["mode"] = "occupy"

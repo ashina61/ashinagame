@@ -1453,7 +1453,7 @@ func _process(delta: float) -> void:
 const ACTION_ICONS := {
 	"Yükselt": ["yukselt", "Yükselt"], "İnşa ediliyor": ["sure", ""], "İnşa": ["insa", "İnşa Et"],
 	"Kurulacak": ["insa", "Kur"], "Yönet": ["yonet", "Yönet"], "Diplomasi": ["anlasma", "Diplomasi"],
-	"Adaya git": ["git", "Adaya git"], "Şehre git": ["sehir", "Şehre git"], "Şehre geç": ["sehir", "Şehre geç"],
+	"Adaya git": ["git", "Adaya git"], "İttifaka bak": ["anlasma", "İttifaka bak"], "Şehre git": ["sehir", "Şehre git"], "Şehre geç": ["sehir", "Şehre geç"],
 	"Kaynak gönder": ["git", "Gönder"], "Göç et": ["git", "Göç et"], "Sancak kur": ["sancak", "Sancak kur"], "Seferler": ["seferler", "Seferler"],
 	"Saldır": ["saldir", "Saldır"], "Yağma et": ["saldir", "Yağma et"], "İptal": ["iptal", "İptal"],
 	"İnşaat sırası dolu": ["sure", "Sıra dolu"], "En üst seviye": ["onay", "En üst"], "Yükseltilemez": ["kilit", "Kapalı"],
@@ -2006,6 +2006,10 @@ func show_island_info(info: Dictionary) -> void:
 	_switching = true
 	city_sheet.close()
 	_switching = false
+	if info.get("kind") == "kulliye" and info["yurt"]["ours"]:
+		_close_context()
+		dialog.open_yurt()
+		return
 	title_label.text = info.get("name", "")
 	manage_btn.visible = false
 	cancel_btn.visible = false
@@ -2066,9 +2070,17 @@ func show_island_info(info: Dictionary) -> void:
 			if not info["own"].is_empty():
 				cost_label.text += "  ·  Şehirlerin: " + ", ".join(info["own"])
 			upgrade_btn.text = "Adaya git"
+			var yurt: Dictionary = GameState.yurt.on(info["id"])
+			if not yurt.is_empty():
+				cost_label.text += "  ·  " + ("İttifakının yurdu" if yurt["ours"] else "[%s] %s yurdu" % [yurt["tag"], yurt["name"]])
 			if GameState.goc.data["now"].is_empty() and GameState.goc.goals().any(func(g): return g["island"] == info["id"]):
 				manage_btn.text = "Göç et"
 				manage_btn.visible = true
+		"kulliye":
+			var y: Dictionary = info["yurt"]
+			meta_label.text = "[%s] %s  ·  %s" % [y["tag"], y["name"], dialog._upright.yurt.STAGES[int(y["stage"]) - 1]]
+			cost_label.text = "Bu ada onların yurdu; boş yerleri yalnız kendi üyelerine açık."
+			upgrade_btn.text = "İttifaka bak"
 		"fort":
 			meta_label.text = "%s  ·  %d:%d  ·  %s" % [{"taht": "Denizlerin tahtı", "hisar": "Büyük Hisar", "karakol": "Karakol"}[info["fort"]], info["cell"].x, info["cell"].y, GameData.region_name(info["region"]).trim_suffix("nda") if info["region"] >= 0 else "dünyanın ortası"]
 			cost_label.text = {"taht": "Buraya şehir kurulmaz; yalnız Büyük Hisar sahibi ittifaklar göz dikebilir.", "hisar": "Boğazı tutan kale. Bir ittifak alır, faydası bütün üyelerine olur.", "karakol": "Küçük kale. Bir ittifak alır, üyelerinin üretimi artar."}[info["fort"]]
@@ -2079,6 +2091,9 @@ func show_island_info(info: Dictionary) -> void:
 			meta_label.text = "Boş şehir yeri"
 			cost_label.text = "Buraya yeni bir şehir (sancak) kurabilirsin."
 			upgrade_btn.text = "Sancak kur"
+			if GameState.yurt.reserved(info.get("island", "")):
+				cost_label.text = "Bu ada [%s] ittifakının yurdu: boş yerler yalnız üyelerinin." % GameState.yurt.on(info["island"])["tag"]
+				upgrade_btn.disabled = true
 	_show_cost({}, -1, cost_label.text)
 	_set_card_art(_island_picture(info), false)
 	_open_panel()
@@ -2097,6 +2112,8 @@ func _island_picture(info: Dictionary) -> Texture2D:
 			return WorldMap.picture(info["id"])
 		"empty":
 			path = "res://assets/map/town_1.webp"
+		"kulliye":
+			path = "res://assets/map/kulliye/avlu_%d.webp" % int(info["yurt"]["stage"])
 	path = UiTheme.art_path(path) if path != "" else ""
 	return load(path) if path != "" and ResourceLoader.exists(path) else null
 
@@ -2426,6 +2443,8 @@ func _on_upgrade_pressed() -> void:
 				dialog.open_abide()
 			"island":
 				island_requested.emit(_island_info["id"])
+			"kulliye":
+				dialog.visit_alliance(_island_info["yurt"]["id"])
 			"settling":
 				dialog.open_missions()
 			"empty":

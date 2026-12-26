@@ -78,6 +78,8 @@ func _goal(body: Control, g: Dictionary) -> void:
 	_face(h, id)
 	var c: VBoxContainer = p._column(h, 2)
 	p._head(c, GameData.island_brief(id)["name"], 25)
+	if g["yurt"]:
+		p._chip(p._flow(c, 6), "İttifakın yurdu")
 	c.add_child(p._text("%d müttefikin burada" % g["mates"] if int(g["mates"]) > 0 else "Müttefiklerinin yanı başı", 20, Paper.GREEN if int(g["mates"]) > 0 else Paper.MUTED, true))
 	_good(c, g["resource"], "%s · %d boş yer" % [GameData.resource_name(g["resource"]), g["spots"].size()])
 	var row: HBoxContainer = p._line(v, 10)

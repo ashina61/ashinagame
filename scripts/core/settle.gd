@@ -99,6 +99,8 @@ func check(island_id: String, spot: String, cargo := {}) -> int:
 		return gs.Mission.BAD_TARGET
 	if taken(island_id, spot):
 		return gs.Mission.SPOT_TAKEN
+	if gs.yurt.reserved(island_id):
+		return gs.Mission.RESERVED
 	if gs.siege.gate("colonize") != gs.Mission.OK:
 		return gs.siege.gate("colonize")
 	if gs.building_level("palace", 0) < 1:
@@ -204,7 +206,7 @@ func places(each := 1) -> Array:
 	var found := {}
 	for id in ids:
 		var res: String = GameData.island_brief(id).get("resource", "")
-		if not res in want or found.get(res, []).size() >= each:
+		if not res in want or found.get(res, []).size() >= each or gs.yurt.reserved(id):
 			continue
 		var spots := free_spots(id)
 		if spots.is_empty():

@@ -2241,7 +2241,7 @@ func result() -> Dictionary:
 		extra["air"] = air
 	return {
 		"won": (hilals() > 0) != defend, "rounds": [], "fled": "", "width": 0,
-		"attacker": Battle.ledger(_army, ends[0]), "defender": Battle.ledger(_guard, ends[1]),
+		"attacker": Battle.ledger(_army, ends[0], _up if mine == 0 else {}), "defender": Battle.ledger(_guard, ends[1], _up if mine == 1 else {}),
 		"wall_start": 0, "wall_end": 0,
 		"akin": {"pct": floori(broken * 100.0 + 0.001), "hilal": hilals(), "seconds": roundi(time), "level": level, "rules": RULES}.merged(extra),
 	}

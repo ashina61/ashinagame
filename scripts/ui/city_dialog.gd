@@ -1402,6 +1402,7 @@ static func mission_text(result: int) -> String:
 		GameState.Mission.PORT_SHUT: "Liman ablukada: gemi girip çıkamaz",
 		GameState.Mission.MOVING: "Şehir göçe hazırlanıyor: kimse yola çıkamaz",
 		GameState.Mission.SETTLING: "Şehir yeni göç etti: %s savaşa çıkamaz" % GameState.format_span(GameState.goc.calm_left()),
+		GameState.Mission.RESERVED: "Bu ada başka bir ittifakın yurdu, boş yerler üyelerinin",
 	}.get(result, "Yapılamıyor")
 
 # --- Army: Kışla, Tersane, raids, reports ----------------------------------
@@ -2803,6 +2804,17 @@ func open_works() -> void:
 func open_goc(island := "") -> void:
 	_upright.goc.fresh(island)
 	_open("goc")
+
+## The home of our alliance: its külliye and the common purse.
+func open_yurt(tab := "kulliye") -> void:
+	_upright.yurt.fresh(tab)
+	_open("yurt")
+
+## Another alliance as a visitor sees it.
+func visit_alliance(id: String) -> void:
+	open_alliance()
+	_alliance.visiting = id
+	_rebuild()
 
 ## The campaign of conquest: the land under way.
 func open_conquest() -> void:
@@ -4359,7 +4371,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "goc"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "goc", "yurt"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4764,7 +4776,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "goc": "gemi", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "goc": "gemi", "yurt": "anlasma", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4951,7 +4963,7 @@ func _hero_id() -> String:
 			return "tuccar"
 		"blackmarket":
 			return "hafiye"
-		"plan", "works", "tale", "goc":
+		"plan", "works", "tale", "goc", "yurt":
 			return "kethuda"
 		"diplomacy", "treaties", "alliance", "letter", "ally", "square":
 			return "reisulkuttap"
@@ -4990,6 +5002,7 @@ const HERO_LINES := {
 	"conquest": "Beş diyar, tek sancak paşam!",
 	"works": "Taş üstüne taş, ad üstüne ad paşam.",
 	"goc": "Yurt, dostun yanıdır paşam.",
+	"yurt": "Birlikten kuvvet, kuvvetten külliye doğar.",
 	"tale": "Kapıda haber var paşam, söz senin.",
 	"shield": "Sultanımızın gölgesi üstümüzde.",
 	"diplomacy": "Dostluk kılıçtan ucuzdur paşam.",

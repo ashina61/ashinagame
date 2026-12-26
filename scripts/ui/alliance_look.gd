@@ -196,6 +196,8 @@ func overview(body: Control, m: Dictionary, touring: bool) -> void:
 		p()._head(v, "Haftanın görevleri", 24)
 		_meter(v, done, week["list"].size(), "%d / %d tamam" % [done, week["list"].size()], Paper.GREEN, 26)
 		h.add_child(press("GoTasks", "Ödül var" if ready > 0 else "Git", true, func(): a.show_tab("gorev"), 60))
+	if not touring and m["rank"] != "":
+		_home(body)
 	# News of the leader.
 	var news: HBoxContainer = p()._line(p()._card(body, "Announcement"), 14)
 	news.add_child(p()._pic(preload("res://assets/ui/iznik_07/guvercin.webp"), 66))
@@ -233,6 +235,31 @@ func overview(body: Control, m: Dictionary, touring: bool) -> void:
 	for c in recent:
 		talk.add_child(a._chat_line(c))
 	sample_note(body)
+
+## The alliance's own island and its purse.
+func _home(body: Control) -> void:
+	var y: RefCounted = GameState.yurt
+	var h: Dictionary = y.ours()
+	var home: String = h["island"]
+	var free: bool = home != "" and h["now"].is_empty() and y.keeper() and y.rules["works"].any(func(w): return y.check_begin(w["id"]) == "")
+	var v: VBoxContainer = p()._card(body, "Yurt", free, 8)
+	var line: HBoxContainer = p()._line(v, 14)
+	line.add_child(p()._pic(p().yurt.layer("avlu", y.stage(h)), 104))
+	var c: VBoxContainer = p()._column(line, 2)
+	p()._head(c, "İttifak yurdu", 24)
+	if home == "":
+		c.add_child(p()._text("%d üye aynı adada yaşayınca orası yurdunuz olur" % int(y.rules["need"]), 19, Paper.MUTED))
+	else:
+		c.add_child(p()._text(GameData.island_brief(home)["name"], 20, Paper.INK, true))
+		c.add_child(p()._text("%s yükseliyor" % y.work(h["now"]["id"])["name"] if not h["now"].is_empty() else "Yeni bir yapı kurulabilir" if free else p().yurt.STAGES[y.stage(h) - 1], 19, Paper.GREEN if free else Paper.MUTED, free))
+	line.add_child(press("GoYurt", "Aç", home != "", func(): d.open_yurt(), 60))
+	var purse: HBoxContainer = p()._line(v, 8)
+	for res in ["akce", "kereste", "mermer"]:
+		purse.add_child(p()._pic(UiTheme.resource_icon(res), 32))
+		var n := UiTheme.label(GameState.format_amount(y.stock(res)), 19, Paper.INK, UiTheme.bold_font())
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		purse.add_child(n)
+	purse.add_child(press("GoPurse", "Kasa", false, func(): d.open_yurt("kasa"), 48))
 
 ## Told once, on the pages where it matters: the other people are not real yet.
 func sample_note(body: Control) -> void:

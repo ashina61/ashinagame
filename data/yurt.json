@@ -1,0 +1,27 @@
+{
+	"_note": "İttifak yurdu, külliye ve ortak kasa (scripts/core/yurt.gd). cost: 1. seviyenin bedeli; her seviye 'growth' katı.",
+	"need": 3,
+	"near": 3,
+	"far_share": 0.5,
+	"top": 5,
+	"growth": 2.0,
+	"days": [3, 7, 14, 21, 28],
+	"stages": [0, 4, 12],
+	"works": [
+		{"id": "kosk", "name": "Kaptan Köşkü", "about": "Kaptanlar burada toplanır, gemiler kısa yolu bilir.", "effects": {"travel_pct": -3}, "cost": {"akce": 15000, "kereste": 20000, "cini": 8000}},
+		{"id": "medrese", "name": "Ortak Medrese", "about": "Müderrisler ilmi bütün üyelere okutur.", "effects": {"science_pct": 2}, "cost": {"akce": 15000, "mermer": 16000, "kahve": 10000}},
+		{"id": "kisla", "name": "Ortak Kışla", "about": "Asker birlikte talim görür, masraf bölüşülür.", "effects": {"unit_cost_pct": -2}, "cost": {"akce": 15000, "kereste": 16000, "guherchile": 10000}},
+		{"id": "kervansaray", "name": "Kervansaray", "about": "Yeni gelenlere yer açar; ittifak kalabalıklaşır.", "effects": {"members": 3}, "cost": {"akce": 15000, "mermer": 14000, "cini": 10000}}
+	],
+	"whole": {"site_pct": 5, "happiness": 25},
+	"share": 0.2,
+	"share_need": 1,
+	"prep": [
+		{"id": "hekim", "name": "Hekim çadırı", "about": "Bir gün boyunca savaşta düşenlerin beşte biri geri döner.", "hours": 24, "effects": {"mercy_pct": 20}, "cost": {"akce": 12000, "kahve": 6000}},
+		{"id": "lagim", "name": "Lağımcı ocağı", "about": "Bir gün boyunca surlar %15 daha çabuk yıkılır.", "hours": 24, "effects": {"wall_damage_pct": 15}, "cost": {"akce": 12000, "guherchile": 6000}}
+	],
+	"aid": {"goods": {"kereste": 3000, "mermer": 2000}, "per_week": 1},
+	"move": {"akce": 100000, "per_level": 25000},
+	"log": 40,
+	"ai": {"akce": 400, "good": 350, "catch_up_days": 60, "start_levels": [2, 6]}
+}

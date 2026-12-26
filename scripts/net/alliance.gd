@@ -68,6 +68,12 @@ const ERRORS := {
 	"not a member": "Bu kişi ittifakta değil.",
 	"not in an alliance": "Bir ittifakta değilsin.",
 	"empty message": "Boş mesaj gönderilmez.",
+	"purse too light": "Kasada yeterli mal yok.",
+	"island is a home": "Bu ada zaten bir ittifakın yurdu.",
+	"too few members there": "Yurt için adada en az 3 üye yaşamalı.",
+	"already building": "Külliyede aynı anda bir yapı yükselir.",
+	"already prepared": "Zaten hazır.",
+	"already aided": "Bu hafta onarım yardımı aldın.",
 	"alliances_tag_key": "Bu kısaltma başka bir ittifakın.",
 	"alliances_name_key": "Bu ad başka bir ittifakın.",
 }
@@ -299,7 +305,7 @@ func diplomacy_points() -> int:
 	return points
 
 func _capacity(a: Dictionary) -> int:
-	var slots := 10 if a.get("sample", false) else 3
+	var slots: int = (10 if a.get("sample", false) else 3) + _gs().yurt.places(a)
 	for member in a.members:
 		slots += int(member.get("pledge", 0))
 	return mini(CAP, maxi(a.members.size(), slots))
@@ -584,6 +590,13 @@ func refresh(search := "") -> String:
 						row["flag"] = int(x["flag"])
 						row["emblem"] = str(x["emblem"])
 	_remote["list"] = rows
+	# Yurts of the sea; a server from before them has none.
+	var yurts: Dictionary = await online.call_rpc("hearth_all", {})
+	_remote["yurts"] = {}
+	if yurts["code"] < 300 and yurts["data"] is Dictionary:
+		for island in yurts["data"]:
+			var x: Dictionary = yurts["data"][island]
+			_remote["yurts"][island] = x.merged({"ours": x["id"] == String(_remote["mine"].get("id", "")), "stage": _gs().yurt.stage(x)})
 	var calls: Dictionary = await online.call_rpc("alliance_invites_state", {})
 	for side in ["sent", "got"]:
 		_remote[side] = []
@@ -629,6 +642,15 @@ func refresh(search := "") -> String:
 		lines.reverse()
 		for x in lines:
 			out["chat"].append({"name": _row_name(x), "text": x["body"], "at": _time(x.get("created_at", "")), "kind": x["kind"], "me": x.get("user_id") == uid})
+	r = await online.call_rpc("hearth_state", {})
+	if r["code"] < 300 and r["data"] is Dictionary and r["data"].has("island"):
+		out["hearth"] = r["data"].merged({"fed": 0.0})
+		for island in _remote["yurts"]:
+			_remote["yurts"][island]["ours"] = _remote["yurts"][island]["id"] == aid
+		if int(out["hearth"].get("share", 0)) > 0:
+			r = await online.call_rpc("hearth_take", {})
+			if r["code"] < 300 and int(r["data"]) > 0:
+				_gs().yurt.take_share(int(r["data"]))
 	_remote["mine"] = out
 	changed.emit()
 	return ""
@@ -640,6 +662,8 @@ func _local() -> Dictionary:
 	var s: Dictionary = gs.alliance
 	if not s.has("alliances"):
 		_seed(s)
+	if not s.has("gathered") and not gs.cities.is_empty():
+		gs.yurt.gather(s)
 	return s
 
 ## The sample alliances: the islands' governors, grouped by a seed of this game.
@@ -664,7 +688,7 @@ func _seed(s: Dictionary) -> void:
 	for k in range(SAMPLES.size()):
 		var spec: Array = SAMPLES[k]
 		var members: Array = []
-		var count := rng.randi_range(3, 5)   # about a third of the governors stay free to be called
+		var count := rng.randi_range(2, 3)   # yurt.gd gathers a few more; about a third of the governors stay free
 		# Few governors: leave at least two for each alliance still to come.
 		count = mini(count, maxi(1, people.size() - at - 2 * (SAMPLES.size() - 1 - k)))
 		for m in range(count):
@@ -770,7 +794,7 @@ func _public(a: Dictionary) -> Dictionary:
 		score += _member_score(m)
 	return {"capacity":_capacity(a), "pledged":int(_member(a, "me").get("pledge", 0)), "id": a["id"], "tag": a["tag"], "name": a["name"], "about": a.get("about", ""), "open": bool(a["open"]),
 		"members": a["members"].size(), "count": a["members"].size(), "score": score, "sample": a.get("sample", false),
-		"flag": int(a.get("flag", -1)), "emblem": a.get("emblem", ""), "rights": a.get("rights", RIGHTS_FIRST)}
+		"flag": int(a.get("flag", -1)), "emblem": a.get("emblem", ""), "rights": a.get("rights", RIGHTS_FIRST), "hearth": a.get("hearth", {})}
 
 func _member_name(m: Dictionary) -> String:
 	return _me_name() if m["id"] == "me" else String(m.get("name", "?"))
@@ -1001,6 +1025,8 @@ func _task_state() -> Dictionary:
 	var id := String(mine().get("id", ""))
 	var st: Dictionary = s.get("tasks", {})
 	if int(st.get("week", -1)) != week:
+		if did_share(int(st.get("week", -1))):
+			s["did_week"] = int(st["week"])
 		st = {"week": week, "alliance": id, "mine": {}, "claimed": [], "unsent": {}}
 		s["tasks"] = st
 	elif String(st.get("alliance", "")) != id:
@@ -1009,6 +1035,15 @@ func _task_state() -> Dictionary:
 		st["mine"] = {}
 		st["unsent"] = {}
 	return st
+
+## Whether the player did his part of at least one of that week's goals.
+func did_share(week: int) -> bool:
+	var s: Dictionary = _gs().alliance
+	var st: Dictionary = s.get("tasks", {})
+	if int(s.get("did_week", -2)) == week:
+		return true
+	var least := float(task_rules().get("min_share", 0.25))
+	return st.has("mine") and int(st.get("week", -1)) == week and st["mine"].keys().any(func(key): return float(st["mine"][key]) >= float(_task_def(key).get("per_member", 1)) * least)
 
 func _on_counted(key: String, n: int) -> void:
 	if n <= 0 or not (key in TASK_POOL):
@@ -1039,17 +1074,14 @@ func _task_total(key: String) -> int:
 func _task_goal(key: String) -> int:
 	return int(_task_def(key).get("per_member", 1)) * maxi(3, int(mine().get("members", []).size()))
 
-## Gives akçe to the alliance treasury goal.
+## Gives akçe to the common purse, which is also the week's treasury goal.
 func give_treasury(amount: int) -> String:
 	var m := mine()
 	if m.is_empty():
 		return ERRORS["not in an alliance"]
-	var gs := _gs()
-	if amount <= 0 or gs.amount("akce") < amount:
-		return "Hazinede o kadar akçe yok paşam."
-	gs.resources["akce"] = float(gs.resources["akce"]) - amount
-	gs.resources_changed.emit()
-	_note_deed("hazine", amount)
+	var err: String = await _gs().yurt.give("akce", amount)
+	if err != "":
+		return err
 	if remote():
 		await _flush_tasks()
 	return ""

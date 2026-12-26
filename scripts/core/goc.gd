@@ -75,6 +75,11 @@ func goals(index := -1) -> Array:
 	var out: Array = []
 	var ids: Array = home.keys()
 	ids.sort_custom(func(a, b): return [-home[a], GameData.island_distance(from, a), a] < [-home[b], GameData.island_distance(from, b), b])
+	# The yurt comes first, and with it the islands beside it.
+	var yurt: String = gs.yurt.home()
+	if yurt != "":
+		ids.erase(yurt)
+		ids.push_front(yurt)
 	var beside: Array = []
 	for id in ids:
 		var cell := GameData.island_grid(id)
@@ -85,11 +90,11 @@ func goals(index := -1) -> Array:
 				if near != "" and Vector2(x, y).length() <= reach and not home.has(near) and not near in beside:
 					beside.append(near)
 	for id in ids + beside:
-		if id == from or out.size() >= int(rule("goals", 10)):
+		if id == from or out.size() >= int(rule("goals", 10)) or gs.yurt.reserved(id):
 			continue
 		var spots: Array = gs.settle.free_spots(id)
 		if not spots.is_empty():
-			out.append({"island": id, "resource": GameData.island_brief(id)["resource"], "spots": spots, "mates": int(home.get(id, 0)), "seconds": duration(from, id)})
+			out.append({"island": id, "resource": GameData.island_brief(id)["resource"], "spots": spots, "mates": maxi(int(home.get(id, 0)), gs.yurt.living(gs.yurt._record(), id) if id == yurt else 0), "yurt": id == yurt, "seconds": duration(from, id)})
 	return out
 
 func duration(from: String, to: String) -> int:
