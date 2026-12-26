@@ -122,7 +122,7 @@ func _draw() -> void:
 	for i in 4:
 		_gull(i)
 
-## Pigeons that rise from the square of a mosque, circle over its dome and settle.
+## Pigeons that rise from the small square of a quarter ("mescit" in the plan), circle over it and settle.
 func _pigeons(centre: Vector2, which: int) -> void:
 	var round_ := fposmod(_time / 26.0 + which * 0.41, 1.0)
 	if round_ > 0.62:

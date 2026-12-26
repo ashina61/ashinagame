@@ -84,7 +84,7 @@ if __name__=='__main__':
         c=C[q]; x,y=c['m']; kb=c['kb']
         if q in S: ev(c['id'],c['m'],c['kp']); continue
         if depth(x,y)>130 and all(math.hypot(x-a,(y-b)*1.5)>640 for a,b in mosq) and len(mosq)<5 and c['rank']>3:
-            mosq.append((x,y)); YARD.append(dict(r=[round(z,1) for z in c['r']],ks=kb+1,b=c['id'],k=R.randrange(10**6),mosque=1)); c['mosque']=1; ev(c['id'],c['m'],kb+1); ev(c['id'],c['m'],c['kp']); continue
+            mosq.append((x,y)); YARD.append(dict(r=[round(z,1) for z in c['r']],ks=kb+1,b=c['id'],k=R.randrange(10**6),mosque=1 if y<-800 else 2)); c['mosque']=1; ev(c['id'],c['m'],kb+1); ev(c['id'],c['m'],c['kp']); continue
         dep=R.uniform(48,56); hs=[h for s in 'NSWE' for h in row(c,s,dep)]; R.shuffle(hs)
         for i,h in enumerate(hs):
             f=(i+.5)/len(hs); h['ks']=min(6,kb+(f>.34)+(f>.70)); h['ks']=0 if c['rank']<4 and i<2 else h['ks']; h['ku']=min(6,max(h['ks'],1)+2) if h['n']>1 else h['ks']
