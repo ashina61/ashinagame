@@ -151,7 +151,7 @@ func _name(to: Control, node_name: String, what: String, value: String, size: in
 		pen.expand_icon = true
 		pen.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pen.add_theme_constant_override("icon_max_width", 28)
-		pen.custom_minimum_size = Vector2(60, 50)
+		pen.custom_minimum_size = Vector2(66, 60)
 		pen.set_meta("plain", true)
 		pen.pressed.connect(func():
 			_writing = what

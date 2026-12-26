@@ -1398,6 +1398,7 @@ func _refresh_online() -> void:
 	online_btn.position = Vector2(city_panel.get_rect().end.x + 6, city_panel.position.y + 64)
 
 func _on_city_changed() -> void:
+	_sure.forget()
 	_refresh_resources()
 	_refresh_queue()
 	_refresh_nav()
@@ -1483,6 +1484,7 @@ func _on_work_risen(id: String, stage: int) -> void:
 func _on_job_finished(job: Dictionary) -> void:
 	var name := GameData.building_name(job["building"])
 	var level := int(job["target_level"])
+	var on_quay := GameData.straight_at(str(job.get("plot", "")))
 	if int(job.get("city_index", GameState.current)) == GameState.current:
 		var opened_menu := ""
 		var sub := "Kethüda: inşaat bitti paşam." if level == 1 else "Kethüda: yükseltme bitti paşam."
@@ -1492,12 +1494,12 @@ func _on_job_finished(job: Dictionary) -> void:
 				sub = "Yeni açıldı: " + ", ".join(opened)
 				opened_menu = sub
 		if level > 1 and level in GameData.tier_levels:
-			celebration.new_look("%s · Seviye %d" % [name, level], GameData.building_texture(job["building"], level - 1),
-				GameData.building_texture(job["building"], level), "Şehrin gelişiyor paşam!" if opened_menu == "" else opened_menu)
+			celebration.new_look("%s · Seviye %d" % [name, level], GameData.building_texture(job["building"], level - 1, on_quay),
+				GameData.building_texture(job["building"], level, on_quay), "Şehrin gelişiyor paşam!" if opened_menu == "" else opened_menu)
 			_refresh_nav()
 			return
 		celebration.banner("%s tamamlandı!" % name if level == 1 else "%s · Seviye %d" % [name, level],
-			GameData.building_texture(job["building"], level), sub)
+			GameData.building_texture(job["building"], level, on_quay), sub)
 	else:
 		show_toast("%s: %s seviye %d oldu" % [job.get("city", ""), name, level])
 	_refresh_nav()
@@ -2075,16 +2077,19 @@ func _show_bag(plot: String) -> void:
 		view_requested.emit("city")
 		look_requested.emit(slot.position)
 
-## Opens what a suggestion speaks of; it is not made a second time.
+## Opens what a suggestion speaks of; once it stands open the suggestion is not made again.
 func _follow_tip(t: Dictionary) -> void:
-	Kesif.put_by(GameState, t)
 	_tip_at = -INF
 	if t["go"] == "practice":
 		dialog.close()
-		if _calm():
-			_ask_practice()
+		if not _calm():
+			return
+		_ask_practice()
 	else:
 		dialog._advisor_go(t)
+		if not dialog.visible:
+			return
+	Kesif.put_by(GameState, t)
 
 ## A stronghold of the campaign; the map opens again when the battle is over.
 func _go_conquer(stop: int, army: Dictionary, pasha: String) -> void:
@@ -2671,7 +2676,7 @@ func _refresh_actions() -> void:
 	if not job.is_empty():
 		# A running job: the big button finishes it now, for Tuğra or free.
 		var price := GameState.speedup_cost(job)
-		upgrade_btn.text = "Emin misin? %d Tuğra" % price if price > 0 and _sure.finish_asked(job) else "%s · Bitir: %s" % [GameState.format_duration(GameState.seconds_left(job)), "bedava" if price == 0 else "%d Tuğra" % price]
+		upgrade_btn.text = "Emin misin? %d Tuğra" % price if price > 0 and _sure.finish_asked(GameState, job) else "%s · Bitir: %s" % [GameState.format_duration(GameState.seconds_left(job)), "bedava" if price == 0 else "%d Tuğra" % price]
 		upgrade_btn.disabled = price > GameState.tugra()
 		_show_cost({}, -1, "%s, seviye %d oluyor" % [GameData.building_name(job["building"]), job["target_level"]])
 		_dress_action(upgrade_btn)
@@ -2884,6 +2889,7 @@ func _on_cancel_pressed() -> void:
 		_refresh_actions()
 
 func _on_close_pressed() -> void:
+	_sure.forget()
 	if is_instance_valid(_active_slot) or not _island_info.is_empty():
 		selection_closed.emit()
 	_active_slot = null

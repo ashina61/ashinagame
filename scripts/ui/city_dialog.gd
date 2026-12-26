@@ -260,6 +260,7 @@ func _ready() -> void:
 		if _mode == "diplomacy":
 			_rebuild())
 	GameState.city_changed.connect(func():
+		_disarm()
 		if _mode in ["divan", "medrese", "iskele", "market", "transport", "army", "raid", "deploy", "diplomacy", "pirate", "abide", "tophane"]:
 			close())
 
@@ -288,8 +289,17 @@ func _animate_open() -> void:
 		_hero.position.x = -_hero.size.x
 		tw.tween_property(_hero, "position:x", 0.0, 0.34).set_trans(Tween.TRANS_CUBIC)
 
+## Every question that waits for a second tap is taken back.
+func _disarm() -> void:
+	_works_armed = ""
+	state._armed = ""
+	_vip._armed = ""
+	_alliance._armed = ""
+	_upright.disarm()
+
 func close() -> void:
 	_clear_replay()
+	_disarm()
 	if visible:
 		Audio.play("close")
 		hide()
@@ -563,6 +573,14 @@ func open_medrese() -> void:
 	_study = ""
 	_study_page = 0
 	_scholars = false
+	_waiting_open = false
+	# It opens where something can be studied now.
+	var ready := func(b: String) -> bool: return GameData.research_in_branch(b).any(func(r): return _research_rank(r) == 0)
+	if _branch != "" and not ready.call(_branch) or _branch == "" and not ready.call(GameData.branches[0]["id"]):
+		for b in GameData.branches:
+			if ready.call(b["id"]):
+				_branch = b["id"]
+				break
 	scroll.scroll_vertical = 0
 	Audio.play("study", -5)
 	_mode = "medrese"
@@ -587,7 +605,7 @@ func _fill_medrese() -> void:
 		_scholars = not _scholars
 		scroll.scroll_vertical = 0
 		_rebuild())
-	var exp_info := _label("", 15, C_MUTED)
+	var exp_info := _label("", 19, C_MUTED)
 	exp_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	exp_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	exp_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -752,12 +770,15 @@ func _research_picture(r: Dictionary) -> Texture2D:
 	return UiTheme.icon(r.branch)
 
 var _known_open := false
+var _waiting_open := false
+const WAITING := 3   # of what cannot be studied yet, so many stand on the page
 
 ## Upright: one list to scroll with the thumb; what can be studied now on top,
 ## each with its own button, then what waits, then what is done.
 func _research_list(rows: Array) -> void:
 	var heads := ["Şimdi araştırılabilir", "Sırada bekleyen", "Tamamlanan"]
 	var at := -1
+	var waits := rows.filter(func(x): return _research_rank(x) == 1)
 	if GameState.realm.branch_done(_branch):
 		body.add_child(UiTheme.label("Sonu olmayan ilim", 24, UiTheme.C_ACCENT, UiTheme.title_font()))
 		state.mastery_row(body, _branch)
@@ -778,6 +799,15 @@ func _research_list(rows: Array) -> void:
 		elif rank != at:
 			at = rank
 			body.add_child(UiTheme.label(heads[rank], 24, UiTheme.C_ACCENT, UiTheme.title_font()))
+		if rank == 1 and not _waiting_open and waits.find(r) >= WAITING:
+			if waits.find(r) == WAITING:
+				var more := _button("Sıradaki %d ilim  ▼" % (waits.size() - WAITING), false)
+				more.name = "Waiting"
+				more.pressed.connect(func():
+					_waiting_open = true
+					_rebuild())
+				body.add_child(more)
+			continue
 		var id: String = r.id
 		var text := str(r.get("text", "")).replace(";", ".")
 		var btn: Button = null
@@ -999,6 +1029,8 @@ func open_places() -> void:
 func _open(mode: String) -> void:
 	if not visible:
 		Audio.play("open")
+	if mode != _mode:
+		_disarm()
 	_mode = mode
 	_rebuild()
 	show()
@@ -1438,6 +1470,7 @@ func open_raid(island_id: String, spot: String, kind := "raid") -> void:
 ## Ulak: everything that came for the player. filter: "all", "letter", "battle" or "spy".
 func open_reports(filter := "all") -> void:
 	_report_filter = filter
+	_upright.ulak.forget()
 	_open("reports")
 
 func open_report(report_id: String) -> void:
@@ -4325,10 +4358,15 @@ func _settle_sheet() -> void:
 	_settling += 1
 	var turn := _settling
 	card.modulate.a = 0.0
-	for i in 3:
-		await get_tree().process_frame
-		if turn != _settling:   # another page was opened meanwhile, it settles itself
-			return
+	_after_frames(3, func():
+		if turn == _settling:   # else another page was opened meanwhile, it settles itself
+			_sheet_settled())
+
+## Without await: a page thrown away in between takes the call with it.
+func _after_frames(n: int, then: Callable) -> void:
+	get_tree().process_frame.connect(func(): then.call() if n <= 1 else _after_frames(n - 1, then), CONNECT_ONE_SHOT)
+
+func _sheet_settled() -> void:
 	if not visible or not is_page() or not _tall():
 		card.modulate.a = 1.0
 		return

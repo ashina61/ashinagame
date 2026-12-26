@@ -46,6 +46,19 @@ var _cost_shown := {}
 func _init(dialog: Control) -> void:
 	d = dialog
 
+## No "Emin misin?" outlives the page it was asked on.
+func disarm() -> void:
+	_sure.forget()
+	ulak.forget()
+	siege.forget()
+	orderly._sure = ""
+	vali._sure = ""
+	pasha._sure = false
+	meydan._sure = false
+	goc._sure = false
+	towers.fresh()
+	yurt._armed = ""
+
 func fill(body: VBoxContainer, mode: String) -> bool:
 	var drawn := _draw_page(body, mode)
 	if drawn:
@@ -202,7 +215,7 @@ func _building_pic(id: String, level: int, plot := "") -> Texture2D:
 		var half := Scaffold.picture_of(job, gs.job_progress(job))
 		if half:
 			return half
-	var tex := GameData.building_texture(id, maxi(level, 1))
+	var tex := GameData.building_texture(id, maxi(level, 1), GameData.straight_at(plot))
 	if tex == null:
 		return UiTheme.icon("divan")
 	var crop := AtlasTexture.new()
@@ -373,7 +386,7 @@ func _work(v: VBoxContainer, id: String, plot: String, level: int) -> void:
 			left.text = "Seviye %d yapılıyor · %s" % [job["target_level"], gs.format_duration(gs.seconds_left(job))]
 			bar.value = gs.job_progress(job)
 			var price: int = gs.speedup_cost(job)
-			done.text = "Bitir · bedava" if price == 0 else "Emin misin? %d Tuğra" % price if _sure.finish_asked(job) else "Bitir · %d Tuğra" % price
+			done.text = "Bitir · bedava" if price == 0 else "Emin misin? %d Tuğra" % price if _sure.finish_asked(gs, job) else "Bitir · %d Tuğra" % price
 			done.disabled = price > gs.tugra())
 		return
 	if level >= int(GameData.building(id).get("max_level", 20)):
@@ -617,9 +630,14 @@ func _roster(body: Control, ids: Array) -> void:
 		# Four and a half fit: the cut one says that the strip goes on.
 		b.custom_minimum_size = Vector2(108, 132)
 		var name_of: Label = b.get_node("Face").get_child(1)
-		var size := 20
-		while size > 12 and UiTheme.bold_font().get_string_size(name_of.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > 94:
+		var called := name_of.text.replace("\n", " ")
+		var wide := func(at: int, text: String) -> float: return UiTheme.bold_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, at).x
+		var lines: Array = [called] if wide.call(18, called) <= 96.0 else Array(called.split(" "))   # a long name stands in two lines
+		var size := 20 if lines.size() == 1 else 18
+		while size > 14 and lines.any(func(x): return wide.call(size, x) > 96.0):
 			size -= 1
+		name_of.text = "\n".join(lines)
+		name_of.add_theme_constant_override("line_spacing", -3)
 		name_of.add_theme_font_size_override("font_size", size)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 	slide.get_h_scroll_bar().value_changed.connect(func(x: float): _roster_at = int(x))
@@ -742,9 +760,9 @@ func _unit(body: Control, id: String) -> void:
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.add_child(_pic(UiTheme.icon(f[0]), 32))
 		var cc := _column(cell, -4)
-		cc.add_child(UiTheme.label(d._num(float(f[1])), 23, Paper.INK, UiTheme.bold_font()))
+		cc.add_child(UiTheme.label(d._num(float(f[1])), 25, Paper.INK, UiTheme.bold_font()))
 		var cap := UiTheme.label(f[2], 20, Paper.MUTED)
-		cap.add_theme_font_size_override("font_size", 17)
+		cap.add_theme_font_size_override("font_size", 19)
 		cc.add_child(cap)
 	var state: int = gs.unit_available(id)
 	if state != gs.Army.OK:
@@ -972,15 +990,31 @@ func _forge(body: Control) -> void:
 				l.text = "%s · %s %d. aşama\n%s kaldı" % [GameData.unit_name(job["unit"]), {"attack": "saldırı", "armor": "zırh"}[job["kind"]], int(job["level"]), gs.format_duration(gs.forge_seconds_left())])
 	_add(body, _text("Geliştirme bütün şehirlerinin askerine işler: saldırı her aşamada %%%d, zırh +%d. Bu Tophane %d. aşamaya kadar dökebilir." % [
 		int(GameData.battle_rule("upgrade_attack_pct", 10)), int(GameData.battle_rule("upgrade_armor", 1)), gs.forge_cap()], 20, Paper.MUTED))
-	for unit_id in gs.forgeable_units():
-		var id: String = unit_id
-		var h := _line(_card(body, "Forge_" + id), 12)
-		h.add_child(_framed(d.unit_picture(id), Vector2(92, 104)))
-		var c := _column(h, 6)
-		_head(c, GameData.unit_name(id), 24)
-		var two := _line(c, 8)
-		for kind in ["attack", "armor"]:
-			_forge_button(two, id, kind)
+	# The units he has come first; the rest waits behind one line.
+	var all: Array = gs.forgeable_units()
+	var mine := all.filter(func(id): return gs.cities.any(func(c): return int(c["units"].get(id, 0)) > 0))
+	if mine.is_empty():
+		mine = all
+	for id in mine:
+		_forge_row(body, id)
+	if mine.size() < all.size():
+		_add(body, _btn("OtherUnits", "Elinde olmayan %d birlik  %s" % [all.size() - mine.size(), "▲" if _forge_all else "▼"], false, func():
+			_forge_all = not _forge_all
+			d._rebuild(), 60))
+		if _forge_all:
+			for id in all.filter(func(x): return not x in mine):
+				_forge_row(body, id)
+
+var _forge_all := false
+
+func _forge_row(body: Control, id: String) -> void:
+	var h := _line(_card(body, "Forge_" + id), 12)
+	h.add_child(_framed(d.unit_picture(id), Vector2(92, 104)))
+	var c := _column(h, 6)
+	_head(c, GameData.unit_name(id), 24)
+	var two := _line(c, 8)
+	for kind in ["attack", "armor"]:
+		_forge_button(two, id, kind)
 
 func _forge_button(to: Control, id: String, kind: String) -> void:
 	var b := _tile("%s_%s" % [kind, id], null, "", false, 104)
@@ -1233,6 +1267,7 @@ func _quest(body: Control) -> void:
 		hint.text = gs.quest_hint(q)
 		hint.visible = hint.text != ""
 		show_bag.visible = p[0] < p[1] and q["goal"].get("type", "") == "gifts" and Kesif.gift_plot(gs) != ""
+		show_bag.text = "Keseyi göster" if gs._bags(gs.gifts()) > 0 else "Sandığı göster"
 		claim.disabled = p[0] < p[1]
 		claim.text = "Ödülü al" if p[0] >= p[1] else "Henüz bitmedi")
 	var step := _text("%d. tavsiye / %d" % [gs.quest_step + 1, GameData.quests.size()], 20, Paper.MUTED)

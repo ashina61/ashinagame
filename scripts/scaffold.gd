@@ -54,7 +54,7 @@ static func picture_of(job: Dictionary, progress: float) -> Texture2D:
 	var level := int(job["target_level"])
 	var look := GameData.tier_for_level(level)
 	var stage_now := stage_at(progress, level <= 1, look != GameData.tier_for_level(maxi(level - 1, 1)))
-	var tex := half_built(job["building"], look, "a" if stage_now == "temel" else stage_now, false)
+	var tex := half_built(job["building"], look, "a" if stage_now == "temel" else stage_now, GameData.straight_at(str(job.get("plot", ""))))
 	if tex == null:
 		return null
 	if not _cut.has(tex.resource_path):

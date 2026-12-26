@@ -130,7 +130,7 @@ func _fort_tile(to: Control, id: String) -> void:
 	var b := _tile(to, "Fort_" + id, _figure(WorldMap.picture(id)), short_name(id), _who(id), high, ours, func(): _go(id), GOOD if ours else BAD if f().by(id) != "" else DIM, "", 0.0 if of == "karakol" else 34.0)
 	if of != "karakol":
 		var gift := _words_on(b, "Gift", Pasa.words(f().power(id)), 17, GILT, high - 40, 22)
-		gift.add_theme_font_size_override("font_size", 16 if of == "hisar" else 19)
+		gift.add_theme_font_size_override("font_size", 18 if of == "hisar" else 20)
 	var share: float = clampf(f().strength(id), 0.0, 1.0)
 	b.draw.connect(func():   # the walls: a thin line along the foot
 		var r := Rect2(10, b.size.y - 10, b.size.x - 20, 5)

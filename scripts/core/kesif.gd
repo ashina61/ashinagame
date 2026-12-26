@@ -56,7 +56,8 @@ static func next_gift(gs: Node) -> int:
 
 ## The plot of a bag that waits here, or "".
 static func gift_plot(gs: Node) -> String:
-	return "" if gs.gifts().is_empty() else String(gs.gifts()[0]["plot"])
+	var bags: Array = gs.gifts().filter(func(g): return g["res"] != gs.CHEST) + gs.gifts()
+	return "" if bags.is_empty() else String(bags[0]["plot"])
 
 # --- While he waits -----------------------------------------------------------------------------
 
@@ -94,23 +95,25 @@ static func put_by(gs: Node, t: Dictionary) -> void:
 
 static func _tips(gs: Node) -> Array:
 	var out: Array = []
-	var say := func(id: String, stamp: int, who: String, name: String, text: String, go: String) -> void:
-		out.append({"id": id, "stamp": stamp, "who": who, "name": name, "text": text, "go": go})
+	var say := func(id: String, stamp: int, who: String, name: String, text: String, go: String, town := -1) -> void:
+		out.append({"id": id, "stamp": stamp, "who": who, "name": name, "text": text, "go": go, "city": town})
 	if gs.stats.has("practice_asked") and int(gs.stats.get("practice", 0)) == 0 and int(gs.stats.get("raids_won", 0)) == 0:
 		say.call("talim", 1, "serasker", "Kayıpsız talim akını", "Dilersen ödünç birliklerle bir talim yapalım. Ordundan kimse eksilmez.", "practice")
 	if gs.building_level("medrese") > 0 and GameData.research.any(func(r): return gs.check_research(r["id"]) == gs.Research.OK):
 		say.call("ilim", gs.researched.size() + 1, "muderris", "Yeni araştırma", "Yeterli ilmimiz var. Hangi alanda ilerleyelim?", "medrese")
 	var war: RefCounted = gs.campaign
-	if war.open() and war.front() == 0 and war.wait_left() == 0:
+	var free: bool = not gs.realm.resting()
+	if free and war.open() and war.front() == 0 and war.wait_left() == 0 and not gs.siege.occupied(gs.current):
 		say.call("fetih", 1, "serasker", "%s yolu" % war.land(0)["name"], "%s yolunda kervanlar yağmalanıyor. İlk seferin güzergâhına bakalım." % war.land(0)["name"], "conquest")
 	var court: RefCounted = gs.pashas
 	if court.slots() > court.list.size() and court.seeking == "" and court.rules["who"].keys().any(func(id): return court.check_seek(id) == ""):
 		say.call("pasa", court.list.size() + 1, "serasker", "Paşa adayları", "Divanında bir paşaya yer var. Önce kimin gönlünü kazanacağımıza bakalım.", "pashas")
-	var sails := _has_warship(gs)
-	if gs.building_level("tersane") > 0 and not sails:
+	if gs.building_level("tersane") > 0 and not _has_warship(gs):
 		say.call("gemi", 1, "serasker", "İlk savaş gemisi", "Tersanemiz hazır. İlk savaş gemisi için gerekenlere bakalım.", "tersane")
-	if sails and gs.patrol.open() and gs.patrol.wait_left() == 0 and int(gs.patrol.data["won"]) == 0:
-		say.call("devriye", 1, "serasker", "Ufuktaki yelkenler", "Ufukta üç filo göründü. Birine yönelirsek ötekiler kaçar.", "patrol")
+	var port := _fleet_town(gs)
+	if free and port >= 0 and gs.patrol.open() and gs.patrol.wait_left() == 0 and int(gs.patrol.data["won"]) == 0:
+		var where: String = "" if port == gs.current else "%s limanındaki filo hazır. " % gs.cities[port]["name"]
+		say.call("devriye", 2, "serasker", "Ufuktaki yelkenler", where + "Ufukta üç filo göründü. Birine yönelirsek ötekiler kaçar.", "patrol", port)
 	if gs.cities.size() + gs.settle.on_the_way() < gs.max_cities() and gs.settle.needs().all(func(n): return n["ok"]):
 		say.call("sancak", gs.cities.size(), "kethuda", "Yeni sancak", "Yeni bir şehir kurabilecek durumdayız. Uygun adalara bakalım.", "places")
 	var al: Node = gs.get_node_or_null("/root/Alliance")
@@ -118,6 +121,18 @@ static func _tips(gs: Node) -> Array:
 		say.call("ittifak", gs.week_number(), "reisulkuttap", "İttifakın bu haftaki işleri", "Bu hafta ittifakına henüz el vermedin. Görevlere bakalım mı?", "deeds")
 	return out
 
+## The town whose fleet could sail to battle this minute, this one first; -1: none.
+static func _fleet_town(gs: Node) -> int:
+	for i in [gs.current] + range(gs.cities.size()):
+		var fleet := {}
+		for id in gs.cities[i]["units"]:
+			if GameData.unit(id).get("kind", "") == "sea" and int(gs.cities[i]["units"][id]) > 0:
+				fleet[id] = int(gs.cities[i]["units"][id])
+		if not fleet.is_empty() and gs.Battle.can_fight(fleet) and not gs.siege.occupied(i) and not gs.siege.port_shut(i):
+			return i
+	return -1
+
+## Any warship at all: at home, away or still on the slips.
 static func _has_warship(gs: Node) -> bool:
 	var ship := func(id: String) -> bool: return GameData.unit(id).get("kind", "") == "sea"
 	return gs.missions.any(func(m): return not m.get("fleet", {}).is_empty()) or gs.cities.any(func(c):

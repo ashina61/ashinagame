@@ -349,7 +349,7 @@ func _ribbon(body: Control, title: String, back: String, does: Callable, node_na
 	strip.add_theme_stylebox_override("panel", box)
 	p._add(body, strip)
 	var h: HBoxContainer = p._line(strip, 10)
-	var b := _face(h, "Back", Vector2(118, 48), does)
+	var b := _face(h, "Back", Vector2(124, 60), does)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var plate := Back.new()
 	plate.word = back
@@ -363,7 +363,7 @@ func _ribbon(body: Control, title: String, back: String, does: Callable, node_na
 	h.add_child(l)
 	var end := HBoxContainer.new()
 	end.name = "End"
-	end.custom_minimum_size.x = 118
+	end.custom_minimum_size.x = 124
 	end.alignment = BoxContainer.ALIGNMENT_END
 	end.add_theme_constant_override("separation", 6)
 	h.add_child(end)

@@ -416,7 +416,7 @@ func _plan(body: VBoxContainer) -> void:
 			d.close()
 			d.plot_wanted.emit(plot))
 		var half := Scaffold.picture_of(job, gs().job_progress(job))
-		_row(body, "Job_" + plot, half if half else GameData.building_texture(id, int(job["target_level"])), "%s · Sv. %d" % [GameData.building_name(id), job["target_level"]],
+		_row(body, "Job_" + plot, half if half else GameData.building_texture(id, int(job["target_level"]), GameData.straight_at(plot)), "%s · Sv. %d" % [GameData.building_name(id), job["target_level"]],
 			"Ustalar çalışıyor · %s" % gs().format_duration(gs().seconds_left(job)), b, bar, true)
 	var list: Array = r.plan()
 	for i in range(list.size()):
@@ -428,7 +428,7 @@ func _plan(body: VBoxContainer) -> void:
 			r.remove_plan(at)
 			d._rebuild())
 		var cost := UiTheme.cost_row(gs().discounted(GameData.build_cost(p["building"], level)), 20)
-		_row(body, "Plan_%d" % i, GameData.building_texture(p["building"], level), "%d. %s · Sv. %d" % [i + 1, GameData.building_name(p["building"]), level],
+		_row(body, "Plan_%d" % i, GameData.building_texture(p["building"], level, GameData.straight_at(p["plot"])), "%d. %s · Sv. %d" % [i + 1, GameData.building_name(p["building"]), level],
 			"Sırada. Bedeli başlarken ödenir:", b, cost)
 	if list.is_empty() and gs().queue.is_empty():
 		d._empty_state("res://assets/ui/iznik_08/rota.webp", "Ustalar boşta", "Bir binaya dokunup yükselt. Usta meşgulken seçtiğin işler burada sıraya girer ve sen yokken bile başlar.", [["Şehre dön", func(): d.close()]])

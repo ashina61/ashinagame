@@ -490,9 +490,14 @@ func _refresh_cards() -> void:
 
 ## A few words at the right moment for who leads his first battle.
 func _teach() -> void:
-	if not practice:
-		return
 	var at := sim.ticks * Deniz.STEP
+	if not practice:
+		# Guns that wait too long lose the day: said once, while there is still time.
+		if _taught == 0 and at > 11.0:
+			_taught = 9
+			if ["borda", "rampa"].all(func(id): return int(sim.uses.get(id, 0)) > 0):
+				_say("Yaklaşıyorlar! Borda ya da Rampa emrini şimdi ver; beklersen ilk darbeyi onlar vurur.")
+		return
 	if _taught == 0 and at > 7.0:
 		_taught = 1
 		_say("Ateş kayığını düşman gemilerinin en sık olduğu yere sür: çarpınca hepsi tutuşur.")

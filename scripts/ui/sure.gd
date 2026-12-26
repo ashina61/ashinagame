@@ -9,6 +9,7 @@ const FRESH := 1.0
 
 var _what := ""
 var _at := 0
+var _price := 0
 
 func asked(what: String) -> bool:
 	return _what == what and Time.get_ticks_msec() - _at < FORGET
@@ -24,12 +25,25 @@ func tap(what: String) -> bool:
 	_what = ""
 	return true
 
+func forget() -> void:
+	_what = ""
+
 ## May this work be finished with this tap? Free of charge at once, for Tuğra only when sure.
 func finish(gs: Node, job: Dictionary) -> bool:
-	return gs.speedup_cost(job) == 0 or gs.now() - float(job["start"]) >= FRESH and tap(_key(job))
+	var price: int = gs.speedup_cost(job)
+	if price == 0:
+		return true
+	if gs.now() - float(job["start"]) < FRESH:
+		return false
+	if finish_asked(gs, job):
+		return tap(_key(gs, job))
+	_what = ""   # another work, or dearer than what was agreed to
+	_price = price
+	return tap(_key(gs, job))
 
-func finish_asked(job: Dictionary) -> bool:
-	return asked(_key(job))
+func finish_asked(gs: Node, job: Dictionary) -> bool:
+	return asked(_key(gs, job)) and gs.speedup_cost(job) <= _price
 
-func _key(job: Dictionary) -> String:
-	return "%s:%s:%d" % [job["plot"], job["building"], int(job["target_level"])]
+## One work of one town, and no other that happens to stand on the same plot elsewhere.
+func _key(gs: Node, job: Dictionary) -> String:
+	return "%s:%s:%s:%d:%.3f" % [gs.city.get("id", ""), job["plot"], job["building"], int(job["target_level"]), float(job["start"])]

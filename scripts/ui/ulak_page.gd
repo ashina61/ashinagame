@@ -11,13 +11,17 @@ const Hanging := preload("res://scripts/ui/hanging_sancak.gd")
 const SEAL := preload("res://assets/ui/bar/muhur.webp")
 const FIELDS := {"sea": preload("res://assets/map/savas/deniz_an.webp"), "wall": preload("res://assets/map/savas/kusatma.webp"), "field": preload("res://assets/map/savas/meydan.webp")}
 const MOST := 40       # cards drawn at once
+const WHAT := {"all": "%d kayıt silinsin mi?", "letter": "%d mektup silinsin mi?", "battle": "%d savaş raporu silinsin mi?", "spy": "%d hafiye raporu silinsin mi?"}
 
 var p: RefCounted   # tall_pages.gd
-var _armed := false
+var _armed := []       # the ids of what is to be thrown away at the second tap
 var _more := false
 
 func _init(pages: RefCounted) -> void:
 	p = pages
+
+func forget() -> void:
+	_armed = []
 
 # --- The list --------------------------------------------------------------------------------
 
@@ -35,7 +39,7 @@ func list(body: Control) -> void:
 		var n := fresh(t[0])
 		tabs.append([t[0], t[1], t[2], str(mini(n, 99)) if n > 0 else ""])
 	d._alliance.art.tabs(body, tabs, now, func(id: String):
-		_armed = false
+		forget()
 		_more = false
 		d._report_filter = id
 		d._rebuild())
@@ -112,14 +116,15 @@ func _keys(body: Control, now: String, all: Array) -> void:
 	row.add_theme_constant_override("separation", 8)
 	p._add(body, row)
 	var n := fresh(now)
-	var says: Label = p._text("Emin misin?" if _armed else "%d yeni haber" % n if n > 0 else "Hepsi okundu", 21, Paper.RED if _armed or n > 0 else Paper.MUTED, true)
+	var says: Label = p._text(WHAT[now] % _armed.size() if not _armed.is_empty() else "%d yeni haber" % n if n > 0 else "Hepsi okundu", 21, Paper.RED if not _armed.is_empty() or n > 0 else Paper.MUTED, true)
 	says.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(says)
 	var keys := []
-	if _armed:
-		keys = [["Keep", "Vazgeç", func(): _armed = false], ["ClearAll", "Evet, sil", func():
-			_armed = false
-			d.notice.emit("%d kayıt silindi" % GameState.clear_reports(now), false)]]
+	if not _armed.is_empty():
+		keys = [["Keep", "Vazgeç", forget], ["ClearAll", "Evet, sil", func():
+			var ids := _armed
+			forget()
+			d.notice.emit("%d kayıt silindi" % GameState.delete_reports(ids), false)]]
 	else:
 		if n > 0:
 			keys.append(["AllRead", "Hepsini okudum", func():
@@ -129,7 +134,7 @@ func _keys(body: Control, now: String, all: Array) -> void:
 						GameState.talk.seen(GameState.talk.with(x["name"]))])
 		# The private talks are thrown away one by one, in the talk itself.
 		if all.any(func(x): return x.has("report")):
-			keys.append(["ClearAll", "Temizle", func(): _armed = true])
+			keys.append(["ClearAll", "Temizle", func(): _armed = all.filter(func(x): return x.has("report")).map(func(x): return x["report"]["id"])])
 	for k in keys:
 		var b: Button = p._btn(k[0], k[1], false, func():
 			k[2].call()
@@ -137,7 +142,7 @@ func _keys(body: Control, now: String, all: Array) -> void:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_END
 		b.custom_minimum_size.x = 196 if k[0] == "AllRead" else 124
 		b.add_theme_font_size_override("font_size", 19)
-		if _armed and k[0] == "ClearAll":
+		if not _armed.is_empty() and k[0] == "ClearAll":
 			Paper.paint(b, Paper.RED)
 		row.add_child(b)
 

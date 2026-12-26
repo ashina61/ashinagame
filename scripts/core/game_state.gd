@@ -1356,6 +1356,24 @@ func _whole_city(c: Variant) -> bool:
 		return false
 	return ["akce", "kereste"].all(func(res): return c["resources"].get(res) is float or c["resources"].get(res) is int)
 
+## Whether nothing is missing from the save: every plot says what stands on it, every town has its
+## Divanhane, every building and island is known. What fails here may still be readable(); it is
+## then the last resort, after the spares, and never becomes a spare itself.
+func whole(data: Dictionary) -> bool:
+	if not readable(data):
+		return false
+	if int(data["version"]) < 5:
+		return true
+	var here := int(data.get("sea", 1)) >= SEA_VERSION
+	return data["cities"].all(func(c): return _sound_town(c) and (not here or not GameData.island_data(String(c.get("island", ""))).is_empty()))
+
+func _sound_town(c: Dictionary) -> bool:
+	return c["plots"].values().all(_sound_plot) and c["plots"].values().any(func(p): return p["building"] == "divan" and int(p["level"]) > 0)
+
+func _sound_plot(p: Dictionary) -> bool:
+	return p.get("building") is String and (p.get("level") is float or p.get("level") is int) and int(p["level"]) >= 0 \
+		and (GameData.has_building(p["building"]) if p["building"] != "" else int(p["level"]) == 0)
+
 func from_dict(data: Dictionary) -> bool:
 	if not readable(data):
 		return false
@@ -1537,6 +1555,8 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	for plot_id in raw.get("plots", {}):
 		if c["plots"].has(plot_id):
 			var p: Dictionary = raw["plots"][plot_id]
+			if not p.has("building") and c["plots"][plot_id]["building"] != "":
+				continue   # torn: the Divanhane of a new town rather than an empty square
 			var b := String(p.get("building", ""))
 			c["plots"][plot_id] = {"building": b if GameData.has_building(b) else "", "level": int(p.get("level", 0)) if GameData.has_building(b) else 0}
 	c["queue"].clear()
@@ -2884,7 +2904,11 @@ func mark_reports_read(filter := "all") -> void:
 
 ## Throws reports away: all, or one kind ("letter", "spy", "battle"). Returns how many.
 func clear_reports(filter := "all") -> int:
-	var keep := reports.filter(func(r): return filter != "all" and report_group(r) != filter)
+	return delete_reports(reports.filter(func(r): return filter == "all" or report_group(r) == filter).map(func(r): return r.get("id", "")))
+
+## Throws away exactly these; what came in the meantime stays.
+func delete_reports(ids: Array) -> int:
+	var keep := reports.filter(func(r): return not r.get("id", "") in ids)
 	var gone := reports.size() - keep.size()
 	if gone > 0:
 		reports.assign(keep)
@@ -2966,7 +2990,10 @@ func quest_hint(q: Dictionary, brief := false) -> String:
 	match goal.get("type", ""):
 		"gifts":
 			if not gifts().is_empty():
-				return "%d kese bekliyor" % gifts().size() if brief else "%d kese binaların üstünde bekliyor." % gifts().size()
+				var bags := _bags(gifts())
+				var boxes := gifts().size() - bags
+				var what := " ve ".join(([] if bags == 0 else ["%d kese" % bags]) + ([] if boxes == 0 else ["%d sandık" % boxes]))
+				return "%s bekliyor" % what if brief else "%s binaların üstünde bekliyor.%s" % [what, " Sandık da sayılır." if boxes > 0 else ""]
 			var next := format_duration(Kesif.next_gift(self))
 			return "yeni kese · %s" % next if brief else "Şimdi bekleyen kese yok; yenisi %s sonra belirir." % next
 		"building":
@@ -5337,7 +5364,7 @@ func save_game() -> bool:
 	if file == null:
 		push_error("Kayıt yazılamadı: %s" % error_string(FileAccess.get_open_error()))
 		return false
-	file.store_string(JSON.stringify(to_dict()))
+	file.store_string(sealed(to_dict()))
 	file.close()
 	var dir := DirAccess.open(save_path.get_base_dir())
 	if dir == null or dir.rename(tmp.get_file(), save_path.get_file()) != OK:
@@ -5347,20 +5374,42 @@ func save_game() -> bool:
 	_keep_spare()
 	return true
 
+## The save, else its spares; a damaged one is read for what is left of it only when no whole one
+## is found. The damaged file itself is kept aside, never written over: it may hold weeks of play.
 func load_game() -> bool:
 	if _read_save(save_path):
 		_keep_spare(true)
 		return true
-	if FileAccess.file_exists(save_path):
+	var torn := save_path + ".bozuk"
+	var had := FileAccess.file_exists(save_path)
+	if had:
 		push_warning("Kayıt okunamadı, yedeğine bakılıyor")
-		# Kept aside, never written over: it may hold weeks of play.
-		DirAccess.rename_absolute(save_path, save_path + ".bozuk")
+		DirAccess.rename_absolute(save_path, torn)
 	for path in [save_path + SPARE, save_path + SPARE_OLD]:
 		if _read_save(path):
 			var old := Time.get_unix_time_from_system() - FileAccess.get_modified_time(path)
 			add_news("divan", "Kayıt dosyası bozulmuştu, yedeğinden açıldı (%s)." % format_ago(maxi(0, int(old))), now(), 0)
 			return true
+	for path in ([torn] if had else []) + [save_path + SPARE, save_path + SPARE_OLD]:
+		if _read_save(path, false):
+			add_news("divan", "Kayıt dosyası hasar görmüştü; okunabilen kısmı açıldı.", now(), 0)
+			return true
 	return false
+
+const SEAL := ',"muhur":"'
+
+## The text of a save with its own fingerprint at the end, so that a file changed by a failing disk
+## is told from a good one even when it can still be read.
+static func sealed(data: Dictionary) -> String:
+	var text := JSON.stringify(data)
+	return text.left(-1) + SEAL + text.md5_text() + '"}'
+
+## False when the fingerprint does not fit. Saves from before 0.77 have none.
+static func seal_fits(text: String) -> bool:
+	var at := text.length() - SEAL.length() - 34
+	if at > 0 and text.substr(at, SEAL.length()) == SEAL:
+		return (text.left(at) + "}").md5_text() == text.substr(at + SEAL.length(), 32)
+	return not text.contains('"muhur":"')
 
 ## Two spares of the save: the newest good one and one at least SPARE_EVERY older.
 const SPARE := ".yedek"
@@ -5376,18 +5425,20 @@ func _keep_spare(fresh := false) -> void:
 	if not due and not fresh:
 		return
 	if not fresh:
-		var back: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-		if not back is Dictionary or not readable(back):
+		var text := FileAccess.get_file_as_string(save_path)
+		var back: Variant = JSON.parse_string(text)
+		if not seal_fits(text) or not back is Dictionary or not whole(back):
 			return
 	if due and there:
 		DirAccess.rename_absolute(spare, save_path + SPARE_OLD)
 	DirAccess.copy_absolute(save_path, spare)
 
-func _read_save(path: String) -> bool:
+func _read_save(path: String, strict := true) -> bool:
 	if not FileAccess.file_exists(path):
 		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(parsed) != TYPE_DICTIONARY or not from_dict(parsed):
+	var text := FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY or strict and not (seal_fits(text) and whole(parsed)) or not from_dict(parsed):
 		return false
 	_dirty = false
 	return true
