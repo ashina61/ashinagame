@@ -59,7 +59,7 @@ var _card_tween: Tween
 var title_label: Label
 var meta_label: Label
 var cost_label: Label
-var cost_row: HBoxContainer
+var cost_row: HFlowContainer
 var upgrade_btn: IconButton
 var manage_btn: IconButton
 var cancel_btn: IconButton
@@ -750,6 +750,8 @@ func _build_context() -> void:
 	bottom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	bottom_panel.hide()
 	add_child(bottom_panel)
+	# A price on two lines is known a frame later; the card moves up for it.
+	bottom_panel.minimum_size_changed.connect(_place_context, CONNECT_DEFERRED)
 	var v := VBoxContainer.new()
 	v.name = "Body"
 	v.add_theme_constant_override("separation", 6)
@@ -817,7 +819,11 @@ func _build_context() -> void:
 	ph.add_theme_constant_override("separation", 10)
 	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	price.add_child(ph)
-	cost_row = HBoxContainer.new()
+	cost_row = HFlowContainer.new()   # five goods and the time need two lines on a phone
+	cost_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	cost_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cost_row.add_theme_constant_override("h_separation", 12)
+	cost_row.add_theme_constant_override("v_separation", 4)
 	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ph.add_child(cost_row)
 	cost_label = UiTheme.label("", 17, C_INK_TEXT, UiTheme.bold_font())
@@ -2261,8 +2267,9 @@ func _show_cost(cost: Dictionary, seconds: int, text: String) -> void:
 		for c in row.get_children():
 			row.remove_child(c)
 			cost_row.add_child(c)
+			for l in c.find_children("*", "Label", true, false):
+				l.add_theme_constant_override("outline_size", 0)   # ink on paper needs no rim
 		row.free()
-	cost_row.add_theme_constant_override("separation", 10)
 	cost_row.visible = cost_row.get_child_count() > 0
 	cost_label.text = text
 	cost_label.visible = text != ""

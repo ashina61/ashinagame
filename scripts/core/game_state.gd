@@ -5156,6 +5156,8 @@ static func format_duration(seconds: int) -> String:
 	var h := seconds / 3600
 	var m := (seconds % 3600) / 60
 	var s := seconds % 60
+	if h >= 48:   # great works and high levels take days
+		return format_span(seconds)
 	if h > 0:
 		return "%d sa %02d dk" % [h, m] if m > 0 else "%d sa" % h
 	return "%d:%02d" % [m, s]
