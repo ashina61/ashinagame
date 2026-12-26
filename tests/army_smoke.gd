@@ -94,8 +94,10 @@ func _test() -> void:
 	gs.units_home()["azap"] = 120
 	gs.units_home()["kemankes"] = 40
 	var army := {"azap": 120, "kemankes": 40}
-	check(gs.ships_for_troops(army) == 7, "160 soldiers need 7 şaykas")
+	check(gs.ships_for_troops(army) == 4, "160 soldiers need 4 şaykas")
+	check(gs.ships_for_raid(army) == 3 + 1 and gs.check_raid(weak["island"], weak["spot"], army) == gs.Mission.NO_SHIPS, "three are not enough")
 	gs.ships = 8
+	check(gs.ships_for_raid(army) == 7 and gs.ships_for_raid(army, 0) == 4 and gs.ships_for_raid(army, 99) == 8, "empty şaykas go along for the plunder")
 	check(gs.send_raid(weak["island"], weak["spot"], army) == gs.Mission.OK, "raid sets sail")
 	check(gs.unit_count("azap") == 0, "soldiers left the town")
 	check(gs.ships_free() == 1, "transports are at sea")

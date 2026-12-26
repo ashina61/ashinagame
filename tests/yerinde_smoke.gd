@@ -36,9 +36,11 @@ func _initialize() -> void:
 	check(is_equal_approx(gs.site_yield("kereste"), 1.96), "a great one nearly twice as much")
 	check(gs.market_limit(20) > 20 * int(gd.econ("market", {})["units_per_level"]) and gs.market_limit(4) == 4 * int(gd.econ("market", {})["units_per_level"]), "the bazaar carries more later")
 	var hold: int = gs.ship_capacity()
+	var men: int = gs.ship_places()
 	var free: Array = gs.plots.keys().filter(func(p): return gs.buildable_on(p).has("iskele"))
 	gs.plots[free[0]] = {"building": "iskele", "level": 15}
 	check(gs.ship_capacity() > hold * 2, "a great İskele loads the şayka deeper: %d" % gs.ship_capacity())
+	check(gs.ship_places() > men * 4, "and with more men: %d" % gs.ship_places())
 	var words: Array = load("res://scripts/ui/next_level.gd").lines(gs, "iskele", 15)
 	check(words.any(func(w): return String(w["text"]).begins_with("Her şayka")) and not words.any(func(w): return "ship_load" in w["text"]), "and the card says so")
 
@@ -49,6 +51,15 @@ func _initialize() -> void:
 	await frames()
 	var hud: Control = m.ui_hud
 	var d: Control = hud.dialog
+	gs.ships = 1
+	gs.units_home()["azap"] = 900
+	d.open_raid(gs.city["island"], gd.island_data(gs.city["island"])["neighbors"][0]["spot"])
+	await frames()
+	check(d.body.find_child("ShipsShort", true, false).visible, "it says that ships are missing")
+	d.body.find_child("FitArmy", true, false).pressed.emit()
+	await frames()
+	check(gs.ships_for_troops(d._raid_army("land")) == 1 and not d.body.find_child("ShipsShort", true, false).visible, "and takes those who fit")
+	gs.units_home().erase("azap")
 	d.state.open("menu")
 	await frames()
 	for door in ["Door_sefer", "Door_carsi", "Door_devlet"]:

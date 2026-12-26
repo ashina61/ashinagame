@@ -876,7 +876,7 @@ func _harbour(body: Control) -> void:
 	h.add_child(_framed(UiTheme.icon("gemi"), Vector2(112, 100)))
 	var c := _column(h, 2)
 	_head(c, "Yeni şayka")
-	c.add_child(_text("%s birim yük taşır. Asker, mal ve yerleşimci götürür." % gs.format_amount(gs.ship_capacity()), 20, Paper.MUTED))
+	c.add_child(_text("%s mal ya da %s asker taşır. İskele büyüdükçe ikisi de artar." % [gs.format_amount(gs.ship_capacity()), gs.format_amount(gs.ship_places())], 20, Paper.MUTED))
 	var buy := _btn("BuyShip", "", true, func():
 		if gs.buy_ship():
 			d.notice.emit("Yeni şayka limanda", false), 66)

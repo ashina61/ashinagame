@@ -123,6 +123,7 @@ static func _effect(gs: Node, id: String, key: String, was: float, will: float) 
 		"scholars": ["ilim", "%s âlim çalışabilir (şimdi %s)"], "treaties": ["mektup", "%s anlaşma yapabilirsin (şimdi %s)"],
 		"spies": ["hafiye", "%s hafiye besleyebilirsin (şimdi %s)"], "crew_cap": ["gemi", "%s tayfa besleyebilirsin (şimdi %s)"],
 		"imams": ["memnuniyet", "%s imam görev alır (şimdi %s)"], "governance": ["sancak", "%s sancağa kadar rüşvet olmaz (şimdi %s)"],
-		"loading": ["gemi", "Dakikada %s mal yüklenir (şimdi %s)"], "ship_load": ["gemi", "Her şayka %s mal taşır (şimdi %s)"]}
+		"loading": ["gemi", "Dakikada %s mal yüklenir (şimdi %s)"], "ship_load": ["gemi", "Her şayka %s mal taşır (şimdi %s)"],
+		"troop_load": ["harp", "Her şaykaya %s asker sığar (şimdi %s)"]}
 	var w: Array = words.get(key, ["yukselt", key + " %s (şimdi %s)"])
 	return {"icon": w[0], "text": w[1] % [gs.format_amount(b), gs.format_amount(a)]}

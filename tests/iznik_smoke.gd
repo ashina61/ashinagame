@@ -39,8 +39,7 @@ func _test() -> void:
 		var force := {"kadirga": 30} if sea else {"azap": 50, "kemankes": 22}
 		var report: Dictionary = gs.Battle.fight(force, force.duplicate(), 3 if kind == "siege" else 0)
 		var original := report.duplicate(true)
-		d._add_replay(report, sea, kind == "siege")
-		d.body.get_node("SeaReplay" if sea else "LandReplay").pressed.emit()
+		d.watch(report, sea, kind == "siege")
 		await process_frame
 		var replay: Control = d._replay
 		if sea:

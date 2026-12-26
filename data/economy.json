@@ -206,6 +206,8 @@
 		"capacity": 500,
 		"base_price": 300,
 		"price_growth": 1.35,
+		"price_calm_from": 10,
+		"price_calm": 1.12,
 		"needs": "iskele",
 		"load_per_minute": 100
 	},

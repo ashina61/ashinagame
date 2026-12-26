@@ -166,6 +166,10 @@ Sorun: 25. seviye Ambar 300 bin mal alıyordu, üretim de geç oyunda neredeyse 
 - Binaların `effects` satırındaki dördüncü sayı geç oyun çarpanıdır (`GameData.effect`): 8. seviyeden sonra her
   seviyede bir kez daha çarpar. Depo, korunan mal, yükleme ve şayka yükü bunu kullanır.
 - Koru ve ocaklar 16 seviyedir (`site_levels`); 9. seviyeden sonra işçi başına üretim de artar (`yield`, en çok %96).
+- **Şaykanın asker yeri** (0.74) da İskele ile büyür (`troop_load`): 1. seviyede 50, 5'te 92, 10'da 162, 15'te 278, 25'te 643
+  (araştırma bonusu ayrıca eklenir); önceden hep 25 idi ve kalabalık ordu yola çıkamıyordu. Fiyat 10. şaykaya kadar %35,
+  sonrasında %12 artar (`price_calm`): 17. şayka 36.500 yerine 11.910 akçe. Yağmada askerin sığdığından fazla şayka ganimet
+  için boş gider (`loot_places_per_ship`); oyuncu sayısını sefer sayfasında ayarlar.
 - Şaykanın yükü İskele ile büyür (`ship_load`), Bedesten'in bir seferlik sınırı `market.late` ile.
 - Geç binaların bedeli de büyür (`late` içindeki `cost*`): kereste tam, taş yarıdan fazla, diğer mallar az.
 - Bilgisayar şehirlerinin deposu ve ganimeti de aynı ölçüde büyür (`_ai_base`).

@@ -474,6 +474,7 @@ func _army(body: Control, id: String) -> void:
 	p._stats(body, "Sums", [
 		[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(f().way_seconds(id, String(d._raid.get("pasha", "")) if raid else ""))],
 		[UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]]], 2)
+	p.orderly.ships_short(body)
 	if raid:
 		var word: Label = p._text("", 20, Paper.INK, true)
 		p._add(body, word)

@@ -147,6 +147,9 @@ func _test() -> void:
 	var price: int = gs.ship_price()
 	check(gs.buy_ship() and gs.ships == 1 and gs.amount("akce") == 5000 - price, "ship bought for akçe")
 	check(gs.ship_price() > price, "each ship costs more")
+	gs.ships = 16
+	check(gs.ship_price() < 13000, "but the sixteenth is no fortune: %d" % gs.ship_price())
+	gs.ships = 1
 	var free_spot := ""
 	for sp in data.island_data(coffee_island)["spots"]:
 		if gs.check_colony(coffee_island, sp["id"]) != gs.Mission.SPOT_TAKEN:

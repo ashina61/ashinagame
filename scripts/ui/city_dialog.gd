@@ -1394,7 +1394,7 @@ func _refresh_sea() -> void:
 
 static func mission_text(result: int) -> String:
 	return {
-		GameState.Mission.NO_SHIPS: "Boşta şayka yok. İskele'den şayka al.",
+		GameState.Mission.NO_SHIPS: "Şaykalar yetmiyor",
 		GameState.Mission.NOT_ENOUGH: "Kaynak yetmiyor",
 		GameState.Mission.NO_CARGO: "Gönderilecek yük seç",
 		GameState.Mission.BAD_TARGET: "Bu hedefe gidilemez",
@@ -1680,7 +1680,7 @@ func _send_raid(kind: String, lead := false) -> void:
 	elif kind == "blockade":
 		result = GameState.send_blockade(_raid["island"], _raid["spot"], _raid_army("sea"), lead, _raid.get("pasha", ""))
 	else:
-		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind, lead, _raid.get("pasha", ""))
+		result = GameState.send_raid(_raid["island"], _raid["spot"], _raid_army("land"), _raid_army("sea"), kind, lead, _raid.get("pasha", ""), int(_raid.get("extra", -1)))
 	if result == GameState.Mission.OK:
 		notice.emit({"raid": "Ordu yola çıktı", "occupy": "İşgal ordusu yola çıktı", "blockade": "Donanma abluka için yola çıktı", "support": "Destek askerin yola çıktı"}[kind], false)
 		close()
@@ -1903,7 +1903,7 @@ func _refresh_army() -> void:
 			_live_labels["raid_summary"].text = "Yolculuk %s" % GameState.format_duration(GameState.march_seconds(_raid["island"], _raid["spot"])) if _raid["kind"] == "blockade" \
 				else "Gereken şayka %d / boşta %d · Yolculuk %s · Ganimet yeri %s" % [
 				need, GameState.ships_free(), GameState.format_duration(GameState.march_seconds(_raid["island"], _raid["spot"])),
-				GameState.format_amount(need * GameState.ship_capacity())]
+				GameState.format_amount(GameState.ships_for_raid(land) * GameState.ship_capacity())]
 			var ready_to_sail := GameState.check_blockade(_raid["island"], _raid["spot"], _raid_army("sea")) if _raid["kind"] == "blockade" \
 				else GameState.check_raid(_raid["island"], _raid["spot"], land, _raid_army("sea"), _raid["kind"])
 			_live_labels["raid"].disabled = ready_to_sail != GameState.Mission.OK
@@ -1959,7 +1959,7 @@ const EFFECT_NAMES := {
 	"travel_cut": "Yol kısalması %", "mercenaries": "Paralı asker", "charity_hours": "Hayır süresi (saat)",
 	"scholars": "Âlim yeri", "prod_pct": "Üretim +%", "discount_pct": "İndirim %", "powder_pct": "Barutlu vuruş +%", "coffee_save_pct": "Kahve tasarrufu %",
 	"growth_pct": "Nüfus artışı +%", "wall": "Sur gücü", "treaties": "Anlaşma yeri", "spies": "Hafiye yeri",
-	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme (dakikada mal)", "ship_load": "Şayka yükü",
+	"crew_cap": "Tayfa yeri", "imams": "İmam yeri", "governance": "Yönetim", "loading": "Yükleme (dakikada mal)", "ship_load": "Şayka yükü", "troop_load": "Şaykada asker yeri",
 }
 
 const DayLight := preload("res://scripts/day_light.gd")

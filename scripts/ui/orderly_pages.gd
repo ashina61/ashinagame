@@ -192,6 +192,7 @@ func _good(to: Control, res: String, most := -1) -> void:
 const KINDS := {"land": ["Kara birlikleri", "harp"], "sea": ["Savaş gemileri", "gemi"]}
 ## Which list lies open: one at a time, so that the page stays short.
 var _open_kind := "land"
+var _men: Array = []
 
 ## The units at home in two lists that fold, soldiers and warships. Each unit has a
 ## slider, a number that can be typed, and "Hepsi". Returns whether anybody is home.
@@ -208,6 +209,7 @@ func pick_army(body: Control, kinds: Array) -> bool:
 	if not lists.has(_open_kind):
 		_open_kind = lists.keys()[0]
 	var folds := {}
+	_men = []
 	for kind in lists:
 		var card: VBoxContainer = p._card(body, "Army_" + kind, false, 8)
 		var head := Button.new()
@@ -249,6 +251,8 @@ func pick_army(body: Control, kinds: Array) -> bool:
 					sl.value = floorf(sl.max_value * share), 52))
 		for id in ids:
 			sliders.append(_sender(list, id, kind == "land"))
+		if kind == "land":
+			_men = sliders
 		p._live(func():
 			var chosen := 0
 			var all := 0
@@ -268,6 +272,73 @@ func pick_army(body: Control, kinds: Array) -> bool:
 	for kind in folds:
 		folds[kind].visible = kind == _open_kind
 	return true
+
+## Shown only while the chosen men do not fit into the free şaykas: how many are missing,
+## a button that buys one on the spot and one that leaves behind who has no place.
+func ships_short(body: Control) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var men := _men
+	var card: VBoxContainer = p._card(body, "ShipsShort", true, 8)
+	var row: HBoxContainer = p._line(card, 12)
+	row.add_child(p._framed(UiTheme.icon("gemi"), Vector2(84, 76)))
+	var c: VBoxContainer = p._column(row, 0)
+	var head: Label = p._text("", 23, Paper.RED, true)
+	c.add_child(head)
+	var why: Label = p._text("", 20, Paper.INK)
+	c.add_child(why)
+	var keys: HBoxContainer = p._line(card, 8)
+	var fit: Button = p._btn("FitArmy", "Sığanı götür", false, func():
+		var share: float = float(gs.ships_free() * gs.ship_places()) / maxf(1.0, gs.army_places(d._raid_army("land")))
+		for sl in men:
+			sl.value = floorf(sl.value * minf(share, 1.0))
+		d._refresh_live(), 60)
+	keys.add_child(fit)
+	var buy: Button = p._btn("BuyShip", "", true, func():
+		if gs.buy_ship():
+			d.notice.emit("Yeni şayka limanda", false)
+		d._refresh_live(), 60)
+	keys.add_child(buy)
+	p._live(func():
+		var lack: int = gs.ships_for_troops(d._raid_army("land")) - gs.ships_free()
+		card.get_parent().visible = lack > 0
+		if lack <= 0:
+			return
+		head.text = "%d şayka eksik" % lack
+		why.text = "Bir şaykaya %s asker sığar. İskele büyüdükçe daha çoğu sığar." % gs.format_amount(gs.ship_places())
+		fit.disabled = gs.ships_free() <= 0
+		buy.text = "Şayka al · %s" % gs.format_amount(gs.ship_price()) if gs.building_level("iskele") > 0 else "Önce İskele kur"
+		buy.disabled = not gs.can_buy_ship())
+
+## Empty şaykas for the plunder: as many as the player sends, besides those of the men.
+func _loot_ships(body: Control) -> void:
+	var d: Control = p.d
+	var gs: Node = p.gs
+	var card: VBoxContainer = p._card(body, "LootShips", false, 4)
+	var top: HBoxContainer = p._line(card, 10)
+	top.add_child(p._pic(UiTheme.icon("kaynaklar"), 44))
+	top.add_child(p._text("Ganimet için boş şayka", 21, Paper.INK, true))
+	var n := UiTheme.label("", 22, Paper.INK, UiTheme.bold_font())
+	top.add_child(n)
+	var slider := HSlider.new()
+	slider.name = "Extra"
+	slider.custom_minimum_size = Vector2(0, 46)
+	slider.step = 1
+	card.add_child(slider)
+	slider.value_changed.connect(func(v: float):
+		d._raid["extra"] = int(v)
+		d._refresh_live())
+	p._live(func():
+		var army: Dictionary = d._raid_army("land")
+		var need: int = gs.ships_for_troops(army)
+		var most: int = gs.ships_free() - need
+		card.get_parent().visible = most > 0 and need > 0
+		if not card.get_parent().visible:
+			return
+		slider.max_value = most
+		var now: int = gs.ships_for_raid(army, int(d._raid.get("extra", -1))) - need
+		slider.set_value_no_signal(now)
+		n.text = "%d / %d" % [now, most])
 
 ## One unit: picture, name, a number to type; under them the slider between − and +.
 func _sender(to: Control, id: String, full: bool) -> HSlider:
@@ -396,10 +467,12 @@ func raid(body: Control) -> void:
 		var way: int = roundi(gs.march_seconds(isl, spot) * gs.forts.factor(gs.city["island"], isl, true))
 		return gs.format_duration(int(gs.pashas.way(way, led)) if led != "" else way)]]
 	if kind != "blockade":
-		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]])
-		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_troops(d._raid_army("land")) * gs.ship_capacity())])
+		sums.append([UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_raid(d._raid_army("land"), int(d._raid.get("extra", -1))), gs.ships_free()]])
+		sums.append([UiTheme.icon("kaynaklar"), "Ganimet yeri", func(): return gs.format_amount(gs.ships_for_raid(d._raid_army("land"), int(d._raid.get("extra", -1))) * gs.ship_capacity())])
 	p._stats(body, "Sums", sums, sums.size())
 	if kind != "blockade":
+		ships_short(body)
+		_loot_ships(body)
 		_forecast(body, isl, spot)
 	var lead: bool = kind in ["raid", "blockade"]
 	if kind == "blockade":
@@ -428,6 +501,7 @@ func _support(body: Control, isl: String, spot: String, words: Array) -> void:
 		return
 	p._stats(body, "Sums", [[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.travel_seconds(gs.city["island"], isl))],
 		[UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]]], 2)
+	ships_short(body)
 	_go(body, words[2], words[1], func(): d._send_raid("support"), func(): return gs.allies.check_support(isl, spot, d._raid_army("land")))
 
 ## The Serasker's word on the army chosen so far; silent until somebody has counted the enemy.
@@ -464,6 +538,7 @@ func march(body: Control) -> void:
 	p._stats(body, "Sums", [
 		[UiTheme.icon("sure"), "Yolculuk", func(): return gs.format_duration(gs.travel_seconds(gs.city["island"], to["island"]))],
 		[UiTheme.icon("gemi"), "Şayka / boşta", func(): return "%d / %d" % [gs.ships_for_troops(d._raid_army("land")), gs.ships_free()]]], 2)
+	ships_short(body)
 	_go(body, "DeployGo", "Yola çıkar", func():
 		var r: int = gs.send_deploy(index, d._raid_army("land"), d._raid_army("sea"))
 		if r == gs.Mission.OK:

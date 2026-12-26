@@ -1577,6 +1577,13 @@ func ship_capacity() -> int:
 		hold = maxf(hold, GameData.effect("iskele", "ship_load", building_level("iskele", i)))
 	return roundi(hold * (1.0 + bonus("ship_capacity_pct") / 100.0))
 
+## And the more soldiers it takes aboard.
+func ship_places() -> int:
+	var men := float(GameData.battle_rule("troops_per_ship", 50))
+	for i in cities.size():
+		men = maxf(men, GameData.effect("iskele", "troop_load", building_level("iskele", i)))
+	return roundi(men * (1.0 + bonus("ship_capacity_pct") / 100.0))
+
 func ships_away() -> int:
 	var n := 0
 	for m in missions:
@@ -1586,9 +1593,11 @@ func ships_away() -> int:
 func ships_free() -> int:
 	return ships - ships_away()
 
+## Steep for the first ships; past `price_calm_from` of them the yards are used to it.
 func ship_price() -> int:
 	var rule: Dictionary = GameData.econ("ships", {})
-	return ceili(float(rule.get("base_price", 300)) * pow(float(rule.get("price_growth", 1.35)), ships) / 10.0) * 10
+	var steep := mini(ships, int(rule.get("price_calm_from", 10)))
+	return ceili(float(rule.get("base_price", 300)) * pow(float(rule.get("price_growth", 1.35)), steep) * pow(float(rule.get("price_calm", 1.12)), ships - steep) / 10.0) * 10
 
 ## Ships are bought in a city with an İskele.
 func can_buy_ship() -> bool:
@@ -2169,12 +2178,23 @@ func forecast(island_id: String, spot: String, army: Dictionary, pasha := "") ->
 	var fight := Battle.fight(army, known["units"], int(known.get("wall", town["wall"])), battle_bonus(pashas.of(pasha)), {}, int(town["level"]))
 	return {"won": fight["won"], "lost_pct": roundi(100.0 * Battle.count(fight["attacker"]["lost"]) / Battle.count(army))}
 
-## Land soldiers' ship places ("size") divided by places per şayka.
-func ships_for_troops(army: Dictionary) -> int:
+func army_places(army: Dictionary) -> int:
 	var size := 0
 	for unit_id in army:
 		size += int(army[unit_id]) * int(GameData.unit(unit_id).get("size", 1))
-	return ceili(float(size) / float(GameData.battle_rule("troops_per_ship", 25)))
+	return size
+
+## Land soldiers' ship places ("size") divided by places per şayka.
+func ships_for_troops(army: Dictionary) -> int:
+	return ceili(float(army_places(army)) / ship_places())
+
+## The şaykas that sail with a raid: those the men need and empty ones for the plunder.
+## extra < 0: one for every few men (`loot_places_per_ship`), as far as there are any.
+func ships_for_raid(army: Dictionary, extra := -1) -> int:
+	var need := ships_for_troops(army)
+	if extra < 0:
+		extra = ceili(float(army_places(army)) / float(GameData.battle_rule("loot_places_per_ship", 25))) - need
+	return need + clampi(extra, 0, maxi(0, ships_free() - need))
 
 ## kind: "raid" (plunder and sail home) or "occupy" (plunder, then hold the town).
 func check_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid") -> Mission:
@@ -2369,14 +2389,14 @@ func send_deploy(to_index: int, army: Dictionary, fleet := {}) -> Mission:
 
 ## Sends soldiers on şaykas, with warships as escort, to plunder (or occupy) a neighbour town.
 ## lead: the player means to lead the fight himself (an akın); an occupation stays the Serasker's.
-func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid", lead := false, pasha := "") -> Mission:
+func send_raid(island_id: String, spot: String, army: Dictionary, fleet := {}, kind := "raid", lead := false, pasha := "", extra := -1) -> Mission:
 	advance()
 	var result := check_raid(island_id, spot, army, fleet, kind)
 	if result != Mission.OK:
 		return result
 	var sent := _take_home(army)
 	var escort := _take_home(fleet)
-	_launch(kind, island_id, spot, {}, ships_for_troops(sent), "")
+	_launch(kind, island_id, spot, {}, ships_for_raid(sent, extra), "")
 	missions[-1]["units"] = sent
 	missions[-1]["fleet"] = escort
 	pashas.lead(pasha, missions[-1])
