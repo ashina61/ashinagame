@@ -72,7 +72,7 @@ func free_spots(island_id: String) -> Array:
 	return GameData.island_data(island_id).get("spots", []).filter(func(s): return not taken(island_id, s["id"])).map(func(s): return s["id"])
 
 func taken(island_id: String, spot: String) -> bool:
-	if not gs.city_at(island_id, spot).is_empty() or gs._remote_taken(island_id, spot):
+	if not gs.city_at(island_id, spot).is_empty() or gs._remote_taken(island_id, spot) or gs.goc.holds(island_id, spot):
 		return true
 	if GameData.island_data(island_id).get("neighbors", []).any(func(n): return n["spot"] == spot):
 		return true

@@ -18,6 +18,9 @@ if 'dunya' in what:
         for s in 'ab': a,deep=cut(f'r/adason/{g}_{s}.png'); im=Image.fromarray(a); im.resize((640,round(640*im.height/im.width)),Image.LANCZOS).save(f'{G}/dunya/{g}_{s}.webp',quality=90,method=6)
     a=np.asarray(Image.open('r/ada/deniz.png').convert('RGB')).astype(np.float32); n=min(a.shape[:2]); m=n//5; k=n-m; a=a[:n,:n]; a=a-np.dstack([nd.gaussian_filter(a[...,c],n/5) for c in range(3)])+a.mean((0,1)); t=(np.arange(m)/m)[:,None,None]
     b=a[:k].copy(); b[:m]=a[k:]*(1-t)+b[:m]*t; t=t.transpose(1,0,2); c=b[:,:k].copy(); c[:,:m]=b[:,k:]*(1-t)+c[:,:m]*t; Image.fromarray(c.clip(0,255).astype('uint8')).resize((512,512),Image.LANCZOS).save(G+'/dunya/deniz.webp',quality=90,method=6); print('sea',c.mean((0,1)))
+if 'ozel' in what:
+    for n,f,w in(('taht','mermer_t',960),('hisar_a','guherchile_h',640),('hisar_b','mermer_h',640),('karakol_a','mermer_k',420),('karakol_b','kahve_k',420)):
+        a,deep=cut(f'r/adason/{f}.png'); im=Image.fromarray(a); im.resize((w,round(w*im.height/im.width)),Image.LANCZOS).save(f'{G}/dunya/{n}.webp',quality=90,method=6)
 if 'maket' in what:
     for f in sorted(os.listdir('r/maketson')):
         if not f.endswith('.png'): continue

@@ -164,11 +164,11 @@ def saat_kulesi(m):
         hand(f,1.6,.9,6.6,.7,'demir',(1,1,1)); hand(f,1.8,-1.1,4.6,.9,'demir',(1,1,1))
     for i in range(4): q=pi/4+i*pi/2; K.lathe('tas',11*math.cos(q),11*math.sin(q),[(1.6,z),(1.4,z+15)],8,CREAM)
     K.box('tas',-10.5,-10.5,10.5,10.5,z+15,z+17.4,(1.14,1.1,1.04),46); K.lathe('altin',0,0,[(4.4,z+4),(3.4,z+8),(1.6,z+11),(0,z+12)],12); K.dome(0,0,z+17.4,9.6,2,0,n=20); alem(K,0,0,z+29.5,.9)
-def sancak_kulesi(m):
+def sancak_kulesi(m,flag=1):
     K=base(m,42); K.lathe('moloz',0,0,[(24,5),(20,20),(18,62),(22,66),(22,71),(18.6,71),(18.6,67),(0,67)],22,(1.04,1.0,.93),rep=4,sc=46)
     for i in range(12): q=2*pi*i/12; K.box('tas',20.4*math.cos(q)-2,20.4*math.sin(q)-2,20.4*math.cos(q)+2,20.4*math.sin(q)+2,71,76.5,CREAM,30)
     for z in(24,42): [K.window((x-2,18.5+(62-z)*.05),(x+2,18.5+(62-z)*.05),z,z+9,1.2,'cam',(1.1,1.06,1.)) for x in(0,)]; K.window((19.4,2),(19.4,-2),z,z+9,1.2,'cam',(1.1,1.06,1.))
-    door(K,0,24.4,9,15); K.lathe('moloz',0,0,[(10,67),(9,86),(11,88),(11,91),(0,91)],14,(1.08,1.04,.97),rep=2,sc=40); pipe(K,'ahsap',(0,0,88),(0,0,140),1.1,(1.2,.9,.6)); alem(K,0,0,140,.9); n=30                              # the banner in the wind
+    door(K,0,24.4,9,15); K.lathe('moloz',0,0,[(10,67),(9,86),(11,88),(11,91),(0,91)],14,(1.08,1.04,.97),rep=2,sc=40); pipe(K,'ahsap',(0,0,88),(0,0,140),1.1,(1.2,.9,.6)); alem(K,0,0,140,.9); n=30*flag                              # the banner in the wind
     for i in range(n):
         P=lambda t,z:(t*44*.7071+3*math.sin(t*7),-t*44*.7071+3*math.sin(t*7),z-t*4+1.5*math.sin(t*6)); a,b=i/n,(i+1)/n; q=[P(a,112),P(b,112+2*b),P(b,137-2*b),P(a,137)]; K.f('kumas',q,None,(1.15,.5,.4)); K.f('kumas',q[::-1],None,(1.0,.4,.32))
 def sebil(m):
@@ -249,6 +249,33 @@ def kayalik(m):
     for i in range(20): a,q=R.uniform(0,6.28),R.uniform(0,1)**.8*66; s=R.uniform(10,24)*(1.2-q/90); rock(K,q*math.cos(a),q*math.sin(a)*.85,s,s*R.uniform(1.,1.9)*(1.25-q/80),R,(.62,.56,.46),-20)
     for i in range(7): m.W.add('cali',m.u+R.uniform(-28,28),m.v+R.uniform(-22,22),m.z+20,.6)
 # ---------------------------------------------------------------- the islands of the world map carry the same models
+class Big(M):
+    """A model set down larger or smaller than it was drawn."""
+    def __init__(s,m,f): super().__init__(m.K,m.W,m.u,m.v,m.z); s.g=f
+    def put(s,u=0,v=0,k=1.,a=0.,z=0): s.K.put(s.u+u*s.g,s.v+v*s.g,s.z+z*s.g,k*s.g,a); return s.K
+    def tree(s,kd,u,v,k=1.): s.W.add(kd,s.u+u*s.g,s.v+v*s.g,s.z,k*.42*max(s.g,.7))
+    def b(s,id_,u,v,k,l=3,a=0.):
+        K=s.put(u,v,k,a); c,n=math.cos(a),math.sin(a); B.BASE[id_](K,lambda kd,x,y,q:s.W.add('servi' if kd=='servi' else 'cinar',s.u+(u+(x*c-y*n)*k)*s.g,s.v+(v+(x*n+y*c)*k)*s.g,s.z,q*k*s.g),l)
+def hisar(m):
+    import eserler as E; E.reef=lambda K,r:0; keep=B.banner; B.banner=lambda *a:0; E.deniz_hisari(Big(m,1.16),3); B.banner=keep
+    for i in range(7): a=1.2+i*.72; m.tree('servi' if i%2 else 'cam_',128*math.cos(a+2.2),128*math.sin(a+2.2),.8)
+def karakol(m):
+    wall(m,66,16,1,8); b=Big(m,1.06); K=b.put(); K.lathe('arnavut',0,0,[(64,0),(63,.6),(0,.6)],30,(1.0,.97,.9),rep=1,sc=60); sancak_kulesi(b,0); R=random.Random(5)
+    for u,v,o in((-44,10,1),(-36,-30,0),(12,-46,0),(42,-26,1)): m.house(u,v,R,.36,o,1)
+    [m.tree('servi',u,v,.8) for u,v in((-62,-44),(62,-58),(-70,30))]
+def taht(m):
+    """The seat of the seas: terraces, three rings of wall, the great mosque and the hall of the throne."""
+    wall(m,168,20,1,18); K=m.put(); K.lathe('arnavut',0,0,[(165,0),(165,1),(0,1)],48,(1.0,.97,.9),rep=1,sc=60)
+    K.lathe('moloz',0,0,[(118,0),(116,22),(118,23),(118,25),(0,25)],36,(1.06,1.02,.94),rep=8,sc=60); z0=m.z; R=random.Random(8)
+    for i in range(30):
+        a=2*pi*i/30+.1; u,v=138*math.cos(a),138*math.sin(a)
+        if math.cos(a-pi/4)<.90: m.house(u,v,R,.46,int(abs(math.cos(a))>.7),R.choice((1,2,2))) if R.random()<.72 else m.tree(R.choice(('servi','cinar')),u,v,1.1)
+    for x in(-15,15): K=m.put(82,82,1,pi/4); 
+    m.z=z0+24; wall(m,112,15,1,14); m.b('divan',34,-40,.37,5); m.b('cami',-40,34,.56,20); m.b('hamam',52,38,.30,12)
+    K=m.put(-56,-60,1.12); K.lathe('moloz',0,0,[(22,0),(19,56),(23,60),(23,66),(18,66),(18,62),(0,62)],24,(1.08,1.04,.96),rep=4,sc=46); [K.box('tas',20.5*math.cos(c)-2,20.5*math.sin(c)-2,20.5*math.cos(c)+2,20.5*math.sin(c)+2,66,72,CREAM,30) for c in [2*pi*j/12 for j in range(12)]]
+    K.lathe('tas',0,0,[(13,62),(12,82),(14,84),(14,86)],18,(1.12,1.08,1.),rep=3); K.lathe('kursun',0,0,[(16,86),(16,88),(8,108),(0,132)],22,rep=6); alem(K,0,0,132,1.3); B.banner(m.put(),86,-66,16,40,(1.2,.35,.3)); B.banner(m.put(),-86,74,16,40,(1.2,.35,.3))
+    for u,v in((84,-30),(-20,84),(20,84),(84,12),(-88,-16),(-16,-92)): m.tree('servi',u,v,1.1)
+    m.z=z0
 def on_island(K,W,J,Z,name):
     good,ab=name.split('_'); n=Z.shape
     for x,q,h,k in J['places']:
@@ -256,6 +283,7 @@ def on_island(K,W,J,Z,name):
         if k=='yer': globals()[good](m)
         elif k=='sehir': town(m,3 if ab=='a' else 2,len(name)+ord(ab))
         elif k=='fener': kandil_kulesi(m)
+        elif k in('hisar','karakol','taht'): globals()[k](m)
     for x,q,L,a in J['piers']:                                      # a landing stage with its boats
         K.put(*uv(x,q),0,1,-pi/4+a); K.box('ahsap',-5,-14,5,L,2.4,4,(1.5,1.2,.9),24)
         for i in range(int(L/12)): [pipe(K,'ahsap',(s*5,-4+i*12,-14),(s*5,-4+i*12,7),1.,WOOD,None,6) for s in(-1,1)]

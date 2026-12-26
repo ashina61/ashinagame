@@ -3,8 +3,9 @@ import sys,os,time
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from arac import *; from isik import sahne; import json,binalar as B,maket
 name,out=sys.argv[1:3]; A=dict(a.split('=') for a in sys.argv[3:]); t0=time.time(); D=os.getcwd()+'/'+os.environ.get('DOKU','s/doku1')+'/'
+if name.endswith('_h'): import eserler
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; K=kit(D); G=np.load(f'r/ada/{name}.npz'); J=json.load(open(f'r/ada/{name}.json')); X,Q,Z=G['X'],G['Q'],G['Z']; small='_' in name
-win=[float(v) for v in A['win'].split(',')] if 'win' in A else ([-800,-1330,800,1330] if not small else [-330,-250,330,250])
+win=[float(v) for v in A['win'].split(',')] if 'win' in A else ([-800,-1330,800,1330] if not small else dict(t=[-345,-320,345,265],h=[-240,-225,240,185],k=[-170,-165,170,130]).get(name[-1],[-330,-250,330,250]))
 see=lambda x,q,z=0,m=60:win[0]-m*2<x<win[2]+m*2 and win[1]-m*2<q*C.K-z*CE<win[3]+m*2
 row=(Q[:,0]*C.K>win[1]-420)&(Q[:,0]*C.K<win[3]+420); c_=(X[0]>win[0]-420)&(X[0]<win[2]+420); cut=lambda M:M[row][:,c_]
 x,q,z=cut(X),cut(Q),cut(Z); sheet(S,'zemin',x,q,z,ground_mat(os.getcwd()+f'/r/ada/{name}.png'),np.stack([(x+J['HX'])/(2*J['HX']),1-(q+J['HQ'])/(2*J['HQ'])],-1))

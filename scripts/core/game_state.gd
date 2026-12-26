@@ -51,6 +51,8 @@ signal realm_changed
 signal counted(key: String, n: int)
 
 const SAVE_VERSION := 10
+## The islands were laid out anew in 3 (data/world.json); towns of older saves may need a new place.
+const SEA_VERSION := 3
 const Battle := preload("res://scripts/core/battle.gd")
 const Realm := preload("res://scripts/core/realm.gd")
 const OwnArma := preload("res://scripts/own_arma.gd")
@@ -64,6 +66,7 @@ const Allies := preload("res://scripts/core/allies.gd")
 const Pazar := preload("res://scripts/core/pazar.gd")
 const Pasa := preload("res://scripts/core/pasa.gd")
 const Eser := preload("res://scripts/core/eser.gd")
+const Goc := preload("res://scripts/core/goc.gd")
 const Olay := preload("res://scripts/core/olay.gd")
 const Fetih := preload("res://scripts/core/fetih.gd")
 const Naval := preload("res://scripts/core/naval.gd")
@@ -82,7 +85,7 @@ const MAX_STEP := 300.0
 
 enum Result { OK, BUSY, MAX_LEVEL, UNKNOWN_PLOT, NO_BUILDING, WRONG_PLOT, ALREADY_BUILT, NOT_ENOUGH, LOCKED }
 
-enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS, NO_ACTIONS, OCCUPIED, PORT_SHUT, TOO_MUCH }
+enum Mission { OK, NO_SHIPS, NOT_ENOUGH, NO_CARGO, BAD_TARGET, SPOT_TAKEN, NO_PALACE, MAX_CITIES, NO_POPULATION, NO_TROOPS, NO_ACTIONS, OCCUPIED, PORT_SHUT, TOO_MUCH, MOVING, SETTLING }
 enum SpyTask { OK, UNKNOWN, NO_SPY, BUSY, NOT_ENOUGH }
 enum Army { OK, UNKNOWN, NO_BUILDING, LEVEL_LOW, NEEDS_RESEARCH, BUSY, NOT_ENOUGH, NO_PEOPLE, BAD_COUNT, FULL }
 enum Diplo { OK, ALREADY, NO_KERVANSARAY, FULL, GRUDGE }
@@ -165,6 +168,8 @@ var pashas: Pasa = Pasa.new(self)
 var works: Eser = Eser.new(self)
 var tales: Olay = Olay.new(self)
 var campaign: Fetih = Fetih.new(self)
+## A town on its way to live beside its alliance.
+var goc: Goc = Goc.new(self)
 var naval: Naval = Naval.new(self)
 ## Our offers on the rulers' market; scripts/core/pazar.gd.
 var pazar: Dictionary = bazaar.fresh()
@@ -264,6 +269,7 @@ func new_game() -> void:
 	works.read({})
 	tales.read({})
 	campaign.read({})
+	goc.read({})
 	square = {}
 	realm.reset()
 	pirate = {"points": 0.0, "crew": 0, "season": 1}
@@ -890,7 +896,7 @@ func _next_event_after(t: float) -> float:
 		if float(until) > t:
 			next = minf(next, float(until))
 	next = minf(next, Season.edge(t))
-	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(works.next_event(t), minf(tales.next_event(t), campaign.next_event(t))))))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(works.next_event(t), minf(tales.next_event(t), minf(campaign.next_event(t), goc.next_event(t)))))))
 
 func _handle_events(t: float) -> void:
 	var before := _catching
@@ -938,6 +944,7 @@ func _events(t: float) -> void:
 	works.tick(t)
 	tales.tick(t)
 	campaign.tick(t)
+	goc.tick(t)
 	_process_piracy(t)
 	_finish_forge(t)
 	_process_spies(t)
@@ -1178,7 +1185,7 @@ func to_dict() -> Dictionary:
 		"time_debt": time_debt.duplicate(), "game_id": game_id, "quest_step": quest_step, "quest": String(current_quest().get("id", "")), "stats": stats.duplicate(), "treaties": treaties.duplicate(), "grudges": grudges.duplicate(),
 		"pirate": pirate.duplicate(true), "abides": abides.duplicate(true), "upgrades": upgrades.duplicate(true), "forge_job": forge_job.duplicate(true),
 		"spies": spies.duplicate(true), "daily": daily.duplicate(), "camps": camps.duplicate(), "news": news.duplicate(true), "profile": profile.duplicate(true),
-		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "campaign": campaign.to_dict(),
+		"tasks": tasks.duplicate(true), "achievements": achievements.duplicate(), "alliance": alliance.duplicate(true), "square": square.duplicate(true), "realm": realm.to_dict(), "pazar": pazar.duplicate(true), "pashas": pashas.to_list(), "works": works.data.duplicate(true), "tales": tales.data.duplicate(true), "campaign": campaign.to_dict(), "goc": goc.data.duplicate(true), "sea": SEA_VERSION,
 	}
 
 ## A phone whose clock ran ahead and was put right again would leave the town
@@ -1250,7 +1257,13 @@ func from_dict(data: Dictionary) -> bool:
 	var owed := float(data["time_debt"].get("owed", 0.0)) if data.get("time_debt") is Dictionary else 0.0
 	data = _mend_clock(data)
 	if version >= 5:
+		var moved := 0
+		if int(data.get("sea", 1)) < SEA_VERSION:
+			data = data.duplicate(true)
+			moved = Goc.mend(data, now())
 		_load_empire(data)
+		if moved > 0:
+			add_news("kethuda", "Denizin haritası yeniden çizildi. %s aynı malı veren başka bir adada, her şeyiyle ayakta." % ("Bir şehrin" if moved == 1 else "%d şehrin" % moved), now(), 0)
 		_hurry_skirmishes()
 	else:
 		_load_single_city(data, version)
@@ -1324,6 +1337,7 @@ func _load_empire(data: Dictionary) -> void:
 	works.read(data.get("works"))
 	tales.read(data.get("tales"))
 	campaign.read(data.get("campaign"))
+	goc.read(data.get("goc"))
 	realm.from_dict(data.get("realm"))
 	profile = _default_profile()
 	if typeof(data.get("profile")) == TYPE_DICTIONARY:

@@ -224,6 +224,8 @@ func show_tab(id: String) -> void:
 
 func _members(body: VBoxContainer, m: Dictionary) -> void:
 	var own: bool = m["rank"] != "" and not touring
+	if own:
+		art.together(body)
 	if own and al().can("decide"):
 		art.invite(body, m, _all_near)
 	if own:

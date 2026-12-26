@@ -456,6 +456,19 @@ func _step(row: Control, b: Dictionary, place: int) -> void:
 
 # --- Üyeler ---------------------------------------------------------------------------------
 
+## Friends who live far away can live side by side.
+func together(body: Control) -> void:
+	var goc: RefCounted = GameState.goc
+	var under_way: bool = not goc.data["now"].is_empty()
+	if not under_way and goc.goals().is_empty():
+		return
+	var h: HBoxContainer = p()._line(p()._card(body, "Together", goc.price() == 0), 14)
+	h.add_child(p()._pic(preload("res://assets/map/dunya/gemi.webp"), 72))
+	var v: VBoxContainer = p()._column(h, 0)
+	p()._head(v, "Göç yolda" if under_way else "Müttefiklerin yanına taşın", 24)
+	v.add_child(p()._text("Kalan %s" % GameState.format_span(goc.seconds_left()) if under_way else "İlk göçün bedava" if goc.price() == 0 else "Şehrin ittifakınla yan yana dursun", 19, Paper.GREEN if goc.price() == 0 else Paper.MUTED))
+	h.add_child(press("GoGoc", "Bak" if under_way else "Göç et", not under_way, func(): d.open_goc(), 58))
+
 func members(body: Control, m: Dictionary, own: bool) -> void:
 	for x in m["members"]:
 		var uid: String = x["id"]

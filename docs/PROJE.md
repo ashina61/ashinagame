@@ -210,6 +210,7 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 - [x] Ulu eserler (0.62): surların dışında aylar süren, aşama aşama yükselen beş büyük yapı; her aşama bütün devlete kalıcı fayda
 - [x] Şehir olayları (0.62): iki günde bir gelen, karar isteyen 18 küçük hikâye
 - [x] Fetih seferi (0.63): 5 diyar, 40 hedef; akın ve deniz cengiyle alınır, haraç öder, arada ayaklanır
+- [x] Yeni dünya düzeni ve göç (0.64): ortada Taht Adası (1), sarı halkada Büyük Hisar (8, bölge başına bir), yeşil halkada karakol (16) ve oyuncuların başladığı adalar; bir ittifak üyesi şehrini müttefiklerinin yanına taşır (ilki bedava, sonrakiler kat kat akçe, 14 gün ara, 12–24 saat yol; Tuğra ile satılmaz)
 - [ ] Ramazan/Kurban, Nevruz/Hıdırellez, Deniz Şenliği ve Bağ Bozumu süsleri
 - [ ] Akın, 3. adım: gerçek oyunculara akın; sonucu sunucu emirlerden yeniden oynatıp doğrular
 - [ ] Müttefik yardımının gerçek oyuncularla oynanması (sunucu gelince)

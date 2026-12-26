@@ -10,6 +10,9 @@ const ART := "res://assets/map/dunya/%s.webp"
 const LOOKS := ["a", "b"]
 ## Width of an island's picture; the land itself fills about four fifths of it.
 const ISLAND_WIDTH := 236.0
+## The strongholds stand out from afar.
+const FORT_WIDTH := {"taht": 760.0, "hisar": 390.0, "karakol": 262.0}
+const FORT_COLOUR := {"taht": Color("d0402c"), "hisar": Color("e0a52e"), "karakol": Color("4d9a5c")}
 ## Size of one coordinate on the map.
 const TILE := Vector2(112, 104)
 const CENTER := Vector2(40, 40)
@@ -125,7 +128,7 @@ func _follow(view: Rect2) -> void:
 	var z := get_viewport().get_canvas_transform().get_scale().x
 	if not _seen.encloses(view) or absf(z - _zoom) > 0.02:
 		_zoom = z
-		_look(view.grow(TILE.x * 2.0))
+		_look(view.grow(TILE.x * 3.5))
 	elif not GameState.missions.is_empty():
 		queue_redraw()
 
@@ -158,20 +161,32 @@ func _open_water(cell: Vector2i) -> bool:
 ## Rocks, dolphins and merchants on the open water, always the same in one place.
 func _strew(cell: Vector2i) -> void:
 	var dice := absi(hash(cell))
-	var at := (Vector2(cell) - CENTER) * TILE
-	match dice % 7:
+	# Off the grid, or the open sea looks like wallpaper.
+	var at := (Vector2(cell) - CENTER + Vector2(dice / 7 % 60 - 30, dice / 431 % 60 - 30) * 0.013) * TILE
+	match dice % 15:
 		0, 1:
 			_sprite(_low, "kayalik", at, 78.0 + dice % 30, false)
 		2:
 			_sprite(_low, "yunus", at, 70.0, dice % 2 == 0)
-		3, 4, 5:
+		3, 4:
 			_drifters.append({"node": _sprite(_low, "gemi", at, 74.0, false), "home": at, "span": 30.0 + dice % 25,
 				"pace": 0.05 + (dice % 5) * 0.01, "phase": float(dice % 62) / 10.0})
 
 ## The picture of an island: its good decides the kind, its place the look.
 static func picture(id: String) -> Texture2D:
+	return load(ART % _picture_name(id))
+
+static func _picture_name(id: String) -> String:
+	var kind := GameData.island_kind(id)
+	if kind == "taht":
+		return "taht"
+	if kind != "":
+		return "%s_%s" % [kind, LOOKS[GameData.island_brief(id)["region"] % 2]]
 	var good: String = GameData.island_brief(id).get("resource", "mermer")
-	return load(ART % ("%s_%s" % [good, LOOKS[_dice(id) % LOOKS.size()]]))
+	return "%s_%s" % [good, LOOKS[_dice(id) % LOOKS.size()]]
+
+static func _width(id: String) -> float:
+	return FORT_WIDTH.get(GameData.island_kind(id), ISLAND_WIDTH)
 
 static func _dice(id: String) -> int:
 	var cell := GameData.island_grid(id)
@@ -189,6 +204,8 @@ static func cell_pos(cell: Vector2i) -> Vector2:
 
 ## An island lies a little beside the middle of its coordinate, as in nature.
 static func island_pos(island_id: String) -> Vector2:
+	if GameData.island_kind(island_id) != "":
+		return cell_pos(GameData.island_grid(island_id))
 	var dice := _dice(island_id)
 	return cell_pos(GameData.island_grid(island_id)) + Vector2(dice % 5 - 2, dice / 5 % 5 - 2) * 8.0
 
@@ -200,12 +217,12 @@ func select_at(viewport_point: Vector2) -> void:
 	var best := ""
 	var best_d := HIT_RADIUS
 	var middle := cell_at(local)
-	for y in range(-2, 3):
-		for x in range(-2, 3):
+	for y in range(-3, 4):
+		for x in range(-3, 4):
 			var id := GameData.island_at(middle + Vector2i(x, y))
 			if id == "":
 				continue
-			var d := local.distance_to(island_pos(id))
+			var d := local.distance_to(island_pos(id)) * ISLAND_WIDTH / _width(id)
 			if d < best_d:
 				best_d = d
 				best = id
@@ -222,6 +239,9 @@ func info(island_id: String) -> Dictionary:
 	var isl := GameData.island_brief(island_id)
 	var own: Array = GameState.cities.filter(func(c): return c["island"] == island_id)
 	var governors: int = isl.get("neighbors", []).size()
+	if isl.has("kind"):
+		return {"kind": "fort", "id": island_id, "name": isl["name"], "fort": isl["kind"], "region": isl["region"], "cell": GameData.island_grid(island_id),
+			"distance": GameState.travel_seconds(GameState.city.get("island", ""), island_id)}
 	return {
 		"kind": "island", "id": island_id, "name": isl.get("name", ""), "resource": isl.get("resource", ""),
 		"cell": GameData.island_grid(island_id), "free": GameData.world.get("spot_layout", []).size() - governors - own.size(),
@@ -235,15 +255,19 @@ func clear_selection() -> void:
 
 func _draw() -> void:
 	_chart_lines()
+	_rings()
 	for id in _shown:
 		if id == selected_id:
-			_glow(island_pos(id))
-		var tex := _tex("%s_%s" % [GameData.island_brief(id).get("resource", "mermer"), LOOKS[_dice(id) % LOOKS.size()]])
-		var size := Vector2(ISLAND_WIDTH, ISLAND_WIDTH * tex.get_height() / tex.get_width())
+			_glow(island_pos(id), _width(id) / ISLAND_WIDTH)
+		var tex := _tex(_picture_name(id))
+		var size := Vector2(1.0, float(tex.get_height()) / tex.get_width()) * _width(id)
 		draw_texture_rect(tex, Rect2(island_pos(id) - size * 0.5, size), false)
 	for m in GameState.missions:
 		if m["phase"] != "station":
 			_route(m)
+	var move: Dictionary = GameState.goc.data["now"]
+	if not move.is_empty():
+		_route({"kind": "goc", "phase": "out", "from": move["city"], "island": move["island"], "depart": move["start"], "arrive": move["end"], "back": move["end"]})
 	for id in _shown:
 		_island(id)
 
@@ -264,17 +288,32 @@ func _chart_lines() -> void:
 			if GameData.island_at(Vector2i(x, y)) == "" and Rect2i(Vector2i.ONE, GameData.sea_size()).has_point(Vector2i(x, y)):
 				draw_string(font, cell_pos(Vector2i(x, y)) + Vector2(5, -5), "%d:%d" % [x, y], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, 0.34))
 
-func _glow(p: Vector2) -> void:
+## The sea is a wheel: nobody lives in the waters of the Taht (red), nobody starts in those of
+## the great hisars (gold).
+func _rings() -> void:
+	for pair in [["empty", FORT_COLOUR["taht"]], ["start_from", FORT_COLOUR["hisar"]]]:
+		var r := GameData.ring(pair[0])
+		var line := PackedVector2Array()
+		for i in 181:
+			line.append((GameData.middle() + Vector2.from_angle(TAU * i / 180.0) * r - CENTER) * TILE)
+		for i in range(0, 180, 2):
+			if _seen.has_point(line[i]) or _seen.has_point(line[i + 1]):
+				draw_line(line[i], line[i + 1], Color(pair[1], 0.55), 4.0 * _grow(), true)
+
+func _glow(p: Vector2, wide := 1.0) -> void:
 	for step in range(4):
 		var ring := PackedVector2Array()
 		for i in range(49):
 			var a := TAU * i / 48.0
-			ring.append(p + Vector2(cos(a) * (118.0 + step * 7.0), sin(a) * (74.0 + step * 5.0)))
+			ring.append(p + Vector2(cos(a) * (118.0 + step * 7.0), sin(a) * (74.0 + step * 5.0)) * wide)
 		draw_colored_polygon(ring, Color("ffe7a026"))
 		if step == 0:
 			draw_polyline(ring, Color("ffe7a0"), 3.5, true)
 
 func _island(id: String) -> void:
+	if GameData.island_kind(id) != "":
+		_fort(id)
+		return
 	var p := island_pos(id)
 	var own := GameState.cities.filter(func(c): return c["island"] == id)
 	var here: bool = id == GameState.city.get("island", "")
@@ -297,6 +336,15 @@ func _island(id: String) -> void:
 		line = "%d:%d · %s" % [cell.x, cell.y, "Buradasın" if here else GameState.format_span(GameState.travel_seconds(GameState.city.get("island", ""), id))]
 	_held(id)
 	Sign.plate(self, p + Vector2(0, 50), isl.get("name", ""), line, UiTheme.resource_icon(isl.get("resource", "")), not own.is_empty(), _grow())
+
+func _fort(id: String) -> void:
+	var kind := GameData.island_kind(id)
+	var cell := GameData.island_grid(id)
+	var g := _grow() * (1.25 if kind == "taht" else 1.1 if kind == "hisar" else 1.0)
+	var line := ""
+	if _zoom >= CLOSE:
+		line = "%d:%d · %s" % [cell.x, cell.y, GameState.format_span(GameState.travel_seconds(GameState.city.get("island", ""), id))]
+	Sign.plate(self, island_pos(id) + Vector2(0, _width(id) * 0.27), GameData.island_brief(id)["name"], line, UiTheme.icon("sancak"), kind != "karakol", g)
 
 ## Swords and anchors over the islands where a town or a port is held, by us or against us.
 func _held(id: String) -> void:

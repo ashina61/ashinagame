@@ -150,6 +150,7 @@
 			"akce": 10000
 		}
 	},
+	"goc": {"hours": [12, 24], "hours_per_tile": 0.3, "price": 50000, "days": 14, "calm_hours": 24, "beside": 3, "goals": 10},
 	"market": {
 		"buy_price": {
 			"kereste": 2,

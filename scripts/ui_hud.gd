@@ -1454,7 +1454,7 @@ const ACTION_ICONS := {
 	"Yükselt": ["yukselt", "Yükselt"], "İnşa ediliyor": ["sure", ""], "İnşa": ["insa", "İnşa Et"],
 	"Kurulacak": ["insa", "Kur"], "Yönet": ["yonet", "Yönet"], "Diplomasi": ["anlasma", "Diplomasi"],
 	"Adaya git": ["git", "Adaya git"], "Şehre git": ["sehir", "Şehre git"], "Şehre geç": ["sehir", "Şehre geç"],
-	"Kaynak gönder": ["git", "Gönder"], "Sancak kur": ["sancak", "Sancak kur"], "Seferler": ["seferler", "Seferler"],
+	"Kaynak gönder": ["git", "Gönder"], "Göç et": ["git", "Göç et"], "Sancak kur": ["sancak", "Sancak kur"], "Seferler": ["seferler", "Seferler"],
 	"Saldır": ["saldir", "Saldır"], "Yağma et": ["saldir", "Yağma et"], "İptal": ["iptal", "İptal"],
 	"İnşaat sırası dolu": ["sure", "Sıra dolu"], "En üst seviye": ["onay", "En üst"], "Yükseltilemez": ["kilit", "Kapalı"],
 }
@@ -2066,6 +2066,15 @@ func show_island_info(info: Dictionary) -> void:
 			if not info["own"].is_empty():
 				cost_label.text += "  ·  Şehirlerin: " + ", ".join(info["own"])
 			upgrade_btn.text = "Adaya git"
+			if GameState.goc.data["now"].is_empty() and GameState.goc.goals().any(func(g): return g["island"] == info["id"]):
+				manage_btn.text = "Göç et"
+				manage_btn.visible = true
+		"fort":
+			meta_label.text = "%s  ·  %d:%d  ·  %s" % [{"taht": "Denizlerin tahtı", "hisar": "Büyük Hisar", "karakol": "Karakol"}[info["fort"]], info["cell"].x, info["cell"].y, GameData.region_name(info["region"]).trim_suffix("nda") if info["region"] >= 0 else "dünyanın ortası"]
+			cost_label.text = {"taht": "Buraya şehir kurulmaz; yalnız Büyük Hisar sahibi ittifaklar göz dikebilir.", "hisar": "Boğazı tutan kale. Bir ittifak alır, faydası bütün üyelerine olur.", "karakol": "Küçük kale. Bir ittifak alır, üyelerinin üretimi artar."}[info["fort"]]
+			cost_label.text += "  ·  Yolculuk %s" % GameState.format_span(info["distance"])
+			upgrade_btn.text = "Savaşlar yakında"
+			upgrade_btn.disabled = true
 		_:
 			meta_label.text = "Boş şehir yeri"
 			cost_label.text = "Buraya yeni bir şehir (sancak) kurabilirsin."
@@ -2084,7 +2093,7 @@ func _island_picture(info: Dictionary) -> Texture2D:
 			path = "res://assets/map/eskiya.webp"
 		"site":
 			return UiTheme.resource_icon(info["resource"])
-		"island":
+		"island", "fort":
 			return WorldMap.picture(info["id"])
 		"empty":
 			path = "res://assets/map/town_1.webp"
@@ -2489,6 +2498,8 @@ func _on_manage_pressed() -> void:
 	if not _island_info.is_empty():
 		if _island_info.get("kind") == "player":
 			dialog.open_transport(_island_info["city_index"])
+		elif _island_info.get("kind") == "island":
+			dialog.open_goc(_island_info["id"])
 		return
 	if not is_instance_valid(_active_slot):
 		return

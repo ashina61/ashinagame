@@ -75,6 +75,7 @@ var art_bounds: Dictionary = {}
 var _recent: Array[Texture2D] = []
 var _research_by_id: Dictionary = {}
 var _workshops: Dictionary = {}
+var _forts: Array = []
 
 func _init() -> void:
 	var table: Dictionary = _read_json(BUILDINGS_PATH)
@@ -261,6 +262,32 @@ func island_grid(island_id: String) -> Vector2i:
 func island_at(cell: Vector2i) -> String:
 	return _cells.get(cell, "")
 
+## What stands on an island that nobody lives on: "taht", "hisar", "karakol"; "" for all others.
+func island_kind(island_id: String) -> String:
+	return _chart.get(island_id, {}).get("kind", "")
+
+## The strongholds of the sea of one kind, or all of them, region after region.
+func strongholds(kind := "") -> Array:
+	return _forts if kind == "" else _forts.filter(func(id): return _chart[id]["kind"] == kind)
+
+## Middle of the sea, where the Taht stands.
+func middle() -> Vector2:
+	return _vec(world.get("middle", [40, 40]))
+
+func from_middle(island_id: String) -> float:
+	return Vector2(island_grid(island_id)).distance_to(middle())
+
+func ring(key: String) -> float:
+	return float(world.get("rings", {}).get(key, 0.0))
+
+## The eighth of the sea a coordinate lies in, 0..7 clockwise from the east; -1 at the Taht.
+func region_of(cell: Vector2i) -> int:
+	var off := Vector2(cell) - middle()
+	return -1 if off == Vector2.ZERO else int(fposmod(off.angle(), TAU) / (TAU / 8.0)) % 8
+
+func region_name(region: int) -> String:
+	return "%s sularında" % world["regions"][region] if region >= 0 else "Dünyanın ortasında"
+
 func sea_size() -> Vector2i:
 	return Vector2i(_vec(world.get("size", [80, 80])))
 
@@ -277,6 +304,11 @@ func _chart_islands() -> void:
 		var id := "a_%02d_%02d" % [int(row[0]), int(row[1])]
 		_chart[id] = {"id": id, "name": row[4], "pos": [row[0], row[1]], "resource": goods[int(row[2])],
 			"monument": monuments[int(row[3])], "neighbors": neighbors}
+	for row in wide.get("special", []):
+		var kind: String = row[2]
+		var id: String = kind if kind == "taht" else "%s_%d" % [kind, strongholds(kind).size() + 1]
+		_chart[id] = {"id": id, "name": row[4], "pos": [row[0], row[1]], "resource": "", "monument": "", "neighbors": [], "kind": kind, "region": int(row[3])}
+		_forts.append(id)
 	for id in _chart:
 		var cell := Vector2i(_vec(_chart[id]["pos"]))
 		_places[id] = cell
@@ -291,6 +323,9 @@ func site_name(res: String) -> String:
 
 ## Every island shares one spot layout; only names, resource and neighbours differ.
 func _expand_island(raw: Dictionary) -> Dictionary:
+	if raw.has("kind"):   # a stronghold: no towns, no works, only its walls
+		return {"id": raw["id"], "name": raw["name"], "grid": _vec(raw["pos"]), "resource": "", "kind": raw["kind"], "region": raw["region"],
+			"spots": [], "neighbors": [], "sites": [], "camp": {}, "monument": {}, "player_spot": "", "player_city": ""}
 	var spots: Array = []
 	for s in world.get("spot_layout", []):
 		spots.append({"id": s["id"], "pos": _vec(s["pos"])})

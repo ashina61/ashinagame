@@ -81,6 +81,10 @@ func gate(kind: String) -> int:
 		return gs.Mission.OK   # a lone man always finds a fishing boat
 	if port_shut():
 		return gs.Mission.PORT_SHUT
+	if gs.goc.moving():
+		return gs.Mission.MOVING
+	if kind in ["raid", "occupy", "blockade"] and gs.goc.calm_left() > 0:
+		return gs.Mission.SETTLING
 	if occupied() and kind in ["raid", "occupy", "blockade", "deploy", "colonize"]:
 		return gs.Mission.OCCUPIED
 	return gs.Mission.OK
