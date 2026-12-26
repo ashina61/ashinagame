@@ -55,7 +55,7 @@ func works(body: Control) -> void:
 		_rising(body, now)
 	else:
 		var v: VBoxContainer = p._card(body, "About")
-		v.add_child(p._text("Bir ulu eser aylar ister: beş aşamanın her biri önce dağ gibi malzeme yutar, sonra ustalar günlerce çalışır. Her aşama bütün şehirlerine kalıcı fayda sağlar.", 20, Paper.INK))
+		v.add_child(p._text("Bir ulu eser aylar ister: beş aşamanın her biri önce dağ gibi malzeme yutar, sonra ustalar günlerce çalışır. Her aşama bütün şehirlerine kalıcı fayda sağlar. Arsa istemezler: yerleri payitahtta surun dışında, kazıklarla ayrılmıştır.", 20, Paper.INK))
 		if not w.open():
 			v.add_child(p._text("Payitahtta Divanhane %d. seviye olunca başlayabilirsin." % int(w.rules["divan"]), 20, Paper.RED, true))
 	p._section(body, "Eserler · %d / %d tamam" % [w.count(), w.rules["works"].size()])
@@ -77,9 +77,11 @@ func _card_of(body: Control, id: String) -> void:
 		return
 	c.add_child(p._text("Her aşama: " + words(def["step"]), 19, Paper.GREEN, true))
 	c.add_child(p._text("Bitince ayrıca: " + words(def["done"]), 19, Paper.GREEN))
-	if w.current() != "" or not w.open():
-		return
-	v.add_child(p._btn("Begin", "Temelini at", true, func(): _done(w.begin(id), "%s başladı" % def["name"]), 58))
+	var row: HBoxContainer = p._line(v, 10)
+	if GameState.building_level("divan", 0) >= 5:
+		row.add_child(p._btn("Where", "Yerini göster", false, func(): p.d.work_shown.emit(id), 58))
+	if w.current() == "" and w.open():
+		row.add_child(p._btn("Begin", "Temelini at", true, func(): _done(w.begin(id), "%s başladı" % def["name"]), 58))
 
 ## Everything a finished work gives.
 func _all(id: String) -> Dictionary:

@@ -1,6 +1,6 @@
 extends "res://scripts/ui/ask_card.gd"
 ## "Bir talim yapalım mı?": once, some advices into the game, the Serasker invites the player to a
-## raid that costs nothing. Later is a full answer: the way stays open in Menü › Savaş provası.
+## raid that costs nothing. Later is a full answer: the way stays open in Seferler › Talim.
 
 func _ready() -> void:
 	name = "PracticeCard"

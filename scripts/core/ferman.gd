@@ -83,6 +83,18 @@ func given(id: String) -> Dictionary:
 func on(who: String, kind := "") -> Array:
 	return ids(kind).filter(func(id): return given(id).get("to", "") == who)
 
+## The title somebody bears before the whole world: the Serdar's own, or the honour he gave.
+## {"name", "icon", "lord"}, or {}.
+func rank_of(who: String, mine := false) -> Dictionary:
+	var lord := serdar()
+	if not lord.is_empty() and (can() if mine else lord["name"] == who):
+		return {"name": String(gs.forts.rules["season"]["title"]), "icon": "kupa", "lord": true}
+	for id in ids("honour"):
+		var g := given(id)
+		if not g.is_empty() and (g["to"] == me() if mine else g["to"] != me() and String(g["name"]) == who):
+			return {"name": def(id)["name"], "icon": def(id)["icon"], "lord": false}
+	return {}
+
 func bonus(key: String) -> float:
 	var sum := 0.0
 	if not _all().is_empty():

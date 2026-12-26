@@ -225,7 +225,25 @@ def hull(K,L,W_,H,t,band,z=-7,castle=1.):
                 q=[(xa,sg*wa*a0,z0),(xb,sg*wb*b0,y0),(xb,sg*wb*b1,y1),(xa,sg*wa*a1,z1)]; K.f('kumas' if k==2 and band else 'ahsap',q if sg>0 else q[::-1],[(xa/40,z0/40),(xb/40,z0/40),(xb/40,z1/40),(xa/40,z1/40)],band if k==2 and band else t)
             q=[(xa,sg*wa*1.03,ha),(xb,sg*wb*1.03,hb),(xb,sg*wb*.9,hb),(xa,sg*wa*.9,ha)]; K.f('ahsap',q if sg>0 else q[::-1],None,(1.7,1.35,.95)); q=[(xa,sg*wa*.9,ha*.6),(xb,sg*wb*.9,hb*.6),(xb,sg*wb*.9,hb),(xa,sg*wa*.9,ha)]; K.f('ahsap',q[::-1] if sg>0 else q,None,(1.2,.95,.7))
         K.f('ahsap',[(xa,wa*.9,ha*.62),(xb,wb*.9,hb*.62),(xb,-wb*.9,hb*.62),(xa,-wa*.9,ha*.62)],[(xa/30,0),(xb/30,0),(xb/30,.5),(xa/30,.5)],(1.7,1.4,1.))
-    a=P[0]; K.f('ahsap',[(a[0],-a[1],z),(a[0],a[1],z),(a[0],a[1],a[2]),(a[0],-a[1],a[2])],[(0,0),(.4,0),(.4,.4),(0,.4)],t); return P
+    x,w,h=P[0]; q=[(.55,z),(.94,z+(h-z)*.45),(1.,h*.72),(1.03,h)]                      # the flat of the stern, in the shape of the ribs
+    for k,((a0,z0),(a1,z1)) in enumerate(zip(q,q[1:])): r=[(x,-w*a0,z0),(x,w*a0,z0),(x,w*a1,z1),(x,-w*a1,z1)]; m=k==2 and band; K.f('kumas' if m else 'ahsap',r,[(0,z0/40),(w/20,z0/40),(w/20,z1/40),(0,z1/40)],band if m else t)
+    return P
+def stern(K,P,H,trim,n,arch=1.):
+    """What dresses a great ship's stern: a carved and gilded crest, a row of cabin windows, mouldings."""
+    x,w,h=P[0]; x-=.5; w*=1.03; m=9; top=lambda s:h+H*.30*arch*math.cos((s)*pi/2)**.8
+    for i in range(m):
+        a,b=-1+2*i/m,-1+2*(i+1)/m; q=[(x,w*a,h*.98),(x,w*b,h*.98),(x,w*b,top(b)),(x,w*a,top(a))]; K.f('kumas',q,None,trim); K.f('ahsap',[(o[0]+1.4,*o[1:]) for o in q[::-1]],None,(1.2,.85,.55)); pipe(K,'altin',(x,w*a,top(a)),(x,w*b,top(b)),.9,(1.2,1.,.6),None,6)
+    for z0,r in((h*.98,1.),(h*.70,.98),(h*.42,.93)): pipe(K,'altin' if r==1. else 'ahsap',(x,-w*r,z0),(x,w*r,z0),.8,(1.2,1.,.6) if r==1. else (2.4,1.7,1.),None,6)
+    for i in range(n):
+        c=w*.86*(-1+2*(i+.5)/n); e=w*.86/n*.62; z0,z1=h*.46,h*.67; K.f('cam',[(x-.4,c-e,z0),(x-.4,c+e,z0),(x-.4,c+e,z1),(x-.4,c-e,z1)],None,(1.5,1.1,.6)); [pipe(K,'altin',(x-.6,c+k*e,z0),(x-.6,c+k*e,z1),.5,(1.1,.9,.5),None,5) for k in(-1,1)]
+def awning(K,x0,x1,w,z,h,t,stripe):
+    """The striped cloth a galley's captain sits under, on hoops."""
+    n,m=6,10; A=lambda j:(w*math.cos(pi*j/m),z+h*math.sin(pi*j/m)**.8)
+    for i in range(n):
+        a,b=x0+(x1-x0)*i/n,x0+(x1-x0)*(i+1)/n
+        for j in range(m): (ya,za),(yb,zb)=A(j),A(j+1); q=[(a,ya,za),(b,ya,za),(b,yb,zb),(a,yb,zb)]; c=stripe if i%2 else t; K.f('kumas',q,None,c); K.f('kumas',q[::-1],None,tuple(o*.6 for o in c))
+    for x in(x0,x1): [pipe(K,'altin',(x,*A(j)),(x,*A(j+1)),.8,(1.2,1.,.6),None,5) for j in range(m)]
+    for x in(x0,x1): [pipe(K,'ahsap',(x,s*w,z-h*.9),(x,s*w,z),.8,(1.3,.95,.6),None,5) for s in(-1,1)]
 def lateen(K,x,z,L,H,t,stripe=None,b=9.):
     """A three-cornered sail on a slanted yard, full of wind."""
     a,c,e=Vector((x-L*.42,0,z+H*.98)),Vector((x+L*.58,0,z+H*.18)),Vector((x-L*.44,0,z+H*.10)); n=9; tip=Vector((x+L*.62,0,z+H*.14)); pipe(K,'ahsap',tuple(Vector((x-L*.48,0,z+H*1.04))),tuple(tip),1.0,(1.3,.95,.6),.7)
@@ -260,10 +278,10 @@ def hisar(m):
     """A fort of the narrows: a ring of wall with five round towers, and a great keep with guns on its roof."""
     import kale as F; wall(m,98,20,0,10); K=m.put(); K.lathe('arnavut',0,0,[(95,0),(95,1),(0,1)],40,(1.0,.97,.9),rep=1,sc=60)
     for i,a in enumerate((pi/4-.62,pi/4+.62,pi/4+1.9,pi/4-1.9,pi/4+pi)): F.tower(m,96*math.cos(a),96*math.sin(a),17,40 if i<2 else 48,0,24 if i in(0,1) else 0)
-    K=m.put(-6,-6); K.lathe('moloz',0,0,[(48,0),(45,12),(47,13),(0,13)],30,F.STONE,rep=6,sc=46); F.tower(m,-6,-6,35,82,12,0,3); F.tower(m,-14,-14,14,26,94)
+    K=m.put(-6,-6); K.lathe('moloz',0,0,[(48,0),(45,12),(47,13),(0,13)],30,F.STONE,rep=6,sc=46); F.tower(m,-6,-6,35,82,12,0,3); F.tower(m,-14,-14,14,26,94,-1)
     F.barrack(m,54,-34,pi/2,50); F.barrack(m,-34,56,0,50); m.tree('servi',62,18,.8); m.tree('servi',18,64,.8)
 def karakol(m):
-    import kale as F; wall(m,66,16,1,8); b=Big(m,1.06); K=b.put(); K.lathe('arnavut',0,0,[(64,0),(63,.6),(0,.6)],30,(1.0,.97,.9),rep=1,sc=60); F.tower(m,-6,-6,21,62,0,0,2); R=random.Random(5)
+    import kale as F; wall(m,66,16,1,8); b=Big(m,1.06); K=b.put(); K.lathe('arnavut',0,0,[(64,0),(63,.6),(0,.6)],30,(1.0,.97,.9),rep=1,sc=60); F.tower(m,-6,-6,21,62,0,-1,2); R=random.Random(5)
     F.barrack(m,38,-24,pi/2,40); F.barrack(m,-26,40,0,40)
     [m.tree('servi',u,v,.8) for u,v in((-62,-44),(62,-58),(-70,30))]
 def taht(m):
@@ -284,8 +302,7 @@ def taht(m):
 def on_island(K,W,J,Z,name,land=None):
     good,ab=name.split('_'); n=Z.shape
     if land:
-        import kale as F; F.garrison(K,W,land); px,pq=J['piers'][0][:2]
-        for x,q,k,a in dict(t=((-150,34,.62,.5),(178,18,.62,-.5),(-300,-80,.5,.2)),h=((-120,12,.5,.5),(112,8,.5,-.5)),k=((78,2,.4,-.4),))[ab]: gemi(Big(M(K,W,*uv(px+x,pq+q),0),k),1)
+        import kale as F; F.garrison(K,W,land); px,pq=J['piers'][0][:2]; K.put(*uv(px,pq),0); F.mark(K,'iskele'); K.put(*uv(px*.8,pq-70),land.z(px*.8,pq-70)); F.mark(K,'yol')
     for x,q,h,k in J['places']:
         m=M(K,W,*uv(x,q),h-.4)
         if k=='yer': globals()[good](m)

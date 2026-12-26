@@ -1,6 +1,17 @@
 {
 	"version": 2,
-	"tier_levels": [1, 2, 4, 6, 8, 10, 12, 14, 17, 20],
+	"tier_levels": [
+		1,
+		2,
+		4,
+		6,
+		8,
+		10,
+		12,
+		14,
+		17,
+		20
+	],
 	"buildings": {
 		"palace": {
 			"name": "Payitaht Sarayı",
@@ -208,11 +219,14 @@
 				"storage": [
 					1500,
 					1500,
-					1.4
+					1.4,
+					1.15
 				],
 				"safe": [
-					100,
-					80
+					300,
+					250,
+					1.45,
+					1.15
 				]
 			},
 			"summary": "Kaynakları saklar. Seviyesi depo sınırını ve yağmadan korunan miktarı yükseltir."
@@ -335,7 +349,15 @@
 			"effects": {
 				"loading": [
 					300,
-					150
+					150,
+					1.0,
+					1.12
+				],
+				"ship_load": [
+					500,
+					50,
+					1.3,
+					1.1
 				]
 			},
 			"summary": "Ticaret gemilerinin limanı. Şayka buradan alınır; seviyesi yükleme hızını artırır."
@@ -764,7 +786,9 @@
 			"effects": {
 				"storage": [
 					4000,
-					3000
+					3000,
+					1.25,
+					1.15
 				]
 			},
 			"summary": "Büyük mal ambarı. Ambar 6. seviyeye gelince açılır, depo sınırını çok artırır ama malları yağmadan korumaz."

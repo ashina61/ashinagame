@@ -81,8 +81,9 @@ Divan seviyesiyle büyür: her seviye %20.
 
 ## Depo
 
-Ambar: `1.500 + 1.500 × (seviye − 1)^1,4` (+ taban 1.500, + Antrepo).
-En pahalı bina bedeli (Divan 30, ≈ 220 B kereste) azami depoya sığar.
+Ambar: `1.500 + 1.500 × (seviye − 1)^1,4`, 8. seviyeden sonra her seviye bir de `× 1,15` (+ taban 1.500, + Antrepo).
+Korunan mal aynı biçimde büyür: `300 + 250 × (seviye − 1)^1,45`, 8'den sonra `× 1,15`.
+En pahalı bina bedeli azami depoya sığar.
 
 ## Araştırma
 
@@ -149,10 +150,32 @@ Oyuncunun bir ayda her şeyi bitirmemesi için:
 
 ## Paşalar, ulu eserler, olaylar ve fetih (0.61.0 – 0.63.0)
 
-- **Paşa bedeli** her yeni paşada katlanır: 2.500, 20.000, 120.000, 600.000, 2,5 milyon akçe; saatlik ulufe 6 + 4 × seviye.
+- **Paşa** (0.73) parayla gelmez: önce gönlü kazanılır (iki iş, `data/pasalar.json` `deeds`), sonra karşılama töreni ödenir: 2.500, 20.000, 120.000, 600.000, 2,5 milyon akçe; saatlik ulufe 6 + 4 × seviye. Dört paşa Divanhane 5'te, dördü 10'da, dördü 15'te görüşür. Sadakat 0-100: zafer +4, yenilgi −7, şehirde günde +1,5 (en çok 80), boşta günde −1,5 (45'e kadar), boş hazinede günde −8 (26'ya kadar), kaftan +12 (iki günde bir, 900 + 450 × seviye akçe). 50 altı hünerin %80'i, 25 altı küskün (sefere çıkmaz, 7 günde gider), 85 üstü %115. Tuğra ile hiçbiri hızlanmaz, satılmaz.
+- **Esirler** (0.73): vali şehri önünde ordusunun yarısından çoğunu yitiren paşa %35 esir düşer (fidye 2.500 + 1.100 × seviye, 5 günde kaçar). 6. seviye ve üstü şehir alındıkça karşı paşayı yakalama ihtimali artar (her zaferde +%4); fidyesi 4.000 + 900 × şehir seviyesi.
 - **Ulu eserler**: ilk eser toplam 660 bin kereste, 775 bin mermer ve 45 gün usta işi ister; sonrakiler 1,35 – 1,8 – 2,4 – 3,2 kat
   pahalı. Beş şehirli geç oyunda günlük mermer yaklaşık 120 bin; beş eserin beşi 7-10 ay sürer.
 - **Şehir olayları** iki günde bir gelir; en büyüğü bile deponun %5'i kadardır.
 - **Fetih seferi**: hedefler arası keşif süresi 2, 6, 14, 26, 40 saat (beş diyarda), asıl engel ordunun gücüdür. Ödüller hilâl başına bir
   kez verilir. Haraç: seviye × 5 akçe/saat (üç hilâlde), kese 16 saatte dolar; kırk hedefin hepsinde yaklaşık 3.500 akçe/saat.
   İsyan bastırmak ilk ödülün yarısını verir, 3-5 günde bir olur.
+
+## Bol kaynak (0.71.0)
+
+Sorun: 25. seviye Ambar 300 bin mal alıyordu, üretim de geç oyunda neredeyse hiç artmıyordu.
+
+- Binaların `effects` satırındaki dördüncü sayı geç oyun çarpanıdır (`GameData.effect`): 8. seviyeden sonra her
+  seviyede bir kez daha çarpar. Depo, korunan mal, yükleme ve şayka yükü bunu kullanır.
+- Koru ve ocaklar 16 seviyedir (`site_levels`); 9. seviyeden sonra işçi başına üretim de artar (`yield`, en çok %96).
+- Şaykanın yükü İskele ile büyür (`ship_load`), Bedesten'in bir seferlik sınırı `market.late` ile.
+- Geç binaların bedeli de büyür (`late` içindeki `cost*`): kereste tam, taş yarıdan fazla, diğer mallar az.
+- Bilgisayar şehirlerinin deposu ve ganimeti de aynı ölçüde büyür (`_ai_base`).
+
+60 günlük benzetim (ordulu oyuncu): 20. gün Divan 13, depo 172 bin, saatte +2.927 kereste; 30. gün Divan 15, 221 bin,
++3.573; 45. gün Divan 16, 281 bin, +4.399. İlerleme hızı eskisiyle aynı, eldeki mal ve üretim yaklaşık iki katı.
+
+## Deniz (0.72.0)
+
+- **Deniz devriyesi**: 8 saatte bir üç filo, biri seçilir. Seviye = 3 + kök(puan) × 1,5 + (−2 / +1 / +5). Ganimet o seviyedeki
+  şehrin ambarının %18 / %34 / %62'si; puan 1 / 2 / 4. Rütbeler 6, 25, 70, 160, 320, 600 puanda ve bir kez gemi armağan eder.
+- Deniz savaşında kazanan, kaybettiği gemilerin %35'ini yedekte çekip kurtarır (`salvage`); ateş kayıkları hariç.
+- Deniz kulelerinin topları: iki top, 4,5 saniyede bir, sur aşaması başına gelen donanmanın %0,36'sı.

@@ -21,6 +21,8 @@ if 'dunya' in what:
 if 'ozel' in what:
     for n,f,w in(('taht','mermer_t',960),('hisar_a','guherchile_h',640),('hisar_b','mermer_h',640),('karakol_a','mermer_k',420),('karakol_b','kahve_k',420)):
         a,deep=cut(f'r/adason/{f}.png',1); im=Image.fromarray(a); im.resize((w,round(w*im.height/im.width)),Image.LANCZOS).save(f'{G}/dunya/{n}.webp',quality=90,method=6)
+    import json; D={n:json.load(open(f'r/adason/{f}_can.json')) for n,f in(('taht','mermer_t'),('hisar_a','guherchile_h'),('hisar_b','mermer_h'),('karakol_a','mermer_k'),('karakol_b','kahve_k'))}          # poles, batteries, drill grounds: scripts/world_fort.gd
+    open(sys.argv[1]+'/data/adalar_can.json','w').write('{\n'+',\n'.join(f'  "{n}": '+json.dumps(v) for n,v in D.items())+'\n}\n')
 if 'maket' in what:
     for f in sorted(os.listdir('r/maketson')):
         if not f.endswith('.png'): continue

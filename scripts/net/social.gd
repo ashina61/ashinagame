@@ -120,6 +120,16 @@ func mail_box() -> Array:
 	var r: Dictionary = await _fetch("/rest/v1/mail?select=id,sender,recipient,subject,body,sent_at,read_at&order=sent_at.desc&limit=100")
 	return r["data"] if r["code"] < 300 and typeof(r["data"]) == TYPE_ARRAY else []
 
+## Letters after `after_id` in both directions, oldest first, as the private talks show them:
+## [{"id", "who", "me", "text", "at"}]. They count as read.
+func mail_talk(after_id := 0) -> Array:
+	if why_closed("mail") != "":
+		return []
+	var r: Dictionary = await _online_node().call_rpc("mail_talk", {"p_after": after_id})
+	if r["code"] >= 300 or typeof(r["data"]) != TYPE_ARRAY:
+		return []
+	return r["data"].map(func(x): return {"id": int(x["id"]), "who": String(x["who"]), "me": bool(x["me"]), "text": Sohbet.clean(String(x["body"])), "at": float(x["at"])})
+
 func mail_read(id: int) -> String:
 	return await _call("mail", "mail_read", {"p_id": id})
 

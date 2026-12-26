@@ -1,11 +1,10 @@
 extends Control
-## The talk of the realm on a sheet over the map: tabs for the world, the island and the alliance,
-## the lines in bubbles, the writing row under them. A tap on somebody's words opens what can be
-## done with him: a letter, his island, silence, a complaint. Rules and filter: core/sohbet.gd.
+## The talk of the realm on a sheet over the map: tabs for the world, the island, the alliance and
+## the private talks, the lines in bubbles, the writing row under them. A tap on somebody's words
+## opens what can be done with him: a private word, his island, silence, a complaint. Rules and filter: core/sohbet.gd.
 
 signal notice(text: String, warn: bool)
 signal closed
-signal letter_wanted(to: Dictionary)
 signal island_wanted(id: String)
 signal alliance_wanted
 
@@ -22,6 +21,7 @@ var _holder: Control     # slides in with the sheet
 var tabs: HBoxContainer
 var scroll: ScrollContainer
 var list: VBoxContainer
+var _with: VBoxContainer      # over a private talk: with whom, and the way back
 var row: HBoxContainer
 var edit: LineEdit
 var _oath: PanelContainer
@@ -87,6 +87,7 @@ func _ready() -> void:
 	tabs = _padded(v, HBoxContainer.new())
 	tabs.name = "Tabs"
 	tabs.add_theme_constant_override("separation", 8)
+	_with = _padded(v, VBoxContainer.new())
 	scroll = _padded(v, ScrollContainer.new())
 	scroll.name = "Scroll"
 	scroll.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -175,7 +176,7 @@ func open(where := "", top := 120.0) -> void:
 	_top = top
 	if where != "":
 		_turn(where)
-	elif not channel in talk().channels():
+	elif not channel in talk().channels() and talk().partner(channel) == "":
 		_turn(talk().island_channel() if channel.begins_with("ada:") else Sohbet.WORLD)
 	show()
 	_place()
@@ -214,8 +215,9 @@ func _show_row() -> void:
 	var may: bool = talk().data["agreed"]
 	_oath.get_parent().visible = not may
 	var homeless: bool = channel == Sohbet.ALLIANCE and Alliance.mine().is_empty()
-	row.get_parent().visible = may and not homeless
-	edit.placeholder_text = {Sohbet.WORLD: "Bütün dünyaya yaz…", Sohbet.ALLIANCE: "İttifakına yaz…"}.get(channel, "Komşularına yaz…")
+	row.get_parent().visible = may and not homeless and channel != Sohbet.PRIVATE
+	var who: String = talk().partner(channel)
+	edit.placeholder_text = "%s için yaz…" % who if who != "" else {Sohbet.WORLD: "Bütün dünyaya yaz…", Sohbet.ALLIANCE: "İttifakına yaz…"}.get(channel, "Komşularına yaz…")
 
 func _turn(where: String) -> void:
 	_drafts[channel] = edit.text
@@ -224,6 +226,7 @@ func _turn(where: String) -> void:
 	_shown = ""
 	_asked = 0.0
 	_drop_who()
+	_show_row()
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -241,13 +244,17 @@ func _process(delta: float) -> void:
 		return
 	_time = 0.0
 	_refresh()
-	if talk().live() and Time.get_ticks_msec() / 1000.0 - _asked > EVERY:
+	var mail: bool = channel.begins_with(Sohbet.PRIVATE)
+	if (Social.is_open("mail") if mail else talk().live()) and Time.get_ticks_msec() / 1000.0 - _asked > EVERY:
 		_asked = Time.get_ticks_msec() / 1000.0
 		talk().fetch(channel)
 
 # --- The lines -------------------------------------------------------------------------------
 
 func _refresh() -> void:
+	if channel == Sohbet.PRIVATE:
+		_letters()
+		return
 	var all: Array = talk().lines(channel)
 	talk().seen(channel)
 	var now := "%s %d %s %s" % [channel, all.size(), all[-1]["at"] if not all.is_empty() else 0, talk().channels().map(func(c): return talk().unread(c))]
@@ -259,6 +266,10 @@ func _refresh() -> void:
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
+	list.alignment = BoxContainer.ALIGNMENT_END
+	var who: String = talk().partner(channel)
+	if who != "":
+		_private_head(who)
 	if channel == Sohbet.ALLIANCE and Alliance.mine().is_empty():
 		list.add_child(_label("Bir ittifakta değilsin. Katılınca burası sizin odanız olur.", 21, Paper.MUTED))
 		var go := UiTheme.button("İttifaklara bak", true)
@@ -271,14 +282,14 @@ func _refresh() -> void:
 		list.add_child(go)
 		return
 	if all.is_empty():
-		list.add_child(_label("Ortalık sessiz. İlk selamı sen ver!", 21, Paper.MUTED))
+		list.add_child(_label("Henüz yazışmadınız. İlk selamı sen ver!" if who != "" else "Ortalık sessiz. İlk selamı sen ver!", 21, Paper.MUTED))
 	var silent: Array = talk().data["blocked"]
-	if not silent.is_empty():
+	if not silent.is_empty() and who == "":
 		var b := _act("Blocked", "Engellenenler (%d)" % silent.size(), show_blocked)
 		b.custom_minimum_size = Vector2(250, 48)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		list.add_child(b)
-	if not all.is_empty() and channel != Sohbet.ALLIANCE and not talk().live():
+	if not all.is_empty() and channel != Sohbet.ALLIANCE and not (talk().posted(who) if who != "" else talk().live()):
 		var note := _label("Sunucu açılana dek seninle bilgisayar valileri konuşur.", 17, Paper.MUTED)
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		list.add_child(note)
@@ -295,18 +306,22 @@ func _to_end() -> void:
 	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 
 func _fill_tabs() -> void:
+	_with.get_parent().visible = false
+	for c in _with.get_children():
+		_with.remove_child(c)
+		c.queue_free()
 	for c in tabs.get_children():
 		tabs.remove_child(c)
 		c.queue_free()
 	for c in talk().channels():
-		var name_: String = {Sohbet.WORLD: "Dünya", Sohbet.ALLIANCE: "İttifak"}.get(c, GameData.island_brief(c.trim_prefix("ada:")).get("name", "Ada"))
+		var name_: String = {Sohbet.WORLD: "Dünya", Sohbet.ALLIANCE: "İttifak", Sohbet.PRIVATE: "Özel"}.get(c, "Ada")
 		var b := UiTheme.button(name_, false)
 		b.name = "Room_" + (c if not c.begins_with("ada:") else "ada")
 		b.focus_mode = Control.FOCUS_NONE
 		b.clip_text = true
 		b.custom_minimum_size.y = 54
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if c == channel:
+		if c == channel or (c == Sohbet.PRIVATE and talk().partner(channel) != ""):
 			Paper.paint(b, Paper.NAVY)
 		b.pressed.connect(func():
 			_turn(c)
@@ -323,6 +338,120 @@ func _fill_tabs() -> void:
 			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(dot)
 			dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, -5)
+
+# --- The private talks ----------------------------------------------------------------------------
+
+## The list of those written with, and the neighbours one could write to.
+func _letters() -> void:
+	var people: Array = talk().partners()
+	var now := "%s %s %s" % [channel, people.map(func(x): return [x["name"], x["last"]["at"], x["unread"]]), talk().channels().map(func(c): return talk().unread(c))]
+	if now == _shown:
+		return
+	_shown = now
+	_fill_tabs()
+	for c in list.get_children():
+		list.remove_child(c)
+		c.queue_free()
+	list.alignment = BoxContainer.ALIGNMENT_BEGIN
+	if people.is_empty():
+		list.add_child(_label("Özel mesajların burada durur; ikinizden başkası okuyamaz. Sohbette birinin sözüne dokunup “Özel mesaj yaz” diyebilir ya da aşağıdan komşunu seçebilirsin.", 21, Paper.MUTED))
+	for x in people:
+		var last: Dictionary = x["last"]
+		_person(x["name"], x["to"], ("Sen: " if last["me"] else "") + String(last["text"]), clock(float(last["at"])), x["unread"])
+	var isl: String = GameState.city.get("island", "")
+	var near: Array = GameData.island_data(isl).get("neighbors", []).filter(func(n): return not n.get("camp", false) and String(n.get("owner", "")) != "" \
+		and not talk().blocked(n["owner"]) and not people.any(func(x): return x["name"] == n["owner"]))
+	if near.is_empty():
+		return
+	list.add_child(_label("Komşuların", 23, Paper.HEAD, true))
+	for n in near.slice(0, 8):
+		_person(n["owner"], {"name": n["city"], "owner": n["owner"], "island": isl, "id": n["spot"], "kind": "neighbor"}, "%s · yazmak için dokun" % n["city"], "", 0)
+
+func _person(who: String, to: Dictionary, words: String, when: String, fresh: int) -> void:
+	var b := Button.new()
+	b.name = "Person"
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.custom_minimum_size.y = 78
+	for state in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, UiTheme.box(Color("fffdf6") if state != "pressed" else Color("f3e3bb"), Paper.CARD_EDGE if fresh == 0 else Paper.GREEN, 1 if fresh == 0 else 2, 14))
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	h.add_theme_constant_override("separation", 12)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var flag: Control = Hanging.make(GameState.banner_of(who), Vector2(42, 56))
+	flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(flag)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", -2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	for part in [[who, 22, Paper.HEAD, true], [words, 19, Paper.INK if fresh > 0 else Paper.MUTED, false]]:
+		var l := _label(part[0], part[1], part[2], part[3])
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(l)
+	var side := VBoxContainer.new()
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(side)
+	if when != "":
+		var t := _label(when, 17, Paper.MUTED)
+		t.autowrap_mode = TextServer.AUTOWRAP_OFF
+		side.add_child(t)
+	if fresh > 0:
+		var dot := UiTheme.label(str(mini(fresh, 99)), 17, Color.WHITE, UiTheme.bold_font())
+		dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dot.add_theme_stylebox_override("normal", UiTheme.box(Paper.RED, Color.WHITE, 1, 12))
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side.add_child(dot)
+	b.pressed.connect(func(): talk_with(to))
+	list.add_child(b)
+
+## Turns to the private talk with one person.
+func talk_with(to: Dictionary) -> void:
+	_drop_who()
+	_turn(talk().meet(to))
+	_show_row()
+	_refresh()
+
+## Over the lines: the way back to the list, whom we talk with, and his town.
+func _private_head(who: String) -> void:
+	var to: Dictionary = talk().address(who)
+	var h := HBoxContainer.new()
+	h.name = "With"
+	h.add_theme_constant_override("separation", 8)
+	var back := _act("BackToLetters", "‹ Mesajlar", func():
+		_turn(Sohbet.PRIVATE)
+		_show_row()
+		_refresh())
+	back.custom_minimum_size = Vector2(150, 50)
+	h.add_child(back)
+	var name_ := _label(who if String(to.get("name", who)) == who else "%s · %s" % [who, to.get("name", "")], 21, Paper.HEAD, true)
+	name_.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_.clip_text = true
+	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(name_)
+	if String(to.get("island", "")) != "":
+		var go := _act("Island", "Adası", func():
+			close()
+			island_wanted.emit(to["island"]))
+		go.custom_minimum_size = Vector2(100, 50)
+		h.add_child(go)
+	var out := _act("Forget", "Sil", func():
+		talk().forget(who)
+		_turn(Sohbet.PRIVATE)
+		_show_row()
+		_refresh())
+	out.custom_minimum_size = Vector2(76, 50)
+	h.add_child(out)
+	_with.add_child(h)
+	_with.get_parent().visible = true
 
 static func clock(t: float) -> String:
 	var d := Time.get_datetime_dict_from_unix_time(int(t + Time.get_time_zone_from_system()["bias"] * 60))
@@ -362,7 +491,20 @@ func _line(l: Dictionary, before: Dictionary) -> Control:
 	var called := "Sen" if mine else ("[%s] %s" % [tag, l["name"]] if tag != "" else String(l["name"]))
 	var top := _label("%s  ·  %s" % [called, clock(float(l["at"]))], 17, Color("23713c") if mine else Paper.HEAD, true)
 	top.autowrap_mode = TextServer.AUTOWRAP_OFF
-	v.add_child(top)
+	var rank: Dictionary = GameState.fermans.rank_of(l["name"], mine)
+	if rank.is_empty():
+		v.add_child(top)
+	else:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(line)
+		line.add_child(_rank(rank))
+		line.add_child(top)
+		if rank["lord"]:
+			look.bg_color = Color("fff1c9") if not mine else look.bg_color
+			look.border_color = Color("c8942f")
+			look.set_border_width_all(2)
 	var words := _label(l["text"], 21, Paper.INK)
 	var wide := UiTheme.bold_font().get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 8.0
 	words.custom_minimum_size.x = clampf(wide, 60.0, get_viewport_rect().size.x * 0.72)
@@ -376,6 +518,34 @@ func _line(l: Dictionary, before: Dictionary) -> Control:
 				elif from[0].distance_to(e.global_position) < 14.0:
 					show_who(l))
 	return h
+
+## The title of the Serdar, or of one he raised, on a small enamel plate.
+func _rank(rank: Dictionary) -> Control:
+	var p := PanelContainer.new()
+	p.name = "Rank"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var look := UiTheme.box(Color("9c2f22") if rank["lord"] else Color("17405a"), Color("f0c060"), 2 if rank["lord"] else 1, 9)
+	look.content_margin_left = 6
+	look.content_margin_right = 8
+	look.content_margin_top = 1
+	look.content_margin_bottom = 1
+	p.add_theme_stylebox_override("panel", look)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var pic := TextureRect.new()
+	pic.texture = UiTheme.icon(rank["icon"])
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(20, 20)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(pic)
+	var l := UiTheme.label(rank["name"], 15, Color("ffe9b0"), UiTheme.bold_font())
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(l)
+	return p
 
 func send() -> void:
 	var text := edit.text
@@ -453,17 +623,21 @@ func show_who(l: Dictionary, complain := false) -> void:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(c)
 	c.add_child(_label(l["name"], 27, Paper.HEAD, true))
+	var rank: Dictionary = GameState.fermans.rank_of(l["name"])
+	if not rank.is_empty():
+		var plate := _rank(rank)
+		plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		c.add_child(plate)
 	c.add_child(_label("“%s”" % l["text"], 19, Paper.MUTED))
 	if complain:
 		v.add_child(_label("Neden şikâyet ediyorsun?", 21, Paper.INK, true))
+		v.add_child(_label("Şikâyetin, yazdığı sözle birlikte oyun yönetimine gider. Kimin şikâyet ettiği ona söylenmez; sen de onu artık görmezsin.", 18, Paper.MUTED))
 		for reason in GameData.talk["reasons"]:
 			v.add_child(_act("Reason", reason, func(): _silence(l, reason)))
 	else:
 		var to: Dictionary = _address(l)
 		if not to.is_empty():
-			v.add_child(_act("Letter", "Mektup yaz", func():
-				close()
-				letter_wanted.emit(to)))
+			v.add_child(_act("Letter", "Özel mesaj yaz", func(): talk_with(to)))
 		if to.get("island", "") != "":
 			v.add_child(_act("Island", "Adasına git · %s" % GameData.island_brief(to["island"]).get("name", ""), func():
 				close()
@@ -484,6 +658,8 @@ func _act(node_name: String, text: String, does: Callable, face := Color.TRANSPA
 
 ## Where a letter to him goes: {} when he cannot be written to.
 func _address(l: Dictionary) -> Dictionary:
+	if talk().partner(channel) != "":
+		return {}
 	if talk().live() or (channel == Sohbet.ALLIANCE and Alliance.remote()):
 		return {"name": l["name"], "owner": l["name"], "island": "", "id": "", "kind": "remote"}
 	if String(l.get("island", "")) != "":
@@ -491,11 +667,11 @@ func _address(l: Dictionary) -> Dictionary:
 	for m in Alliance.mine().get("members", []):
 		if m["name"] == l["name"] and String(m.get("island", "")) != "":
 			return {"name": m.get("city", l["name"]), "owner": l["name"], "island": m["island"], "id": m.get("spot", ""), "kind": "neighbor"}
-	return {}
+	return {"name": l["name"], "owner": l["name"], "island": "", "id": "", "kind": "neighbor"}
 
 func _silence(l: Dictionary, reason: String) -> void:
 	var why: String = await (talk().block(l["name"]) if reason == "" else talk().report(l, reason))
 	_drop_who()
 	_shown = ""
 	_refresh()
-	notice.emit(why if why != "" else ("%s artık sana görünmez" % l["name"] if reason == "" else "Şikâyetin alındı, %s sana görünmez" % l["name"]), why != "")
+	notice.emit(why if why != "" else ("%s artık sana görünmez" % l["name"] if reason == "" else ("Şikâyetin oyun yönetimine iletildi; %s sana görünmez" if talk().live() else "%s artık sana görünmez. Sunucu açılınca şikâyetler oyun yönetimine gidecek") % l["name"]), why != "")

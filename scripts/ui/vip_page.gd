@@ -25,8 +25,8 @@ func vip() -> Node:
 	return d.get_node("/root/Vip")
 
 func fill(body: VBoxContainer) -> void:
-	# Three doors; the ranks and the ledger open from inside them.
-	var row: HBoxContainer = d._tab_row([["berat", "Berat"], ["ferman", "Fermanlar"], ["cuzdan", "Tuğra"]], {"rutbe": "cuzdan", "defter": "berat"}.get(tab, tab),
+	# Three doors; the ranks open from inside them, the Divan Defteri on the Tuğra page.
+	var row: HBoxContainer = d._tab_row([["berat", "Berat"], ["ferman", "Fermanlar"], ["cuzdan", "Tuğra"]], {"rutbe": "cuzdan"}.get(tab, tab),
 		func(id: String):
 			tab = id
 			_armed = ""
@@ -42,7 +42,6 @@ func fill(body: VBoxContainer) -> void:
 		"ferman": _fermans(body)
 		"rutbe": _ranks(body)
 		"cuzdan": _wallet(body)
-		"defter": d._fill_ledger()
 
 ## Balance and rank on every tab.
 func _purse() -> Control:
@@ -144,7 +143,11 @@ func _berat(body: VBoxContainer) -> void:
 	purse.add_child(have)
 	purse.add_child(_door("GoWallet", "Tuğra kazan", "cuzdan"))
 	if gs().ledger_active():
-		body.add_child(_door("GoLedger", "Divan Defteri'ni aç", "defter"))
+		var book: Button = d._button("Divan Defteri'ni aç", false)
+		book.name = "GoLedger"
+		book.custom_minimum_size = Vector2(170, 52)
+		book.pressed.connect(func(): d.open_settings("ledger"))
+		body.add_child(book)
 
 ## One line of the comparison: picture, what, without, with.
 func _versus(tex: Texture2D, what: String, without: String, with_it: String, head := false) -> Control:

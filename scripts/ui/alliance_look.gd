@@ -7,6 +7,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paper := preload("res://scripts/ui/tall_skin.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
 const Hanging := preload("res://scripts/ui/hanging_sancak.gd")
+const Plaque := preload("res://scripts/ui/plaque.gd")
 const Bars := preload("res://scripts/ui/bars.gd")
 const LIGHT := Color("fff6e2")
 const MEDALS := [Color("d9a01f"), Color("8f9aa8"), Color("b0713a")]
@@ -100,6 +101,7 @@ func tabs(body: Control, list: Array, now: String, pick: Callable) -> void:
 		var on: bool = t[0] == now
 		var b := Button.new()
 		b.name = "Tab_" + t[0]
+		b.set_meta("plain", true)
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(0, 88)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -142,11 +144,7 @@ func tabs(body: Control, list: Array, now: String, pick: Callable) -> void:
 func crest(body: Control, m: Dictionary) -> void:
 	var look: Dictionary = a.al().banner_of(m)
 	var cloth: Color = look["color"]
-	var plate := PanelContainer.new()
-	plate.name = "Crest"
-	var face := UiTheme.box(cloth.lerp(Paper.NAVY, 0.55).darkened(0.12), Paper.GOLD, 3, 18)
-	face.set_content_margin_all(14)
-	plate.add_theme_stylebox_override("panel", face)
+	var plate := Plaque.make("Crest", cloth)
 	p()._add(body, plate)
 	var h: HBoxContainer = p()._line(plate, 16)
 	h.add_child(a._shield(m, 116))

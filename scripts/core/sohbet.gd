@@ -1,6 +1,6 @@
 extends RefCounted
-## The talk of the realm: the whole world ("genel"), the island of the shown city ("ada:<id>") and
-## the alliance ("ittifak", kept by scripts/net/alliance.gd). Offline the computers' governors speak
+## The talk of the realm: the whole world ("genel"), the island of the shown city ("ada:<id>"),
+## the alliance ("ittifak", kept by scripts/net/alliance.gd) and the private talks ("ozel:<name>"). Offline the computers' governors speak
 ## now and then and answer the player; online the lines are the real players' (scripts/net/social.gd,
 ## supabase/migrations/0004_social.sql). Every line passes the filter: foul words, telephone numbers
 ## and links are blotted out, both when it is sent and when it comes from the server. The letters
@@ -8,13 +8,16 @@ extends RefCounted
 
 const WORLD := "genel"
 const ALLIANCE := "ittifak"
+const PRIVATE := "ozel"
 const MAX := 200
+const PEOPLE := 40       # private talks kept
+const PAGES := 80        # lines kept of each
 const WAIT := 3.0
 const BLOT := "•••"
 
 var gs: Node
 var rules: Dictionary = {}
-## {"agreed", "strip", "blocked": [names], "seen": {channel: t}, "rooms": {channel: {"lines", "next", "n"}}}
+## {"agreed", "strip", "blocked": [names], "seen": {channel: t}, "letters": {name: {"to", "lines"}}, "rooms": {channel: {"lines", "next", "n"}}}
 ## A line: {"name", "tag", "text", "at", "me", "island", "spot"}; one that lies in the future is not shown yet.
 var data: Dictionary = {}
 ## Online: {channel: [lines]}, as the server last sent.
@@ -33,7 +36,7 @@ func _init(state: Node) -> void:
 	data = fresh()
 
 static func fresh() -> Dictionary:
-	return {"agreed": false, "strip": true, "blocked": [], "seen": {}, "rooms": {}}
+	return {"agreed": false, "strip": true, "blocked": [], "seen": {}, "letters": {}, "rooms": {}}
 
 func read(raw: Variant) -> void:
 	data = fresh()
@@ -48,17 +51,26 @@ func read(raw: Variant) -> void:
 	if raw.get("seen") is Dictionary:
 		for c in raw["seen"]:
 			data["seen"][String(c)] = float(raw["seen"][c])
+	if raw.get("letters") is Dictionary:
+		for who in raw["letters"]:
+			var x: Variant = raw["letters"][who]
+			if x is Dictionary and x.get("lines") is Array:
+				var to: Dictionary = x["to"] if x.get("to") is Dictionary else {}
+				data["letters"][String(who)] = {"to": to, "lines": _read_lines(x["lines"], PAGES)}
 	if raw.get("rooms") is Dictionary:
 		for c in raw["rooms"]:
 			var r: Variant = raw["rooms"][c]
 			if not r is Dictionary or not r.get("lines") is Array:
 				continue
-			var room := {"lines": [], "next": float(r.get("next", 0.0)), "n": int(r.get("n", 0))}
-			for l in r["lines"].slice(-int(rules["keep"])):
-				if l is Dictionary and l.has("text") and l.has("name"):
-					room["lines"].append({"name": String(l["name"]), "tag": String(l.get("tag", "")), "text": String(l["text"]), "at": float(l.get("at", 0.0)),
-						"me": bool(l.get("me", false)), "island": String(l.get("island", "")), "spot": String(l.get("spot", ""))})
-			data["rooms"][String(c)] = room
+			data["rooms"][String(c)] = {"lines": _read_lines(r["lines"], int(rules["keep"])), "next": float(r.get("next", 0.0)), "n": int(r.get("n", 0))}
+
+static func _read_lines(raw: Array, most: int) -> Array:
+	var out := []
+	for l in raw.slice(-most):
+		if l is Dictionary and l.has("text") and l.has("name"):
+			out.append({"name": String(l["name"]), "tag": String(l.get("tag", "")), "text": String(l["text"]), "at": float(l.get("at", 0.0)),
+				"me": bool(l.get("me", false)), "island": String(l.get("island", "")), "spot": String(l.get("spot", ""))})
+	return out
 
 # --- Channels ---------------------------------------------------------------------------
 
@@ -66,7 +78,63 @@ func island_channel() -> String:
 	return "ada:" + String(gs.city.get("island", ""))
 
 func channels() -> Array:
-	return [WORLD, island_channel(), ALLIANCE]
+	return [WORLD, island_channel(), ALLIANCE, PRIVATE]
+
+## The channel of the private talk with one person.
+static func with(who: String) -> String:
+	return PRIVATE + ":" + who
+
+static func partner(channel: String) -> String:
+	return channel.trim_prefix(PRIVATE + ":") if channel.begins_with(PRIVATE + ":") else ""
+
+## Those written with, the latest word first: [{"name", "to", "last", "unread"}].
+func partners() -> Array:
+	var out := []
+	for who in data["letters"]:
+		var said := lines(with(who))
+		if not said.is_empty() and not blocked(who):
+			out.append({"name": who, "to": data["letters"][who]["to"], "last": said[-1], "unread": unread(with(who))})
+	out.sort_custom(func(a, b): return float(a["last"]["at"]) > float(b["last"]["at"]))
+	return out
+
+## Whom the talk is with: {"name" (town), "owner", "island", "id", "kind"}; {} when unknown.
+func address(who: String) -> Dictionary:
+	return data["letters"].get(who, {}).get("to", {})
+
+## Opens the talk with somebody, without a word yet.
+func meet(to: Dictionary) -> String:
+	var who: String = to["owner"]
+	data["letters"].get_or_add(who, {"to": {}, "lines": []})["to"] = to
+	return with(who)
+
+## A private line, ours or theirs, `at` its moment.
+func keep(to: Dictionary, text: String, me: bool, at: float) -> void:
+	meet(to)
+	var who: String = to["owner"]
+	var room: Dictionary = data["letters"][who]
+	_put(room, {"name": gs.profile.get("name", "Bey") if me else who, "tag": "" if me else Alliance.tag_of(who), "text": text, "at": at, "me": me,
+		"island": String(to.get("island", "")), "spot": String(to.get("id", ""))}, PAGES)
+	while data["letters"].size() > PEOPLE:
+		var oldest := ""
+		var when := INF
+		for x in data["letters"]:
+			var l: Array = data["letters"][x]["lines"]
+			var t: float = float(l[-1]["at"]) if not l.is_empty() else 0.0
+			if x != who and t < when:
+				when = t
+				oldest = x
+		data["letters"].erase(oldest)
+		data["seen"].erase(with(oldest))
+	gs._dirty = true
+
+func forget(who: String) -> void:
+	data["letters"].erase(who)
+	data["seen"].erase(with(who))
+	gs._dirty = true
+
+## Do letters go to real players?
+func posted(who: String) -> bool:
+	return address(who).get("kind", "") == "remote"
 
 func live() -> bool:
 	return Social.is_open("chat")
@@ -74,6 +142,11 @@ func live() -> bool:
 ## The lines to be shown, oldest first, without those whom the player has silenced.
 func lines(channel: String) -> Array:
 	var out: Array
+	if channel == PRIVATE:
+		return []
+	if partner(channel) != "":
+		var now_: float = gs.now()
+		return data["letters"].get(partner(channel), {}).get("lines", []).filter(func(l): return float(l["at"]) <= now_)
 	if channel == ALLIANCE:
 		out = Alliance.mine().get("chat", [])
 	elif live():
@@ -91,9 +164,18 @@ func last() -> Dictionary:
 		var l := lines(c)
 		if not l.is_empty() and (best.is_empty() or float(l[-1]["at"]) > float(best["at"])):
 			best = l[-1].merged({"channel": c})
+	var letters := partners()
+	if not letters.is_empty() and (best.is_empty() or float(letters[0]["last"]["at"]) > float(best["at"])):
+		best = letters[0]["last"].merged({"channel": with(letters[0]["name"])})
 	return best
 
 func unread(channel: String) -> int:
+	if channel == PRIVATE:
+		var n := 0
+		for who in data["letters"]:
+			if not blocked(who):
+				n += unread(with(who))
+		return n
 	var since := float(data["seen"].get(channel, 0.0))
 	return lines(channel).filter(func(l): return not l.get("me", false) and float(l["at"]) > since).size()
 
@@ -124,7 +206,8 @@ func block(who: String, yes := true) -> String:
 	gs._dirty = true
 	return ""
 
-## The moderators read it on the server; whoever is complained of falls silent here at once.
+## Goes to the keepers of the game (table player_reports on the server), never to the one complained
+## of; he falls silent here at once.
 func report(line: Dictionary, reason: String) -> String:
 	if live():
 		var why: String = await Social.report(String(line["name"]), reason, String(line["text"]), "chat")
@@ -142,6 +225,15 @@ func say(channel: String, text: String) -> String:
 		return "Önce sohbet kurallarını kabul et."
 	if channel == ALLIANCE:
 		return await Alliance.post(text)
+	var who_to := partner(channel)
+	if who_to != "":
+		var to := address(who_to)
+		if not posted(who_to):
+			return gs.write_letter(who_to, String(to.get("name", "")), text, to)
+		var no: String = await Social.mail_send(who_to, "Mektup", text)
+		if no == "":
+			keep(to, text, true, gs.now())
+		return no
 	if live():
 		var why: String = await Social.chat_post(channel, text)
 		if why == "":
@@ -171,6 +263,9 @@ func _about(text: String) -> String:
 
 ## Online: asks for the lines after the last one we have.
 func fetch(channel: String) -> void:
+	if channel == PRIVATE or partner(channel) != "":
+		await _post_box()
+		return
 	if channel == ALLIANCE or not live():
 		return
 	var have: Array = _far.get(channel, [])
@@ -182,18 +277,28 @@ func fetch(channel: String) -> void:
 			have.append(l)
 	_far[channel] = have.slice(-int(rules["keep"]))
 
+var _mail_at := 0      # the newest letter of a player that we have
+
+## Letters of real players join their private talks.
+func _post_box() -> void:
+	for l in await Social.mail_talk(_mail_at):
+		_mail_at = maxi(_mail_at, int(l["id"]))
+		var room: Array = data["letters"].get(l["who"], {}).get("lines", [])
+		if not room.any(func(x): return absf(float(x["at"]) - float(l["at"])) < (90.0 if l["me"] else 0.5) and x["me"] == l["me"] and x["text"] == l["text"]):
+			keep({"name": l["who"], "owner": l["who"], "island": "", "id": "", "kind": "remote"}, l["text"], l["me"], float(l["at"]))
+
 # --- The governors ---------------------------------------------------------------------------------
 
 func _room(channel: String) -> Dictionary:
 	return data["rooms"].get_or_add(channel, {"lines": [], "next": 0.0, "n": 0})
 
-func _put(room: Dictionary, line: Dictionary) -> void:
+func _put(room: Dictionary, line: Dictionary, most := 0) -> void:
 	var list: Array = room["lines"]
 	var i := list.size()
 	while i > 0 and float(list[i - 1]["at"]) > float(line["at"]):
 		i -= 1
 	list.insert(i, line)
-	room["lines"] = list.slice(-int(rules["keep"]))
+	room["lines"] = list.slice(-(most if most > 0 else int(rules["keep"])))
 
 ## One of those who speak here: a governor of this island, or of one of the islands round it.
 func _speaker(channel: String, dice: RandomNumberGenerator, but := "") -> Dictionary:
@@ -201,6 +306,19 @@ func _speaker(channel: String, dice: RandomNumberGenerator, but := "") -> Dictio
 	if channel == WORLD:
 		var near: Array = GameData.near_islands(String(gs.city.get("island", "")), 9)
 		island = near[dice.randi() % near.size()]
+		# The Serdar and those he raised like to be heard by everybody.
+		if dice.randf() < 0.16:
+			var great := []
+			var lord: Dictionary = gs.fermans.serdar()
+			if not lord.is_empty() and not gs.fermans.can():
+				great.append({"name": lord["name"], "tag": String(lord["alliance"].get("tag", ""))})
+			for id in gs.fermans.ids("honour"):
+				var g: Dictionary = gs.fermans.given(id)
+				if not g.is_empty() and g["to"] != gs.fermans.me():
+					great.append({"name": String(g["name"]), "tag": String(g["tag"])})
+			great = great.filter(func(x): return x["name"] != but)
+			if not great.is_empty():
+				return great[dice.randi() % great.size()].merged({"island": "", "spot": "", "city": "Payitaht"})
 	var people: Array = GameData.island_data(island).get("neighbors", []).filter(func(n): return not n.get("camp", false) and n["owner"] != but)
 	if people.is_empty():
 		return {}

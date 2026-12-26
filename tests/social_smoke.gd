@@ -103,6 +103,9 @@ func _test() -> void:
 	hud.dialog.open_settings("options")
 	for i in 3:
 		await process_frame
+	hud.dialog.body.find_child("Soon", true, false).pressed.emit()
+	for i in 3:
+		await process_frame
 	var soon: Node = hud.dialog.body.find_child("ComingSoon", true, false)
 	check(soon != null and soon.get_child_count() == 12 and soon.is_visible_in_tree(), "Yakında list in the settings")
 	check(hud.dialog.body.find_child("Soon_pvp", true, false) != null, "pvp row")

@@ -71,6 +71,10 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 ### 3. Toplum
 - [x] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Kervansaray; çevrimdışı örnek ittifaklar, Supabase kuralları hazır — docs/cevrimici.md)
 - [x] Genel sohbet (0.69): Dünya, ada ve ittifak odaları, alt çubuğun üstünde son sözü gösteren şerit, isimden mektup / ada / engelleme / şikâyet, küfür-telefon-bağlantı süzgeci; sunucu açılana dek bilgisayar valileri konuşur
+- [x] Profil ve ayarlar (0.70): Profil (seviye yolu, puanlar), Sancak, Tuğra (Divan Defteri) ve Ayarlar resimli sekmelerde; açma kapamalar madalyon, sıfırlama kendi sayfasında sorulur
+- [x] Her şey yerli yerinde (0.71): menü üç kapıya indi (Seferler, Çarşı, Devlet; içleri resimli sekmeli), özel mesajlar Sohbet › Özel'de, Serdar ve rütbeliler sohbette unvanlı, ulu eserlerin yeri şehirde kazıklı, gelen saldırı kart ve şeritle haber verilir, Taht Adası / hisar / karakollar canlı (ittifak bayrağı, talim yapan bölükler, dolanan kadırgalar), kaynaklar bollaştı
+- [x] Paşaların gönlü (0.73): paşa parayla alınmaz, istediği iki iş yapılınca gelir; sadakat, kaftan, küsüp gitme, esir düşme ve kurtarma, karşı paşayı yakalama; kemerli divan sayfası
+- [x] Denizler (0.72): deniz savaşı oyuncunun kendi limanının ve surlarının önünde (ya da adacıklı açık denizde), dolanan ve rampa eden gemiler, deniz kulelerinin topları, amiral sancağı, kaydırılan/yaklaşan kamera; Deniz Devriyesi: harami filoları, ganimet, kaptanlık rütbesi
 - [ ] Gerçek oyuncular arası mektup ve sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
 - [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, şehir (altyapı hazır, kilitli)
 - [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al) (altyapı hazır, kilitli)

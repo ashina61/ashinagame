@@ -71,6 +71,10 @@ func _test() -> void:
 	check(not hud.nav.get_global_rect().intersects(hud.advisor_bar.get_global_rect()), "portraits clear the menu dock")
 	check(hud.advisors["serasker"]["glow"].visible and hud.advisors["serasker"]["level"] == 2, "Serasker glows red")
 	check(hud.advisors["reisulkuttap"]["badge"].visible, "badge for the letter")
+	# The enemy on his way is told of first.
+	check(hud.has_node("AlarmCard"), "the alarm")
+	if hud.has_node("AlarmCard"):
+		hud.get_node("AlarmCard").free()
 	click(hud.advisors["serasker"]["button"].get_global_rect().get_center())
 	await frames()
 	check(hud.dialog.visible and hud.dialog.title_label.text.begins_with("Serasker"), "advisor window opens")

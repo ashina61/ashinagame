@@ -117,11 +117,18 @@ func _test() -> void:
 	chip.pressed.emit()
 	await process_frame
 	check(hud.dialog.visible and hud.dialog._mode == "vip", "the chip opens the VIP page")
-	for tab in ["berat", "ferman", "rutbe", "cuzdan", "defter"]:
+	for tab in ["berat", "ferman", "rutbe", "cuzdan"]:
 		hud.dialog.open_vip(tab)
 		await process_frame
 		check(hud.dialog.find_child("VipTabs", true, false) != null, "tab %s opens" % tab)
 		check(hud.dialog.find_child("Packs", true, false) == null, "no purses for sale while the store is closed")
+	gs.profile["berat_until"] = int(gs.now()) + 5000
+	hud.dialog.open_vip("berat")
+	await process_frame
+	hud.dialog.find_child("GoLedger", true, false).pressed.emit()
+	await process_frame
+	check(hud.dialog._mode == "settings" and hud.dialog._live_labels.has("ledger_0"), "the Berat's door opens the Divan Defteri")
+	gs.profile["berat_until"] = 0
 	hud.dialog.open_vip("berat")
 	await process_frame
 	var buy: Button = hud.dialog.find_child("Buy_berat_7", true, false)

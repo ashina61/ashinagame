@@ -53,7 +53,7 @@ func _test() -> void:
 	hud.dialog.open_settings("options")
 	await frames()
 	check(body.find_child("Music", true, false).is_visible_in_tree(), "options tab")
-	for node_name in ["PlayerName", "CityName", "Flags", "Sfx", "Music", "Notify_build", "Notify_attack", "Privacy", "Reset"]:
+	for node_name in ["Sfx", "Music", "Buzz", "DayLight", "ChatStrip", "Saver", "Notify_build", "Notify_attack", "Help", "Policy", "Reset", "Version"]:
 		check(body.find_child(node_name, true, false) != null, "has %s" % node_name)
 	check(body.find_child("Notify_attack", true, false).text == "Kapalı", "notification choice shown")
 	if capture:
@@ -61,16 +61,19 @@ func _test() -> void:
 		root.get_texture().get_image().save_png("/tmp/Payitaht-Profil.png")
 	hud.dialog.open_settings()
 	await frames()
-	var edit: LineEdit = body.get_node("CityName/Edit")
+	check(body.find_child("PlayerName", true, false) != null and body.find_child("Stops", true, false) != null, "his name and the road of gifts")
+	body.find_child("CityName", true, false).get_node("Pen").pressed.emit()
+	await frames()
+	var edit: LineEdit = body.find_child("CityName", true, false).get_node("Edit")
 	edit.text = "Gülşehir"
-	body.get_node("CityName/Save").pressed.emit()
+	body.find_child("CityName", true, false).get_node("Save").pressed.emit()
 	await frames()
 	check(gs.city["name"] == "Gülşehir", "rename from the page")
 	check(hud.avatar.emblem == "kartal" and hud.avatar.level == int(gs.player_level()["level"]), "plaque shows arma and level")
 	check(hud.dialog.visible, "city rename keeps profile open")
 	hud.dialog.scroll.scroll_vertical = 0
 	await frames()
-	click(body.get_node("Tabs/Tab_crest").get_global_rect().get_center())
+	click(body.find_child("Tab_crest", true, false).get_global_rect().get_center())
 	await frames()
 	body.find_child("Emblem_lale", true, false).pressed.emit()
 	await frames()
@@ -83,7 +86,16 @@ func _test() -> void:
 	await frames()
 	var reset: Button = hud.dialog.body.find_child("Reset", true, false)
 	reset.pressed.emit()
-	check(reset.text.begins_with("Emin"), "reset asks first")
+	await frames()
+	check(body.find_child("ResetSure", true, false) != null and body.find_child("Privacy", true, false) != null, "reset asks first")
+	body.find_child("Keep", true, false).pressed.emit()
+	await frames()
+	var saver: Button = body.find_child("Saver", true, false)
+	var was := saver.text
+	saver.pressed.emit()
+	check(saver.text != was, "a switch turns at once")
+	saver.pressed.emit()
+	check(saver.text == was, "and back")
 
 	gs.delete_save()
 	print("Profile: %d failures" % errors)

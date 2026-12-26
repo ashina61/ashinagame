@@ -11,6 +11,10 @@ var gs: Node
 func _init(state: Node) -> void:
 	gs = state
 
+## Loaded when it is asked for: it speaks of GameState itself.
+func _towns() -> GDScript:
+	return load("res://scripts/town_view.gd")
+
 func word(m: Dictionary) -> String:
 	return "Düşman donanması limanda" if m["kind"] == "attack_in" else "Donanman limanın önünde"
 
@@ -44,9 +48,9 @@ func open(m: Dictionary) -> Deniz:
 		m["stood"] = gs.siege._home(i, "sea")
 		if not Battle.can_fight(m["stood"]):
 			return null
-		d.setup(m["fleet"], m["stood"], gs.battle_bonus(gs.pashas.seated(gs.city_index(m["to"])), true), dice, {"mine": 1, "foe": m.get("owner", "")})
+		d.setup(m["fleet"], m["stood"], gs.battle_bonus(gs.pashas.seated(gs.city_index(m["to"])), true), dice, {"mine": 1, "foe": m.get("owner", ""), "town": _towns().for_home(i, m.get("owner", ""))})
 	else:
-		d.setup(m["fleet"], m["foe"], gs.battle_bonus(gs.pashas.leader(m)), dice, {"foe": gs.neighbor_at(m["island"], m["spot"]).get("owner", "")})
+		d.setup(m["fleet"], m["foe"], gs.battle_bonus(gs.pashas.leader(m)), dice, {"foe": gs.neighbor_at(m["island"], m["spot"]).get("owner", ""), "town": _towns().for_akin(m["island"], m["spot"])})
 	return d
 
 ## The battle is over: led by the player (fight), or nobody came and the Serasker fought it.
@@ -74,12 +78,12 @@ func open_strike() -> Deniz:
 	if gs.siege.check_strike("port") != "":
 		return null
 	var d := Deniz.new()
-	d.setup(gs.siege._home(gs.current, "sea"), gs.siege.force("port"), gs.battle_bonus(gs.pashas.seated(gs.current)), randi() % 100000, {"top": 0, "foe": gs.siege.holder("port")})
+	d.setup(gs.siege._home(gs.current, "sea"), gs.siege.force("port"), gs.battle_bonus(gs.pashas.seated(gs.current)), randi() % 100000, {"top": 0, "foe": gs.siege.holder("port"), "town": _towns().for_home(gs.current, gs.siege.holder("port"))})
 	return d
 
-## An exercise with lent ships: nobody is lost.
+## An exercise with lent ships before the player's own harbour: nobody is lost.
 func practice() -> Deniz:
 	var d := Deniz.new()
 	var t: Dictionary = Deniz.rules()["talim"]
-	d.setup(t["ours"], t["theirs"], {}, randi() % 100000)
+	d.setup(t["theirs"], t["ours"], {}, randi() % 100000, {"mine": 1, "town": _towns().for_home(gs.current)})
 	return d

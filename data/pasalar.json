@@ -1,7 +1,11 @@
 {
 	"slots": [5, 10, 15, 20, 25],
-	"candidates": 3,
-	"refresh_days": 7,
+	"_note": "from: Divanhane seviyesi. deeds: gönlünü kazanmak için yapılacaklar; do = pasa.gd saw(), did() ya da _stands() anahtarı.",
+	"loyalty": {"join": 60, "friend": 80, "enlisted": 30, "returned": 45, "old": 70, "won": 4, "lost": -7, "guard_lost": -2, "level": 2, "seat_day": 1.5, "seat_top": 80, "idle_day": -1.5, "idle_low": 45,
+		"unpaid_day": -8, "unpaid_low": 26, "sulk": 25, "sulk_days": 7, "devoted": 85, "ransomed": 6, "rescued": 15, "escaped": -15},
+	"kaftan": {"base": 900, "per_level": 450, "days": 2, "loyalty": 12},
+	"held": {"share": 0.5, "chance": 0.35, "days": 5, "ransom": [2500, 1100]},
+	"captive": {"level": 6, "chance": 0.04, "days": 3, "ransom": [4000, 900], "late_share": 0.5, "friend_share": 0.6},
 	"max_level": 20,
 	"hire": [2500, 20000, 120000, 600000, 2500000],
 	"pay_hour": [6, 4],
@@ -26,17 +30,17 @@
 		"adalet": {"branch": "idare", "name": "Adalet", "icon": "anlasma", "about": "Oturduğu şehirde halk memnun olur, rüşvet azalır.", "effects": {"happiness": 12, "corruption_pct": -4}}
 	},
 	"who": {
-		"kartal": {"name": "Kartal Bora Paşa", "trait": "Kale kuşatan", "about": "Hangi surun nereden çökeceğini bir bakışta anlar.", "effects": {"wall_damage_pct": 12}},
-		"poyraz": {"name": "Poyraz Alp Paşa", "trait": "Deniz kurdu", "about": "Ömrü güvertede geçti; yüzündeki iz bir rampadan kalma.", "effects": {"naval_attack_pct": 8}},
-		"demirdoven": {"name": "Demirdöven Satılmış Paşa", "trait": "Topçu ustası", "about": "Dökümhanede büyüdü, topun dilinden anlar.", "effects": {"powder_pct": 8}},
-		"kaplan": {"name": "Kaplan Duran Paşa", "trait": "Akıncı", "about": "Bir girer, ambarı boşaltmadan çıkmaz.", "effects": {"loot_pct": 12, "attack_pct": 2}},
-		"barut": {"name": "Barut Şahin Paşa", "trait": "Gözü kara", "about": "En önde o koşar, asker de arkasından.", "effects": {"attack_pct": 5}},
-		"sessiz": {"name": "Sessiz İdris Paşa", "trait": "Gece yürüyüşçüsü", "about": "Ordusunun geldiğini kimse duymaz.", "effects": {"travel_pct": -12}},
-		"molla": {"name": "Molla Sadık Paşa", "trait": "Medreseli", "about": "Kitabı kılıçtan üstün tutar.", "effects": {"science_pct": 8}},
-		"kalem": {"name": "Kalem Zeki Paşa", "trait": "Adil", "about": "Kapısı herkese açıktır, rüşvet yiyen barınamaz.", "effects": {"happiness": 25, "corruption_pct": -8}},
-		"celik": {"name": "Çelik Turan Paşa", "trait": "Sarsılmaz", "about": "Saf bozulmaz, sancak düşmez.", "effects": {"morale": 10}},
-		"aksakal": {"name": "Aksakal Nuh Paşa", "trait": "Baba", "about": "Gittiği yer şenlenir, göçen aile geri döner.", "effects": {"growth_pct": 12, "happiness": 10}},
-		"tuglu": {"name": "Tuğlu Doğan Paşa", "trait": "Talimci", "about": "Acemiyi iki ayda yeniçeri eder.", "effects": {"train_time_pct": -10, "morale": 4}},
-		"defter": {"name": "Defterli Nazif Paşa", "trait": "Hesap adamı", "about": "Kaybolan bir akçenin peşine bir hafta düşer.", "effects": {"tax_pct": 6}}
+		"kartal": {"name": "Kartal Bora Paşa", "trait": "Kale kuşatan", "about": "Hangi surun nereden çökeceğini bir bakışta anlar.", "say": "Bana sur göster, gerisini konuşuruz.", "from": 15, "deeds": [{"do": "walls", "need": 20, "text": "Surlu {n} yeri al"}, {"do": "fetih", "need": 10, "text": "Fetih seferinde {n} zafer kazan"}], "effects": {"wall_damage_pct": 12}},
+		"poyraz": {"name": "Poyraz Alp Paşa", "trait": "Deniz kurdu", "about": "Ömrü güvertede geçti; yüzündeki iz bir rampadan kalma.", "say": "Denizde adını duyarsam demir alır gelirim.", "from": 15, "deeds": [{"do": "seas", "need": 20, "text": "{n} deniz savaşı kazan"}, {"do": "patrols", "need": 12, "text": "Devriyede {n} harami filosu batır"}], "effects": {"naval_attack_pct": 8}},
+		"demirdoven": {"name": "Demirdöven Satılmış Paşa", "trait": "Topçu ustası", "about": "Dökümhanede büyüdü, topun dilinden anlar.", "say": "Ocağı tütmeyen dökümhaneye uğramam.", "from": 15, "deeds": [{"do": "tophane", "need": 12, "text": "Tophane {n}. seviyeye çıksın"}, {"do": "walls", "need": 12, "text": "Surlu {n} yeri al"}], "effects": {"powder_pct": 8}},
+		"kaplan": {"name": "Kaplan Duran Paşa", "trait": "Akıncı", "about": "Bir girer, ambarı boşaltmadan çıkmaz.", "say": "Ganimet kokusu almadan yerimden kalkmam.", "from": 10, "deeds": [{"do": "loot", "need": 150000, "text": "Seferlerden {n} mal getir"}, {"do": "camps", "need": 12, "text": "{n} eşkıya obası bas"}], "effects": {"loot_pct": 12, "attack_pct": 2}},
+		"barut": {"name": "Barut Şahin Paşa", "trait": "Gözü kara", "about": "En önde o koşar, asker de arkasından.", "say": "Yanımda korkak gezmez. Bana önce kılıcını göster.", "from": 5, "deeds": [{"do": "towns", "need": 8, "text": "Valilerin şehirlerinden {n} yağma kazan"}, {"do": "fallen", "need": 600, "text": "Savaşlarda {n} düşman askeri devir"}], "effects": {"attack_pct": 5}},
+		"sessiz": {"name": "Sessiz İdris Paşa", "trait": "Gece yürüyüşçüsü", "about": "Ordusunun geldiğini kimse duymaz.", "say": "Beni çağırma. Ben geleni zaten görürüm.", "from": 10, "deeds": [{"do": "hafiye", "need": 20, "text": "Hafiyelerin {n} iş görsün"}, {"do": "towns", "need": 15, "text": "Valilerin şehirlerinden {n} yağma kazan"}], "effects": {"travel_pct": -12}},
+		"molla": {"name": "Molla Sadık Paşa", "trait": "Medreseli", "about": "Kitabı kılıçtan üstün tutar.", "say": "İlme değer vermeyene öğüt vermem.", "from": 5, "deeds": [{"do": "researched", "need": 6, "text": "{n} araştırma bitir"}, {"do": "medrese", "need": 8, "text": "Medrese {n}. seviyeye çıksın"}], "effects": {"science_pct": 8}},
+		"kalem": {"name": "Kalem Zeki Paşa", "trait": "Adil", "about": "Kapısı herkese açıktır, rüşvet yiyen barınamaz.", "say": "Komşusuyla kavgalı olanın kapısını çalmam.", "from": 10, "deeds": [{"do": "treaties", "need": 3, "text": "Aynı anda {n} anlaşman olsun"}, {"do": "gifts", "need": 12, "text": "Komşulara {n} hediye gönder"}], "effects": {"happiness": 25, "corruption_pct": -8}},
+		"celik": {"name": "Çelik Turan Paşa", "trait": "Sarsılmaz", "about": "Saf bozulmaz, sancak düşmez.", "say": "Şehrini düşmana vermeyene kılıcımı veririm.", "from": 15, "deeds": [{"do": "guards", "need": 5, "text": "Şehrini {n} saldırıdan koru"}, {"do": "fallen", "need": 6000, "text": "Savaşlarda {n} düşman askeri devir"}], "effects": {"morale": 10}},
+		"aksakal": {"name": "Aksakal Nuh Paşa", "trait": "Baba", "about": "Gittiği yer şenlenir, göçen aile geri döner.", "say": "Halkı gülen hükümdara gelirim ben.", "from": 5, "deeds": [{"do": "people", "need": 500, "text": "Payitahtın {n} nüfusa ulaşsın"}, {"do": "gifts", "need": 5, "text": "Komşulara {n} hediye gönder"}], "effects": {"growth_pct": 12, "happiness": 10}},
+		"tuglu": {"name": "Tuğlu Doğan Paşa", "trait": "Talimci", "about": "Acemiyi iki ayda yeniçeri eder.", "say": "Talimsiz orduyla işim olmaz.", "from": 10, "deeds": [{"do": "trained", "need": 2500, "text": "{n} asker ve gemi yetiştir"}, {"do": "kisla", "need": 12, "text": "Kışla {n}. seviyeye çıksın"}], "effects": {"train_time_pct": -10, "morale": 4}},
+		"defter": {"name": "Defterli Nazif Paşa", "trait": "Hesap adamı", "about": "Kaybolan bir akçenin peşine bir hafta düşer.", "say": "Boş hazineye defter tutulmaz efendim.", "from": 5, "deeds": [{"do": "trades", "need": 12, "text": "Bedesten'de {n} alışveriş yap"}, {"do": "akce", "need": 50000, "text": "Hazinende bir seferde {n} akçe biriktir"}], "effects": {"tax_pct": 6}}
 	}
 }

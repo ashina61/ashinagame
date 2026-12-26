@@ -12,6 +12,7 @@ const OPENINGS := [
 	["Ticaret", "Bedesten'im mallarınıza açıktır. Kereste, mermer, kahve; konuşalım."],
 	["Tehdit", "Ordum hazır, gemilerim denizde. Haracını yolla ya da surlarının ardında bekle."],
 ]
+const SEAL := preload("res://assets/ui/iznik_07/muhur.webp")
 const UNKNOWN := "Bilinmiyor"
 
 var p: RefCounted   # tall_pages.gd
@@ -238,10 +239,20 @@ func desk(body: Control, to: Dictionary) -> void:
 		look.set_content_margin_all(14)
 		edit.add_theme_stylebox_override(state, look)
 	v.add_child(edit)
+	# The foot of the letter: the writer's name, and the tuğra once it is pressed on.
+	var foot: HBoxContainer = p._line(v, 12)
+	var stamp: TextureRect = p._pic(SEAL, 76)
+	stamp.name = "Stamp"
+	stamp.modulate = Color(1, 1, 1, 0.22)
+	stamp.pivot_offset = Vector2(38, 38)
+	var by: VBoxContainer = p._column(foot, 0)
+	by.add_child(p._text(String(GameState.profile.get("name", "Bey")), 23, Paper.HEAD, true))
+	by.add_child(p._text(String(GameState.city.get("name", "")), 18, Paper.MUTED))
+	foot.add_child(stamp)
 	var left: Label = p._text("", 17, Paper.MUTED)
 	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(left)
-	var send: Button = p._btn("SendLetter", "Mührü bas, gönder", true, func(): pass, 66)
+	var send: Button = p._btn("SendLetter", "Tuğranı bas, gönder", true, func(): pass, 66)
 	var count := func():
 		draft = edit.text
 		left.text = "%d / %d" % [draft.length(), GameState.LETTER_MAX]
@@ -256,16 +267,27 @@ func desk(body: Control, to: Dictionary) -> void:
 	send.pressed.connect(func():
 		send.disabled = true
 		var err: String = await Social.mail_send(owner, "Mektup · %s" % GameState.city.get("name", ""), draft) if player \
-			else GameState.write_letter(owner, to.get("name", ""), draft)
+			else GameState.write_letter(owner, to.get("name", ""), draft, to)
 		if err != "":
 			d.notice.emit(err, true)
 			count.call()
 			return
-		draft = ""
-		d.notice.emit("Mektubun ulaştı" if player else "%s cevap yazdı" % owner, false)
 		if player:
+			GameState.talk.keep(to, draft, true, GameState.now())
+		draft = ""
+		# The tuğra comes down on the paper, then the letter goes to its place among the private talks.
+		Audio.play("build", -4.0)
+		stamp.modulate.a = 0.0
+		stamp.scale = Vector2.ONE * 2.2
+		stamp.rotation = -0.35
+		var press := stamp.create_tween().set_parallel()
+		press.tween_property(stamp, "modulate:a", 1.0, 0.12)
+		press.tween_property(stamp, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		press.tween_property(stamp, "rotation", 0.0, 0.2)
+		await d.get_tree().create_timer(0.75).timeout
+		if d.visible and d._mode == "letter":
+			d.notice.emit("Mektubun yola çıktı", false)
 			d.close()
-		else:
-			d.open_report(GameState.reports[0]["id"]))
+			d.talk_wanted.emit(GameState.talk.with(owner)))
 	p._add(body, send)
 	count.call()

@@ -1,0 +1,26 @@
+{
+	"_note": "Deniz devriyesi: ufukta görünen harami filoları (scripts/core/devriye.gd). Her seferinde üçü birden görünür, biri seçilir; dövüşten sonra ötekiler kaçar ve yenileri 'hours' saat sonra gelir. Seviye = base + kök(puan) * climb + step. share: o seviyedeki bir şehrin ambarından ne kadarı kadar ganimet. fleet: [hangi seviyeden, seviye başına kaç gemi]; swell_from üstünde her seviye swell_pct büyütür. ranks: at = gereken puan, gift = rütbeyle bir kez gelen gemiler. Kazanılan hiçbir şey parayla satılmaz.",
+	"tersane": 1,
+	"hours": 8,
+	"base": 3,
+	"climb": 1.5,
+	"most": 45,
+	"swell_from": 10,
+	"swell_pct": 3.0,
+	"fleet": {"cektiri": [1, 0.8], "kadirga": [3, 0.7], "bastarda": [9, 0.6], "mavna": [13, 0.5], "kalyon": [17, 0.5]},
+	"foes": [
+		{"id": "yakin", "kind": "Kaçakçı kolu", "text": "Kıyıya yakın seyreden birkaç tekne. Kolay av, az mal.", "step": -2, "share": 0.18, "points": 1},
+		{"id": "acik", "kind": "Harami filosu", "text": "Tüccarın yolunu kesen filo. Ambarları dolu.", "step": 1, "share": 0.34, "points": 2},
+		{"id": "engin", "kind": "Azılı reis", "text": "Enginde yatan ağır filo. Yenmesi zor, ganimeti büyük.", "step": 5, "share": 0.62, "points": 4}
+	],
+	"names": ["Kara Yelken", "Kör Fener", "Tuzlu Bıçak", "Yedi Kürek", "Gece Martısı", "Kırık Dümen", "Kızıl Halat", "Sağır Topçu", "Deli Poyraz", "Boş Fıçı", "Demir Çapa", "Yarık Flama", "Ada Kurdu", "Kesik Direk", "Lodos Çetesi"],
+	"ranks": [
+		{"name": "Acemi reis", "at": 0},
+		{"name": "Reis", "at": 6, "gift": {"cektiri": 2}},
+		{"name": "Kaptan", "at": 25, "gift": {"kadirga": 2}},
+		{"name": "Kapudan", "at": 70, "gift": {"bastarda": 2}},
+		{"name": "Sancak kapudanı", "at": 160, "gift": {"mavna": 2}},
+		{"name": "Donanma kapudanı", "at": 320, "gift": {"kalyon": 2}},
+		{"name": "Derya beyi", "at": 600, "gift": {"kalyon": 4}}
+	]
+}
