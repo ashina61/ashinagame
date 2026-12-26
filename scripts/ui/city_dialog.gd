@@ -27,6 +27,8 @@ signal town_target(island_id: String, spot: String)
 ## Show this plot on the map; pick a new plot for the building on this one.
 signal plot_wanted(plot_id: String)
 signal move_wanted(plot_id: String)
+signal tower_wanted(kind: String, from: int)   # a site for a new tower, or a new one for the tower at from
+signal tower_shown(site: int)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
@@ -419,7 +421,13 @@ func _fill_works(id: String) -> void:
 		var from := _plot_id
 		close()
 		move_wanted.emit(from))
+	move.visible = id != "surlar"   # the wall stands where it stands
 	row.add_child(move)
+	if id == "surlar":
+		var towers := _button("Kuleler %d/%d" % [GameState.towers.count(), GameState.towers.room()], GameState.towers.check("karakol") == "")
+		towers.name = "Towers"
+		towers.pressed.connect(open_towers)
+		row.add_child(towers)
 	if id == "palace":
 		var fresh := _button("Yeni sancak kur", false)
 		fresh.name = "NewCity"
@@ -2191,7 +2199,7 @@ const GUIDE := [
 	["Hamle", "Bir şehir aynı anda sınırlı sayıda sefer gönderebilir. Divan'ın her 4 seviyesi ve bazı araştırmalar yeni hamle açar. Kalan hamle sol menüde Seferler düğmesinde yazar."],
 	["Savaş", "Ordu karaya çıkınca kuşatma başlar ve her 10 dakikada bir tur oynanır. Eşkıyalarla çarpışma birkaç dakikada biter. Savaş alanı şehrin büyüklüğü kadar geniştir; sığmayanlar yedekte bekler. Okçu, tüfekçi ve topların cephanesi biter. Moral sıfıra inen taraf kaçar ya da teslim olur."],
 	["Akın", "Yağmaya iki türlü gidilir: Serasker yönetir ya da sen. Sen yönetirsen ordun obanın ya da şehrin önünde 10 dakika seni bekler. Önce otağını uzakça bir yere kur: çadırlar dikilir, mehter çalmaya başlar. Sonra askerini diz (“Orduyu diz” hepsini saf tutturur), siper için metris, toplar için tabya yerleştir. Düzenini de seç: düz saf her işe yarar, kama surun tek noktasına yüklenir, hilal iki yandan sarar, üç kol burçların ateşini böler. “Hücum!” deyince süren başlar: obada 2,5, şehirde 3 dakika. Otağ kurmadan asker bırakırsan savaş hemen başlar. Ordugâhın varken askerin mehterle biraz daha hızlı ve güçlüdür, yaralılar yavaş yavaş toparlanır. Sağlam surların önünde hendek vardır: içinden geçen yavaşlar, merdiven geç dayanır, su doluysa lağımcının barutu da zayıflar; kapıların önündeki köprüler düz yoldur. Limanı deniz burçları ve zincir kapatır, oradan girilmez. Lağımcı çiti ve suru patlatır, yeniçeri ile azap sura merdiven dayar, surun üstünde vuruşup burçları ele geçirir ve kapıyı içeriden açar, taş merdivenlerden şehre iner, topçu kuleleri yıkar, kemankeş adam vurur, sipahi ambara, deli reisin otağına ya da Divanhane'ye koşar. Şehirde parmağınla kaydır, iki parmakla yaklaştır; burçlardan ok ve gülle yağar. Top yağmuru, hücum borusu ve cerrahlar emrindedir; “Sancak dik” dersen herkes o noktada toplanır. Gece baskınında okçular ve burçlar yakını görür, yağmurda tüfek ve top yavaşlar. Hedefin %40, %70 ve tamamı yıkılınca birer hilal kazanırsın; ne kadar yıkarsan o kadar ganimet alırsın. Sahaya sürmediğin asker zarar görmez; işler kötüyse Bitir de, kalanlar eve dönsün. İşgal ordusunu hep Serasker yönetir."],
-	["Savunma", "Üstüne gelen düşman surlarının önünde 10 dakika bekler. “Savunmayı yönet” dersen garnizonunu şehrin içine kendin dizersin (ya da “Garnizonu diz” dersin, düşmanın karşısına kendileri geçer), hazır olunca başlatırsın. Okçular burçlara kendiliğinden çıkar; sur ikinci hâline gelince yayaları surun üstüne de dizebilirsin: merdivenden çıkanı orada karşılarlar. Sur 2. seviyeden başlayarak sokaklara karakollar, 7. seviyeden sonra top tabyaları kurulur: içeri gireni vururlar, ayakta kaldıkça çevrelerindeki binalar yarı zarar görür. Sur 10. seviyede önüne kazıklı kuru hendek kazılır, 16. seviyede hendeğe su verilir: düşman orada ağırlaşır, okçularına hedef olur. “Halkı çağır” eli sopalı ahaliyi toplar; onlar kayıp sayılmaz. Şehrin ne kadar az yıkılırsa o kadar çok hilal kazanırsın, düşmanın bıraktığı silahlardan akçe toplanır. Gelmezsen savunmayı Serasker yönetir. Abluka denizde karşılanır, beklemez. Kuşatma sayfasındaki tatbikatla kayıpsız deneyebilirsin."],
+	["Savunma", "Üstüne gelen düşman surlarının önünde 10 dakika bekler. “Savunmayı yönet” dersen garnizonunu şehrin içine kendin dizersin (ya da “Garnizonu diz” dersin, düşmanın karşısına kendileri geçer), hazır olunca başlatırsın. Okçular burçlara kendiliğinden çıkar; sur ikinci hâline gelince yayaları surun üstüne de dizebilirsin: merdivenden çıkanı orada karşılarlar. Savunma kulelerini Surlar sayfasındaki “Kuleler”den sen kurarsın: sur 2. seviyeden başlayarak karakol, 7. seviyeden sonra top tabyası. Yerini boş yerlerden sen seçersin; her yeni kule öncekinden çok daha pahalıdır. Kuleler içeri gireni vurur, ayakta kaldıkça çevrelerindeki binalar yarı zarar görür. Sur 10. seviyede önüne kazıklı kuru hendek kazılır, 16. seviyede hendeğe su verilir: düşman orada ağırlaşır, okçularına hedef olur. “Halkı çağır” eli sopalı ahaliyi toplar; onlar kayıp sayılmaz. Şehrin ne kadar az yıkılırsa o kadar çok hilal kazanırsın, düşmanın bıraktığı silahlardan akçe toplanır. Gelmezsen savunmayı Serasker yönetir. Abluka denizde karşılanır, beklemez. Kuşatma sayfasındaki tatbikatla kayıpsız deneyebilirsin."],
 	["Yağma, işgal ve abluka", "Yağmada ganimetle dönersin. İşgalde askerlerin şehirde kalır ve haraç toplar. Ablukada savaş gemilerin limanı kapatır ve gümrük toplar. Aynı şehrin hem limanını hem kendisini tutabilirsin. Yağmalanan vali öç almaya gelir; surlarını ve garnizonunu hazır tut. Senin şehrin işgal edilirse askerin çıkamaz, verginin beşte biri haraç gider, asker yetiştirmek iki kat tutar. Limanın ablukadaysa gemi, ticaret ve sefer durur. Üretim ve inşaat ikisinde de sürer. Kurtulmak için ayaklan, donanmayla yar, fidye öde ya da bekle: Kuşatma sayfası üstteki kırmızı şeritten açılır."],
 	["Vali atama", "İşgal ettiğin şehre vali gönderebilirsin: Defterdar haracı artırır, Muhafız asileri zayıflatır, Kadı halkı yatıştırır. Vali sayfasından vergiyi ve yönetim biçimini değiştirir, şehri sokak sokak gezersin. Halkın huzursuzluğu yüze varırsa isyan çıkar; ağır vergi bunu hızlandırır."],
 	["Ağır yağma", "İki gün içinde üç kez yağmalanan şehir halkıyla birlikte uzak, sakin bir adaya göç edebilir. Göç zorunlu değildir; Kuşatma sayfasında sana sorulur."],
@@ -2759,6 +2767,8 @@ func _advisor_go(item: Dictionary) -> void:
 			open_treaties()
 		"siege":
 			open_siege()
+		"towers":
+			open_towers()
 		"guilds":
 			state.open("guilds")
 		"island":
@@ -2801,6 +2811,11 @@ func open_pashas(id := "") -> void:
 ## The great works outside the walls.
 func open_works() -> void:
 	_open("works")
+
+## The towers inside the wall.
+func open_towers() -> void:
+	_upright.towers.fresh()
+	_open("towers")
 
 ## Moving the town on the screen to where its alliance lives.
 func open_goc(island := "") -> void:
@@ -4380,7 +4395,7 @@ func _rebuild() -> void:
 		_fill_diplomacy()
 	elif _mode == "treaties":
 		_fill_treaties()
-	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "goc", "yurt", "forts"]:
+	elif _mode in ["letter", "siege", "shield", "colony", "places", "governor", "ally", "square", "pashas", "works", "tale", "conquest", "goc", "yurt", "forts", "towers"]:
 		_upright.fill(body, _mode)
 	elif _mode == "pirate":
 		_fill_pirate()
@@ -4785,7 +4800,7 @@ const PAGE_MARKS := {
 	"divan": "divan", "medrese": "medrese", "army": "harp", "market": "iktisat", "iskele": "gemi",
 	"missions": "seferler", "reports": "raporlar", "settings": "ayarlar", "help": "bilgi", "empire": "kaynaklar",
 	"resource": "kaynaklar", "site": "kaynaklar", "cities": "sehir", "tasks": "odul", "transport": "gemi",
-	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "goc": "gemi", "yurt": "anlasma", "forts": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
+	"colony": "sancak", "places": "sancak", "governor": "divan", "pashas": "harp", "works": "insa", "conquest": "harp", "towers": "harp", "goc": "gemi", "yurt": "anlasma", "forts": "harp", "tale": "mektup", "ally": "anlasma", "square": "mektup", "advisor": "divan", "diplomacy": "anlasma", "letter": "mektup", "siege": "saldir", "shield": "destek", "treaties": "anlasma", "kahvehane": "memnuniyet",
 	"pirate": "gemi", "tophane": "topcu", "alliance": "sancak", "vip": "odul", "abide": "destek", "raid": "saldir", "deploy": "seferler",
 }
 
@@ -4969,7 +4984,7 @@ func _hero_id() -> String:
 				"spy":
 					return "hafiye"
 			return "serasker"
-		"raid", "deploy", "tophane", "drill", "pashas", "conquest", "forts":
+		"raid", "deploy", "tophane", "drill", "pashas", "conquest", "forts", "towers":
 			return "serasker"
 		"pirate":
 			return "kaptan"
@@ -5016,6 +5031,7 @@ const HERO_LINES := {
 	"conquest": "Beş diyar, tek sancak paşam!",
 	"forts": "Boğazı tutan, denizi tutar.",
 	"works": "Taş üstüne taş, ad üstüne ad paşam.",
+	"towers": "Suru aşan, kuleden kurtulamaz paşam!",
 	"goc": "Yurt, dostun yanıdır paşam.",
 	"yurt": "Birlikten kuvvet, kuvvetten külliye doğar.",
 	"tale": "Kapıda haber var paşam, söz senin.",

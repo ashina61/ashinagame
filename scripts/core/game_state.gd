@@ -29,6 +29,7 @@ const ME := "*"
 signal pirate_changed
 signal abide_changed(island_id: String)
 signal works_changed
+signal towers_changed
 signal work_risen(id: String, stage: int)
 signal tale_changed
 signal conquest_changed
@@ -66,6 +67,7 @@ const Allies := preload("res://scripts/core/allies.gd")
 const Pazar := preload("res://scripts/core/pazar.gd")
 const Pasa := preload("res://scripts/core/pasa.gd")
 const Eser := preload("res://scripts/core/eser.gd")
+const Kule := preload("res://scripts/core/kule.gd")
 const Goc := preload("res://scripts/core/goc.gd")
 const Yurt := preload("res://scripts/core/yurt.gd")
 const Hisar := preload("res://scripts/core/hisar.gd")
@@ -169,6 +171,8 @@ var allies: Allies = Allies.new(self)
 var bazaar: Pazar = Pazar.new(self)
 var pashas: Pasa = Pasa.new(self)
 var works: Eser = Eser.new(self)
+## The towers inside the walls of the cities, built by the ruler.
+var towers: Kule = Kule.new(self)
 var tales: Olay = Olay.new(self)
 var campaign: Fetih = Fetih.new(self)
 ## A town on its way to live beside its alliance.
@@ -328,6 +332,7 @@ func _make_city(city_name: String, island_id: String, spot: String) -> Dictionar
 		"units": {}, "training": [], "coffee": 0, "gifts": [], "gift_at": 0.0,
 	}
 	c.merge(Siege.fresh())
+	c["towers"] = Kule.fresh()
 	_next_id += 1
 	for p in GameData.plots:
 		var start: Dictionary = p.get("start", {})
@@ -913,7 +918,7 @@ func _next_event_after(t: float) -> float:
 		if float(until) > t:
 			next = minf(next, float(until))
 	next = minf(next, Season.edge(t))
-	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(works.next_event(t), minf(tales.next_event(t), minf(campaign.next_event(t), minf(goc.next_event(t), minf(yurt.next_event(t), minf(forts.next_event(t), fermans.next_event(t))))))))))
+	return minf(minf(minf(minf(next, allies.next_event(t)), vali.next_event(t)), siege.next_event(t)), minf(minf(_pirate_next_event(t), bazaar.next_event(t)), minf(minf(realm.next_event(t), pashas.next_event(t)), minf(minf(works.next_event(t), towers.next_event(t)), minf(tales.next_event(t), minf(campaign.next_event(t), minf(goc.next_event(t), minf(yurt.next_event(t), minf(forts.next_event(t), fermans.next_event(t))))))))))
 
 func _handle_events(t: float) -> void:
 	var before := _catching
@@ -959,6 +964,7 @@ func _events(t: float) -> void:
 	bazaar.tick(t)
 	pashas.tick(t)
 	works.tick(t)
+	towers.tick(t)
 	tales.tick(t)
 	campaign.tick(t)
 	goc.tick(t)
@@ -1475,6 +1481,7 @@ func _read_city_into(c: Dictionary, raw: Dictionary) -> void:
 	if typeof(raw.get("sacks")) == TYPE_ARRAY:
 		c["sacks"] = raw["sacks"].filter(func(x): return typeof(x) in [TYPE_FLOAT, TYPE_INT]).slice(-9)
 	Siege.read(c, raw)
+	Kule.read(c, raw)
 	for g in raw.get("gifts", []):
 		if typeof(g) == TYPE_DICTIONARY and c["plots"].has(String(g.get("plot", ""))) and String(g.get("res", "")) in GIFT_RES_ALL + [CHEST]:
 			c["gifts"].append({"plot": String(g["plot"]), "res": String(g["res"]), "amount": maxi(0 if g["res"] == CHEST else 1, int(g.get("amount", 1)))})

@@ -120,11 +120,12 @@ func _ready() -> void:
 	GameState.city_changed.connect(refresh)
 	GameState.plot_changed.connect(func(_plot: String): _sync_guards())
 	GameState.siege_changed.connect(refresh)
+	GameState.towers_changed.connect(refresh)
 	refresh()
 
 func refresh() -> void:
 	_posts.clear()
-	for w in Akin.works_of(Town.building_level("surlar")):
+	for w in Town.posts():
 		_posts.append(Vector2(w[1], w[2]))
 	_sync_walkers()
 	_sync_guards()

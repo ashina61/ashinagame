@@ -128,7 +128,11 @@ static func for_home(index: int, foe := "") -> Dictionary:
 			plots[id] = [b["building"], int(b["level"])]
 			if b["building"] == "surlar":
 				wall = int(b["level"])
-	return {"name": c["name"], "owner": GameState.ME, "plots": plots, "wall": wall, "look": preload("res://scripts/city_wall.gd").look_of(wall), "foe": foe}
+	return {"name": c["name"], "owner": GameState.ME, "plots": plots, "wall": wall, "look": preload("res://scripts/city_wall.gd").look_of(wall), "foe": foe, "works": GameState.towers.standing(index)}
+
+## The towers in the streets of the town on show: [kind, x, y, _].
+static func posts() -> Array:
+	return GameState.towers.standing() if not visiting() else preload("res://scripts/core/akin.gd").works_of(building_level("surlar"))
 
 static func plot_of(plots: Dictionary, building_id: String) -> String:
 	for id in plots:

@@ -96,6 +96,9 @@ static func end_builds() -> int:
 		for job in c["queue"]:
 			job["finish"] = GameState.now()
 			n += 1
+		if not c["towers"]["job"].is_empty():
+			c["towers"]["job"]["finish"] = GameState.now()
+			n += 1
 	GameState.advance()
 	tell()
 	return n

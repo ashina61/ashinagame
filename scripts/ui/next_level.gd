@@ -52,11 +52,13 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 				out.append({"icon": "gemi", "fresh": true, "text": "Surlar yükselir, limanın ağzına zincir gerilir"})
 			if Akin.moat_of(up) > Akin.moat_of(level):
 				out.append({"icon": "destek", "fresh": true, "text": MOAT[Akin.moat_of(up) - 1]})
-			for w in Akin.works_of(up).slice(Akin.works_of(level).size()):
-				out.append({"icon": "destek" if w[0] == "karakol" else "topcu", "fresh": true, "text": Akin.WORK_WORDS[w[0]][1]})
+			if Akin.works_of(up).size() > Akin.works_of(level).size():
+				out.append({"icon": "destek", "fresh": true, "text": "Sur içine bir savunma kulesi daha kurabilirsin"})
+			if up == int(GameData.akin["town"]["tower"]["kinds"]["tabya"]["wall"]):
+				out.append({"icon": "topcu", "fresh": true, "text": "Top tabyası kurulabilir"})
 			for w in GameData.akin["town"]["works"]:
 				if int(w[3]) > up:
-					out.append({"icon": "destek" if w[0] == "karakol" else "topcu", "text": "%s %d. seviyede kurulur" % [Akin.WORK_WORDS[w[0]][0], int(w[3])]})
+					out.append({"icon": "destek", "text": "Yeni kule yeri %d. seviyede" % int(w[3])})
 					break
 			for i in MOAT.size():
 				var at := int(GameData.akin["town"]["moat"]["levels"][i])

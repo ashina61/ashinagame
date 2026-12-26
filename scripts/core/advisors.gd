@@ -93,6 +93,8 @@ static func _serasker(gs: Node) -> Array:
 			out.append(_w("Kuşatma sürüyor: %s, moral %d–%d." % [gs.neighbor_at(m["island"], m["spot"]).get("city", ""), roundi(morale[0]), roundi(morale[1])], false, -1, "missions"))
 	if gs.rate_per_hour("akce") < 0.0:
 		out.append(_w("Asker bakımı vergiyi aşıyor: hazine eriyor.", true, gs.current, "divan"))
+	if gs.towers.check("karakol") == "":
+		out.append(_w("Sur içinde %d kule yeri boş. Kule kur, şehri koru." % (gs.towers.room() - gs.towers.count()), false, gs.current, "towers"))
 	if gs.unread_reports() > 0:
 		out.append(_w("%d okunmamış rapor var." % gs.unread_reports(), false, -1, "reports"))
 	return out

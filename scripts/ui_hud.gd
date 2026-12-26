@@ -5,6 +5,7 @@ extends Control
 ## parts in the corners. Their look comes from scripts/ui/bars.gd.
 ## A tapped building gets its name above it and round action buttons under it.
 
+signal town_wanted   # the whole town should be seen: a tower looks for its site
 signal selection_closed
 signal view_requested(view: String)
 signal focus_plot_requested(plot_id: String)
@@ -145,6 +146,11 @@ func _ready() -> void:
 	dialog.town_target.connect(func(id: String, spot: String): town_requested.emit(id, spot))
 	dialog.plot_wanted.connect(func(id: String): focus_plot_requested.emit(id))
 	dialog.move_wanted.connect(start_move)
+	_make_place_bar()
+	dialog.tower_wanted.connect(start_tower)
+	dialog.tower_shown.connect(func(i: int):
+		close_panel()
+		look_requested.emit(preload("res://scripts/core/kule.gd").site(i)))
 	dialog.view_wanted.connect(func(v: String): view_requested.emit(v))
 	build_sheet = BuildSheet.new()
 	build_sheet.name = "BuildSheet"
@@ -1824,6 +1830,8 @@ func go_back() -> bool:
 		get_node("ShieldCard").answer(false)
 	elif has_node("PracticeCard"):
 		get_node("PracticeCard").answer(false)
+	elif not _placing.is_empty():
+		stop_tower()
 	elif _moving != "":
 		_moving = ""
 		show_toast("Taşıma bırakıldı")
@@ -1998,6 +2006,8 @@ func _stop_trying() -> void:
 		GameState.try_ornament("")
 
 func close_panel() -> void:
+	if placing():
+		stop_tower()
 	_on_close_pressed()
 	dialog.close()
 	build_sheet.close()
@@ -2204,6 +2214,68 @@ func _finish_move(slot: Node2D) -> void:
 	var why: String = GameState.realm.move_building(from, slot.slot_id)
 	show_toast(why if why != "" else "%s taşındı" % GameData.building_name(GameState.building_of(slot.slot_id)), why != "")
 	selection_closed.emit()
+
+## A tower that waits for its site: {"kind", "from": the site it leaves, -1 for a new one}.
+var _placing := {}
+var place_bar: PanelContainer
+
+func _make_place_bar() -> void:
+	place_bar = PanelContainer.new()
+	place_bar.name = "PlaceBar"
+	place_bar.add_theme_stylebox_override("panel", UiTheme.box(Color("0e2a3ff2"), Color("d8ab55"), 2, 18))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	place_bar.add_child(row)
+	var says := UiTheme.label("", 22, C_VALUE, UiTheme.bold_font())
+	says.name = "Says"
+	says.clip_text = true
+	says.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	says.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(says)
+	var no := UiTheme.button("Vazgeç", false)
+	no.name = "Stop"
+	no.custom_minimum_size = Vector2(130, 58)
+	no.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	no.pressed.connect(stop_tower)
+	row.add_child(no)
+	add_child(place_bar)
+	place_bar.hide()
+
+## The town shows its free sites; a tap on one builds or moves the tower there.
+func start_tower(kind: String, from := -1) -> void:
+	close_panel()
+	_placing = {"kind": kind, "from": from}
+	city_map.works.offer(kind)
+	town_wanted.emit()
+	place_bar.find_child("Says", true, false).text = "%s için yeşil bir yere dokun" % GameState.towers.rules()["kinds"][kind]["name"]
+	place_bar.show()
+	place_bar.size = Vector2(size.x - 24.0, 0)
+	place_bar.position = Vector2(12, header.size.y + 10.0)
+	place_bar.move_to_front()
+
+func stop_tower() -> void:
+	_placing = {}
+	city_map.works.offer("")
+	place_bar.hide()
+
+func placing() -> bool:
+	return not _placing.is_empty()
+
+## i: the site tapped, -1 for a tap beside them.
+func place_tower(i: int) -> void:
+	if i < 0:
+		show_toast("Yeşil halkalı bir yere dokun")
+		return
+	var what := _placing
+	var t: RefCounted = GameState.towers
+	var why: String = t.build(what["kind"], i) if int(what["from"]) < 0 else t.move(int(what["from"]), i)
+	stop_tower()
+	if why != "":
+		show_toast(why, true)
+		return
+	Audio.play("build", -6.0)
+	var called: String = t.rules()["kinds"][what["kind"]]["name"]
+	show_toast("%s taşındı" % called if int(what["from"]) >= 0 else "%s yükseliyor · %s" % [called, GameState.format_span(t.seconds_left())])
 
 func show_slot_info(slot: Node2D) -> void:
 	if _moving != "":
