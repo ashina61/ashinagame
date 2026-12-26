@@ -51,6 +51,8 @@ var growth: Array = []
 var vali: Dictionary = {}
 ## Talk on the islands' squares (scripts/core/meydan.gd).
 var square: Dictionary = {}
+## Words of the general talk and its filter (scripts/core/sohbet.gd).
+var talk: Dictionary = {}
 ## What allies do for each other (scripts/core/allies.gd).
 var allies: Dictionary = {}
 var pazar: Dictionary = {}
@@ -107,6 +109,7 @@ func _init() -> void:
 	roofs = _read_json("res://data/roofs.json")
 	vali = _read_json("res://data/vali.json")
 	square = _read_json("res://data/meydan.json")
+	talk = _read_json("res://data/sohbet.json")
 	allies = _read_json("res://data/yardim.json")
 	pazar = _read_json("res://data/pazar.json")
 	pashas = _read_json("res://data/pasalar.json")
@@ -319,6 +322,17 @@ func _chart_islands() -> void:
 		var cell := Vector2i(_vec(_chart[id]["pos"]))
 		_places[id] = cell
 		_cells[cell] = id
+
+## The n inhabited islands next to this one, itself first.
+func near_islands(island_id: String, n: int) -> Array:
+	if _near.get("of", "") != island_id or _near["n"] != n:
+		var all := _chart.keys().filter(func(id): return not _chart[id]["neighbors"].is_empty())
+		var here := Vector2(island_grid(island_id))
+		all.sort_custom(func(a, b): return here.distance_squared_to(_places[a]) < here.distance_squared_to(_places[b]))
+		_near = {"of": island_id, "n": n, "list": all.slice(0, n)}
+	return _near["list"]
+
+var _near := {}
 
 ## Grid distance between two islands in world tiles.
 func island_distance(a: String, b: String) -> float:

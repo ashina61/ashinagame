@@ -70,7 +70,8 @@ yapay zekâ yönetir. Sunucuya bağlanınca gerçek oyuncular gelecek.
 
 ### 3. Toplum
 - [x] İttifak kurma, ittifak sohbeti, ittifak içi rütbeler (Kervansaray; çevrimdışı örnek ittifaklar, Supabase kuralları hazır — docs/cevrimici.md)
-- [ ] Oyuncular arası mektup, genel sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
+- [x] Genel sohbet (0.69): Dünya, ada ve ittifak odaları, alt çubuğun üstünde son sözü gösteren şerit, isimden mektup / ada / engelleme / şikâyet, küfür-telefon-bağlantı süzgeci; sunucu açılana dek bilgisayar valileri konuşur
+- [ ] Gerçek oyuncular arası mektup ve sohbet (altyapı hazır, kilitli: docs/TOPLUM.md)
 - [ ] Sıralamalar: toplam puan, inşaat, ordu, ilim, şehir (altyapı hazır, kilitli)
 - [ ] Oyuncular arası pazar (Bedesten'de teklif ver/al) (altyapı hazır, kilitli)
 - [ ] Ada sohbeti ve adadaki oyuncuların ocağa ortak bağışı (altyapı hazır, kilitli)

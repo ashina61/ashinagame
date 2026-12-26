@@ -147,6 +147,7 @@ func _ready() -> void:
 	dialog.plot_wanted.connect(func(id: String): focus_plot_requested.emit(id))
 	dialog.move_wanted.connect(start_move)
 	_make_place_bar()
+	dialog.talk_wanted.connect(open_chat)
 	dialog.tower_wanted.connect(start_tower)
 	dialog.tower_shown.connect(func(i: int):
 		close_panel()
@@ -156,6 +157,7 @@ func _ready() -> void:
 	build_sheet.name = "BuildSheet"
 	add_child(build_sheet)
 	build_sheet.notice.connect(show_toast)
+	_make_chat()
 	city_sheet = ForeignCity.new()
 	city_sheet.name = "ForeignCity"
 	add_child(city_sheet)
@@ -736,6 +738,8 @@ func _tick_advisors(delta: float) -> void:
 	_advisor_pulse += delta
 	if int(_advisor_pulse * 3.0) != third:
 		[_refresh_advisors, _refresh_profile, _refresh_quick][int(_advisor_pulse * 3.0) % 3].call()
+		if int(_advisor_pulse * 3.0) % 3 == 1:
+			_refresh_chat()
 	for id in advisors:
 		var entry: Dictionary = advisors[id]
 		entry["glow"].modulate.a = 0.55 + 0.45 * sin(_advisor_pulse * 5.0) if entry["level"] == 2 else 1.0
@@ -998,6 +1002,8 @@ func _lay_upright(view: Vector2) -> void:
 	nav_bar.size = Vector2(view.x, view.y - nav_bar.position.y)
 	nav_bar.visible = nav.visible
 	nav_bar.queue_redraw()
+	chat_strip.position = Vector2(6, nav_bar.position.y - 49.0)
+	chat_strip.size = Vector2(view.x * 0.5 - 62.0, 46)
 	world_btn.size = world_btn.custom_minimum_size
 	world_btn.position = Vector2(view.x - world_btn.size.x - 10.0, nav_bar.position.y - world_btn.size.y - 26.0)
 	square_btn.size = square_btn.custom_minimum_size
@@ -1521,7 +1527,7 @@ func _place_quest() -> void:
 	_quest_title.custom_minimum_size.x = minf(view.x - 210.0, UiTheme.bold_font().get_string_size(_quest_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 6.0) if _upright else 230.0
 	if _upright:
 		left = 6.0
-		floor_y = nav_bar.position.y - 40.0
+		floor_y = nav_bar.position.y - 51.0
 		quest_chip.get_child(0).get_node("Portrait").custom_minimum_size = Vector2(60, 60)
 	quest_chip.reset_size()
 	quest_chip.position = Vector2(left, floor_y - quest_chip.size.y)
@@ -1830,6 +1836,8 @@ func go_back() -> bool:
 		get_node("ShieldCard").answer(false)
 	elif has_node("PracticeCard"):
 		get_node("PracticeCard").answer(false)
+	elif chat.visible:
+		chat.go_back()
 	elif not _placing.is_empty():
 		stop_tower()
 	elif _moving != "":
@@ -1866,7 +1874,7 @@ func open_practice() -> void:
 
 ## The town lies open and nothing else is up.
 func _calm() -> bool:
-	return not (has_node("PracticeCard") or has_node("ShieldCard") or is_instance_valid(raid_page) or dialog.visible or build_sheet.visible \
+	return not (chat.visible or has_node("PracticeCard") or has_node("ShieldCard") or is_instance_valid(raid_page) or dialog.visible or build_sheet.visible \
 			or city_sheet.visible or _view != "city" or not is_visible_in_tree())
 
 ## This work would end the Sultan's protection: the Vezir asks before go() starts it.
@@ -2008,6 +2016,7 @@ func _stop_trying() -> void:
 func close_panel() -> void:
 	if placing():
 		stop_tower()
+	chat.close()
 	_on_close_pressed()
 	dialog.close()
 	build_sheet.close()
@@ -2218,6 +2227,37 @@ func _finish_move(slot: Node2D) -> void:
 ## A tower that waits for its site: {"kind", "from": the site it leaves, -1 for a new one}.
 var _placing := {}
 var place_bar: PanelContainer
+
+## The talk: a strip with the last word over the bottom bar, and the sheet it opens.
+var chat: Control
+var chat_strip: Button
+
+func _make_chat() -> void:
+	chat_strip = preload("res://scripts/ui/chat_strip.gd").new()
+	chat_strip.pressed.connect(open_chat)
+	chat_strip.hide()
+	add_child(chat_strip)
+	# Under every page and sheet.
+	move_child(chat_strip, dialog.get_index())
+	chat = preload("res://scripts/ui/chat_panel.gd").new()
+	chat.name = "Chat"
+	add_child(chat)
+	chat.notice.connect(show_toast)
+	chat.closed.connect(_refresh_chat)
+	chat.letter_wanted.connect(func(to: Dictionary): dialog.open_letter(to))
+	chat.island_wanted.connect(func(id: String): island_requested.emit(id))
+	chat.alliance_wanted.connect(func(): dialog.open_alliance())
+
+func open_chat(where := "") -> void:
+	close_panel()
+	chat.move_to_front()
+	chat.open(where, header.size.y + 8.0)
+
+func _refresh_chat() -> void:
+	chat_strip.visible = _upright and nav.visible and GameState.talk.data["strip"] and GameState.building_level("divan") >= 2 and not has_node("Tutor") \
+		and not picks.visible and not bottom_panel.visible
+	if chat_strip.visible:
+		chat_strip.refresh()
 
 func _make_place_bar() -> void:
 	place_bar = PanelContainer.new()

@@ -14,6 +14,7 @@ extends Node
 signal changed
 
 enum Rank { UYE, VEKIL, LIDER }
+const Sohbet := preload("res://scripts/core/sohbet.gd")
 const RANK_NAMES := {"lider": "Lider", "vekil": "Vekil", "uye": "Üye"}
 const CAP := 50
 const TAG_MIN := 2
@@ -548,7 +549,7 @@ func disband() -> String:
 	return _done()
 
 func post(text: String) -> String:
-	text = text.strip_edges().left(CHAT_MAX)
+	text = Sohbet.clean(text.strip_edges().left(CHAT_MAX))
 	if text == "":
 		return ERRORS["empty message"]
 	if remote():
@@ -667,7 +668,7 @@ func refresh(search := "") -> String:
 		var lines: Array = r["data"]
 		lines.reverse()
 		for x in lines:
-			out["chat"].append({"name": _row_name(x), "text": x["body"], "at": _time(x.get("created_at", "")), "kind": x["kind"], "me": x.get("user_id") == uid})
+			out["chat"].append({"name": _row_name(x), "text": Sohbet.clean(str(x["body"])), "at": _time(x.get("created_at", "")), "kind": x["kind"], "me": x.get("user_id") == uid})
 	r = await online.call_rpc("hearth_state", {})
 	if r["code"] < 300 and r["data"] is Dictionary and r["data"].has("island"):
 		out["hearth"] = r["data"].merged({"fed": 0.0})
@@ -821,6 +822,19 @@ func _public(a: Dictionary) -> Dictionary:
 	return {"capacity":_capacity(a), "pledged":int(_member(a, "me").get("pledge", 0)), "id": a["id"], "tag": a["tag"], "name": a["name"], "about": a.get("about", ""), "open": bool(a["open"]),
 		"members": a["members"].size(), "count": a["members"].size(), "score": score, "sample": a.get("sample", false),
 		"flag": int(a.get("flag", -1)), "emblem": a.get("emblem", ""), "rights": a.get("rights", RIGHTS_FIRST), "hearth": a.get("hearth", {})}
+
+## The tag of the alliance of a governor, "" when he is in none. Offline only.
+func tag_of(who: String) -> String:
+	if remote():
+		return ""
+	if _tags.is_empty() or _tags["at"] != _local()["alliances"].size():
+		_tags = {"at": _local()["alliances"].size()}
+		for a in _local()["alliances"]:
+			for m in a["members"]:
+				_tags[_member_name(m)] = a["tag"]
+	return _tags.get(who, "")
+
+var _tags := {}
 
 func _member_name(m: Dictionary) -> String:
 	return _me_name() if m["id"] == "me" else String(m.get("name", "?"))

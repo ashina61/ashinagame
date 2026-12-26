@@ -132,7 +132,7 @@ func _ready() -> void:
 	camera.blocking_controls.assign([ui_hud.get_node("TopBar"), ui_hud.bottom_panel, ui_hud.dialog, ui_hud.nav, ui_hud.nav_bar,
 		ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.city_panel, ui_hud.advisor_bar,
 		ui_hud.build_sheet.sheet, ui_hud.city_sheet.sheet, ui_hud.online_btn, ui_hud.tugra_chip, ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.siege_strip, ui_hud.world_btn, ui_hud.square_btn, ui_hud.header,
-		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel, ui_hud.place_bar, ui_hud.celebration.town_card])
+		ui_hud.sea_chart.chip, ui_hud.sea_chart.home_btn, ui_hud.sea_chart.panel, ui_hud.place_bar, ui_hud.chat, ui_hud.chat_strip, ui_hud.celebration.town_card])
 	camera.soft_controls.assign([ui_hud.queue_chip, ui_hud.quest_chip, ui_hud.advisor_bar, ui_hud.online_btn,
 		ui_hud.menu_btn, ui_hud.daily_btn, ui_hud.festival_btn, ui_hud.shield_btn, ui_hud.world_btn, ui_hud.square_btn])
 	for command in ui_hud.picks.get_children():

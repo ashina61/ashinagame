@@ -1,0 +1,290 @@
+{
+	"_note": "Genel sohbet (scripts/core/sohbet.gd): sunucu açılana dek bilgisayar valilerinin sözleri ve herkes için küfür süzgeci. bad.exact tam kelime, bad.prefix o kökle başlayan her kelime, bad.allow köke benzeyen temiz kelimeler.",
+	"minutes": [
+		4,
+		14
+	],
+	"most_at_once": 10,
+	"keep": 120,
+	"rules": [
+		"Küfür, hakaret ve taciz yasak.",
+		"Telefon, adres, şifre yazma; kimseden de isteme.",
+		"Para ile hesap ya da mal satışı yasak.",
+		"Rahatsız edeni engelle, kurala uymayanı şikâyet et."
+	],
+	"reasons": [
+		"Küfür ya da hakaret",
+		"Taciz",
+		"Dolandırıcılık ya da reklam",
+		"Uygunsuz ad"
+	],
+	"genel": [
+		[
+			"Selamün aleyküm ağalar, akşam sefere çıkan var mı?",
+			"Aleyküm selam, ben gece çıkarım.",
+			"Aleyküm selam, donanma hazır olsun önce."
+		],
+		[
+			"Divanhane 12 oldu, gözünüz aydın diyen yok mu?",
+			"Hayırlı olsun beyim!",
+			"Maşallah, bizimki 9'da kaldı."
+		],
+		[
+			"Mermer fiyatı uçmuş, kim topluyor bunu?",
+			"Sur yükselten çok, ondan.",
+			"Bedesten'e bir bak, ucuzu çıktı."
+		],
+		[
+			"{ada} tarafında eşkıya obası çok zenginleşmiş, haberiniz olsun.",
+			"Eyvallah, sabah uğrarım.",
+			"Ben dün vurdum, yenisi gelmiştir."
+		],
+		[
+			"Çini arayan var mı? Kahveyle değişirim.",
+			"Bedesten'e koy, alırım.",
+			"Kaça kaç?"
+		],
+		[
+			"Gece baskınında okçular yakını görüyor, doğru mu?",
+			"Doğru, meşaleye dikkat et.",
+			"Doğru. Ben hep gece giderim."
+		],
+		[
+			"Yeni başladım, önce hangi binayı yükselteyim?",
+			"Ambar ve Medrese, gerisi gelir.",
+			"Divanhane'yi ihmal etme, hoş geldin!"
+		],
+		[
+			"Kemankeş mi tüfekçi mi, hangisi iyi?",
+			"Yağmurda kemankeş, güneşte tüfekçi.",
+			"İkisinden de al, pişman olmazsın."
+		],
+		[
+			"Bizim ittifakta iki kişilik yer var, faal olan gelsin.",
+			"Hangi adalardasınız?",
+			"Yazdım size, bakın."
+		],
+		[
+			"Kuleleri surun dibine mi dikmeli, binaların arasına mı?",
+			"Aralara dik, binaları korur.",
+			"Limana yakın dikme, oradan giremezler zaten."
+		],
+		[
+			"Dün üç hilalle döndüm, mehter hâlâ çalıyor!",
+			"Helal olsun.",
+			"Hangi düzenle gittin?"
+		],
+		[
+			"{sehir} halkı vergiden dertli, ne yapsam?",
+			"Kahvehaneye kahve ver, susarlar.",
+			"Vergiyi biraz düşür, huzur gelir."
+		],
+		[
+			"Hisar akşamı kimler hazır?",
+			"Bizimkiler hazır, siz düşünün.",
+			"Kaptanlar yola çıktı bile."
+		],
+		[
+			"Kervansaray kaç olunca iki anlaşma yapılıyor?",
+			"Seviyesiyle artıyor, kartında yazar.",
+			"Ansiklopedi'ye bak, hepsi orada."
+		],
+		[
+			"Sipahi ambara koşuyor, durduramıyorum!",
+			"Karakol dik ambarın yanına.",
+			"Azapları kapıya diz."
+		],
+		[
+			"Bugün hava yağmurlu, topçular boş duruyor.",
+			"Lağımcı götür, yağmur ona işlemez.",
+			"Bekle, akşama açar."
+		],
+		[
+			"Paşam yirminci seviyeye geldi, artık durdurana aşk olsun.",
+			"Maşallah, hangisi?",
+			"Benimki daha beşte."
+		],
+		[
+			"Ulu esere başladım, taş yetiştiremiyorum.",
+			"İki şehirden birden taşı.",
+			"İmece çağırmayı unutma."
+		],
+		[
+			"Korsan burnuna uğrayan oldu mu?",
+			"Reis hâlâ haraç istiyor.",
+			"Dün batırdık birini."
+		],
+		[
+			"Herkese hayırlı geceler, nöbet sizde.",
+			"Hayırlı geceler!",
+			"Allah rahatlık versin beyim."
+		]
+	],
+	"ada": [
+		[
+			"Komşular, ocağa biraz kereste verelim, seviye atlasın.",
+			"Ben yarın veririm.",
+			"Verdim bile."
+		],
+		[
+			"{ada} çok sakin bugün.",
+			"Fırtına öncesi sessizlik.",
+			"Aman nazar değmesin."
+		],
+		[
+			"Adaya yeni bir vali yerleşmiş, hoş geldi.",
+			"Hoş geldi, kahveye beklerim.",
+			"İyi komşu olur inşallah."
+		],
+		[
+			"{mal} fazlası olan var mı komşular?",
+			"Bende var, Bedesten'e koyayım.",
+			"Biraz var, işine yararsa."
+		],
+		[
+			"Eşkıya yatağı yine kalabalıklaşmış.",
+			"Beraber temizleyelim.",
+			"Akşama bir uğrarım."
+		],
+		[
+			"{sehir} limanında gemiler sıraya girmiş, bereket!",
+			"Bereketli olsun.",
+			"Bizim liman bomboş, kıskandım."
+		]
+	],
+	"answers": {
+		"selam": [
+			"Aleyküm selam {ben}!",
+			"Selam {ben} beyim, hoş geldin.",
+			"Merhaba {ben}, buyur."
+		],
+		"soru": [
+			"Vallahi ben de merak ediyorum.",
+			"Bence olur, bir dene.",
+			"Ansiklopedi'ye bak {ben}, orada yazar.",
+			"Eskiler bilir, bir bekle."
+		],
+		"ittifak": [
+			"Yazılı başvuru yap, bakalım.",
+			"Faal olana kapımız açık {ben}.",
+			"Hangi adadasın?"
+		],
+		"savas": [
+			"Hayırlı seferler {ben}!",
+			"Surunu sağlam tut derim.",
+			"Yolun açık olsun."
+		],
+		"baska": [
+			"Haklısın {ben}.",
+			"Eyvallah.",
+			"Aynen öyle beyim.",
+			"Güldürdün beni {ben}.",
+			"Hayırlısı olsun."
+		]
+	},
+	"keys": {
+		"selam": [
+			"selam",
+			"merhaba",
+			"slm",
+			"mrb",
+			"günaydın",
+			"iyi akşamlar",
+			"naber"
+		],
+		"ittifak": [
+			"ittifak",
+			"birlik",
+			"katıl"
+		],
+		"savas": [
+			"sefer",
+			"savaş",
+			"akın",
+			"yağma",
+			"ordu",
+			"asker",
+			"hisar",
+			"taht"
+		]
+	},
+	"bad": {
+		"exact": [
+			"am",
+			"amk",
+			"aq",
+			"amq",
+			"mk",
+			"oç",
+			"oc",
+			"piç",
+			"pic",
+			"göt",
+			"got",
+			"sg",
+			"ibne",
+			"ibine",
+			"fuck",
+			"bitch",
+			"sik",
+			"dalyarak",
+			"yavşak",
+			"yavsak"
+		],
+		"prefix": [
+			"amına",
+			"amina",
+			"amcık",
+			"amcik",
+			"siktir",
+			"sikerim",
+			"sikeyim",
+			"sikeyi",
+			"sikik",
+			"sikiş",
+			"sikis",
+			"sikti",
+			"sikecem",
+			"siker",
+			"orospu",
+			"orosbu",
+			"oruspu",
+			"kahpe",
+			"kaltak",
+			"yarrak",
+			"yarak",
+			"yarra",
+			"taşşak",
+			"tassak",
+			"taşak",
+			"götver",
+			"gotver",
+			"götün",
+			"gavat",
+			"pezeveng",
+			"pezevenk",
+			"puşt",
+			"pust",
+			"ananı",
+			"anani",
+			"ananın",
+			"ananin",
+			"bacını",
+			"bacini",
+			"şerefsiz",
+			"serefsiz",
+			"fahişe",
+			"fahise",
+			"nigg",
+			"porno",
+			"fucki",
+			"motherf"
+		],
+		"allow": [
+			"amasya",
+			"amca",
+			"sikke",
+			"pustu"
+		]
+	}
+}

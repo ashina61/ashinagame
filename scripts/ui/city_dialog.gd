@@ -29,6 +29,7 @@ signal plot_wanted(plot_id: String)
 signal move_wanted(plot_id: String)
 signal tower_wanted(kind: String, from: int)   # a site for a new tower, or a new one for the tower at from
 signal tower_shown(site: int)
+signal talk_wanted
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Advisors := preload("res://scripts/core/advisors.gd")
@@ -3408,6 +3409,7 @@ func _fill_settings() -> void:
 				Audio.set_music(not Audio.music_on))
 	_toggle_row("Buzz", "Titreşim", Audio.buzz_on, func(): Audio.set_buzz(not Audio.buzz_on))
 	_toggle_row("Saver", "Pil tasarrufu (daha az kare)", DayLight.saver, func(): DayLight.set_saver(not DayLight.saver))
+	_toggle_row("ChatStrip", "Ekranda sohbet şeridi", GameState.talk.data["strip"], func(): GameState.talk.show_strip(not GameState.talk.data["strip"]))
 	_toggle_row("DayLight", "Gece, gündüz ve yağmur", DayLight.on, func(): DayLight.set_on(not DayLight.on))
 	# Notifications.
 	body.add_child(UiTheme.label("Bildirimler", 23, UiTheme.C_ACCENT, UiTheme.title_font()))
