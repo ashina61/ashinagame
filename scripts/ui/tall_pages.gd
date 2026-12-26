@@ -25,6 +25,7 @@ var meydan: RefCounted = preload("res://scripts/ui/meydan_page.gd").new(self)
 var bazaar: RefCounted = preload("res://scripts/ui/bazaar_page.gd").new(self)
 var ally: RefCounted = preload("res://scripts/ui/ally_page.gd").new(self)
 var pasha: RefCounted = preload("res://scripts/ui/pasa_page.gd").new(self)
+const Scaffold := preload("res://scripts/scaffold.gd")
 const DepoBar := preload("res://scripts/ui/depo_bar.gd")
 var great: RefCounted = preload("res://scripts/ui/eser_page.gd").new(self)
 var conquest: RefCounted = preload("res://scripts/ui/fetih_page.gd").new(self)
@@ -191,7 +192,13 @@ func _framed(tex: Texture2D, box: Vector2, inset := 6) -> PanelContainer:
 func portrait(to: Control, tex: Texture2D) -> void:
 	_add(to, _framed(tex, Vector2(0, 210), 4))
 
-func _building_pic(id: String, level: int) -> Texture2D:
+## `plot`: where it stands; a house whose walls are going up is shown as it is now.
+func _building_pic(id: String, level: int, plot := "") -> Texture2D:
+	var job: Dictionary = gs.job_for(plot) if plot != "" else {}
+	if not job.is_empty():
+		var half := Scaffold.picture_of(job, gs.job_progress(job))
+		if half:
+			return half
 	var tex := GameData.building_texture(id, maxi(level, 1))
 	if tex == null:
 		return UiTheme.icon("divan")
@@ -311,9 +318,9 @@ func _level_card(body: Control, id: String, plot: String) -> void:
 	if d._mode == "abide":
 		_head(v, GameData.building_name(id), 24)
 	var h := _line(v, 14)
-	h.add_child(_framed(_building_pic(id, level), Vector2(136, 112)))
+	h.add_child(_framed(_building_pic(id, level, plot), Vector2(136, 112)))
 	var c := _column(h, 5)
-	_head(c, "Seviye %d" % level, 28)
+	_head(c, "Seviye %d" % level if level > 0 else "Kuruluyor", 28)
 	if level >= GameData.max_level(id):
 		_gains(_flow(c, 6), id, level, 2)
 	if c.get_child_count() < 2 or c.get_child(1).get_child_count() == 0:
@@ -400,10 +407,10 @@ func _building(body: Control) -> void:
 	var level: int = gs.level_of(plot)
 	d.title_label.text = GameData.building_name(id)
 	var v := _card(body, "Sides")
-	var pic := _framed(_building_pic(id, level), Vector2(0, 300), 4)
+	var pic := _framed(_building_pic(id, level, plot), Vector2(0, 300), 4)
 	pic.name = "BigPicture"
 	v.add_child(pic)
-	_head(v, "Seviye %d" % level, 28).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_head(v, "Seviye %d" % level if level > 0 else "Kuruluyor", 28).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var about := _text(GameData.building(id).get("summary", ""), 21, Paper.MUTED)
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(about)
@@ -556,7 +563,7 @@ func _army(body: Control) -> void:
 		var bar := _bar(c)
 		var stop := _btn("CancelTraining", "İptal", false, func():
 			if gs.cancel_training(b):
-				d.notice.emit("Talim iptal edildi, bedel geri verildi", false), 56)
+				d.notice.emit("Yetiştirme iptal edildi, bedel geri verildi", false), 56)
 		Paper.paint(stop, Paper.RED)
 		stop.custom_minimum_size.x = 112
 		stop.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -781,7 +788,7 @@ func _unit(body: Control, id: String) -> void:
 		var r: int = gs.check_train(id, n)
 		train.disabled = r != gs.Army.OK
 		var behind: bool = not gs.training_in(u["building"]).is_empty()
-		train.text = ("%d %s sıraya ekle" if behind else "%d %s yetiştir") % [n, u["name"]] if r == gs.Army.OK else (("Sıra dolu" if gs.berat_active() else "Talim sürüyor · Beratla sıraya eklenir") if r == gs.Army.BUSY else ("Kaynak ya da halk yetmiyor" if most == 0 else "Adet seç")))
+		train.text = ("%d %s sıraya ekle" if behind else "%d %s yetiştir") % [n, u["name"]] if r == gs.Army.OK else (("Sıra dolu" if gs.berat_active() else "Yetişen asker var · Beratla sıraya eklenir") if r == gs.Army.BUSY else ("Kaynak ya da halk yetmiyor" if most == 0 else "Adet seç")))
 
 # --- Bedesten ----------------------------------------------------------------------------
 

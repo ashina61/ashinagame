@@ -438,7 +438,7 @@ func _fill_works(id: String) -> void:
 		fresh.name = "NewCity"
 		fresh.pressed.connect(open_places)
 		row.add_child(fresh)
-	if id != "divan":
+	if id != "divan" and GameState.job_for(_plot_id).is_empty():
 		var armed := _works_armed == _plot_id
 		var down := _button("Emin misin?" if armed else "Bir seviye yık", armed)
 		down.name = "Demolish"
@@ -1477,7 +1477,7 @@ func _fill_army() -> void:
 		cancel.custom_minimum_size = Vector2(120, 56)
 		cancel.pressed.connect(func():
 			if GameState.cancel_training(b):
-				notice.emit("Talim iptal edildi, bedel geri verildi", false))
+				notice.emit("Yetiştirme iptal edildi, bedel geri verildi", false))
 		row.add_child(cancel)
 		_live_labels["batch"] = {"label": l, "bar": bar, "data": batch}
 	var ids := GameData.units_of(b)
@@ -1891,7 +1891,7 @@ func _refresh_army() -> void:
 					entry["cost"].text = "Adet seç" if most > 0 else "Kaynak veya nüfus yetersiz"
 				var result := GameState.check_train(unit_id, n)
 				btn.disabled = result != GameState.Army.OK
-				btn.text = "Yetiştir %d" % n if result == GameState.Army.OK else {GameState.Army.BUSY: "Talim sürüyor"}.get(result, "Yetiştir")
+				btn.text = "Yetiştir %d" % n if result == GameState.Army.OK else {GameState.Army.BUSY: "Yetişen asker var"}.get(result, "Yetiştir")
 		"raid":
 			for unit_id in _raid_counts:
 				if _live_labels.has("send_" + unit_id):
@@ -2117,7 +2117,7 @@ func _help_unit(id: String) -> void:
 		["Araştırma", GameData.research_def(u["research"]).get("name", "") if u.has("research") else "Gerekmez"],
 		["Maliyet", cost_text(u.get("cost", {}))],
 		["Bakım", "%d akçe / saat" % int(u.get("upkeep", 0))],
-		["Talim süresi", GameState.format_duration(int(u.get("seconds", 60)))],
+		["Yetişme süresi", GameState.format_duration(int(u.get("seconds", 60)))],
 		["Saldırı / Zırh / Can", "%d / %d / %d" % [int(u.get("attack", 0)), int(u.get("armor", 0)), int(u.get("hp", 0))]],
 	]
 	if u.has("ammo"):

@@ -699,7 +699,10 @@ func _show_end() -> void:
 	var lost := Battle.count(ours["lost"])
 	var sent := Battle.count(sim._start[sim.mine])
 	line.call("Çıkan %d gemi  ·  Batan %d  ·  Dönen %d" % [sent, lost, sent - lost], 21, PALE)
-	line.call("Düşman: %d gemiden %d battı" % [Battle.count(sim._start[1 - sim.mine]), Battle.count(theirs["lost"])], 21, Color("d8c8a8"))
+	var met := Battle.count(sim._start[1 - sim.mine])
+	var sunk := Battle.count(theirs["lost"])
+	var gone := met - sunk if sim.victory() else 0
+	line.call("Düşman: %d gemiden %d battı" % [met, sunk] + (", %d kaçtı" % gone if gone > 0 else ""), 21, Color("d8c8a8"))
 	var prize: Dictionary = fight.get("captured", {})
 	if not prize.is_empty() and not practice:
 		line.call("Ele geçirilen gemiler donanmana katıldı: " + ", ".join(prize.keys().map(func(id): return "%d %s" % [prize[id], GameData.unit_name(id)])), 20, GOLD)
@@ -718,7 +721,7 @@ func _show_end() -> void:
 
 func _what_next() -> String:
 	if practice:
-		return "Talimdi: gemiler ödünçtü, kimse batmadı. Seferler › Talim'de yine deneyebilirsin."
+		return "Talimdi: gemiler ödünçtü, senin donanman yerinde. Seferler › Talim'de yine deneyebilirsin."
 	if report.has("words"):
 		return report["words"]
 	if settle.is_valid():

@@ -183,9 +183,9 @@
 		"_works": "İç savunma: [tür, x, y, surun kaçıncı seviyesinden beri]; bilgisayar şehirlerinin kuleleri, ayrıca surun kaç kule yeri verdiği. guarded: ayakta bir karakolun ya da tabyanın çevresindeki (cover) binaya vurulanın bu kadarı işler. rush: bir bina saniyede en çok bu kadar yıkılır (canının payı).",
 		"_zeal": "Saldırılan şehirde muhafızın canı ve vuruşu bununla çarpılır; sıra şehrin seviyesi, sonuncusu daha büyüklerin hepsi.",
 		"zeal": [1.0, 1.1, 1.5, 1.5, 1.5, 1.4, 1.0],
-		"_sites": "Kule yerleri (şehir birimi): hiçbir bina resmine, arsaya ya da büyük eve değmeyen boşluklar (sur içi). tower: oyuncunun kurduğu kuleler; her yeni kulenin bedeli growth, süresi time_growth ile katlanır; tuğrayla hızlanmaz.",
-		"sites": [[-486, -262], [522, 102], [-132, -932], [-156, 304], [-200, -666], [-46, -408], [518, -652], [-6, 754], [-882, 526], [580, 740], [-460, 745], [-1050, -586], [1046, -480], [-1044, 256], [834, -1080], [1042, -786], [-1036, 0], [-536, -1080]],
-		"works": [["karakol", -486, -262, 2], ["karakol", 522, 102, 4], ["karakol", -200, -666, 6], ["tabya", -46, -408, 7], ["karakol", 518, -652, 9], ["tabya", -156, 304, 11], ["karakol", -882, 526, 12], ["karakol", 1046, -480, 14], ["tabya", -1050, -586, 16], ["tabya", 580, 740, 18]],
+		"_sites": "Kule yerleri (şehir birimi): sokak aralarındaki küçük taş meydanlar (tools/gorsel/sehir3d/kent.py aynı yerleri boş bırakır); hiçbir binaya, arsaya ya da eve değmez. tower: oyuncunun kurduğu kuleler; her yeni kulenin bedeli growth, süresi time_growth ile katlanır; tuğrayla hızlanmaz.",
+		"sites": [[-519, -327], [525, 279], [-175, -726], [-176, 478], [-173, -527], [181, -528], [524, -527], [168, 683], [-871, 482], [521, 681], [-517, 680], [-867, -526], [865, -527], [-867, 281], [871, -931], [868, -728], [-868, 74], [-520, -932]],
+		"works": [["karakol", -519, -327, 2], ["karakol", 525, 279, 4], ["karakol", -173, -527, 6], ["tabya", 181, -528, 7], ["karakol", 524, -527, 9], ["tabya", -176, 478, 11], ["karakol", -871, 482, 12], ["karakol", 865, -527, 14], ["tabya", -867, -526, 16], ["tabya", 521, 681, 18]],
 		"tower": {"growth": 1.75, "time_growth": 1.9, "move_akce": 400, "kinds": {
 			"karakol": {"name": "Karakol", "wall": 2, "cost": {"kereste": 900, "mermer": 600}, "seconds": 1800},
 			"tabya": {"name": "Top tabyası", "wall": 7, "cost": {"kereste": 700, "mermer": 1000, "guherchile": 250}, "seconds": 2400}}},

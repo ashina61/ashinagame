@@ -1,5 +1,5 @@
 # Building sites under the same sun: b3/bin/python v40/santiye.py <out dir> [spp]
-# temel (footings), duvar (walls going up), iskele (scaffolding alone, stands before a finished building); _l: straight along the quay
+# temel (footings), iskele (scaffolding alone, stands before a finished building); _l: straight along the quay. The houses themselves, half built: insaat.py
 import bpy,sys,os,math,random
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..'); sys.path[:0]=['v40']
 from kit import *; import kent as C, binalar as B; from binalar import pipe; from isik import sahne
@@ -39,22 +39,6 @@ def temel(K):
         for i in range(n):
             for j in range(m): s=R.uniform(.88,1.1); h=R.choice((5,9,9,12)); K.box('moloz',x0+(x1-x0)*i/n+.2,y0+(y1-y0)*j/m+.2,x0+(x1-x0)*(i+1)/n-.2,y0+(y1-y0)*(j+1)/m-.2,0,h,tuple(c*s for c in STONE),46)
     K.box('toprak',-W+9,-W+9,W-9,W-9,.4,1.2,(1.1,.98,.8),60); crane(K,-18,-6); yard(K); heap(K,22,12,9,7,'siva',(1.2,1.18,1.12))
-def duvar(K):
-    R=random.Random(2); W=42; T=7
-    def side(a,b,horizontal,top):
-        n=8
-        for i in range(n):
-            t0,t1=a+(b-a)*i/n,a+(b-a)*(i+1)/n; h=top(i); gap=i in(2,5)
-            for z0,z1 in(((0,11),(24,h)) if gap and h>24 else ((0,min(h,11)),) if gap else ((0,h),)):
-                if horizontal is not None: K.box('tas',t0,horizontal,t1,horizontal+T,z0,z1,STONE,60)
-                else: K.box('tas',-W,max(t0,-W+T),-W+T,min(t1,W-T),z0,z1,STONE,60)
-    side(-W,W,-W,lambda i:44-(i%3)*4); side(-W,W,None,lambda i:44-(i%2)*5)
-    side(-W,W,W-T,lambda i:(20,24,28,34,38,40,36,40)[i])
-    for i in range(8):
-        t0,t1=-W+W/4*i,-W+W/4*(i+1); h=(40,36,40,34,30,28,24,30)[i]; gap=i in(2,5)
-        for z0,z1 in(((0,11),(24,h)) if gap else ((0,h),)): K.box('tas',W-T,max(t0,-W+T),W,min(t1,W-T),z0,z1,STONE,60)
-    K.box('ahsap',-W+T,-W+T,W-T,W-T,18,19.5,PLANK,50); crane(K,-14,-10,92); [pole(K,(-W+T,y,38),(W-T,y,38),1.4) for y in range(-28,30,14)]
-    run(K,(-W,W+3),(W,W+3),34,(15,30),nx=0,ny=1); run(K,(W+3,-W),(W+3,W),34,(15,30),nx=1,ny=0); ladder(K,(14,W+19,0),(14,W+9,31)); yard(K)
 def iskele(K):
     W=60; run(K,(-W,W),(W,W),76,(22,46,70),30,0,1,7); run(K,(W,-W),(W,W),76,(22,46,70),30,1,0,7); ladder(K,(20,W+17,0),(20,W+8,24)); ladder(K,(W+8,-10,23),(W+8,8,47),4.)
 def one(name,f,quay):
@@ -64,6 +48,6 @@ def one(name,f,quay):
     sahne(S,.35); S.render.film_transparent=True; w=375.; e=math.asin(C.K); view=Vector((1,-1,0)).normalized(); d=view*math.cos(e)+Vector((0,0,math.sin(e))); cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera=cam; cam.data.type='ORTHO'; cam.data.ortho_scale=w*SC; up=Vector((0,0,1))-d*d.z; up.normalize(); cam.location=d*300+up*w*SC*(116/512); cam.rotation_euler=d.to_track_quat('Z','Y').to_euler(); cam.data.clip_end=2000
     S.render.resolution_x=S.render.resolution_y=512; S.render.engine='CYCLES'; S.cycles.samples=spp; S.cycles.use_denoising=True; S.cycles.max_bounces=4; S.render.threads_mode='FIXED'; S.render.threads=2; S.render.image_settings.file_format='PNG'; S.render.image_settings.color_mode='RGBA'; S.render.filepath=os.path.abspath(f'{out}/{name}.png'); bpy.ops.render.render(write_still=True)
 if __name__=='__main__':
-  for n,f in dict(temel=temel,duvar=duvar,iskele=iskele).items():
+  for n,f in dict(temel=temel,iskele=iskele).items():
       for q in(0,1):
           if not os.path.exists(f'{out}/{n}{"_l"*q}.png'): one(n+'_l'*q,f,q)

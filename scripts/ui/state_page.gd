@@ -5,6 +5,7 @@ extends RefCounted
 ## Rows are laid out for an upright phone and stretch on a wide one.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Scaffold := preload("res://scripts/scaffold.gd")
 const Battle := preload("res://scripts/core/battle.gd")
 const C_TEXT := Color("f7e6c9")
 const C_MUTED := Color("cfb995")
@@ -15,7 +16,7 @@ const TITLES := {"menu": "Menü", "state": "Devlet", "plan": "İnşaat sırası"
 	"blackmarket": "Karaborsa", "charity": "Vakıf Dairesi · Hayır", "drill": "Savaş provası",
 	"guilds": "Esnaf loncaları", "swap": "Sarraf", "titles": "Unvanlar"}
 const EFFECTS := {"site_pct": "Ocak üretimi", "tax_pct": "Vergi", "science_pct": "İlim", "build_time_pct": "İnşaat süresi",
-	"build_cost_pct": "İnşaat bedeli", "upkeep_pct": "Ordu bakımı", "train_time_pct": "Talim süresi", "attack_pct": "Kara saldırısı",
+	"build_cost_pct": "İnşaat bedeli", "upkeep_pct": "Ordu bakımı", "train_time_pct": "Asker yetişme süresi", "attack_pct": "Kara saldırısı",
 	"naval_attack_pct": "Deniz saldırısı", "travel_pct": "Yol süresi", "ship_capacity_pct": "Şayka yükü", "happiness": "Memnuniyet",
 	"growth_pct": "Nüfus artışı", "corruption_pct": "Yolsuzluk", "loot_pct": "Ganimet", "safe_pct": "Depo koruması"}
 ## Effects where less is better.
@@ -180,7 +181,7 @@ static func opened_at(level: int) -> Array:
 ## and the state. [page, tab, picture, name in OPENS].
 const DOORS := {
 	"sefer": [["missions", "Yolda", "seferler", ""], ["conquest", "Fetih", "sancak", "Fetih seferi"], ["patrol", "Devriye", "denizcilik", "Deniz devriyesi"], ["pashas", "Paşalar", "harp", "Paşalar"],
-		["routes", "Düzenli", "gemi", "Düzenli sefer"], ["drill", "Prova", "kupa", "Savaş provası"]],
+		["routes", "Düzenli", "gemi", "Düzenli sefer"], ["drill", "Talim", "kupa", "Savaş provası"]],
 	"carsi": [["market", "Bedesten", "iktisat", ""], ["guilds", "Loncalar", "artis", "Loncalar"], ["swap", "Sarraf", "kaynaklar", "Sarraf"]],
 	"devlet": [["divan", "Halk", "piyade", ""], ["plan", "İnşaat", "insa", "İnşaat sırası"], ["state", "Nizam", "divan", "Nizam"],
 		["treaties", "Anlaşma", "anlasma", "Anlaşmalar"], ["works", "Ulu eser", "eser", "Ulu eserler"]],
@@ -414,7 +415,8 @@ func _plan(body: VBoxContainer) -> void:
 		var b := _press("Show_" + plot, "Göster", false, func():
 			d.close()
 			d.plot_wanted.emit(plot))
-		_row(body, "Job_" + plot, GameData.building_texture(id, int(job["target_level"])), "%s · Sv. %d" % [GameData.building_name(id), job["target_level"]],
+		var half := Scaffold.picture_of(job, gs().job_progress(job))
+		_row(body, "Job_" + plot, half if half else GameData.building_texture(id, int(job["target_level"])), "%s · Sv. %d" % [GameData.building_name(id), job["target_level"]],
 			"Ustalar çalışıyor · %s" % gs().format_duration(gs().seconds_left(job)), b, bar, true)
 	var list: Array = r.plan()
 	for i in range(list.size()):
@@ -503,7 +505,7 @@ func _blackmarket(body: VBoxContainer) -> void:
 		var b := _press("Lot_%d" % i, "Tutuldu" if lot["taken"] else gs().format_amount(lot["price"]) + " akçe", true, func():
 			_done(r.buy_lot(at), "%d %s garnizona katıldı" % [lot["count"], GameData.unit_name(lot["unit"])]))
 		b.disabled = lot["taken"] or gs().amount("akce") < int(lot["price"])
-		_row(body, "LotCard_%d" % i, d.unit_picture(lot["unit"]), "%d %s" % [lot["count"], GameData.unit_name(lot["unit"])], "Talim beklemez, hemen katılır.", b)
+		_row(body, "LotCard_%d" % i, d.unit_picture(lot["unit"]), "%d %s" % [lot["count"], GameData.unit_name(lot["unit"])], "Yetişmesi beklenmez, hemen katılır.", b)
 	body.add_child(_note("Teklifler her gece değişir. Karaborsa büyüdükçe daha kalabalık ve daha güçlü birlikler gelir."))
 	body.add_child(_head("Asker sat ya da terhis et"))
 	discharge(body, true)

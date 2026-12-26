@@ -20,7 +20,7 @@ const APART := 23.0
 ## In streets they walk closer.
 const APART_IN_TOWN := 13.0
 ## Goes up when the same orders would end another way: older raids cannot be played again.
-const RULES := 10
+const RULES := 11
 const POWDER := ["tufekci", "topcu", "sahi", "humbaraci", "lagimci"]
 const GUNS := ["topcu", "sahi", "mancinik"]
 ## Who fights up on the wall, and who can be sent there.

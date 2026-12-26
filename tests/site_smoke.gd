@@ -26,14 +26,16 @@ func _test() -> void:
 	var city: Node2D = game.get_node("CityMap")
 	var slot: Node2D = city.slot_by_id("slot_03")
 	slot.building_id = "neccarhane"
-	for step in [[0.1, "temel"], [0.5, "duvar"], [0.9, "iskele"]]:
+	for step in [[0.1, "temel"], [0.3, "a"], [0.7, "b"], [0.9, "iskele"]]:
 		slot.set_build_progress(step[0])
 		check(slot.scaffold.visible and slot.scaffold.stage == step[1], "at %.1f the site shows %s, got %s" % [step[0], step[1], slot.scaffold.stage])
 		check(slot.scaffold._crew._men.size() >= 5, "people work on it")
+		var own: bool = slot.half_built != null and slot.art.texture == slot.half_built and "neccarhane_1" + step[1] in slot.half_built.resource_path
+		check(own == (step[1] in ["a", "b"]), "its own walls go up at %.1f" % step[0])
 	check(slot.art.texture != null, "the new house stands behind the scaffolding")
 	check(slot.crew._men.is_empty(), "the workshop is not at work yet")
 	slot.set_build_progress(-1.0)
-	check(not slot.scaffold.visible, "the scaffolding is gone")
+	check(not slot.scaffold.visible and slot.half_built == null, "the scaffolding is gone")
 	gs.plots["slot_03"] = {"building": "neccarhane", "level": 1}
 	city._refresh_plot("slot_03")
 	game.camera.position = slot.position   # only who is seen moves
@@ -45,6 +47,20 @@ func _test() -> void:
 	# A higher level brings a new look or one more visitor, and the new look is shown with the old one.
 	gs.plots["slot_03"]["level"] = 3
 	city._refresh_plot("slot_03")
+	# Raised to level 4, a new look: scaffolding round the old house, then the new one half built.
+	slot.set_build_progress(0.2)
+	check(slot.half_built == null and slot.scaffold.stage == "iskele", "the old house in its scaffolding")
+	slot.set_build_progress(0.7)
+	check(slot.half_built != null and "neccarhane_3b" in slot.half_built.resource_path, "the new look goes up")
+	slot.set_build_progress(-1.0)
+	check(slot.art.texture == slot.art_texture, "and the finished house stands there again")
+	# Every house has its half built pictures, at the quay too.
+	for id in root.get_node("GameData").buildings:
+		if not ResourceLoader.exists("res://assets/buildings/%s_lvl1.png" % id):
+			continue
+		for look in 10:
+			check(slot.scaffold.half_built(id, look, "b", false) != null and slot.scaffold.half_built(id, look, "b", true) != null, "%s look %d half built" % [id, look + 1])
+		check(slot.scaffold.half_built(id, 0, "a", false) != null, "%s first courses" % id)
 	check(slot.crew._men.size() == 3, "a visitor comes to a house of level 3, got %d" % slot.crew._men.size())
 	var hud: Control = game.get_node("UI/UiHud")
 	gs.plots["slot_03"]["level"] = 4

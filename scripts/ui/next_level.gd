@@ -29,7 +29,7 @@ static func lines(gs: Node, id: String, level: int) -> Array:
 		out.append(_effect(gs, id, key, was, will))
 	match id:
 		"kisla", "tersane":
-			out.append({"icon": "sure", "text": "%s %%%d daha kısa sürer" % ["Talim" if id == "kisla" else "Gemi yapımı", mini(60, 3 * level)]})
+			out.append({"icon": "sure", "text": "%s %%%d daha kısa sürer" % ["Asker yetişmesi" if id == "kisla" else "Gemi yapımı", mini(60, 3 * level)]})
 		"bedesten":
 			out.append({"icon": "iktisat", "text": "Bir seferde %s mal alıp satarsın (şimdi %s)" % [gs.format_amount(gs.market_limit(up)), gs.format_amount(gs.market_limit(level))]})
 		"tophane":
